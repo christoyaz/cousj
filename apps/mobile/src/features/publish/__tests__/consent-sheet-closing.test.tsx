@@ -90,6 +90,8 @@ jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string) => ({
       abortSignal: () => {
+        // The review's cost share read, not a publish call: these tests list only those.
+        if (name === 'preview_seat_share') return Promise.resolve({ data: null, error: null });
         mockCalls.push(name);
         return new Promise((done) => {
           mockHold[name] = done;

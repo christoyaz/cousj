@@ -485,6 +485,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.stop_area_centre(numeric, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.stop_area_centre(numeric, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.stop_area_centre(numeric, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_open_to(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_open_to(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_open_to(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.conversation_member(uuid, uuid)', false);
@@ -1091,6 +1094,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_release_due(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_release_due(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_release_due(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_share(uuid, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_share(uuid, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_share(uuid, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_rule(booking_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_rule(booking_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_rule(booking_status, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_close_wallet()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_close_wallet()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_close_wallet()', false);

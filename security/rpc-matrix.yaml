@@ -3047,6 +3047,16 @@ rpcs:
       anon: '42501'
       svc: '42501'
     others: account_inactive
+  get_photo_path: # get-media-url's read (B58, review-log X1-9); off, as seeded; who else: 93-photo-read
+    call: 'public.get_photo_path(:U-DRV)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: not_found
+      U-NEW: not_found
+      U-BAN: not_found
+    others: invalid_input
   begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
     call: 'public.begin_photo_upload()'
     allow: []
@@ -3292,6 +3302,8 @@ private:
     # member outside the car sees, as search_trips returns them.
     - private.stop_view(uuid, text)
     - private.stop_area_centre(numeric, numeric)
+    # B58, review-log X1-9: whether search could show this trip to that member, for get_photo_path's trip branch.
+    - private.trip_open_to(uuid, uuid)
     # B35 part 1a, 02 §5.1, §6.5.1 (drafted by Claude from 02 §5.1's internal-helper family): the conversation
     # membership read and the two booking triggers that open and close a thread.
     - private.conversation_member(uuid, uuid)
@@ -3576,6 +3588,8 @@ private:
     - private.bookings_wallet_hold()
     - private.wallet_release_at(uuid)
     - private.job_release_due(timestamp with time zone)
+    - private.wallet_share(uuid, boolean)
+    - private.wallet_rule(booking_status, boolean)
     - private.profiles_close_wallet()
     - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.
