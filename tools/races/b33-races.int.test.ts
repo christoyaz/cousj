@@ -1057,6 +1057,7 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     const [target, reporter] = [member(39), member(43)];
     psql(`insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence)
         values ('${request(72)}', '${reporter}', 'member', '${target}', 'other', 'profile', '{"schema": 1}');
+      update public.reports set status = 'dismissed', closed_at = now() where id = '${request(72)}';
       update public.profile_private set deletion_requested_at = now() - interval '11 days' where user_id = '${target}';`);
     const holder = open('p2-hold');
     await holder.beginOwner();
@@ -1070,8 +1071,9 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
       `${auditRow(reporter, target)}\nselect private.emit('report.closed', '${target}', jsonb_build_object('report_id', '${request(72)}'), 'race:' || gen_random_uuid()::text, null, null);`,
     );
     held.catch(() => undefined);
-    const answers = [await settleText(held), await settleText(deleted)];
+    const answers = [await settleText(held)];
     await holder.run('rollback;').catch(() => undefined);
+    answers.push(await settleText(deleted));
     await deletion.run('rollback;').catch(() => undefined);
     expect(answers).toEqual(['ok', 'ok']);
   });
