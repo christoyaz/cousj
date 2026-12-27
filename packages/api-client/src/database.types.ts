@@ -3079,6 +3079,7 @@ export type Database = {
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_preview_seat_share: { Args: { p_body: Json; p_sample: Json }; Returns: Json };
       admin_publish_legal_document: {
         Args: {
           p_body_md: string;
