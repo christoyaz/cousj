@@ -2224,7 +2224,7 @@ Every extra runs: design pass → build steps → mini-gate. Its `features.*` fl
 - **Done when:** Playwright + axe; review decisions audited.
 
 **B60 · X1 mini-gate (G-X1)** · Depends on B59
-- **Checks:** the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note (informational) and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
+- **Checks:** the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` and `features.photos` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note (informational) and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
 
 #### X2 · Traffic provider (amended Thu 8 Oct 2026, S0-58: live location, live ETAs, arrival detection and late-arrival marks moved to the core, B38a–B38c)
 
