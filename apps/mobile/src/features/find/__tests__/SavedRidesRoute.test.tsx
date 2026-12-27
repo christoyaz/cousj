@@ -4,6 +4,7 @@ import type { Campus, RpcResult, SavedSearch } from '@cousj/api-client';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
+import { resetConnection, setConnection } from '../../../lib/connection';
 import { SavedRidesRoute } from '../index';
 
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => 'client' }));
@@ -197,5 +198,38 @@ describe('SavedRidesRoute (M69)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await act(async () => {});
     expect(screen.getByText('To CST Mar Roukoz, by 07:55')).toBeOnTheScreen();
+  });
+
+  it('offline: says so, greys every Delete and gives the reason', async () => {
+    await open();
+    await act(async () => {
+      setConnection({ offline: true });
+      await Promise.resolve();
+    });
+    expect(screen.getByText(/You're offline/u)).toBeOnTheScreen();
+    expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+    for (const button of screen.getAllByRole('button', { name: /^Delete saved ride:/u })) {
+      expect(button).toBeDisabled();
+    }
+    await act(async () => {
+      resetConnection();
+      await Promise.resolve();
+    });
+  });
+
+  it('a delete that throws keeps the row and frees its button', async () => {
+    mockDelete.mockRejectedValue(new Error('boom'));
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: /by 07:55, From/u }));
+    await act(async () => {});
+    expect(screen.getByText('To CST Mar Roukoz, by 07:55')).toBeOnTheScreen();
+    expect(screen.getByText("Couldn't delete it. Try again.")).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /by 07:55, From/u })).toBeEnabled();
+  });
+
+  it('a read that throws is the error state', async () => {
+    mockList.mockRejectedValue(new Error('boom'));
+    await open();
+    expect(screen.getByText("Couldn't load your saved rides.")).toBeOnTheScreen();
   });
 });
