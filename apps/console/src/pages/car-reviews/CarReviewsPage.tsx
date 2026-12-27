@@ -1,13 +1,18 @@
 // Car review (design 06 §9.13): the cars saved as a category default, waiting for a moderator, who approves,
 // lowers the category or rejects, with a reason. No plate: the decision does not need it. The server checks every
 // rule again, and refuses a car changed since the list was read.
-import { adminDecideVehicleReview, adminListVehicleReviews } from '@cousj/api-client';
+import {
+  adminDecideVehicleReview,
+  adminListVehicleReviews,
+  categoryLitres,
+} from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import type { VehicleReview } from '@cousj/schemas';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
+import { useStaff } from '../../auth/useStaff';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { DataTable, type DataTableColumn } from '../../components/DataTable';
 import { DateTime } from '../../components/DateTime';
@@ -29,10 +34,23 @@ const CATEGORY: Record<string, string> = {
   hybrid: tk('vehicles.category.hybrid'),
   electric: tk('vehicles.category.electric'),
 };
-// The categories a car can be lowered to; the server accepts only one that burns less than the car's.
-const LOWER = ['small_city', 'compact', 'family_sedan', 'compact_suv', 'pickup', 'large_suv'];
-
+/** The page behind features.vehicles: nothing is asked for while it is off (the server refuses too). */
 export function CarReviewsPage() {
+  const { t } = useTranslation();
+  const staff = useStaff();
+  if (staff !== undefined && staff !== null && staff.flags['vehicles'] !== true) {
+    return (
+      <div className="grid gap-6">
+        <h1 className="text-2xl font-semibold">{t('console.carReviews.title')}</h1>
+        <p>{t('console.carReviews.off')}</p>
+      </div>
+    );
+  }
+  if (staff === undefined) return <p role="status">{t('console.carReviews.loading')}</p>;
+  return <Queue />;
+}
+
+function Queue() {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const queries = useQueryClient();
@@ -41,6 +59,10 @@ export function CarReviewsPage() {
   const [refusal, setRefusal] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
+  const litres = useQuery({
+    queryKey: ['category-litres'],
+    queryFn: async ({ signal }) => unwrap(await categoryLitres(client, signal)),
+  });
   const category = (value: string) => {
     const key = CATEGORY[value];
     return key === undefined ? value : t(key);
@@ -64,11 +86,12 @@ export function CarReviewsPage() {
         ),
       );
     },
-    onSuccess: async () => {
+    onSuccess: () => {
       setCar(null);
-      await queries.invalidateQueries({ queryKey: QUEUE });
+      // Not awaited: a slow re-read must not hold the next dialog's buttons.
+      void queries.invalidateQueries({ queryKey: QUEUE });
     },
-    onError: async (error) => {
+    onError: (error) => {
       const code = error instanceof ReadFailure ? error.code : 'unknown';
       // Decided or changed by someone else: what is on screen is old.
       if (code === 'version_conflict' || code === 'invalid_state' || code === 'not_found') {
@@ -78,7 +101,7 @@ export function CarReviewsPage() {
         setRefusal(code);
       }
       // Also after no answer at all: the decision may have landed.
-      await queries.invalidateQueries({ queryKey: QUEUE });
+      void queries.invalidateQueries({ queryKey: QUEUE });
     },
   });
 
@@ -105,6 +128,14 @@ export function CarReviewsPage() {
       header: t('console.carReviews.column.category'),
       cell: (row) => category(row.category),
     },
+    {
+      id: 'consumption',
+      header: t('console.carReviews.column.consumption'),
+      cell: (row) =>
+        row.l_per_100km === null
+          ? t('console.carReviews.kwh', { value: row.kwh_per_100km })
+          : t('console.carReviews.litres', { value: row.l_per_100km }),
+    },
     { id: 'year', header: t('console.carReviews.column.year'), cell: (row) => String(row.year) },
     {
       id: 'decide',
@@ -130,13 +161,14 @@ export function CarReviewsPage() {
       ? []
       : [
           { value: 'approve', label: t('console.carReviews.option.approve') },
-          // An electric car has no litres to lower.
-          ...(car.l_per_100km === null
-            ? []
-            : LOWER.filter((value) => value !== car.category).map((value) => ({
-                value: `downgrade:${value}`,
-                label: t('console.carReviews.option.downgrade', { category: category(value) }),
-              }))),
+          // Only a category that burns less; an electric car has no litres to lower.
+          ...Object.entries(litres.data ?? {})
+            .filter(([, value]) => car.l_per_100km !== null && value < car.l_per_100km)
+            .sort(([, a], [, b]) => b - a)
+            .map(([value]) => ({
+              value: `downgrade:${value}`,
+              label: t('console.carReviews.option.downgrade', { category: category(value) }),
+            })),
           { value: 'reject', label: t('console.carReviews.option.reject') },
         ];
 
@@ -156,10 +188,13 @@ export function CarReviewsPage() {
         columns={columns}
         rowKey={(row) => row.vehicle_id}
         emptyText={t('console.carReviews.empty')}
-        fetchPage={async ({ signal }) => {
+        fetchPage={async ({ cursor, limit, signal }) => {
           const rows = unwrap(await adminListVehicleReviews(client, signal));
           setNow(new Date());
-          return { rows, nextCursor: null };
+          // The server sends at most 100 at once; the pages are cut here.
+          const from = Number(cursor ?? 0);
+          const to = from + limit;
+          return { rows: rows.slice(from, to), nextCursor: to < rows.length ? String(to) : null };
         }}
       />
       <ReasonDialog
@@ -168,13 +203,17 @@ export function CarReviewsPage() {
         onOpenChange={(open) => {
           if (!open) setCar(null);
         }}
-        title={t('console.carReviews.dialogTitle')}
+        title={t('console.carReviews.dialogTitle', {
+          name: car?.owner.display_name ?? '',
+          car: car === null ? '' : `${car.make} ${car.model} (${String(car.year)})`,
+        })}
         confirmLabel={t('console.carReviews.confirm')}
         category={{ legend: t('console.carReviews.decision'), options }}
         consequence={
           <>
             <p>{t('console.carReviews.consequence')}</p>
-            {refusal === null ? null : refusal === 'invalid_input' ? (
+            {refusal === null ? null : refusal === 'invalid_input' &&
+              decide.variables?.result.category?.startsWith('downgrade:') === true ? (
               <p role="alert">{t('console.carReviews.notLower')}</p>
             ) : (
               <DialogRefusal code={refusal} reference={reference} />

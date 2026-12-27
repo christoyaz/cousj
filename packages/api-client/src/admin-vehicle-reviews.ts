@@ -1,9 +1,11 @@
 // The console's car review calls (B59; 06 §9.13): the cars waiting, and one decision on one of them.
 import {
+  parseCategoryLitres,
   parseVehicleReviewDecision,
   parseVehicleReviews,
   type VehicleReview,
 } from '@cousj/schemas';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 
@@ -56,4 +58,20 @@ export async function adminDecideVehicleReview(
     })
     .abortSignal(signal);
   return settle(answer, signal, parseVehicleReviewDecision);
+}
+
+/** The part of a client categoryLitres uses (feature-flags.ts says why it is not a narrower chain). */
+export type CategoryLitresClient = Pick<SupabaseClient<Database>, 'from'>;
+
+/** What each category burns, to offer only a lower one (the server checks it again). */
+export async function categoryLitres(
+  client: CategoryLitresClient,
+  signal: AbortSignal,
+): Promise<RpcResult<Record<string, number>>> {
+  const answer = await client
+    .from('vehicle_models')
+    .select('category, l_per_100km')
+    .eq('is_category_default', true)
+    .abortSignal(signal);
+  return settle(answer, signal, parseCategoryLitres);
 }

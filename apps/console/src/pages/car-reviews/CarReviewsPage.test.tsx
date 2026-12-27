@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleClient } from '../../api/client';
+import type { Staff } from '../../auth/useStaff';
+import * as staffHook from '../../auth/useStaff';
 import { ConsoleClientProvider } from '../../api/client-context';
 import { consoleI18n } from '../../i18n';
 import { CarReviewsPage } from './CarReviewsPage';
@@ -25,15 +27,32 @@ const car = {
   created_at: '2026-12-27T10:00:00+00:00',
 };
 
-function setup(decide: () => { data: unknown; error: unknown; status: number }) {
+function setup(
+  decide: () => { data: unknown; error: unknown; status: number },
+  shown: Partial<typeof car> = {},
+) {
   const calls: Record<string, unknown>[] = [];
+  const defaults = [
+    { category: 'hybrid', l_per_100km: 5 },
+    { category: 'small_city', l_per_100km: 7 },
+    { category: 'compact', l_per_100km: 7.7 },
+    { category: 'large_suv', l_per_100km: 13.1 },
+    { category: 'electric', l_per_100km: null },
+  ];
   const client = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          abortSignal: () => Promise.resolve({ data: defaults, error: null, status: 200 }),
+        }),
+      }),
+    }),
     rpc: (name: string, args?: Record<string, unknown>) => ({
       abortSignal: () => {
         calls.push({ name, ...args });
         return Promise.resolve(
           name === 'admin_list_vehicle_reviews'
-            ? { data: [car], error: null, status: 200 }
+            ? { data: [{ ...car, ...shown }], error: null, status: 200 }
             : decide(),
         );
       },
@@ -73,7 +92,10 @@ const done = () => ({
   status: 200,
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('CarReviewsPage', () => {
   it('lists the waiting car with its owner, category and year', async () => {
@@ -114,5 +136,33 @@ describe('CarReviewsPage', () => {
     await waitFor(() => {
       expect(calls.filter((c) => c['name'] === 'admin_list_vehicle_reviews')).toHaveLength(2);
     });
+  });
+
+  it('offers only categories that burn less than the car', async () => {
+    setup(done, { category: 'small_city', l_per_100km: 7 });
+    fireEvent.click(await screen.findByRole('button', { name: /Maya Khoury/ }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByRole('radio', {
+      name: t('console.carReviews.option.downgrade', { category: t('vehicles.category.hybrid') }),
+    });
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(3);
+  });
+
+  it('does not call a switched-off refusal a category that is too high', async () => {
+    setup(() => ({
+      data: null,
+      error: { message: 'invalid_input', code: 'PT400', hint: 'errors.invalid_input' },
+      status: 400,
+    }));
+    await decideWith(t('console.carReviews.option.approve'));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).not.toBe(t('console.carReviews.notLower'));
+  });
+
+  it('asks for nothing while cars are switched off', () => {
+    vi.spyOn(staffHook, 'useStaff').mockReturnValue({ flags: {} } as unknown as Staff);
+    const calls = setup(done);
+    expect(screen.getByText(t('console.carReviews.off'))).toBeDefined();
+    expect(calls).toHaveLength(0);
   });
 });

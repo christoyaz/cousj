@@ -31,3 +31,16 @@ export function parseVehicleReviewDecision(answer: unknown) {
   const parsed = decision.safeParse(answer);
   return parsed.success ? parsed.data : null;
 }
+
+const defaults = z.array(z.object({ category: z.string(), l_per_100km: z.number().nullable() }));
+
+/** The litres of each category's default model, by category; an electric one has none. */
+export function parseCategoryLitres(answer: unknown): Record<string, number> | null {
+  const parsed = defaults.safeParse(answer);
+  if (!parsed.success) return null;
+  return Object.fromEntries(
+    parsed.data.flatMap((row) =>
+      row.l_per_100km === null ? [] : [[row.category, row.l_per_100km] as const],
+    ),
+  );
+}
