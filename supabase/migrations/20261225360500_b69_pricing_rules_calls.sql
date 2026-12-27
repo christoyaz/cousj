@@ -90,12 +90,6 @@ begin
   if pg_catalog.jsonb_typeof(p_body -> 'frozen_fuel_price_id') not in ('number', 'null') then
     perform private.invalid_input('frozen_fuel_price_id', 'format');
   end if;
-  if p_body ->> 'frozen_fuel_price_id' is not null and not exists (
-    select 1 from public.fuel_prices as f
-    where f.id::numeric = (p_body ->> 'frozen_fuel_price_id')::numeric and f.status = 'approved') then
-    perform private.invalid_input('frozen_fuel_price_id', 'not_approved');
-  end if;
-
   -- Two publishes from one version would both pass the check below.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('public.pricing_settings'));
   select * into v_old from public.pricing_settings as s order by s.version desc limit 1;
@@ -103,7 +97,17 @@ begin
     raise exception using errcode = 'PT409', message = 'version_conflict',
       detail = json_build_object('version', v_old.version)::text, hint = 'errors.version_conflict';
   end if;
-  v_new := pg_catalog.jsonb_populate_record(v_old, p_body);
+  -- 06 §9.12: an approved row of the grade in use, or the one already frozen, which every newer table supersedes.
+  if p_body ->> 'frozen_fuel_price_id' is not null and not exists (
+    select 1 from public.fuel_prices as f
+    where f.id::numeric = (p_body ->> 'frozen_fuel_price_id')::numeric and f.grade = v_old.fuel_grade_default
+      and (f.status = 'approved' or (f.status = 'superseded' and f.id = v_old.frozen_fuel_price_id))) then
+    perform private.invalid_input('frozen_fuel_price_id', 'not_approved');
+  end if;
+  -- 100.0 is a whole number to the checks above, and no text a bigint column reads.
+  v_new := pg_catalog.jsonb_populate_record(v_old, p_body || (
+    select pg_catalog.jsonb_object_agg(k.key, pg_catalog.trim_scale((p_body ->> k.key)::numeric))
+    from pg_catalog.unnest(array['min_seat_minor', 'rounding_step_minor', 'frozen_fuel_price_id']) as k (key)));
   insert into public.pricing_settings (driver_weight, min_seat_minor, rounding_step_minor, peak_factor, peak_windows,
     peak_region, rw_factor_epa, rw_factor_wltp, rw_factor_nedc, review_default_l_per_100km, full_cost_usd_per_km,
     full_cost_source, fuel_grade_default, electricity_tier_default, frozen_fuel_price_id,
