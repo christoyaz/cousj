@@ -170,8 +170,8 @@ select pg_temp.review('rejected');
 update public.app_settings set value = 'true' where key = 'features.vehicles';
 -- Only the driver is told why: the review never leaves its owner (design review log X1-2).
 select is(pg_temp.asked('U-DRV'), 'vehicle_rejected car says-rejected', 'the driver is told');
-select is(pg_temp.asked('U-PIN'), 'no_vehicle no-car', 'a rider with a seat is not');
-select is(pg_temp.asked('U-ACC'), 'no_vehicle no-car', 'nor is a member looking at the trip');
+select is(pg_temp.asked('U-PIN'), 'not_available car', 'a rider with a seat is not');
+select is(pg_temp.asked('U-ACC'), 'not_available car', 'nor is a member looking at the trip');
 
 -- The preview is the caller's own car.
 select is(pg_temp.preview('U-DRV', 'a5700000-0000-4000-8000-000000000001', now() + interval '1 day')

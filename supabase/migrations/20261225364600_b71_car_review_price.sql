@@ -198,7 +198,6 @@ as $$
 declare
   v_uid constant uuid := (select auth.uid());
   v jsonb;
-  v_hide boolean;
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('pricing') then
@@ -211,11 +210,11 @@ begin
       detail = json_build_object('field', 'trip_id')::text, hint = 'errors.not_found';
   end if;
   v := private.trip_price(v_uid, p_trip_id);
-  -- A rejection is the owner's to know (design review log X1-2): anyone else reads it as a missing car.
-  v_hide := coalesce(v #>> '{breakdown,unavailable}' = 'vehicle_rejected', false)
-    and not exists (select 1 from public.trips as t where t.id = p_trip_id and t.driver_id = v_uid);
-  if v_hide then
-    v := jsonb_set(v, '{breakdown,unavailable}', '"no_vehicle"');
+  -- A rejection is the owner's to know (design review log X1-2): anyone but the driver gets one reason for every
+  -- missing amount, so no answer says which it was.
+  if v #> '{breakdown,unavailable}' is not null
+      and not exists (select 1 from public.trips as t where t.id = p_trip_id and t.driver_id = v_uid) then
+    v := jsonb_set(v, '{breakdown,unavailable}', '"not_available"');
   end if;
   return v - 'fuel_price_id' - 'electricity_price_id' || jsonb_build_object(
     'car', (select jsonb_build_object('make', m.make, 'model', m.model, 'year', c.model_year,
@@ -223,7 +222,7 @@ begin
       from public.trips as t
       join public.vehicles as c on c.id = t.vehicle_id
       join public.vehicle_models as m on m.id = c.vehicle_model_id
-      where t.id = p_trip_id and not v_hide
+      where t.id = p_trip_id
         -- Hidden where get_trip_vehicle hides it: a barred driver's car, and a deleted one once the trip is over.
         and (t.driver_id = v_uid or (
           not exists (select 1 from public.profile_private as pp where pp.user_id = t.driver_id
