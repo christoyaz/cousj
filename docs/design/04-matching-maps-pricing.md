@@ -78,7 +78,7 @@ Same model as section 03 §1.3 (`PTxxx`, stable `message`, i18n `hint`).
 | Code | HTTP | Raised by | Meaning |
 |---|---|---|---|
 | `pin_out_of_area` | 400 | `search_trips`, `create_passenger_request`, `trip-quote`, `publish_trip` (*Amended Sat 28 Nov 2026 (B28 part 2a, review round 1; decisions log)*) | Outside Lebanon's bounding box or not 1–100 km from the campus (`trip.pin_distance_km`) |
-| `pin_off_road` | 400 | `trip-quote` | OSRM `nearest` snaps the pin more than `route.max_snap_m` (500 m) away |
+| `pin_off_road` | 400 | `trip-quote` | OSRM `nearest` snaps the pin more than `route.max_snap_m` (500 m) away, or no road leads from it to the campus (`edit` with a moved pin too) |
 | `route_unavailable` | 503 | `trip-quote` (`publish`, `edit` only, after the fallback of §3.7 also failed); `eta-live` when OSRM gives no route (§5.6) | "Routing is temporarily unavailable" with a retry |
 | `route_too_short` | 400 | `trip-quote` (`publish`, `edit` with a moved pin) | Base route below `route.min_distance_m` (1,000 m) |
 | `live_not_open_yet` | 409 | `start_live_session` | Before `departure_at − 15 min`; `detail.opens_at` |

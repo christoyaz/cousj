@@ -114,7 +114,8 @@ Deno.test(
     const q = await editQuote(context(), EARLIER, twoOnly, ME, 'edit', PIN);
     assert.equal(q.stored.estimated, true);
     assert.deepEqual(stopsOf(q)[0]!.point, PIN);
-    assert.equal(q.stored.base_distance_m, fallbackLeg(PIN, CAMPUS).distanceM);
+    assert.equal(q.stored.base_distance_m, 8_000, 'the road distance OSRM measured is kept');
+    assert.equal(q.stored.base_duration_s, 800);
   },
 );
 
@@ -172,4 +173,53 @@ Deno.test('the moved stop keeps its id and label', async () => {
   const first = q.stored.stops as { stop_id: string; label: string }[];
   assert.equal(first[0]!.stop_id, STOP(0));
   assert.equal(first[0]!.label, 'Fixture O');
+});
+
+Deno.test(
+  'a pin outside Lebanon is pin_out_of_area, with OSRM up or down, before any call',
+  async () => {
+    let calls = 0;
+    const spy: Osrm = {
+      nearest: () => {
+        calls++;
+        return Promise.resolve(0);
+      },
+      route: (points) => {
+        calls++;
+        return legOsrm.route(points);
+      },
+    };
+    for (const out of [
+      [0, 0],
+      [36.7, 33.9],
+      [35.6, 34.8],
+      [35.0, 33.9],
+      [35.6, 33.0],
+    ] as LngLat[]) {
+      for (const osrm of [spy, downOsrm]) {
+        await assert.rejects(
+          editQuote(context(), EARLIER, osrm, ME, 'edit', out),
+          (e: unknown) =>
+            e instanceof QuoteError &&
+            e.status === 400 &&
+            e.code === 'pin_out_of_area' &&
+            e.detail.field === 'pin',
+          String(out),
+        );
+      }
+    }
+    assert.equal(calls, 0);
+  },
+);
+
+Deno.test('the edges of the Lebanon box are inside', async () => {
+  for (const edge of [
+    [35.1, 33.9],
+    [36.63, 33.9],
+    [35.6, 33.05],
+    [35.6, 34.7],
+  ] as LngLat[]) {
+    const q = await editQuote(context(), EARLIER, downOsrm, ME, 'edit', edge).catch((e) => e);
+    assert.ok(!(q instanceof QuoteError && q.code === 'pin_out_of_area'), String(edge));
+  }
 });

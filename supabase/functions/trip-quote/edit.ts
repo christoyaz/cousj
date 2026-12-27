@@ -71,6 +71,9 @@ export async function editQuote(
   const endAt = toCampus ? 0 : stops.length - 1;
   const moved = pin !== undefined && haversineM(pin, stops[endAt]!.point) > 1;
   const points: LngLat[] = stops.map((x, k) => (moved && k === endAt ? pin! : x.point));
+  // 04 E11, as the save checks it: inside Lebanon's box, so that no estimate is made for a point on another continent.
+  if (moved && !(pin![0] >= 35.1 && pin![0] <= 36.63 && pin![1] >= 33.05 && pin![1] <= 34.7))
+    throw new QuoteError(400, 'pin_out_of_area', { field: 'pin' });
   const campus = stops[toCampus ? stops.length - 1 : 0]!.point;
   const ends: [LngLat, LngLat] = toCampus ? [points[0]!, campus] : [campus, points[endAt]!];
 
@@ -122,7 +125,8 @@ export async function editQuote(
         return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
       return fallbackLeg(points[k]!, points[k + 1]!);
     });
-    if (moved) base = fallbackLeg(ends[0], ends[1]);
+    // A base route OSRM did measure stays: only the stops' route failed, and the base sets the seat price.
+    if (moved && base === null) base = fallbackLeg(ends[0], ends[1]);
   }
   // 04 §3.3.2 step 4, as publish: a pin that leaves less than min_distance_m to the campus is no trip.
   if (base !== null && base.distanceM < s.min_distance_m)
