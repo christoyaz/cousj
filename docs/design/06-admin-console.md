@@ -866,6 +866,8 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 
 *As built (B59, server; Sun 27 Dec 2026):* `admin_list_vehicle_reviews()` answers at most 100 pending cars, oldest first, without the plate or the caller's own car. `admin_decide_vehicle_review(p_vehicle_id, p_vehicle_model_id, p_model_year, p_decision, p_reason, p_category)`: a car changed since it was read is `version_conflict`; downgrade takes a category default that burns less; a new plate or year reopens an approved or downgraded car and never lifts a rejection. The price functions do not read the status yet.
 
+*As built (B59, page; Sun 27 Dec 2026):* `/car-reviews`, in the menu only while `features.vehicles` is on; one row per waiting car (added, driver, car, category, year) and one dialog: approve, lower to a category, or reject, with a reason.
+
 ### 9.14 Stats and Impact USJ (X3 block; X7 metrics)
 *Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* X3's Impact block shows the published semester totals, without period or campus filters.
 
