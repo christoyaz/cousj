@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 122.
+Functions: 123.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ Functions: 122.
 | `get_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; no_row_yet: `ok`; account_deleting: `account_inactive` | — |
 | `get_passenger_request` | U-PIN | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_member: `not_found` | — |
+| `get_photo_path` | none on the fixtures | `42501`: anon, svc; `not_found`: U-SUS, U-NEW, U-BAN | `invalid_input` | — | — |
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
 | `get_privacy_summary` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `get_public_config` | anon, members | `42501`: svc | `42501` | — | — |
