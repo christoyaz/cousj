@@ -653,6 +653,8 @@ Every accepted edit:
 5. `wallet_holds`: `status = 'settled'`, `outcome` ∈ `released` (share = held), `split` (0 < share < held), `returned` (share = 0), `released_minor`, `returned_minor`, `settled_at`.
 6. Notify: the driver `wallet.released` (push, generic "Wallet update"); the passenger `wallet.refunded` when the return is above 0 (in-app).
 
+*(As built Sun 27 Dec 2026, B84, first step: `release-due` derives what is due from the booking itself (no `scheduled` state or stored `release_at` yet), holds only when booked through a request, and a short balance refuses the booking by raising `insufficient_funds` instead of returning it as an outcome (§1.3, §3.4). An `offline_late` flag delays nothing. Whoever makes `wallet.enabled` editable keeps the order: the setting, then the ledger's lock, then the audit lock.)*
+
 Without the wallet (Core to X5) the same events drive the booking and trip states, and nothing else happens. **Production seam:** in Mock mode the database ledger *is* the fictitious money (research 10 §4.1), so holds and releases are posted synchronously. With a licensed partner (`WalletCaps.nativeHold`), each hold, release and refund becomes a `wallet_instructions` row sent by an Edge Function worker, and the journal is posted when the partner confirms (not built in v1; the interface exists).
 
 ### 3.10 Late arrival (Core marks since S0-58, build step B38c; the refunds X6)
@@ -1022,6 +1024,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 - **Effects:** §3.8 steps 1–7; `series_future` also updates the series template (future materialisation), all or nothing.
 - **Errors:** `invalid_state`, `invalid_input`, `horizon_exceeded`, `promise_impossible`, `route_changed`, `quote_expired`, `late_risk_not_acknowledged`, `version_conflict`, `booking_conflict` (the driver's own overlap), `rate_limited` (`limits.trip_edits_per_day`).
 - **Notifications:** `trip.edited` (push) to every active passenger and pending requester of each edited occurrence; with `series_future`, one push per recipient for the whole call (DL-17).
+
+*As built Sun 27 Dec 2026 (B90 part 1; decisions log):* instant booking is not a patch key. `publish_trip` takes `p_instant_booking` while `features.instant_booking` is on, and the driver changes it later with `set_instant_booking(p_instant, p_trip_id, p_series_id)`: one scheduled trip, or the dates a weekly trip still makes. It moves no `edit_seq` and tells nobody, since no seat held changes.
 
 #### `cancel_trip` (client RPC)
 - **Inputs:** `p_trip_id uuid`; `p_scope` ∈ `occurrence`, `series_future`; `p_reason_code` ∈ `schedule_change`, `car_problem`, `illness`, `emergency`, `holiday`, `other`; `p_reason_text text` (≤ 140, shown to the passengers); `p_ack_late boolean default false`; `p_client_request_id uuid`.

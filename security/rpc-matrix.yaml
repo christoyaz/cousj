@@ -2335,6 +2335,21 @@ rpcs:
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
       same_key_other_arguments: idempotency_key_reused
+  set_instant_booking: # B90 (X7-1; drafted by Claude): the trip's own driver; the rules are 105-instant-booking-settings.test.sql's.
+    call: >-
+      public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')
+    allow: [] # features.instant_booking is off as shipped
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # feature_off: not_available
+    others: driver_attestation_required
+    rules:
+      flag_off: invalid_input
+      another_drivers_trip: not_found
   update_trip_series: # B29 (03 §4.2; drafted by Claude): the series' own driver; the rules are 83-series-update.test.sql's.
     call: >-
       public.update_trip_series('a2900000-0000-4000-8000-000000000001', 1, '{"seats_total": 2}'::jsonb)
@@ -3436,6 +3451,7 @@ private:
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name
     - private.assert_price_cap(uuid) # B70: a lowered price is not above the suggestion
     - private.trips_take_series_price() # B70: trigger, a series' trip takes the series' price choice
+    - private.trips_take_series_instant() # B90: trigger, a series' trip takes the series' instant booking choice
     - private.trips_lock_reprice() # B70: trigger, an edit that changes a price input lowers the live seats' locks
     # B70 part 2c, x3-pricing-impact §3.3: what each seat cost when the trip stopped; triggers and their helpers.
     - private.alert_settlement(uuid)
@@ -3528,6 +3544,9 @@ private:
     - private.wallet_hold(uuid)
     - private.wallet_settle(uuid, bigint, hold_rule)
     - private.wallet_close_member(uuid)
+    - private.bookings_wallet_hold()
+    - private.wallet_release_at(uuid)
+    - private.job_release_due(timestamp with time zone)
     - private.profiles_close_wallet()
     - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.

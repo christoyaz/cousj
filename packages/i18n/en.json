@@ -1242,6 +1242,7 @@
   "errors.fuel_price_invalid": "That fuel value did not pass a check. Look at the numbers and the date.",
   "errors.gate_too_far": "A gate must be within 1 km of its campus point.",
   "errors.idempotency_key_reused": "This was already sent with different details. Please start again.",
+  "errors.insufficient_funds": "The test wallet balance is too low for this seat.",
   "errors.invalid_input": "Something here isn't valid. Check it and try again.",
   "errors.invalid_input.community_rules": "This message goes against the community rules, so it wasn't sent.",
   "errors.invalid_input.weekly_unavailable": "This trip no longer repeats weekly. Turn off the weekly switch to ask for this day only.",
