@@ -74,7 +74,7 @@ Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/dat
 
 | Call or table | Who may | Refused |
 | --- | --- | --- |
-| `ratings` rows (read) | the rater; the rated member once revealed | everyone else, staff included; no client writes |
+| `ratings` rows (read) | no client role (totals only) | every client |
 | `profile_private` rating columns | nobody directly | every client |
 | `reliability_events` rows | the subject only; others see counts | everyone else |
 | `submit_rating` | the seat's driver or passenger | anon; not onboarded, suspended or banned members; anyone else (`not_found`) |
