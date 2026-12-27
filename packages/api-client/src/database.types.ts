@@ -3038,6 +3038,7 @@ export type Database = {
         Args: {
           p_category?: string;
           p_decision: string;
+          p_model_year: number;
           p_reason: string;
           p_vehicle_id: string;
           p_vehicle_model_id: number;

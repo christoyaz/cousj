@@ -863,6 +863,8 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - Until approved, the price (from X3) uses the lower of the row's value and the "city car / compact" default of 7.7 L/100 km (research 11 §2.7); the page states this. The queue ships with X3 (AC-13).
 - **Acceptance:** [ ] a "Kia Picanto" typed with the "Large SUV / 4×4" category arrives with `category_model_mismatch`; [ ] downgrading changes the next quote, not an accepted booking's locked amount; [ ] a moderator can decide; a member cannot.
 
+*As built (B59, server; Sun 27 Dec 2026):* `admin_list_vehicle_reviews()` answers at most 100 pending cars, oldest first, without the plate or the caller's own car. `admin_decide_vehicle_review(p_vehicle_id, p_vehicle_model_id, p_model_year, p_decision, p_reason, p_category)`: a car changed since it was read is `version_conflict`; downgrade takes a category default that burns less; a new plate or year on a category default car waits again. The price functions do not read the status yet.
+
 ### 9.14 Stats and Impact USJ (X3 block; X7 metrics)
 *Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* X3's Impact block shows the published semester totals, without period or campus filters.
 

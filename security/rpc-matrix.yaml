@@ -668,7 +668,7 @@ rpcs:
       svc: '42501'
     others: forbidden
   admin_decide_vehicle_review: # B59, 06 §9.13: decides a car review; features.vehicles is off here, the decisions are pgTAP 95
-    call: "public.admin_decide_vehicle_review(:U-DRV, 1, 'approve', 'matrix check of the car review')"
+    call: "public.admin_decide_vehicle_review(:U-DRV, 1, 2020, 'approve', 'matrix check of the car review')"
     allow: []
     deny:
       MOD: invalid_input

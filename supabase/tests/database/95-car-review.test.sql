@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(19);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -39,16 +39,17 @@ select is(pg_temp.status(1) || ' ' || pg_temp.status(2), 'pending not_required',
 
 -- One decision as a persona: the new status, or the error's message.
 create function pg_temp.decide(p_as text, p_n int, p_decision text, p_category text default null,
-  p_model bigint default null, p_reason text default 'Checked against the list') returns text
+  p_model bigint default null, p_reason text default 'Checked against the list', p_year integer default null) returns text
 language plpgsql as $$
 declare
   v jsonb;
   v_car constant uuid := pg_temp.car(p_n);
+  v_year constant integer := coalesce(p_year, (select model_year from public.vehicles where id = pg_temp.car(p_n)));
   v_model bigint := coalesce(p_model, (select vehicle_model_id from public.vehicles where id = pg_temp.car(p_n)));
 begin
   begin
     perform tests.authenticate_as(p_as);
-    v := public.admin_decide_vehicle_review(v_car, v_model, p_decision, p_reason, p_category);
+    v := public.admin_decide_vehicle_review(v_car, v_model, v_year, p_decision, p_reason, p_category);
   exception when others then
     reset role;
     perform pg_catalog.set_config('request.jwt.claims', '', true);
@@ -78,6 +79,8 @@ select is(pg_temp.listed('MOD'), '01,03', 'the list: pending cars, not the calle
 select is(pg_temp.decide('MOD', 4, 'approve'), 'self_action_forbidden', 'never their own car');
 select is(pg_temp.decide('MOD', 1, 'approve', null, pg_temp.default_of('compact')), 'version_conflict',
   'a car changed since it was read is not decided');
+select is(pg_temp.decide('MOD', 1, 'approve', null, null, 'Checked against the list', 2019), 'version_conflict',
+  'nor one whose year changed');
 select is(pg_temp.decide('MOD', 2, 'approve'), 'invalid_state', 'only a pending car');
 select is(pg_temp.decide('MOD', 1, 'approve', null, null, 'short'), 'reason_required', 'a reason');
 select is(pg_temp.decide('MOD', 1, 'downgrade'), 'invalid_input', 'a downgrade names its category');
@@ -95,6 +98,8 @@ select is((select count(*)::int from public.notifications
 
 update public.vehicles set vehicle_model_id = vehicle_model_id where id = pg_temp.car(3);
 select is(pg_temp.status(3), 'rejected', 'an unchanged re-save keeps the decision');
+update public.vehicles set plate = 'X999' where id = pg_temp.car(3);
+select is(pg_temp.status(3), 'pending', 'a new plate waits again');
 update public.vehicles set vehicle_model_id = pg_temp.default_of('family_sedan') where id = pg_temp.car(3);
 select is(pg_temp.status(3), 'pending', 'another category default waits again');
 select is((select reviewed_by from public.vehicles where id = pg_temp.car(3)), null, 'the old decision is cleared');
@@ -102,6 +107,8 @@ update public.vehicles set vehicle_model_id = (select id from public.vehicle_mod
   where id = pg_temp.car(3);
 select is(pg_temp.status(3), 'not_required', 'a real model needs no review');
 
+select ok(private.export_data(pg_temp.uid('U-DRV')) -> 'vehicles' -> 0 ?& array['review_status', 'review_reasons', 'reviewed_at']
+  and not private.export_data(pg_temp.uid('U-DRV')) -> 'vehicles' -> 0 ? 'reviewed_by', 'the export carries the review, not who decided');
 update public.app_settings set value = 'false' where key = 'features.vehicles';
 select is(pg_temp.decide('MOD', 4, 'approve'), 'invalid_input', 'off with the cars');
 

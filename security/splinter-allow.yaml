@@ -533,7 +533,7 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_list_vehicle_reviews_
     reason: the console's car review list (06 §9.13, B59); it begins with private.require_staff('moderator'), returns no plate and leaves out the caller's own car, proved by supabase/tests/database/95-car-review.test.sql
   - name: authenticated_security_definer_function_executable
-    cache_key: authenticated_security_definer_function_executable_public_admin_decide_vehicle_review_p_vehicle_id uuid, p_vehicle_model_id bigint, p_decision text, p_reason text, p_category text
+    cache_key: authenticated_security_definer_function_executable_public_admin_decide_vehicle_review_p_vehicle_id uuid, p_vehicle_model_id bigint, p_model_year integer, p_decision text, p_reason text, p_category text
     reason: decides a car review (06 §9.13, B59); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the caller's own car and writes one vehicle_review.decide audit row, proved by supabase/tests/database/95-car-review.test.sql
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_remove_content_p_kind text, p_target_id uuid, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
