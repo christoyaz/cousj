@@ -17,6 +17,8 @@ import {
   hostLimits,
   moveDomain,
   patchEnv,
+  productionSettings,
+  refusedProfiles,
   rateFindings,
   refusal,
   run,
@@ -117,6 +119,37 @@ describe('the script', () => {
       TRUSTED_PROXY_CIDRS: '172.16.0.0/12',
     });
     expect(settings['ACME_EMAIL']).toMatch(/\.test$/);
+  });
+
+  // B100: the same install in production mode (01 §5.4.4; 08 §5.1): Azure alone, USJ's tenant and domains, no idp.
+  it('turns the host into a production one that preflight accepts, with nothing of the dev sign-in', () => {
+    const settings = productionSettings('/tmp/x');
+    expect(settings).toMatchObject({
+      ...ciSettings('/tmp/x'),
+      APP_ENV: 'production',
+      COMPOSE_PROFILES: 'core,pooler,edge',
+      CADDY_IDP_SITE: 'off',
+      AUTH_PROVIDER: 'azure',
+      AUTH_ALLOWED_PROVIDERS: 'azure',
+      AZURE_ENABLED: 'true',
+      KEYCLOAK_ENABLED: 'false',
+      AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,net.usj.edu.lb',
+      ADDITIONAL_REDIRECT_URLS: `cousj://auth/callback,https://console.${DOMAIN}/auth/callback`,
+    });
+    expect(settings['AZURE_TENANT_URL']).toBe(
+      `https://login.microsoftonline.com/${settings['AUTH_ALLOWED_TIDS'] ?? ''}`,
+    );
+    expect(settings['AZURE_SECRET']).toContain('fictitious');
+  });
+
+  it('passes only when preflight refuses each forbidden profile by name', () => {
+    const line = (p: string): string => `  - production must not run the ${p} profile\n`;
+    const all = ['idp-dev', 'mockwallet', 'waf'].map(line).join('');
+    expect(refusedProfiles(1, all)).toEqual([]);
+    expect(refusedProfiles(1, line('idp-dev') + line('waf'))).toEqual([
+      'preflight did not refuse the mockwallet profile in production',
+    ]);
+    expect(refusedProfiles(0, all)).toEqual(['preflight passed with the forbidden profiles']);
   });
 
   // The pooler's start script raises its open files to 100000: a host's Docker allows it, a hosted runner's does not.
