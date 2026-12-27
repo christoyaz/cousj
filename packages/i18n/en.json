@@ -90,6 +90,7 @@
   "common.tryAgain": "Try again",
   "common.usjLogo.a11y": "Université Saint-Joseph de Beyrouth",
   "common.verified": "Verified",
+  "console.audit.action.account.deletion_recorded_by_operator": "Account deletion recorded by an operator",
   "console.audit.action.account.deletion_requested": "Account deletion requested",
   "console.audit.action.audit.view": "Audit log read",
   "console.audit.action.block.system_cancel": "Booking cancelled by a block",

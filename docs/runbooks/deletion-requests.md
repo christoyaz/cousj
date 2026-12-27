@@ -1,6 +1,6 @@
 # Runbook: a request to delete an account (B100)
 
-Members delete their own account in the app (Profile, Privacy centre, "Delete my account"). **There is no administrator's tool**, and the web deletion page is written but not published (`www-pending/`). This page is the hand procedure for a request from someone who says they cannot use the app, and how to watch the deletions that are recorded.
+Members delete their own account in the app (Profile, Privacy centre, "Delete my account"). **There is no administrator's tool in the console**, and the web deletion page is written but not published (`www-pending/`). This page is the hand procedure for a request from someone who says they cannot use the app, and how to watch the deletions that are recorded.
 
 ## Purpose
 
@@ -15,10 +15,20 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
 **A request that arrives from a person** (the PC manager's decisions for the student, 26 Dec 2026)
 
 1. Ask them to install the app again, sign in and delete the account there. That is the whole procedure when it works.
-2. If they cannot: **recording it for them is not built yet**. Only the member's own sign-in can record a request (`public.request_account_deletion`), and `svc.delete_account` refuses a member with no recorded request. Never write the request or delete rows by hand. Pass it, with the date it arrived, to the person responsible for USJ's data protection (AG 09) and to the student, and change and disclose nothing.
-3. The decided tool is a function an operator runs on the server, not a console button. Once it exists: identity must be proven by the member's USJ sign-in (an e-mail alone is not proof), and a notice goes to the account's USJ address before the operator records anything. Someone who has left USJ and cannot prove it that way waits for the student.
+2. If they cannot, **prove who they are by their USJ sign-in**. An e-mail asking for it is not proof. Someone who has left USJ and cannot prove it that way waits for the student: change and disclose nothing.
+3. **Send a notice to the account's USJ address** saying that a deletion was asked for, and wait long enough for the owner to answer.
+4. Find the member's id (their page in the console shows it). On the host, as root, with `compose` as in [this index](README.md#commands-on-the-host), run the call **without** a confirm value first. It reports what would be cancelled and changes nothing:
 
-**Deletions already recorded** (`request_account_deletion`, which needs the member's own fresh sign-in)
+   ```sh
+   compose exec -T db psql -U supabase_admin -d postgres -c \
+     "select private.operator_request_deletion('<member-id>', '<reason, no names>', '<ticket>')"
+   ```
+
+5. Read the report (trips, seats and requests that will be cancelled; anything that holds the deletion back). Then run the same call with `'record'` as the fourth value. This cannot be undone: the member's upcoming trips and seats are cancelled and the other people told, and the member is signed out.
+
+The call refuses an unknown id and any staff account (remove the role first). A second call changes nothing in the date or the record. The audit log holds the reason and the ticket, and says an operator made it. There is no console button, by decision.
+
+**Deletions already recorded** (by the member in the app, or by an operator as above)
 
 The job `complete-deletions` runs every 10 minutes and completes a request from the seventh day; it is due by the tenth. A running trip or an open case can hold it longer ([security chapter 6](../sd/06-personal-data-protection.md)).
 
