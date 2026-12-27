@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(53);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -143,6 +143,16 @@ select is(pg_temp.price('U-PIN'), 'nothing', 'a cancelled seat opens nothing');
 rollback to savepoint outside;
 -- A request: what its sender was shown, while it is live.
 update public.ride_requests set price_seen_minor = 205, expires_at = now() + interval '1 hour', status = 'pending'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+select is(split_part(pg_temp.price('U-REQ'), ' ', 2), '205', 'and is never shown more than that');
+update public.ride_requests set price_seen_minor = 100000
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+select is(split_part(pg_temp.price('U-REQ'), ' ', 2), split_part(pg_temp.price('U-ACC'), ' ', 2),
+  'but reads today''s amount once it is lower');
+update public.ride_requests set price_seen_minor = null
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
+select is(pg_temp.price('U-REQ'), 'free 0 0 - -', 'a request with no amount kept stays free');
+update public.ride_requests set price_seen_minor = 205
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
 update public.trips set status = 'boarding', boarding_at = now() where id = 'a2800000-0000-4000-8000-000000000001';
 select is((select split_part(pg_temp.price('U-REQ'), ' ', 4)), '205', 'a live request reads the amount it was shown');

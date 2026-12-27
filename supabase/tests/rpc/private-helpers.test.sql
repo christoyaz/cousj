@@ -14,9 +14,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_row(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_row(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_row(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_review_on_model()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_review_on_model()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_review_on_model()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_vehicles_on()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_photos_on()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_photos_on()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_photos_on()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.has_role(uuid, staff_role)', false);
@@ -326,6 +332,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
