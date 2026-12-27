@@ -1,0 +1,169 @@
+// M51, M54, M55 and Profile's wallet row (05; X6), behind features.wallet: the flag and the three reads are
+// fakes at the api-client, so the hooks run as built. Fictitious money and people.
+import type * as ApiClient from '@cousj/api-client';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
+import { renderWithI18n } from '../../../test/render';
+import { useWalletRow } from '../queries';
+import { HistoryRoute, HoldsRoute, WalletRoute } from '../screens/routes';
+
+const mockRouter = {
+  back: jest.fn(),
+  canGoBack: jest.fn(() => true),
+  replace: jest.fn(),
+  push: jest.fn(),
+};
+jest.mock('expo-router', () => {
+  const { useEffect } = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...jest.requireActual<object>('expo-router'),
+    useRouter: () => mockRouter,
+    useFocusEffect: (effect: () => (() => void) | undefined) => useEffect(effect, [effect]),
+    Redirect: ({ href }: { href: string }) => {
+      mockRouter.replace(href);
+      return null;
+    },
+  };
+});
+jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
+const mockFlag = jest.fn();
+const mockSummary = jest.fn();
+const mockHolds = jest.fn();
+const mockHistory = jest.fn();
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<typeof ApiClient>('@cousj/api-client'),
+  getFeatureFlag: (...args: unknown[]) => mockFlag(...args) as unknown,
+  getWalletSummary: (...args: unknown[]) => mockSummary(...args) as unknown,
+  listWalletHolds: (...args: unknown[]) => mockHolds(...args) as unknown,
+  listWalletHistory: (...args: unknown[]) => mockHistory(...args) as unknown,
+}));
+
+const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
+const failed = () => Promise.resolve({ data: null, error: { code: 'network', params: {} } });
+const SUMMARY = { eligible: true, paidRides: true, availableMinor: 1835, heldMinor: 165 };
+const entry = (id: number, kind: string, amountMinor: number) => ({
+  id,
+  kind,
+  amountMinor,
+  at: '2026-12-21T09:00:00+02:00',
+  tripId: null,
+});
+const HOLD = {
+  bookingId: '00000000-0000-4000-8000-000000000001',
+  tripId: '00000000-0000-4000-8000-000000000002',
+  departureAt: '2026-12-28T07:25:00+02:00',
+  direction: 'to_campus',
+  campusCode: 'CST',
+  driverName: 'Karim Haddad',
+  amountMinor: 165,
+  disputed: false,
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFlag.mockImplementation(() => ok(true));
+  mockSummary.mockImplementation(() => ok(SUMMARY));
+  mockHolds.mockImplementation(() => ok([HOLD]));
+  mockHistory.mockImplementation(() =>
+    ok({ items: [entry(2, 'release', -165), entry(1, 'topup_credit', 2000)], nextCursor: null }),
+  );
+});
+
+const show = async (node: React.ReactElement) => {
+  await renderWithI18n(node);
+  await act(async () => {});
+};
+
+describe('M51 Wallet', () => {
+  it('shows the balance, what is held and the last entries, as test money', async () => {
+    await show(<WalletRoute />);
+    expect(screen.getByText('TEST MODE: fictitious money. No real payment happens.')).toBeVisible();
+    expect(screen.getByLabelText('Balance, $20.00 (test)')).toBeVisible();
+    expect(screen.getByLabelText('Ride paid, −$1.65 (test), Mon 21 Dec')).toBeVisible();
+    expect(screen.getByLabelText('Test money added, +$20.00 (test), Mon 21 Dec')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', { name: '$1.65 (test) held for your rides' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/wallet/holds');
+    await fireEvent.press(screen.getByRole('button', { name: 'History' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/wallet/history');
+  });
+
+  it('says when paid rides are paused', async () => {
+    mockSummary.mockImplementation(() => ok({ ...SUMMARY, paidRides: false }));
+    await show(<WalletRoute />);
+    expect(screen.getByText('Paid rides are paused. All rides are free for now.')).toBeVisible();
+  });
+
+  it.each([
+    ['the flag is off', () => mockFlag.mockImplementation(() => ok(false))],
+    [
+      'the member has no wallet',
+      () => mockSummary.mockImplementation(() => ok({ ...SUMMARY, eligible: false })),
+    ],
+  ])('leaves when %s', async (_name, arrange) => {
+    arrange();
+    await show(<WalletRoute />);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('a failed read offers Try again', async () => {
+    mockSummary.mockImplementationOnce(failed);
+    await show(<WalletRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await act(async () => {});
+    expect(screen.getByLabelText('Balance, $20.00 (test)')).toBeVisible();
+  });
+});
+
+describe('M54 Held amounts', () => {
+  it('lists each held seat with its driver', async () => {
+    await show(<HoldsRoute />);
+    expect(
+      screen.getByLabelText('Held for Mon 28 Dec 07:25 with Karim Haddad, $1.65 (test)'),
+    ).toBeVisible();
+  });
+
+  it('names no driver it was not given, and says a ride is under review', async () => {
+    mockHolds.mockImplementation(() => ok([{ ...HOLD, driverName: null, disputed: true }]));
+    await show(<HoldsRoute />);
+    expect(
+      screen.getByLabelText('Held for Mon 28 Dec 07:25, $1.65 (test), Under review'),
+    ).toBeVisible();
+  });
+
+  it('says when nothing is held', async () => {
+    mockHolds.mockImplementation(() => ok([]));
+    await show(<HoldsRoute />);
+    expect(screen.getByText('Nothing is held right now.')).toBeVisible();
+  });
+});
+
+describe('M55 History', () => {
+  it('reads the next page on Show more', async () => {
+    mockHistory.mockImplementation((_client: unknown, cursor: number | null) =>
+      cursor === null
+        ? ok({ items: [entry(9, 'release', 165)], nextCursor: 9 })
+        : ok({ items: [entry(3, 'something_new', -100)], nextCursor: null }),
+    );
+    await show(<HistoryRoute />);
+    expect(screen.getByLabelText('Ride earned, +$1.65 (test), Mon 21 Dec')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await act(async () => {});
+    expect(screen.getByLabelText('Wallet change, −$1.00 (test), Mon 21 Dec')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+});
+
+describe("Profile's wallet row", () => {
+  it('is nothing while the flag is off, and reads no wallet', async () => {
+    mockFlag.mockImplementation(() => ok(false));
+    const { result } = await renderHook(() => useWalletRow());
+    await act(async () => {});
+    expect(result.current).toBeNull();
+    expect(mockSummary).not.toHaveBeenCalled();
+  });
+
+  it('carries the balance for a member with a wallet', async () => {
+    const { result } = await renderHook(() => useWalletRow());
+    await act(async () => {});
+    expect(result.current).toEqual({ balanceMinor: 2000 });
+  });
+});
