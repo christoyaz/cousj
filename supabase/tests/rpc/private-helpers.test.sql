@@ -485,6 +485,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.stop_area_centre(numeric, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.stop_area_centre(numeric, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.stop_area_centre(numeric, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trip_open_to(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trip_open_to(uuid, uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trip_open_to(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.conversation_member(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.conversation_member(uuid, uuid)', false);
