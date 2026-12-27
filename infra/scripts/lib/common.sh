@@ -102,6 +102,22 @@ env_get() {
   printf '%s' "$value"
 }
 
+# realm_mount RELEASE_DIR: prints where Keycloak's realm file of that release is mounted from: a copy outside the
+# releases, named by its content. The same content keeps the same path, so compose leaves the container running; a
+# changed file gets a new path, so compose recreates it. Old copies stay for a rollback. Nothing for a release
+# without the file.
+realm_mount() {
+  local source="$1/infra/keycloak/realm-usj-dev.json" sum target
+  [[ -f "$source" ]] || return 0
+  sum="$(sha256sum <"$source")" || die 'the Keycloak realm file could not be read'
+  target="$COUSJ_ROOT/mounts/realm-usj-dev.${sum%% *}.json"
+  if ! cmp -s "$source" "$target"; then
+    { mkdir -p "$COUSJ_ROOT/mounts" && cp "$source" "$target.$$" && chmod 0644 "$target.$$" &&
+      mv -f "$target.$$" "$target"; } || die "the Keycloak realm file could not be copied to $COUSJ_ROOT/mounts"
+  fi
+  printf '%s' "$target"
+}
+
 # compose RELEASE_DIR ARGS...: docker compose on that release's stack, with the host's environment file.
 compose() {
   local release="$1"
@@ -109,8 +125,9 @@ compose() {
   # The release folder is named by its commit; ops-health reports it (01 §14.5).
   # The edge sites are http:// addresses in the http mode only (01 §7.4). Set here, empty or not, so the shell wins over
   # a value in the environment file (preflight refuses a typed one): Caddy's template reads it, compose passes it.
-  local scheme='' profiles
+  local scheme='' profiles realm
   [[ "$(env_get EDGE_TLS_MODE)" == http ]] && scheme='http://'
+  realm="$(realm_mount "$release")" || die 'no path for the Keycloak realm file'
   (
     # Routing runs once a graph is on the host (deploy.sh mapdata graph; B15): the profile and the functions'
     # OSRM_URL are set here, never typed in the environment file.
@@ -118,6 +135,7 @@ compose() {
       profiles="$(env_get COMPOSE_PROFILES)"
       export COMPOSE_PROFILES="$profiles,routing" OSRM_URL='http://osrm:5000'
     fi
+    if [[ -n "$realm" ]]; then export COUSJ_KEYCLOAK_REALM="$realm"; fi
     EDGE_SITE_SCHEME="$scheme" COUSJ_RELEASE="${release##*/}" docker compose --project-name cousj \
       --env-file "$ENV_FILE" -f "$release/infra/compose/docker-compose.yml" "$@"
   )
