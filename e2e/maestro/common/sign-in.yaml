@@ -79,6 +79,13 @@ appId: app.cousj.dev
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which
 # could close the browser tab.
 - pressKey: Enter
+# iOS may offer to save the password over the sheet (not seen on a run yet): it is declined.
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Not Now'
+    commands:
+      - tapOn: 'Not Now'
 # Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
 - extendedWaitUntil:
     visible:

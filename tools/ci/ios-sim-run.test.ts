@@ -737,3 +737,45 @@ describe('what a failed simulator keeps to say why (issue #74)', () => {
     expect(signedIn.filter((path) => path.endsWith('.log'))).toEqual([]);
   });
 });
+
+// Maestro prints no reason when the error is not one of its assertions, and a signed-in run keeps no log (the
+// log may hold the typed password). The step log gets which step it was, never its text.
+describe('which step a failed signed-in flow stopped at (issue #74)', () => {
+  const SIGNED = { ...RUN, variant: 'staging' as const };
+  const failing = (maestroStatus: number) => {
+    const fake = fakeDeps({ maestroStatus });
+    // Maestro's names: the step's number, its command's type and, after a hyphen, what it was given.
+    fake.deps.tree = () => [
+      'maestro.log',
+      'sign-in/screenshots/step-012-inputText-hunter2-not-real.png',
+      'sign-in/screenshots/step-003-launchApp-app.cousj.staging.png',
+      'sign-in/commands.json',
+    ];
+    return fake;
+  };
+
+  it('names the pictured steps in order, by number and command type only', async () => {
+    const { deps, logs } = failing(1);
+    await runLane(SIGNED, 'abc1234', deps);
+    expect(logs).toContain(
+      'ios-sim-run: iPhone 17: failed or skipped optional steps: ' +
+        'sign-in/step-003-launchApp, sign-in/step-012-inputText',
+    );
+    expect(logs.join('\n')).not.toContain('hunter2');
+  });
+
+  it('says nothing of the kind after a pass', async () => {
+    const { deps, logs } = failing(0);
+    await runLane(SIGNED, 'abc1234', deps);
+    expect(logs.join('\n')).not.toContain('optional steps');
+  });
+
+  it('keeps the suite failed, and says so, when the folder cannot be read', async () => {
+    const { deps, logs } = failing(1);
+    deps.tree = () => {
+      throw new Error('gone');
+    };
+    expect(await runLane(SIGNED, 'abc1234', deps)).toBe(1);
+    expect(logs).toContain('ios-sim-run: iPhone 17: the failed steps could not be read: gone');
+  });
+});
