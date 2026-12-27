@@ -54,8 +54,8 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --   audit_checkpoints, audit_bridges  the audit log's own chain: row numbers and hashes, no person
 --   wallet_accounts, wallet_journals, wallet_ledger  no member can have a row yet (B82 part 1: nothing calls the
 --                                     ledger); the export reads them in the part that first gives a member an account
--- Not about a person: canary, job_runs, faculties, places. route_cache holds routes between curated places, with no
--- member id (04 §3.3.5); impact_steps holds a semester and a day (02 §6.11.7).
+-- Not about a person: canary, job_runs, faculties, places, place_names (public town names). route_cache holds routes
+-- between curated places, with no member id (04 §3.3.5); impact_steps holds a semester and a day (02 §6.11.7).
 select set_eq(
   $$ select t from pg_temp.own_tables() as t
      where pg_temp.export_source() !~ (replace(t, '.', '\.') || '\M') $$,
@@ -63,7 +63,7 @@ select set_eq(
     'public.push_tokens', 'public.data_exports', 'private.storage_deletions', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
-    'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places',
+    'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places', 'private.place_names',
     'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'public.pricing_settings',
     'private.audit_checkpoints', 'private.audit_bridges',
     'wallet.wallet_accounts', 'wallet.wallet_journals', 'wallet.wallet_ledger'],

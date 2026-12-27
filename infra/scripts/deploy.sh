@@ -1022,6 +1022,7 @@ select private.publish_demo_legal_texts()
   where not exists (select 1 from public.legal_documents as d where d.kind in ('charter', 'privacy_notice'));
 select private.publish_demo_privacy_v2();
 select private.publish_demo_privacy_v3();
+select private.publish_demo_privacy_v4();
 SQL
 
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for
