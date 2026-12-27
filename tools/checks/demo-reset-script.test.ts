@@ -64,7 +64,12 @@ const DOCKER = [
   'if [[ "$1" == compose && " $* " == *" cousj=demo-routes-read "* ]]; then cat >/dev/null; echo "{\\"version\\":\\"20261226\\"}"; exit 0; fi',
   'if [[ "$1" == compose && " $* " == *" cousj=demo-routes-write "* ]]; then cat > "$STUB_ROUTES_WRITTEN"; exit "${STUB_ROUTES_WRITE_STATUS:-0}"; fi',
   // First the script is written into the Keycloak container (tee), then run there with `set` or `check`.
-  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then cat >/dev/null; exit 0; fi',
+  // STUB_KEYCLOAK_COPY_INTERRUPTED=n: the n-th copy ends the way `docker compose` does after a Ctrl-C.
+  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then',
+  '  cat >/dev/null; echo "docker KEYCLOAK-COPY" >> "$STUB_LOG"',
+  '  [[ "$(grep -c "KEYCLOAK-COPY$" "$STUB_LOG")" != "${STUB_KEYCLOAK_COPY_INTERRUPTED:-0}" ]] || exit 130',
+  '  exit 0',
+  'fi',
   'if [[ "$1" == compose && " $* " == *" exec -T keycloak "* ]]; then',
   '  cat > "$STUB_KEYCLOAK_INPUT"',
   '  echo "docker KEYCLOAK-DONE ${*: -1}" >> "$STUB_LOG"',
@@ -1002,6 +1007,18 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
       expect(published(run.out)).toMatch(/the database was not changed/);
       expect(published(run.out)).not.toMatch(/lina|joseph/);
       expect(run.out).not.toContain(STAFF_PASSWORD);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  // Bash goes on after a Ctrl-C that its child handled itself: a retry would then run on to the wipe.
+  it('an interrupted copy of the script stops the run, and is not tried again', () => {
+    for (const nth of ['2', '3']) {
+      const h = host();
+      const run = h.run([], { STUB_KEYCLOAK_COPY_INTERRUPTED: nth });
+      expect(run.status, run.out).not.toBe(0);
+      expect(run.out).toMatch(/interrupted/);
+      expect(h.calls().match(/KEYCLOAK-COPY/g)).toHaveLength(Number(nth));
       expect(h.psqlInput()).toBe('');
     }
   });
