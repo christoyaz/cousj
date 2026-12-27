@@ -50,7 +50,7 @@ describe('usePublishFlow', () => {
   it('publishes with a fresh quote and one key, and hands back the trip', async () => {
     const d = deps();
     const { result } = await start(d);
-    expect(d.publish).toHaveBeenCalledWith('q1', KEY, expect.any(AbortSignal));
+    expect(d.publish).toHaveBeenCalledWith('q1', KEY, null, expect.any(AbortSignal));
     expect(result.current.state).toEqual({
       step: 'published',
       tripId: TRIP,
