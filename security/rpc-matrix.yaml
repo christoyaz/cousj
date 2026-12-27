@@ -3139,6 +3139,7 @@ private:
     - private.is_active_member(uuid)
     - private.vehicle_row(uuid)
     - private.assert_vehicles_on()
+    - private.assert_photos_on() # B58: the photo switch, apart from the cars'
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
