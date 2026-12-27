@@ -38,6 +38,9 @@ interface World {
   failed?: () => Response;
   timeoutMs?: number;
   storageTimeoutMs?: number;
+  listing?: () => Response;
+  /** How long ago the files of the bucket were stored. */
+  ageMs?: number;
 }
 
 async function call(world: World = {}) {
@@ -62,6 +65,26 @@ async function call(world: World = {}) {
         return new Response('{}', { status: 404 });
       if (rpc === 'fuel_fetch_failed') return world.failed?.() ?? Response.json(true);
       return world.ingest?.() ?? Response.json({ outcome: 'approved', new: true, cited: true });
+    }
+    const ageOf = (file: string) => (files.get(file) === 'before' ? (world.ageMs ?? 0) : 0);
+    if (url.pathname === '/storage/v1/object/list/fuel-snapshots') {
+      if (world.listing !== undefined) return world.listing();
+      const { prefix } = (await request.json()) as { prefix: string };
+      const under = prefix === '' ? '' : `${prefix}/`;
+      const names = new Map<string, boolean>();
+      for (const file of files.keys()) {
+        if (!file.startsWith(under)) continue;
+        const [name = '', ...rest] = file.slice(under.length).split('/');
+        names.set(name, rest.length > 0);
+      }
+      return Response.json(
+        Array.from(names, ([name, folder]) => ({
+          name,
+          id: folder ? null : name,
+          // A file of this run is new; one that was there before is as old as the test says.
+          created_at: folder ? null : new Date(NOW - ageOf(`${under}${name}`)).toISOString(),
+        })),
+      );
     }
     const path = url.pathname.replace('/storage/v1/object/fuel-snapshots/', '');
     if (request.method === 'POST') {
@@ -338,6 +361,7 @@ Deno.test('a copy a price cites is kept, though this run stored it and wrote not
             cited: rows.has(hash),
           });
         }
+        if (url.pathname.includes('/object/list/')) return Response.json([]);
         if (request.method === 'DELETE') {
           removed.push(url.pathname);
           files.delete(url.pathname);
@@ -368,4 +392,45 @@ Deno.test('a table held for an admin is an answer of its own, and its page is ke
   });
   assert.equal(run.status, 200);
   assert.deepEqual(run.answer, { outcome: 'held', snapshot: 'kept' });
+});
+
+const OLD_PAGE = `ipt/2025-09-01/${'a'.repeat(64)}.html`;
+const MONTHS_14 = 14 * 31 * 86_400_000;
+
+Deno.test('after its run it removes the pages over 13 months old', async () => {
+  const run = await call({ stored: [OLD_PAGE], ageMs: MONTHS_14 });
+  assert.equal(run.files.has(OLD_PAGE), false);
+  assert.deepEqual(run.answer, { outcome: 'approved', snapshot: 'kept' });
+  assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","pruned":1,"left":0}');
+});
+
+Deno.test('a run that reads no page still removes them', async () => {
+  const run = await call({
+    stored: [OLD_PAGE],
+    ageMs: MONTHS_14,
+    page: () => html('', { status: 500 }),
+  });
+  assert.deepEqual(run.answer, { outcome: 'failed', code: 'http_status' });
+  assert.equal(run.files.has(OLD_PAGE), false);
+});
+
+Deno.test('a list that fails changes nothing of the run', async () => {
+  const run = await call({ listing: () => new Response('{}', { status: 500 }) });
+  assert.equal(run.status, 200);
+  assert.deepEqual(run.answer, { outcome: 'approved', snapshot: 'kept' });
+  assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","error":"prune_failed"}');
+});
+
+Deno.test('a page that was already gone counts as removed', async () => {
+  const run = await call({
+    stored: [OLD_PAGE],
+    ageMs: MONTHS_14,
+    remove: () => Response.json({ statusCode: '404' }, { status: 400 }),
+  });
+  assert.equal(run.lines[1], '{"fn":"fuel-price-fetch","pruned":1,"left":0}');
+});
+
+Deno.test('a page stored lately is kept, by the time the storage gives for it', async () => {
+  const run = await call({ stored: [OLD_PAGE], ageMs: 0 });
+  assert.equal(run.files.has(OLD_PAGE), true);
 });
