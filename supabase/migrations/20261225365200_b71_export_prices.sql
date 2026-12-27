@@ -1,7 +1,7 @@
 -- B71, extra X3 (docs/design/x3-pricing-impact.md): the data export gains the member's own cost share figures: the
 -- driver's choice on a trip and a weekly ride, the amount shown on a request, the locked and final amounts of a seat
 -- held as the passenger. No other member's amount.
--- replaces: private.export_data 20261225362600
+-- replaces: private.export_data 20261225364300
 create or replace function private.export_data(p_uid uuid) returns jsonb
 language sql stable set search_path = ''
 as $$
@@ -78,7 +78,8 @@ as $$
       select coalesce(jsonb_agg(jsonb_build_object('vehicle_id', v.id, 'make', m.make, 'model', m.model,
           'model_year', v.model_year, 'colour', v.colour, 'plate', v.plate, 'seats_max', v.seats_max,
           'is_default', v.is_default, 'archived_at', v.archived_at, 'created_at', v.created_at,
-          'updated_at', v.updated_at)
+          'updated_at', v.updated_at, 'review_status', v.review_status, 'review_reasons', to_jsonb(v.review_reasons),
+          'reviewed_at', v.reviewed_at)
         order by v.created_at, v.id), '[]')
       from public.vehicles as v join public.vehicle_models as m on m.id = v.vehicle_model_id
       where v.owner_id = p_uid),
