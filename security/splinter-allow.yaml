@@ -521,6 +521,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
     reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_remove_content_p_kind text, p_target_id uuid, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    reason: removes a member's photo (06 §9.3, B59); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses an involved party and a staff target to a moderator, and writes one content.remove audit row, proved by supabase/tests/database/94-remove-photo.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_photo_path_p_member_id uuid, p_trip_id uuid
     reason: by design (review-log X1-9), get-media-url asks with the member's own token which photo name it may sign; the caller is auth.uid(), only self, a ride context or a findable trip of the owner answers, every look-up is counted, proved by supabase/tests/database/93-photo-read.test.sql (B58)
   - name: authenticated_security_definer_function_executable

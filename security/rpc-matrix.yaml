@@ -655,6 +655,26 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_remove_content: # B59, 06 §9.3: removes a member's photo; the success path is pgTAP 94 (no fixture has a photo)
+    call: "public.admin_remove_content('profile_photo', :U-DRV, 'matrix check of the photo removal')"
+    allow: []
+    deny:
+      MOD: invalid_state
+      ADM: invalid_state
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      kind_other_than_profile_photo_or_a_report_about_someone_else: invalid_input
+      the_moderator_is_the_target: self_action_forbidden
+      the_staff_member_is_a_party_to_a_report_or_rode_with_the_member: involved_party
+      no_photo_or_report_not_in_review_or_escalated: invalid_state
+      a_moderator_on_a_staff_target_or_escalated_report: forbidden
+    audit: content.remove
   admin_lift_departed_ban: # B43 part 5d: lifts a ban decided on a deleted member's report; the success path is pgTAP 88 (the fixture report is no departed one)
     call: "public.admin_lift_departed_ban('a3900000-0000-4000-8000-000000000001', 'matrix check of the lift')"
     allow: [] # no fixture ban of that kind: the admin is let in and refused on the state, not on the role
