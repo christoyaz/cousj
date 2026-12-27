@@ -29,6 +29,7 @@ describe('the Trivy image scan (design 08 §18.1; 09 §5.4)', () => {
     expect(args.join(' ')).toContain('--severity CRITICAL --ignore-unfixed --exit-code 10');
     expect(args.join(' ')).toContain('--platform linux/amd64');
     expect(args.join(' ')).toContain('--format json --output out.json');
+    expect(args.join(' ')).toContain('--list-all-pkgs --timeout 15m');
     expect(args.at(-1)).toBe('caddy@x');
   });
 
@@ -37,7 +38,11 @@ describe('the Trivy image scan (design 08 §18.1; 09 §5.4)', () => {
     expect(trivyEnv(env)).toEqual({ PATH: '/bin', HTTPS_PROXY: 'p' });
   });
 
-  const packages = JSON.stringify({ Results: [{ Class: 'os-pkgs', Type: 'alpine' }] });
+  const packages = JSON.stringify({
+    Results: [{ Class: 'os-pkgs', Type: 'alpine', Packages: [{ Name: 'musl' }] }],
+  });
+  // What Trivy writes for an image whose system it names but whose package list it does not find.
+  const systemOnly = '{"Results":[{"Class":"os-pkgs","Type":"debian"}]}';
 
   it('passes a clean scan of an image it could read', () => {
     expect(scanVerdict('img', 0, packages)).toBeUndefined();
@@ -48,7 +53,7 @@ describe('the Trivy image scan (design 08 §18.1; 09 §5.4)', () => {
     for (const status of [1, 2, null]) {
       expect(scanVerdict('img', status, packages)).toBe('img: not scanned');
     }
-    for (const report of [undefined, '', '{}', '{"Results":[]}']) {
+    for (const report of [undefined, '', '{}', '{"Results":[]}', systemOnly]) {
       expect(scanVerdict('img', 0, report)).toBe('img: nothing in it that Trivy can read');
     }
   });
