@@ -193,14 +193,15 @@ describe('routeServer', () => {
 
   it('tries a lost connection once more, and only once', async () => {
     let calls = 0;
-    const flaky = (failures: number): typeof fetch =>
-      (() => {
+    const flaky =
+      (failures: number): typeof fetch =>
+      () => {
         calls += 1;
         if (calls <= failures) return Promise.reject(new TypeError('closed'));
         return Promise.resolve(
           new Response(JSON.stringify({ code: 'Ok', waypoints: [{ distance: 1 }] })),
         );
-      }) as typeof fetch;
+      };
     expect(await routeServer('http://osrm:5000', flaky(1)).nearest(PLACE)).toBe(1);
     calls = 0;
     await expect(routeServer('http://osrm:5000', flaky(2)).nearest(PLACE)).rejects.toThrow(
