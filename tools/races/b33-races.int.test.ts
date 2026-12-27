@@ -281,6 +281,7 @@ delete from private.idempotency_keys where user_id::text like 'b33a0000-%';
 delete from private.rate_limit_counters where subject like 'b33a0000-%';
 delete from private.route_quotes where requested_by::text like 'b33a0000-%';
 delete from public.passenger_requests where passenger_id::text like 'b33a0000-%';
+delete from public.reports where reporter_id::text like 'b33a0000-%' or target_user_id::text like 'b33a0000-%';
 delete from public.ride_requests where passenger_id::text like 'b33a0000-%'
   or trip_id in (select t.id from public.trips as t where t.driver_id::text like 'b33a0000-%');
 delete from public.bookings where passenger_id::text like 'b33a0000-%'
@@ -979,6 +980,118 @@ select private.materialise_series('${id(4002)}', now());`);
     const answer = await cancelled;
     await cancel.commit();
     expect([outcome(answer), await runDone]).toEqual(['ok', 'made']);
+  });
+
+  // B43 (03 §1.8; found by the group-chat review, 27 Dec 2026): a completed deletion used to take the audit chain's one lock
+  // (account.deleted) before the row locks its own deletes need, while another call holds such a row and then wants the
+  // audit chain. The deletion now takes the audit chain last, so it cannot be one half of that cycle. Each case holds the
+  // row the deletion needs, starts the deletion (which waits for it), then audits as the other call does.
+  const deletionCycle = async (
+    tag: string,
+    n: number,
+    [driver, gone, other]: [string, string, string],
+    setUp: string,
+    hold: string,
+    afterAudit = '',
+  ): Promise<{ wait: string; deleted: string; held: string }> => {
+    psql(
+      ownerSql.trip(n, driver, 'to_campus', n - 67, '07:30') +
+        `insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select t.id, p.id, t.driver_id, 'confirmed', 'Jounieh highway exit', t.departure_at, t.window_end_at, now(), t.edit_seq
+from public.trips as t, unnest(array['${gone}'::uuid, '${other}'::uuid]) as p (id) where t.id = '${trip(n)}';
+update public.trips set seats_booked = 2 where id = '${trip(n)}';
+select private.end_booking(b.id, 'cancelled_by_passenger', 'member_choice', null, false, now())
+from public.bookings as b where b.trip_id = '${trip(n)}' and b.passenger_id = '${gone}';
+update public.profile_private set deletion_requested_at = now() - interval '8 days' where user_id = '${gone}';` +
+        setUp,
+    );
+    const holder = open(`${tag}-hold`);
+    await holder.beginOwner();
+    await holder.run(hold);
+    const deletion = open(`${tag}-delete`);
+    await deletion.beginOwner();
+    const deleted = deletion.run(`select svc.delete_account('${gone}', now());`);
+    deleted.catch(() => undefined);
+    const wait = await waitingOnLock(`${tag}-delete`, deleted);
+    // The other call goes on as block_user and the admin calls do: its audit row, after the row it holds.
+    const held = holder.run(
+      `select private.audit('${driver}', 'account.deleted', 'user', '${other}', '{"trips_cancelled": 0}'::jsonb);${afterAudit}`,
+    );
+    held.catch(() => undefined);
+    const settle = (p: Promise<string>): Promise<string> =>
+      p.then(
+        () => 'ok',
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+    const answers = { wait, held: await settle(held), deleted: '' };
+    await holder.run('commit;').catch(() => undefined);
+    answers.deleted = await settle(deleted);
+    await deletion.run('rollback;').catch(() => undefined);
+    return answers;
+  };
+
+  it("a completed deletion and a block on a trip that holds the deleted member's cancelled seat never deadlock", async () => {
+    // block_user's first step: the trip (level 3) of a shared booking, then its audit row.
+    const { wait, held, deleted } = await deletionCycle(
+      'd43-trip',
+      70,
+      [member(45), member(44), member(46)],
+      '',
+      `select 1 from public.trips where id = '${trip(70)}' for update;`,
+    );
+    expect(wait).toMatch(/^Lock\/(transactionid|tuple)$/);
+    expect([held, deleted]).toEqual(['ok', 'ok']);
+  });
+
+  // The reports ABOUT the member: a staff call on one (admin_remove_message) holds it, audits, then tells the reported member (a key share on their row).
+  const settleText = (p: Promise<string>): Promise<string> =>
+    p.then(
+      () => 'ok',
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+  const auditRow = (actor: string, entity: string): string =>
+    `select private.audit('${actor}', 'account.deleted', 'user', '${entity}', '{"trips_cancelled": 0}'::jsonb);`;
+
+  it("a staff call that holds a report, audits and tells the reported member, against that member's deletion", async () => {
+    const [target, reporter] = [member(39), member(43)];
+    psql(`insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence)
+        values ('${request(72)}', '${reporter}', 'member', '${target}', 'other', 'profile', '{"schema": 1}');
+      update public.reports set status = 'dismissed', closed_at = now() where id = '${request(72)}';
+      update public.profile_private set deletion_requested_at = now() - interval '11 days' where user_id = '${target}';`);
+    const holder = open('p2-hold');
+    await holder.beginOwner();
+    await holder.run(`select 1 from public.reports where id = '${request(72)}' for update;`);
+    const deletion = open('p2-delete');
+    await deletion.beginOwner();
+    const deleted = deletion.run(`select svc.delete_account('${target}', now());`);
+    deleted.catch(() => undefined);
+    await waitingOnLock('p2-delete', deleted);
+    const held = holder.run(
+      `${auditRow(reporter, target)}\nselect private.emit('report.closed', '${target}', jsonb_build_object('report_id', '${request(72)}'), 'race:' || gen_random_uuid()::text, null, null);`,
+    );
+    held.catch(() => undefined);
+    const answers = [await settleText(held)];
+    await holder.run('rollback;').catch(() => undefined);
+    answers.push(await settleText(deleted));
+    await deletion.run('rollback;').catch(() => undefined);
+    expect(answers).toEqual(['ok', 'ok']);
+  });
+
+  it('a completed deletion and a staff call on a report the deleted member filed never deadlock', async () => {
+    // admin_dismiss_report and its kin: the report's row (the reporter's key is set null by the deletion), then the audit row.
+    const { wait, held, deleted } = await deletionCycle(
+      'd43-report',
+      71,
+      [member(49), member(47), member(48)],
+      `insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence)
+        values ('${request(70)}', '${member(47)}', 'member', '${member(48)}', 'other', 'profile', '{"schema": 1}');`,
+      `select 1 from public.reports where id = '${request(70)}' for update;`,
+      // ... and then tells the reporter, which needs a key share on the reporter's row.
+      `\nselect private.emit('report.closed', '${member(47)}', jsonb_build_object('report_id', '${request(70)}'), 'race:' || gen_random_uuid()::text, null, null);`,
+    );
+    expect(wait).toMatch(/^Lock\/(transactionid|tuple)$/);
+    expect([held, deleted]).toEqual(['ok', 'ok']);
   });
 });
 

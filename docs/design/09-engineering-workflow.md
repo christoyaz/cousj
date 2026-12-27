@@ -1133,6 +1133,7 @@ workflows:
 - *As built, Thu 24 Dec 2026 (B21 piece 3):* the lane takes `profile`, `font-scale`, `orientation` and `dark-mode`. `weekly.yml` `android-compat` calls it on API 30 (Android 11) three times: `core` on the small screen (720 × 1280, density 360) at font scale 2.0, the `a11y` flows in landscape (`a11y-02`, `a11y/landscape`, at font scale 1.0; `a11y/font-scale-2` at 2.0 as always) and `core` in dark mode. It runs by hand, and on the schedule only while the repository variable `ANDROID_COMPAT` is `on`. Since this piece the artifacts are named `android-e2e-<api>-<profile or full>-<orientation>-<light or dark>-<font scale>-<part>`, and `android-scenes-…` the same way.
 - *As built, Thu 24 Dec 2026 (B21, the nightly):* `nightly.yml` calls `android-e2e.yml` (`suite: core`, API 34 on odd days and 36 on even ones) only while the repository variable `ANDROID_NIGHTLY` is `on` (set it once hand runs on API 34 and 36 have passed), whenever its `gate` lets `pr-suite` run; a red Android run makes the next night run again, at that night's API level (usually the other one). A night with it on can take about two hours. `console-e2e` is not a job of its own: the nightly's `pr-suite` already runs Playwright in Chromium, Firefox and WebKit. Not built: the per-extra suites and the start-up time (it needs a release build on a phone).
 - *As built, Fri 25 Dec 2026 (B21):* the staging-SHA check of `changed` is the nightly job `staging-behind` (`tools/ci/staging-behind.ts`, environment `staging-e2e`), off until the variable `STAGING_BEHIND_CHECK` is `on`. It counts the three folders and what a deploy builds them with (`packages/` and the root package files) and the demo scripts the host runs (`tools/seed/`), and compares staging with the newest commit of `main` over 90 minutes old, since a landing deploys by itself (nothing to approve), and no job waits on it. `log-grep` is built too.
+- *As built, Fri 25 Dec 2026 (B05b):* `profile` also takes `w360` (720 × 1600, density 320: 360 × 800 dp), the gallery's width in 07 §11.6, set as `small` is; `weekly.yml` does not use it. It has run with the gallery flow.
 - Private-repository runners have about 2 vCPU and 7–8 GB [I, PLAN X4; 01 §5.3 says 7 GB], so the emulator never shares a runner with a full local stack: the lane always targets staging. (The console and `compose-smoke` jobs do run a stack on the runner, without an emulator.)
 
 ### 5.7 Deploy, reset and access to staging
@@ -1151,6 +1152,8 @@ On a `v*` tag created by the student, after approval in the `release` environmen
 2. build the **staging** APK (05 §18: the signed internal APK), release-signed with the upload key from the environment's secrets (generated and held by the student, listed in the accounts inventory, 05 §18.1);
 3. `pnpm docs:pdf` (every deliverable), the licence report, the SBOM, `pnpm security:all` on the tagged SHA;
 4. create a **draft** GitHub Release with the APK, the PDFs, the SBOM, the security report archive and the CHANGELOG section. The student publishes it.
+
+*Note as built (Sat 26 Dec 2026, B110):* the workflow is written and has not run yet. A first job refuses a tag that is off `main`, is not `v<version of package.json>`, has no CHANGELOG section for that version, or has no green `compose-smoke` run on its commit (run it by hand on that commit first). The APK is built with no environment, and a separate `sign` job, the only one in the environment `release`, signs it with `apksigner`: it checks out and installs nothing, so no code of the repository or of a package runs next to the upload key. The build also needs the repository secret `GOOGLE_SERVICES_JSON_B64` and the public variables `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_IDP_END_SESSION_URL` and, optionally, `APP_AUTHORS`.
 
 ### 5.9 Caching
 
@@ -1221,6 +1224,7 @@ The host and service secrets are 01 §6.3's inventory. CI holds only these:
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_IDP_END_SESSION_URL` (optional; none of these three is secret), and for the signed-in run `MAESTRO_PERSONA_PASSWORD` (a member persona) | the Codemagic app's variable group `ios_lane` (added Thu 24 Dec 2026, B06) | `codemagic.yaml` |
 | `EXPO_TOKEN` | environment `eas-build` (*amended Thu 24 Dec 2026*) | `eas-android-build.yml` (and `ios-fallback.yml` if written) |
 | `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | environment `release` | `release.yml` |
+| `GOOGLE_SERVICES_JSON_B64` *(added Sat 26 Dec 2026, B110)* | repository secret | `release.yml`, the build job |
 
 Every variable any code reads is listed in its `.env.example` (01 §6.2) with a comment; `env:check` fails otherwise. Claude never reads or writes a real `.env`.
 
