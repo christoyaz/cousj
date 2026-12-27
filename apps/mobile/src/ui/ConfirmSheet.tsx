@@ -246,7 +246,7 @@ export function ConfirmSheet({
               icon={confirm.icon}
               loading={busy}
               disabled={confirm.disabled}
-              // A field of this sheet goes with it: closing the keyboard then is too late on Android.
+              // A field of this sheet goes with it.
               onPress={() => {
                 Keyboard.dismiss();
                 confirm.onPress();

@@ -1,6 +1,6 @@
 // The pickup-code entry's field goes away after an answer, so each button closes the keyboard while the field is
-// still there. Closing it as the field unmounts is too late on Android: the keyboard stayed over the trip day's bar
-// and the driver saw neither « Navigate » nor « Arrived » (first run of demo/core-scenes, run 52040905749).
+// still there. The keyboard once stayed over the trip day's bar,
+// so the driver saw neither « Navigate » nor « Arrived » (first run of demo/core-scenes, run 52040905749).
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
 import { renderWithI18n } from '../../../test/render';

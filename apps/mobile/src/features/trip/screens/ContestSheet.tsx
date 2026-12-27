@@ -128,7 +128,7 @@ export function ContestSheet({
         disabled={reasonCode === null || offline}
         onPress={() => {
           if (reasonCode === null || submitting) return;
-          Keyboard.dismiss(); // the note's field goes once sent: too late then on Android
+          Keyboard.dismiss(); // the note's field goes once sent
           onSubmit({ reasonCode, note: note.trim() });
         }}
         testID="contest.send"

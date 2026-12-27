@@ -4,7 +4,7 @@
 // stays: it boards the seat but never earns the passenger the mark. On a seat the passenger already boarded the
 // code is the only thing left, so « Not now » lets the driver move on. The server checks everything; this only types.
 // The field goes away after any answer, so each button closes the keyboard while the field is still there: as it
-// unmounts is too late on Android, and the keyboard stays over the trip day's bar.
+// unmounts has to happen in a layout cleanup (AppTextField), so the press does it too.
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
