@@ -69,6 +69,7 @@ describe('PriceReceipt (M57)', () => {
       working: { ...worked, energyUnit: 'kwh', energyPriceLbp: 28000, energyPer100km: 15 },
     });
     expect(screen.getByText('15.0 kWh/100 km')).toBeOnTheScreen();
+    expect(screen.getByText('Energy use')).toBeOnTheScreen();
     expect(screen.getByText('28,000 LBP per kWh')).toBeOnTheScreen();
   });
 
@@ -91,6 +92,20 @@ describe('PriceReceipt (M57)', () => {
 
   it('says when the minimum applies', async () => {
     await show({ working: { ...worked, minimumApplied: true }, perSeatMinor: 100 });
-    expect(screen.getByText('The minimum of US$1.00 applies.')).toBeOnTheScreen();
+    expect(screen.getByText('The minimum amount applies.')).toBeOnTheScreen();
+  });
+
+  it('says no minimum beside an amount it did not set (a free lock, a lowered seat)', async () => {
+    const minimum = { ...worked, minimumApplied: true };
+    await show({ working: minimum, lockedMinor: 0 });
+    expect(screen.queryByText('The minimum amount applies.')).toBeNull();
+    await show({ working: minimum, driverMode: 'lowered', perSeatMinor: 120 });
+    expect(screen.queryByText('The minimum amount applies.')).toBeNull();
+  });
+
+  it('says the driver lowered the amount, and the settled amount wins', async () => {
+    await show({ driverMode: 'lowered', perSeatMinor: 120, finalMinor: 110, lockedMinor: 120 });
+    expect(screen.getByText('The driver lowered the amount.')).toBeOnTheScreen();
+    expect(screen.getByText('US$1.10')).toBeOnTheScreen();
   });
 });

@@ -86,7 +86,7 @@ export function HowCalculated({ tripId }: { tripId: string }) {
           }}
         >
           <SheetTitle title={t('costShare.how.title')} />
-          {open ? <Figures tripId={tripId} /> : null}
+          {open ? <Figures key={tripId} tripId={tripId} /> : null}
           <AppButton
             variant="tertiary"
             size="lg"

@@ -133,6 +133,18 @@ describe('TripCostShare (M26)', () => {
     expect(mockBreakdown).toHaveBeenCalledWith({}, 't1', expect.anything());
   });
 
+  it('says a failed read of the figures and tries again', async () => {
+    answer([price]);
+    mockBreakdown.mockReset();
+    mockBreakdown.mockResolvedValueOnce({ data: null, error: { code: 'network' } });
+    mockBreakdown.mockResolvedValueOnce({ data: { price: null }, error: null });
+    await renderWithI18n(<TripCostShare tripId="t1" />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'How is this calculated?' }));
+    expect(await screen.findByText('These figures cannot be shown right now.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockBreakdown).toHaveBeenCalledTimes(2);
+  });
+
   it('has no such link while asking for a seat', async () => {
     answer([price]);
     await renderWithI18n(<TripCostShare tripId="t1" ask />);

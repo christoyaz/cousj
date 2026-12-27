@@ -20,7 +20,9 @@ function Line({ label, value, under }: { label: string; value: string; under?: s
           </AppText>
         )}
       </View>
-      <AppText role="body">{value}</AppText>
+      <AppText role="body" style={{ flexShrink: 1 }}>
+        {value}
+      </AppText>
     </View>
   );
 }
@@ -47,7 +49,11 @@ export function PriceReceipt({ price }: { price: TripPriceBreakdown }) {
             value={t('costShare.how.km', { km: (working.distanceM / 1000).toFixed(1) })}
           />
           <Line
-            label={t('costShare.how.consumption')}
+            label={
+              working.energyUnit === 'l'
+                ? t('costShare.how.consumption')
+                : t('costShare.how.energy')
+            }
             under={car === null ? undefined : `${car.make} ${car.model} ${String(car.year)}`}
             value={
               working.energyUnit === 'l'
@@ -100,7 +106,14 @@ export function PriceReceipt({ price }: { price: TripPriceBreakdown }) {
       >
         <Line label={t('costShare.perSeat')} value={perSeat} />
       </View>
-      {working?.minimumApplied === true ? (
+      {price.driverMode === 'lowered' ? (
+        <AppText role="secondary">{t('costShare.how.lowered')}</AppText>
+      ) : null}
+      {/* Only beside the amount the minimum set: the server sends no minimum, and a lock or a driver may be lower. */}
+      {working?.minimumApplied === true &&
+      price.driverMode !== 'lowered' &&
+      shown > 0 &&
+      shown === price.perSeatMinor ? (
         <AppText role="secondary">{t('costShare.how.minimum')}</AppText>
       ) : null}
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
