@@ -589,3 +589,20 @@ describe('listCampusPoints', () => {
     ).toEqual({ data: null, error: unknownError });
   });
 });
+
+describe('publishTrip with a cost share choice (B71)', () => {
+  it.each([
+    [{ mode: 'free' } as const, { p_price_mode: 'free' }],
+    [
+      { mode: 'lowered', capMinor: 150 } as const,
+      { p_price_mode: 'lowered', p_price_cap_minor: 150 },
+    ],
+  ])('sends %o', async (priceChoice, args) => {
+    const { client, sent } = rpcClient(ok(published));
+    await publishTrip(client, { ...input, priceChoice }, new AbortController().signal);
+    expect(sent[0]?.args).toMatchObject(args);
+    expect(Object.keys(sent[0]?.args ?? {}).filter((key) => key.startsWith('p_price'))).toEqual(
+      Object.keys(args),
+    );
+  });
+});

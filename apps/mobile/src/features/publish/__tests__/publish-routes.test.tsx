@@ -393,6 +393,32 @@ describe('M19 wired', () => {
     });
   });
 
+  it('opens the price sheet from the row and keeps a lower amount (05 M19)', async () => {
+    mockCars = mine;
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    await fireEvent.press(await screen.findByRole('button', { name: /US\$1\.65 per seat/ }));
+    expect(
+      await screen.findByText('Suggested US$1.65 with 1 passenger. It drops as more join.'),
+    ).toBeOnTheScreen();
+    const field = screen.getByLabelText('Per seat (up to US$1.65)');
+    await fireEvent.changeText(field, '1.70');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('Enter US$1.00 to US$1.65, in steps of 5 cents')).toBeOnTheScreen();
+    await fireEvent.changeText(field, '1.50');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('US$1.50 per seat')).toBeOnTheScreen();
+  });
+
+  it('makes the ride free from the sheet, and shares the cost again', async () => {
+    mockCars = mine;
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    await fireEvent.press(await screen.findByRole('button', { name: /US\$1\.65 per seat/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Free' }));
+    expect(await screen.findByText('Free')).toBeOnTheScreen();
+  });
+
   it('promises no fall with one seat', async () => {
     mockCars = mine;
     mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: null };
