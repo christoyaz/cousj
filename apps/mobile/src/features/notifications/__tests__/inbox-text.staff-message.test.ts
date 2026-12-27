@@ -16,7 +16,7 @@ const words = (type: string, ctx: Record<string, string>) => {
 };
 const ACTION = '00000000-0000-4000-8000-0000000000a1';
 
-it.each(['moderation.warned', 'moderation.suspended', 'moderation.banned'])(
+it.each(['moderation.warned', 'moderation.suspended', 'moderation.banned', 'content.removed'])(
   '%s shows the message the moderator wrote to the member',
   (type) => {
     expect(words(type, { action_id: ACTION, user_message: 'Please keep it civil.' })).toContain(

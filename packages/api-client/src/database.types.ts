@@ -3098,6 +3098,17 @@ export type Database = {
         Args: { p_fuel_price_id: number; p_reason: string };
         Returns: Json;
       };
+      admin_remove_content: {
+        Args: {
+          p_client_request_id?: string;
+          p_kind: string;
+          p_reason: string;
+          p_report_ids?: string[];
+          p_target_id: string;
+          p_user_message?: string;
+        };
+        Returns: Json;
+      };
       admin_remove_message: {
         Args: {
           p_client_request_id?: string;
