@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { anrsOf, appHangs, closeSystemUiDialog, waitButton, type Screen } from './system-dialog.ts';
+import {
+  anrLogged,
+  anrsOf,
+  appHangs,
+  closeSystemUiDialog,
+  waitButton,
+  type Screen,
+} from './system-dialog.ts';
 
 const anr = (process: string): string =>
   `  Window #3 Window{1a2b3c u0 Application Not Responding: ${process}}:\n` +
@@ -10,10 +17,14 @@ const TREE =
   '<node text="Wait" resource-id="android:id/aerr_wait" class="android.widget.Button" bounds="[84,1326][996,1452]" /></hierarchy>';
 
 // `shown` is what each read of the windows answers in turn; the last one stays.
-function screen(shown: string[], tree = TREE): Screen & { taps: string[]; said: string[] } {
+function screen(
+  shown: string[],
+  tree = TREE,
+): Screen & { taps: string[]; said: string[]; paused: number } {
   const taps: string[] = [];
   const said: string[] = [];
   return {
+    paused: 0,
     taps,
     said,
     windows: () => (shown.length > 1 ? (shown.shift() ?? '') : (shown[0] ?? '')),
@@ -21,7 +32,9 @@ function screen(shown: string[], tree = TREE): Screen & { taps: string[]; said: 
     tap: (x, y) => {
       taps.push(`${String(x)},${String(y)}`);
     },
-    pause: () => undefined,
+    pause(ms) {
+      this.paused += ms;
+    },
     say: (line) => said.push(line),
   };
 }
@@ -48,6 +61,8 @@ describe('the emulator’s own "System UI isn’t responding" dialog', () => {
     const up = HOME + anr('com.android.systemui');
     const device = screen([up, up, HOME]);
     expect(closeSystemUiDialog(device)).toBe('closed');
+    // Gone at one read is not gone: every later read within the wait has to be clean too.
+    expect(device.paused).toBeGreaterThanOrEqual(20_000);
     expect(device.taps).toEqual(['540,1389', '540,1389']);
     expect(device.said).toEqual(['closed the emulator’s "System UI isn’t responding" dialog']);
   });
@@ -57,6 +72,19 @@ describe('the emulator’s own "System UI isn’t responding" dialog', () => {
     expect(closeSystemUiDialog(device)).toBe('stuck');
     expect(device.taps).toHaveLength(5);
     expect(device.said.at(-1)).toContain('could not close');
+  });
+
+  // After "Wait", Android shows the dialog of a process still hung again, about five seconds later.
+  it('taps again when the dialog comes back after looking gone', () => {
+    const up = anr('com.android.systemui');
+    const device = screen([up, HOME, up, HOME]);
+    expect(closeSystemUiDialog(device)).toBe('closed');
+    expect(device.taps).toHaveLength(2);
+  });
+
+  it('does not call it closed when adb answers nothing', () => {
+    const device = screen([anr('com.android.systemui'), '']);
+    expect(closeSystemUiDialog(device)).toBe('stuck');
   });
 
   // An ANR of the app is a fault to see: its dialog is never tapped.
@@ -70,6 +98,15 @@ describe('the emulator’s own "System UI isn’t responding" dialog', () => {
     const device = screen([anr('com.android.systemui') + anr('app.cousj.dev')]);
     expect(closeSystemUiDialog(device)).toBe('none');
     expect(device.taps).toEqual([]);
+  });
+
+  // The dialog goes away when the app recovers or the flow restarts it; Android's event log keeps the fact.
+  it('reads an ANR of our app from the event log', () => {
+    const line = (p: string): string =>
+      `12-27 13:45:00.000   580   600 I am_anr  : [0,4242,${p},940130,Input dispatching timed out]\n`;
+    expect(anrLogged(line('app.cousj.dev'))).toBe(true);
+    expect(anrLogged(line('com.android.systemui') + line('app.cousj.dev.other'))).toBe(false);
+    expect(anrLogged('')).toBe(false);
   });
 
   it('tells an ANR of our app from every other one', () => {
