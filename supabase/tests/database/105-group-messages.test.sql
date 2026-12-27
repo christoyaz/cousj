@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(46);
+select plan(42);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -129,7 +129,7 @@ select is(pg_temp.table_reads('U-PIN') || ' / ' || pg_temp.table_reads('U-REQ'),
   'Hello all,boarded,From Pin / Hello all,boarded,From Req', 'RLS holds the same rule');
 select is(pg_temp.row_of('U-PIN', '{last_message,excerpt}'), 'From Pin', 'the list''s last line is filtered too');
 select is(pg_temp.row_of('U-PIN', '{unread_count}'), '2', 'and the unread count');
-select is(pg_temp.row_of('U-ACC', '{unread_count}'), '3', 'a third member''s count');
+select is(pg_temp.row_of('U-DRV', '{unread_count}'), '4', 'a third member''s count');
 select is(pg_temp.run('U-PIN', format($q$select count(*)::text from jsonb_array_elements(
   public.list_group_conversations()) as x, jsonb_array_elements(x -> 'members') as p
   where x ->> 'id' = %L and p ->> 'id' = %L$q$, pg_temp.grp(), pg_temp.uid('U-REQ'))), '0', 'the blocked is not listed');
@@ -146,10 +146,12 @@ create temp table k on commit drop as select topic_key from public.conversations
 update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ');
 select is((select string_agg(p.code, ',' order by p.code) from realtime.messages as m
-  join tests.personas as p on m.topic = 'user:' || p.user_id where m.event = 'roster.changed'
-  and m.payload ->> 'conversation_id' = pg_temp.grp()::text), 'U-ACC,U-DRV,U-PIN', 'roster.changed to who remains');
+  join tests.personas as p on m.topic = 'user:' || p.user_id where m.event = 'roster_changed'
+  and m.payload ->> 'conversation_id' = pg_temp.grp()::text), 'U-ACC,U-DRV,U-PIN', 'roster_changed to who remains');
 select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), 'not_found|', 'who left reads nothing');
 select is(pg_temp.say('U-REQ', 'Still here?'), 'not_found', 'nor sends');
+-- The lines so far are an hour old, and those who stayed joined before them.
+update public.conversation_members set joined_at = now() - interval '2 hours' where conversation_id = pg_temp.grp();
 update public.messages set created_at = now() - interval '1 hour' where conversation_id = pg_temp.grp();
 insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
   confirmed_at, edit_seq_seen)
@@ -161,14 +163,14 @@ select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), 'Welcom
   'and what comes after');
 
 -- 5. Reports on a group line are part 2b: refused.
-select is(pg_temp.run('U-DRV', format($q$select public.create_report('message', 'harassment', 'chat', %L,
+select is(pg_temp.run('U-DRV', format($q$select public.create_report('message', %L, 'inappropriate_message', 'chat',
   p_client_request_id => 'c9200000-0000-4000-8000-0000000000aa')::text$q$,
-  (select max(id) from public.messages where conversation_id = pg_temp.grp()))), 'not_found',
+  (select max(id)::text from public.messages where conversation_id = pg_temp.grp()))), 'not_found',
   'create_report refuses a group line');
 
 -- 6. The rate limit, the suspended member, the flag.
 update public.app_settings set value = '1' where key = 'chat.max_per_minute';
-select is(pg_temp.say('U-DRV', 'one more'), 'rate_limited', 'per group per sender');
+select is(pg_temp.say('U-ACC', 'one more'), 'rate_limited', 'per group per sender');
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day',
   status_changed_at = now() where user_id = pg_temp.uid('U-PIN');
 select is(pg_temp.say('U-PIN', 'x'), 'account_inactive suspended', 'a suspended member sends nothing');
@@ -193,6 +195,7 @@ select is(pg_temp.say('U-DRV', 'x') || ' ' || pg_temp.row_of('U-DRV', '{state}')
   'a cancelled trip');
 
 -- 8. An open contest of a booking on the trip holds the group from the purge.
+delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001'; -- the fixtures' own contest
 insert into public.disputes (subject, trip_id, booking_id, opened_by, opened_role, reason_code, window_ends_at)
 select 'interrupted_trip', b.trip_id, b.id, b.passenger_id, 'passenger', 'late_not_measured', now() + interval '1 day'
 from public.bookings as b

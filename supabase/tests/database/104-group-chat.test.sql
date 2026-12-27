@@ -175,6 +175,8 @@ update public.trips set window_end_at = window_end_at + interval '1 hour'
 where id = 'a2800000-0000-4000-8000-000000000001';
 select ok((select c.purge_after = t.window_end_at + interval '30 days' from public.conversations as c
   join public.trips as t on t.id = c.trip_id where c.id = pg_temp.grp()), 'the window is re-fixed');
+-- Part 2: an open contest of a booking on the trip holds its group (105); the fixtures have one on this trip.
+delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001';
 create temporary table gone on commit drop as select pg_temp.grp() as id;
 select private.job_retention_chat(now() + interval '90 days');
 select is((select count(*)::int from public.conversation_members where conversation_id = (select id from gone)), 0,

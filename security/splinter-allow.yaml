@@ -221,6 +221,18 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_send_message_p_conversation_id uuid, p_body text, p_quick_reply text, p_client_msg_id uuid
     reason: by design (03 §4.8; 02 DM-1), a member writes in their own thread only through this SECURITY DEFINER RPC; anyone else, or anyone a block separates, gets not_found, proved by 36-send-message and the generated matrix (B35)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_group_conversations_
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group lists their groups only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_group_messages_p_conversation_id uuid, p_before bigint, p_after bigint, p_limit integer
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group reads lines from their newest join, none across a block, only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_mark_group_read_p_conversation_id uuid, p_last_message_id bigint
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group moves their own read marker only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_send_message_to_group_p_conversation_id uuid, p_body text, p_quick_reply text, p_client_msg_id uuid
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group writes a line only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_conversations_
     reason: by design (03 §4.8; 05 M14), a member lists their own threads only through this SECURITY DEFINER read; a blocked thread and one past purge_after are left out, proved by 37-chat-reads and the generated matrix (B35)
   - name: authenticated_security_definer_function_executable
