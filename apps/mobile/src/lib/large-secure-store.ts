@@ -90,7 +90,9 @@ const queues = new Map<string, Promise<unknown>>();
 
 function inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
   const next = (queues.get(key) ?? Promise.resolve()).then(run, run);
-  queues.set(key, next);
+  // The queue keeps only when the call ended, never its answer (a read's answer is the session).
+  const ended = () => undefined;
+  queues.set(key, next.then(ended, ended));
   return next;
 }
 
