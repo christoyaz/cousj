@@ -5,6 +5,9 @@ B91, app part 2 (X7): "Alert me about new matches" on the results, and the alert
 Known, low: if a second alert opens while the first is still loading and both searches return the same trip, the
 first one's pickup point can win for that trip; the trip page shows the point before anything is sent.
 
+Also before the flag goes on: the Home entry to Saved rides (next part), and a try-again state when the alert's
+reads fail (today it goes to Where to?).
+
 ## CHANGELOG
 
 ### Added

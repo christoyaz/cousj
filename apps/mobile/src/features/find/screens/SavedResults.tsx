@@ -11,9 +11,12 @@ import { useSavedRides } from '../useSavedRides';
 
 export function SavedResults({
   id,
+  at,
   children,
 }: {
   id: string;
+  /** The matched trip's departure, from the alert. */
+  at?: string;
   children: (search: FindSearch) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -27,7 +30,9 @@ export function SavedResults({
     const campus = campuses.campuses.find((row) => row.id === ride?.campusId);
     setStarted(
       // The time once the reads have answered, not when the page opened.
-      ride === undefined || campus === undefined ? null : searchFromRide(ride, campus, new Date()),
+      ride === undefined || campus === undefined
+        ? null
+        : searchFromRide(ride, campus, new Date(), at),
     );
   }
   // The find session learns of it after the render (the page's own read answers later still), and forgets it when

@@ -18,6 +18,7 @@ import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
+import { savedRideDays } from '../saved-ride-text';
 import { rideFromSearch } from '../saved-search';
 import { useSearchTrips, useSearchWindowMin } from '../search-queries';
 import { useAlertMe, type AlertOutcome } from '../useAlertMe';
@@ -39,10 +40,10 @@ const REF_POST = 'M24';
 const DEFAULT_FIT_MIN = 30;
 
 export function ResultsRoute() {
-  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  const { saved, at } = useLocalSearchParams<{ saved?: string; at?: string }>();
   if (typeof saved === 'string') {
     return (
-      <SavedResults key={saved} id={saved}>
+      <SavedResults key={`${saved}:${at}`} id={saved} at={at}>
         {(search) => <Results search={search} />}
       </SavedResults>
     );
@@ -225,9 +226,10 @@ function alertText(t: TFunction, outcome: AlertOutcome, search: FindSearch): str
   if (outcome === 'limit') return t(tk('find.alert.limit'));
   if (outcome === 'failed') return t(tk('find.alert.failed'));
   const { direction, windowStart, windowEnd } = rideFromSearch(search);
+  const days = savedRideDays(rideFromSearch(search).weekdays, t);
   return direction === 'to_campus'
-    ? t(tk('find.alert.saved.to'), { time: windowEnd })
-    : t(tk('find.alert.saved.from'), { from: windowStart, to: windowEnd });
+    ? t(tk('find.alert.saved.to'), { time: windowEnd, days })
+    : t(tk('find.alert.saved.from'), { from: windowStart, to: windowEnd, days });
 }
 
 /** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
