@@ -845,6 +845,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_take_series_price()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_take_series_price()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_take_series_price()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_take_series_instant()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_take_series_instant()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_take_series_instant()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.trips_lock_reprice()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.trips_lock_reprice()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.trips_lock_reprice()', false);

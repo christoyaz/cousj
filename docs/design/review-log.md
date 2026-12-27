@@ -43,6 +43,7 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - Copy: M19 row "Instant booking", hint "Passengers book without waiting for you", a switch, off by default
   (S0-102: the hint is the driver's consent; they can still remove a passenger as in the core); M27 button "Book now"
   on an instant trip, "Request a seat" otherwise; M26 then shows the booked state or today's "Request sent".
+- *As built Sun 27 Dec 2026 (B90 part 1; decisions log):* `publish_trip` takes the choice; a later change is `set_instant_booking`, not a key of `edit_trip`. Turning it off works with the flag off.
 
 **X7-2 · Saved rides (B91; M22, M23, M69; 08 §23 X7).**
 - Name: "Saved rides" everywhere the member sees it (S0-91); "saved search" stays the code and table name.

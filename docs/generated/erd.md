@@ -738,6 +738,7 @@ erDiagram
     uuid vehicle_id FK "nullable"
     price_mode price_mode
     int8 price_cap_minor "nullable"
+    bool instant_booking
   }
   public_trip_series_exceptions {
     uuid id PK
@@ -816,6 +817,7 @@ erDiagram
     numeric settle_l_per_100km "nullable"
     numeric settle_kwh_per_100km "nullable"
     bool settle_pending_review "nullable"
+    bool instant_booking
   }
   public_user_roles {
     uuid user_id PK, FK
