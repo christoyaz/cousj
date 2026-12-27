@@ -1595,7 +1595,8 @@ rpcs:
       a_trip_the_caller_drives_meets_it: booking_conflict # bookings join with B33 (the overlap helper is B29's, not built yet)
       within_request_decline_cooldown_days_of_a_decline_between_the_pair: rate_limited # 08 §9.2, AC-04; detail names request.decline_cooldown_days (B32 part 3b)
       the_6th_pending_or_the_21st_of_a_beirut_day: rate_limited # T-RQ-3; the pending cap names its setting (as 05 §4.4 expects)
-      weekly_a_pin_or_a_price: invalid_input # not_available until B29, B32, X3
+      weekly_on_no_series_or_a_passenger_pin_or_a_price_while_pricing_is_off: invalid_input # not_available
+      a_server_amount_above_the_expected_one: price_changed # B71: detail names price_minor; nothing is kept
       label_empty_or_over_80_note_over_200: invalid_input
       same_key_other_arguments: idempotency_key_reused
   send_message: # B35 part 2a, 03 §4.8: a member of the thread writes in it (36-send-message proves the rules)
