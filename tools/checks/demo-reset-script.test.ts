@@ -1263,6 +1263,16 @@ describe('demo-reset.sh fills the demo saved routes from the route server (04 §
     expect(run.out).toMatch(/no routing graph on this host: no saved routes/);
   });
 
+  it('says that none were saved when the database records no routing dataset', () => {
+    const h = routed();
+    const run = h.run([], {
+      STUB_ROUTES_SQL: '-- CoUSJ saved demo routes: none, no routing dataset is recorded',
+    });
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).toMatch(/no routing dataset is recorded: no saved routes/);
+    expect(run.out).not.toMatch(/saved routes are in place/);
+  });
+
   it('a failure says the demo data is loaded and the routes are not, and starts the services again', () => {
     for (const env of [
       { STUB_ROUTES_FAIL: '1' },

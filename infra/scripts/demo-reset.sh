@@ -337,7 +337,12 @@ if [[ "$mode" == reset ]]; then
     log 'demo-reset: saving the demo routes'
     save_routes ||
       die 'the demo data is loaded, but its saved routes could not be made (the log above says why): the route server still answers; run the reset again'
-    log "demo-reset: the demo's saved routes are in place"
+    IFS= read -r first <"$work/routes.sql" || true
+    if [[ "$first" == '-- CoUSJ saved demo routes: none'* ]]; then
+      log 'demo-reset: no routing dataset is recorded: no saved routes (send the graph again)'
+    else
+      log "demo-reset: the demo's saved routes are in place"
+    fi
   else
     log 'demo-reset: no routing graph on this host: no saved routes'
   fi
