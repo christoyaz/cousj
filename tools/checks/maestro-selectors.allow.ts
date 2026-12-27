@@ -14,7 +14,11 @@ export const ALLOW: Allow[] = [
     'input_hour',
     'input_minute',
   ),
-  ...because("the Expo development client's launcher", 'DEVELOPMENT SERVERS'),
+  ...because(
+    "the Expo development client's launcher and its first-run notice (common/start-dev-client.yaml)",
+    'DEVELOPMENT SERVERS',
+    'This is the developer menu.*',
+  ),
   ...because("Chrome's first-run screens", 'Use without an account', 'No thanks'),
   ...because(
     "Keycloak's sign-in and sign-out pages",

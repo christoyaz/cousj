@@ -982,7 +982,7 @@ The tools and their gates are 08 §18.1 and §18.3; the remediation times are 08
 
 *As built (Thu 24 Dec 2026, B50a): `waf-lane` is its own workflow, Saturday 13:17 UTC, on the runner's local stack; 01 §7.4 says what it covers.*
 
-`pnpm security:all` runs every local tool of the list (not ZAP, MobSF or testssl, which need a deployed target or a build) and writes `security/reports/<YYYY-MM-DD>/` with each tool's output and a `README.md` (command, commit SHA, date) (08 §25.7). The research 05 §9.2 self-assessment checklist becomes `docs/sd/checklist.md` and is re-ticked at every gate. *As built (Wed 23 Dec 2026, B50 part 1): Trivy is not in the run yet (not pinned), and native-guard is left to CI; each run's `README.md` lists what it does not cover. The checklist comes later.*
+`pnpm security:all` runs every local tool of the list (not ZAP, MobSF or testssl, which need a deployed target or a build) and writes `security/reports/<YYYY-MM-DD>/` with each tool's output and a `README.md` (command, commit SHA, date) (08 §25.7). The research 05 §9.2 self-assessment checklist becomes `docs/sd/checklist.md` and is re-ticked at every gate. *As built (Wed 23 Dec 2026, B50 part 1; amended Sun 27 Dec 2026, B100): Trivy is run apart (`node tools/ci/trivy.ts`, ADR 0034), and native-guard is left to CI; each run's `README.md` lists what it does not cover. The checklist comes later.*
 
 ---
 

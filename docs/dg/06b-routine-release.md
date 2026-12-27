@@ -82,7 +82,7 @@ Design 09 §7.1 and §7.4 describe a tagged release of the whole product: one ve
 5. The draft release is checked: the build installs and signs in on a borrowed phone, the PDFs open, the software bill of materials and the security report are attached.
 6. The student publishes the release and records the build's checksum in `evidence/index.md`.
 
-The `release.yml` workflow is not in the repository. [The release runbook](../runbooks/release.md), never run, lists where the repository differs from the design. A tag does not deploy anything: the backend is released by `deploy.sh`, and the mobile builds are chapter 08.
+The `release.yml` workflow is in the repository and has never run. [The release runbook](../runbooks/release.md), never run, lists where the repository differs from the design. A tag does not deploy anything: the backend is released by `deploy.sh`, and the mobile builds are chapter 08.
 
 ## Verification
 
