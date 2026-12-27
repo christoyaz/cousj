@@ -48,8 +48,9 @@ Two points on the attack class:
 | Legitimate value, wrongly scored | `POST /rest/v1/rpc/admin_enter_fuel_price` | 931130 (URL to another domain) | 18      | `pt-inj-staff` keeps a valid `p_source_url` while it attacks `p_decision_no` and `p_reason` (2 x 9 = 18). A real fuel price carries such a source link |
 | Unclear                          | `POST /functions/v1/eta-live`              | 943120                         | 6       | As above                                                                                                                                               |
 
-The rest of that run's rows were not sorted one by one. It also failed 3 integration tests
-(`realtime/user-topic`, one case; `seed/seed`, two cases), which this triage does not diagnose.
+The rest of that run's rows were not sorted one by one. It also failed 3 integration tests. Cause, found on 27 Dec:
+the edge replaces the `Accept` header on `send_message`, so a test's GeoJSON case reached the function and filed an
+extra report (`realtime/user-topic`, one case; `seed/seed`, two). The test is fixed in PR 1247.
 
 ## Proposed exclusions (none applied; a separate critical change to `infra/waf/`)
 
