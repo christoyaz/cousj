@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
+import { baseline, forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 
 const LIST = 'UsbFfs tcp:8081 tcp:8081\n(reverse) tcp:54321 tcp:54321\n\n';
 
@@ -23,7 +23,7 @@ function link(
   };
 }
 
-// Run 52095653234 (27 Dec): after one failed flow, every later one stopped at the app's start screen.
+// Run 52095653234 (27 Dec): after one failed flow, every later one stopped before the app's first screen.
 describe('the way from the device back to the machine', () => {
   const wanted = forwardsOf(LIST);
 
@@ -63,5 +63,15 @@ describe('the way from the device back to the machine', () => {
     const device = link('', false);
     expect(healDevice([], device)).toBe(true);
     expect(device.said).toEqual([]);
+  });
+
+  it('reads an emulator line, with either line ending', () => {
+    expect(forwardsOf('host-19 tcp:8081 tcp:8081\r\n')).toEqual([['tcp:8081', 'tcp:8081']]);
+  });
+
+  // With nothing to compare to, every later check is silent: the log must not read as a healthy link.
+  it('says at the start what it will restore, and when that is nothing', () => {
+    expect(baseline(wanted)).toBe('adb forwards to restore if lost: tcp:8081, tcp:54321');
+    expect(baseline([])).toBe('adb lists no forward: none will be restored');
   });
 });
