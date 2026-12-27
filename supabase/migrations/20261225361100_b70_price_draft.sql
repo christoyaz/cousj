@@ -55,6 +55,11 @@ begin
     return;
   end if;
 
+  if v_given and (num_nulls(p_rules.driver_weight, p_rules.min_seat_minor, p_rules.rounding_step_minor,
+      p_rules.peak_factor, p_rules.review_default_l_per_100km, p_rules.full_cost_usd_per_km,
+      p_rules.fuel_grade_default, p_rules.electricity_tier_default) > 0 or p_rules.rounding_step_minor < 1) then
+    perform private.invalid_input('rules', 'required');
+  end if;
   if p_at is null then
     perform private.invalid_input('at', 'required');
   end if;

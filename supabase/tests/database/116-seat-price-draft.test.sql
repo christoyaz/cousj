@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 -- One table through the real ingest, which supersedes the last one, with the switch off (the seed).
@@ -35,6 +35,16 @@ select is((select amount_minor from pg_temp.price(pg_temp.draft('{"min_seat_mino
   'the given minimum is used');
 select is((select count(*)::integer from public.pricing_settings as s where s.version is null), 0,
   'nothing of the draft is kept');
+
+-- A draft that lost a rule the formula reads is refused: a null would drop the ceiling or the price unnoticed.
+select throws_ok($$select * from pg_temp.price(pg_temp.draft('{"full_cost_usd_per_km": null}'))$$,
+  'PT422', 'invalid_input', 'no ceiling coefficient');
+select throws_ok($$select * from pg_temp.price(pg_temp.draft('{"driver_weight": null}'))$$,
+  'PT422', 'invalid_input', 'no driver weight');
+select throws_ok($$select * from pg_temp.price(pg_temp.draft('{"rounding_step_minor": 0}'))$$,
+  'PT422', 'invalid_input', 'a rounding step of nothing');
+select is((select amount_minor from pg_temp.price(pg_temp.draft('{"full_cost_usd_per_km": 0.05}'))), 100::bigint,
+  'the given ceiling bounds the price (100 of 101)');
 
 update public.app_settings set value = 'true' where key = 'features.pricing';
 select is((select amount_minor from private.seat_price_for(20300, 15.6810, null, false, true, 'auto', null, 1)),
