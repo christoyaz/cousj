@@ -12,9 +12,9 @@ gains trip-quote's refine mode.
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                          |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sun 27 Dec 2026 | B55 | Decided by Claude: S-11 is done: no column can hold a phone number, the swept answers hold no phone pattern (PT-PHONE-01, the PT-BOPLA-03 sweep) and the chat is the alternative. |
+| Date            | Id  | Decision                                                                                                                                                                          | Recorded in full   |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Sun 27 Dec 2026 | B55 | Decided by Claude: S-11 is done: no column can hold a phone number, the swept answers hold no phone pattern (PT-PHONE-01, the PT-BOPLA-03 sweep) and the chat is the alternative. | docs/rcm.yaml S-11 |
 
 ## AI-USAGE
 
