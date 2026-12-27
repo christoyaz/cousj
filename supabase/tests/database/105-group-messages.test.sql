@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(42);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -94,6 +94,8 @@ select is(pg_temp.sent_on('conversation:' || (select topic_key from public.conve
   'message.created'), 1, 'message.created goes to the topic key');
 select is(pg_temp.sent_on('conversation:' || pg_temp.grp(), 'message.created'), 0, 'never to the row id''s topic');
 select is(pg_temp.told(), 'U-DRV,U-PIN,U-REQ', 'every other current member is told');
+select ok(exists (select 1 from jsonb_array_elements(private.export_data(pg_temp.uid('U-DRV')) -> 'notifications') as n
+  where n -> 'ctx' ->> 'group_id' = pg_temp.grp()::text), 'the export keeps a group notice''s group_id');
 select is((select c.last_message_at from public.conversations as c where c.id = pg_temp.grp()), null,
   'the group row carries no activity time: a blocked member could read it');
 select is(pg_temp.j(pg_temp.say('U-ACC', 'Hello all', 'c9200000-0000-4000-8000-000000000001')) ->> 'message_id',
@@ -130,6 +132,10 @@ select is(pg_temp.table_reads('U-PIN') || ' / ' || pg_temp.table_reads('U-REQ'),
 select is(pg_temp.row_of('U-PIN', '{last_message,excerpt}'), 'From Pin', 'the list''s last line is filtered too');
 select is(pg_temp.row_of('U-PIN', '{unread_count}'), '2', 'and the unread count');
 select is(pg_temp.row_of('U-DRV', '{unread_count}'), '4', 'a third member''s count');
+-- Times are taken under the group's row lock, not at the transaction's start: they follow the order of the lines.
+select pg_temp.run('U-DRV', format('select public.mark_group_read(%L, %L)::text', pg_temp.grp(),
+  (select min(id) from public.messages where conversation_id = pg_temp.grp())));
+select is(pg_temp.row_of('U-DRV', '{unread_count}'), '3', 'reading the first line leaves the later ones unread');
 select is(pg_temp.run('U-PIN', format($q$select count(*)::text from jsonb_array_elements(
   public.list_group_conversations()) as x, jsonb_array_elements(x -> 'members') as p
   where x ->> 'id' = %L and p ->> 'id' = %L$q$, pg_temp.grp(), pg_temp.uid('U-REQ'))), '0', 'the blocked is not listed');
@@ -161,6 +167,14 @@ select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), '|', 'b
 select pg_temp.say('U-ACC', 'Welcome back');
 select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), 'Welcome back|Welcome back',
   'and what comes after');
+-- A join in the same transaction as the line before it, as a send that began first and took the lock first.
+update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-REQ') and status = 'confirmed';
+insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select t.id, pg_temp.uid('U-REQ'), t.driver_id, 'confirmed', 'Fixture corner', t.departure_at, t.window_end_at, now(),
+  t.edit_seq from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
+select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), '|', 'a line just before a join is not read');
 
 -- 5. Reports on a group line are part 2b: refused.
 select is(pg_temp.run('U-DRV', format($q$select public.create_report('message', %L, 'inappropriate_message', 'chat',

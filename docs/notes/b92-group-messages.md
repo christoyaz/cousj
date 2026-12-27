@@ -8,6 +8,7 @@ B92 part 2: sending, listing and reading in a trip group, database only. The ste
 ### Added
 
 - B92: sending, listing and reading in the trip group chat (database), behind `features.group_chat`, off.
+- B92: group line and join times are read under the group's lock, and the data export keeps a group notice's `group_id`.
 
 ## AI-USAGE
 

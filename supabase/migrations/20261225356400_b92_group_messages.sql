@@ -276,9 +276,11 @@ begin
 
   -- No last_message_at on a group row: members read that column, and it would show a blocked member's activity.
   begin
-    insert into public.messages (conversation_id, sender_id, kind, body, quick_reply_code, client_msg_id)
+    -- The time is read under the group's lock, not at the transaction's start: a send that waited for a join is
+    -- stamped after it, and a later line never carries an earlier time (the read marker is a time).
+    insert into public.messages (conversation_id, sender_id, kind, body, quick_reply_code, client_msg_id, created_at)
     values (v_conv.id, v_uid, case when p_quick_reply is null then 'text' else 'quick_reply' end::public.message_kind,
-      v_body, p_quick_reply, p_client_msg_id)
+      v_body, p_quick_reply, p_client_msg_id, clock_timestamp())
     returning * into v_msg;
   exception
     when check_violation then
@@ -374,3 +376,64 @@ begin
 end;
 $$;
 revoke all on function private.job_retention_chat(timestamptz) from public, anon, authenticated, service_role;
+
+-- replaces: private.sync_trip_group 20261225355400
+-- Part 1's text; the one change is joined_at: the time after the group's lock, so a line stored before the join by a
+-- send that held the lock is earlier than it, and the joiner never reads it.
+create or replace function private.sync_trip_group(p_trip uuid, p_may_open boolean) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_conv uuid;
+  v_members uuid[];
+begin
+  if p_may_open and (private.setting('features.group_chat') #>> '{}')::boolean then
+    insert into public.conversations (trip_id, kind, topic_key, read_only_at, purge_after)
+    select t.id, 'trip_group', gen_random_uuid(), least(d.read_only, d.purge), d.purge
+    from public.trips as t
+    cross join lateral (select
+      t.window_end_at + make_interval(hours => (private.setting('chat.read_only_after_trip') #>> '{}')::int) as read_only,
+      t.window_end_at + make_interval(days => (private.setting('chat.purge_after_trip') #>> '{}')::int) as purge) as d
+    where t.id = p_trip
+    on conflict (trip_id) where kind = 'trip_group' do nothing;
+  end if;
+  select c.id into v_conv from public.conversations as c
+  where c.trip_id = p_trip and c.kind = 'trip_group' for update;
+  if v_conv is null then
+    return;
+  end if;
+
+  select coalesce(array_agg(x.id), '{}') into v_members from (
+    select t.driver_id as id from public.trips as t where t.id = p_trip and t.driver_id is not null
+    union
+    select b.passenger_id from public.bookings as b
+    where b.trip_id = p_trip and b.passenger_id is not null
+      and case when b.status = 'disputed' then b.status_before_dispute else b.status end
+        in ('confirmed', 'boarded', 'completed')) as x;
+
+  update public.conversation_members as m set left_at = now()
+  where m.conversation_id = v_conv and m.left_at is null and m.member_id <> all (v_members);
+  if found then
+    update public.conversations as c set topic_key = gen_random_uuid() where c.id = v_conv;
+  end if;
+  insert into public.conversation_members as m (conversation_id, member_id, joined_at)
+  select v_conv, u.id, clock_timestamp() from unnest(v_members) as u (id)
+  on conflict (conversation_id, member_id) do update set joined_at = clock_timestamp(), left_at = null, read_at = null
+  where m.left_at is not null;
+end;
+$$;
+revoke all on function private.sync_trip_group(uuid, boolean) from public, anon, authenticated, service_role;
+
+-- replaces: private.export_notification_ctx 20261222120000
+-- 08 §20.10: a group's message.new carries group_id, the member's own conversation; the export keeps it.
+create or replace function private.export_notification_ctx(p_ctx jsonb) returns jsonb
+language sql immutable parallel safe set search_path = ''
+as $$
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+  from jsonb_each(coalesce(p_ctx, '{}'::jsonb)) as e
+  where e.key ~ '_at$'
+    or e.key in ('trip_id', 'booking_id', 'request_id', 'campus_id', 'conversation_id', 'group_id', 'dispute_id', 'report_id',
+      'series_id', 'export_id', 'direction', 'late', 'late_status', 'local_date', 'kind', 'side', 'decision',
+      'outcome', 'reason_code', 'minutes', 'expired')
+$$;
+revoke all on function private.export_notification_ctx(jsonb) from public, anon, authenticated, service_role;

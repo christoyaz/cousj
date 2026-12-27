@@ -120,7 +120,7 @@ select is(pg_temp.read_as('U-ACC', format('select private.rls_conversation_topic
 update public.conversation_members set joined_at = now() - interval '1 day', read_at = now()
 where conversation_id = pg_temp.grp() and member_id = pg_temp.uid('U-ACC');
 select pg_temp.book('U-ACC');
-select ok((select left_at is null and joined_at = now() and read_at is null from public.conversation_members
+select ok((select left_at is null and joined_at > now() and joined_at <= clock_timestamp() and read_at is null from public.conversation_members
   where conversation_id = pg_temp.grp() and member_id = pg_temp.uid('U-ACC')), 'rejoined, with a new joined_at');
 
 -- 8. The other ways out, and the ones that are not.
