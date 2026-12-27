@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -84,8 +84,11 @@ select ok(not has_column_privilege('authenticated', 'public.profiles', 'avatar_p
 -- 1. Off: nothing is uploaded or set.
 select is(pg_temp.begin_upload('U-ACC'), 'invalid_input', 'off: no upload');
 select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 1)), 'invalid_input', 'off: no photo');
-
 update public.app_settings set value = 'true' where key = 'features.vehicles';
+select is(pg_temp.begin_upload('U-ACC'), 'invalid_input', 'cars on does not open photo upload');
+select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 1)), 'invalid_input', 'nor the photo itself');
+
+update public.app_settings set value = 'true' where key = 'features.photos';
 -- 2. Upload and set.
 select is(pg_temp.begin_upload('U-ACC'), 'ok', 'an active member may upload');
 select is(pg_temp.begin_upload('U-SUS'), 'account_inactive', 'a suspended one may not');
@@ -101,9 +104,9 @@ select is(pg_temp.photo('U-ACC'), null, 'the name is cleared at once');
 select is(pg_temp.queued(), array[pg_temp.path('U-ACC', 1), pg_temp.path('U-ACC', 2)], 'and the object queued');
 select is(pg_temp.remove('U-ACC'), 'ok', 'a repeat changes nothing');
 select is(cardinality(pg_temp.queued()), 2, 'and queues nothing');
-update public.app_settings set value = 'false' where key = 'features.vehicles';
+update public.app_settings set value = 'false' where key = 'features.photos';
 select is(pg_temp.remove('U-ACC'), 'ok', 'a photo can be removed even with the extra off');
-update public.app_settings set value = 'true' where key = 'features.vehicles';
+update public.app_settings set value = 'true' where key = 'features.photos';
 
 -- X1-8: an object already on its way out never becomes a photo again.
 select is(pg_temp.set_photo('U-ACC', pg_temp.path('U-ACC', 1)), 'invalid_input', 'a queued object is never set again');

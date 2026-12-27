@@ -20,6 +20,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_vehicles_on()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_photos_on()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_photos_on()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_photos_on()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.has_role(uuid, staff_role)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.has_role(uuid, staff_role)', false);

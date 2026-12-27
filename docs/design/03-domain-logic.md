@@ -180,7 +180,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 
 | Key | Default | Demo | Used by |
 |---|---|---|---|
-| `features.vehicles` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
+| `features.vehicles` / `photos` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
 | `trip.publish_horizon` | 7 days | — | publish, materialise |
 | `trip.publish_min_lead` | 30 min (student answer, 28 Sep 2026; was 90 min) (must stay > `request.expiry_before_departure`, 30 > 15; the settings registry refuses otherwise, except in the demo profile) | 2 min | publish, materialisation (DL-16) |
 | `trip.min_lead` | 15 min | 2 min | `update_trip` (a moved departure) |
@@ -246,6 +246,8 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `wallet.step_up_max_age` | 10 min | — | withdrawal, deletion |
 | `notify.quiet_hours` | 22:00–07:00, low-priority events only | — | §3.20 |
 | `notify.max_attempts` | 6 | — | §3.20 |
+
+*As built Sun 27 Dec 2026 (B97; 20261225363200):* `features.admin_stats`, `notification_preferences`, `offline_card` and `place_search` are editable from the console and still `false`. `group_chat`, `instant_booking` and `saved_searches` stay read-only until what they owe is done.
 
 ### 1.7 Events: outbox, in-app inbox, audit, realtime
 Every state change calls, inside its own transaction:
