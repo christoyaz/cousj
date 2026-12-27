@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(44);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -138,8 +138,12 @@ select is((select array_agg(p.code) from public.notifications as n join tests.pe
   where n.type = 'rating.revealed'), array['U-ACC'], 'the first rater is told in the app; the second has the answer');
 select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'given' -> 0 ->> 'stars', '5',
   'the export has what the member gave');
+select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": null}'::jsonb,
+  'and of what was received no average below ratings.min_for_average: it would say that person''s stars');
+update public.app_settings set value = '1'::jsonb where key = 'ratings.min_for_average';
 select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": 2.00}'::jsonb,
-  'and of what was received only the total');
+  'from the minimum on, the average is in it');
+update public.app_settings set value = '3'::jsonb where key = 'ratings.min_for_average';
 
 select matches(pg_temp.run_as('U-ACC', $q$select public.submit_rating('a3300000-0000-4000-8000-000000000001',
   5::smallint, '{{punctual,friendly}}'::text[], gen_random_uuid())$q$), '^PT400:invalid_input:.*tags',
