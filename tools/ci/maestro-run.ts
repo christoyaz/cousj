@@ -281,7 +281,7 @@ const FLOW_FLAGS: Record<string, string> = {
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
-  // The chained demo run holds seven scenes and eight sign-ins.
+  // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
@@ -494,8 +494,6 @@ export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
 
 /** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
 export function sceneVideos(flow: Flow, attempt: string): string[] {
-  // The chained run is longer than what is filmed, so its video would not show most of its scenes.
-  if (flow.tags.includes('demo-chain')) return [];
   return flow.tags.flatMap((tag) => {
     const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
     return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
