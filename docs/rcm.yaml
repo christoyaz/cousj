@@ -546,7 +546,7 @@ rows:
     text: '« …identifiants… » — identifiers protected'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: refusal bodies are not scanned for identifiers, apart from two (PT-BOPLA-03 partial; every success answer about others is swept)
+    # open: refusal bodies are not scanned for identifiers, apart from two (PT-BOPLA-03 partial; the success answers about others are swept, save get-media-url's signed photo link)
     steps: [B09, B26] # 08 BR-05.2: identity_links and in_ride_context (B09), get_person_card (B26)
     evidence:
       - tools/pentest/bopla/pt-bopla.int.test.ts
@@ -587,7 +587,8 @@ rows:
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
     status: done
     # CI: nightly 52047631502 (2026-12-27, main bf234f1c): static, unit, db and integration jobs green
-    # No phone column (32-profile), no phone pattern in the swept answers (PT-PHONE-01), in-app chat as the alternative
+    # The nightly ran the sweep as it was; the wider phone check of this change was run on the local stack on 27 Dec
+    # No phone column (32-profile), no phone number in the swept answers (PT-PHONE-01, partial: refusal bodies not read), in-app chat as the alternative
     steps: [B26, B35] # index §8 S6
     evidence:
       - apps/mobile/src/features/chat/__tests__/phone-tip.test.ts
@@ -1089,7 +1090,7 @@ rows:
     text: 'The client-IP chain (08 §2.1)'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # staging: PT-RATE-05 passed on Sat 26 Dec from a one-address machine (30 allowed, then 429; no claimed address used)
+    # staging: PT-RATE-05 passed on Sat 26 Dec on its second run, from a one-address machine (the first failed because the test machine had three) (30 allowed, then 429; no claimed address used)
     # open: PT-RATE-06 behind Caddy, the address in the sign-in audit row, and S-EDGE-1 on staging (B99, B100)
     steps: [B16, B100]
     # At G-SUBMIT: PT-RATE-05/06, S-EDGE-1.
@@ -1102,7 +1103,7 @@ rows:
     text: 'WAF compatibility (08 §16.6)'
     status: in-progress
     # recorded local run of 24 Dec (test WAF, stand-in API): PT-WAF-02 (request shapes only), 03 and 06 among 26 tests
-    # open: PT-WAF-01, 04, 05 and the full 02; runs in detection mode after the two later exclusions (B50a, B99); USJ's own WAF (STI)
+    # open: PT-WAF-01, 04, 05 and the full 02; runs in detection mode after the exclusions added since (B50a, B99); USJ's own WAF (STI)
     steps: [B12, B50a, B58, B99, B108]
     # At G-SUBMIT: PT-WAF-01..06, evidence/waf/<date>/, DG 14, SD Annex I.
     evidence:

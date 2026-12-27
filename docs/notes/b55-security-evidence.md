@@ -2,7 +2,7 @@
 
 B55: the security rows of the RCM brought up to date with what the tests and records on `main` show. One row
 closes (S-11, phone numbers), a second field-by-field check is recorded (S-06, still open), and the attack sweep
-gains trip-quote's refine mode.
+gains trip-quote's refine mode and a wider phone-number detector.
 
 ## CHANGELOG
 
@@ -14,7 +14,7 @@ gains trip-quote's refine mode.
 
 | Date            | Id  | Decision                                                                                                                                                                          | Recorded in full   |
 | --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Sun 27 Dec 2026 | B55 | Decided by Claude: S-11 is done: no column can hold a phone number, the swept answers hold no phone pattern (PT-PHONE-01, the PT-BOPLA-03 sweep) and the chat is the alternative. | docs/rcm.yaml S-11 |
+| Sun 27 Dec 2026 | B55 | Decided by Claude: S-11 is done: no column is meant for a phone number, the swept success answers hold none (PT-PHONE-01, the PT-BOPLA-03 sweep) and the chat is the alternative. | docs/rcm.yaml S-11 |
 
 ## AI-USAGE
 

@@ -8,7 +8,8 @@ follows the check of 24 Dec (`field-necessity-2026-12-24.md`, 515 entries).
 1. Every column has an inventory entry with a purpose (`security/inventory-check.ts`, run in CI).
 2. The purpose lines of the 268 entries added since 24 Dec were read, and those of the older entries of sensitivity
    R, which the first check had not re-read. The other older lines were read on 24 Dec and not again.
-3. The name search of the first check, again, over all columns of `public`, `private` and `wallet` (views included):
+3. The name search of the first check, again, over all columns of `public`, `private` and `wallet` (views included;
+   the sign-in service's `auth` columns in the inventory, the client address among them, were not searched):
    columns whose name appears at most once in the database function bodies, views, policies and triggers and in the
    app, package and Edge Function sources (tests and generated types left out). A common name such as `created_at`
    is not tested this way.
