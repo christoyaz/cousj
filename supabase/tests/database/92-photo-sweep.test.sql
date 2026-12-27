@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(12);
+select plan(11);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.path(p_n int) returns text
