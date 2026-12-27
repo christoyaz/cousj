@@ -101,11 +101,17 @@ export const CALLS: readonly Call[] = [
     p_body: "Salut ! I'm near the union building at 8 or 8:15, is that 1=1 with you? مرحبا",
     p_client_msg_id: UUID,
   }),
+  rpc('send_message_to_group', {
+    p_conversation_id: UUID,
+    p_body: "Salut ! I'm near the union building at 8 or 8:15, is that 1=1 with you? مرحبا",
+    p_client_msg_id: UUID,
+  }),
   rpc('send_message', {
     p_conversation_id: UUID,
     p_body: 'Here: https://maps.example.test/?q=33.89,35.50 (the gate after the café)',
   }),
   rpc('send_message', { p_conversation_id: UUID, p_body: NOTE, p_client_msg_id: UUID }),
+  rpc('send_message_to_group', { p_conversation_id: UUID, p_body: NOTE, p_client_msg_id: UUID }),
   rpc('create_report', {
     p_category: 'other',
     p_source: 'chat',
@@ -126,6 +132,11 @@ export const CALLS: readonly Call[] = [
   rpc('create_ride_request', { p_trip_id: UUID, p_note: LINK_NOTE }),
   rpc('cancel_trip', { p_trip_id: UUID, p_reason_code: 'other', p_reason_text: LINK_NOTE }),
   rpc('send_message', { p_conversation_id: UUID, p_body: LINK_NOTE, p_client_msg_id: UUID }),
+  rpc('send_message_to_group', {
+    p_conversation_id: UUID,
+    p_body: LINK_NOTE,
+    p_client_msg_id: UUID,
+  }),
   rpc('create_report', {
     p_category: 'harassment',
     p_source: 'chat',
