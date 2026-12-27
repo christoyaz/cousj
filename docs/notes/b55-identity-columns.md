@@ -4,7 +4,9 @@ B55, RCM S-06: `private.identity_links` loses `email_domain` and `first_seen_at`
 
 ## CHANGELOG
 
-- Removed: two stored fields of the sign-in link that nothing used (the e-mail domain copy and a second first
+### Removed
+
+- Two stored fields of the sign-in link that nothing used (the e-mail domain copy and a second first
   sign-in time).
 
 ## AI-USAGE
