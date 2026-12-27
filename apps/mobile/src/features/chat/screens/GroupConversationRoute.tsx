@@ -80,14 +80,16 @@ function GroupThread({ conversationId }: { conversationId: string }) {
   const now = useNow();
   const [draft, setDraft] = useState('');
   // The line the report is about and its sender. Kept after the sheet closes, so it does not change while it
-  // slides away, and for the confirmation's name.
+  // slides away.
   const [reported, setReported] = useState<{ id: string; userId: string; name: string }>();
   const [reporting, setReporting] = useState(false);
   const report = useReportMember();
-  const [filed, setFiled] = useState<Filed | null>(null);
+  // With the name it was sent about: another line may be reported while the confirmation shows.
+  const [filed, setFiled] = useState<{ outcome: Filed; name: string }>();
   const [blocked, setBlocked] = useState(false);
   // As in 1:1: the lines held here are still the blocked member's, so leave once the confirmation has gone.
-  const leave = blocked && filed === null && focused;
+  // Never under an open report on another member's line.
+  const leave = blocked && filed === undefined && !reporting && focused;
   useEffect(() => {
     if (leave) router.dismissTo('/chats');
   }, [leave, router]);
@@ -119,7 +121,7 @@ function GroupThread({ conversationId }: { conversationId: string }) {
     const outcome = await report.submit(reported.userId, submission, reported.id);
     if (outcome === null || outcome === 'failed') return;
     setReporting(false);
-    setFiled(outcome);
+    setFiled({ outcome, name: reported.name });
     if (outcome === 'sent_blocked') setBlocked(true);
   };
   const screen = (
@@ -193,7 +195,11 @@ function GroupThread({ conversationId }: { conversationId: string }) {
           />
         )}
       </ModalSheet>
-      <ReportFiled filed={filed} name={reported?.name ?? ''} onDismiss={() => setFiled(null)} />
+      <ReportFiled
+        filed={filed?.outcome ?? null}
+        name={filed?.name ?? ''}
+        onDismiss={() => setFiled(undefined)}
+      />
     </View>
   );
 }
