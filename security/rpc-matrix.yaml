@@ -3256,6 +3256,12 @@ private:
     - private.pricing_settings_append_only()
     # B35 part 2b, 03 §4.8, 05 M14, M42 (drafted by Claude from 02 §5.1's internal-helper family): who may read chat
     # (active or suspended), and one thread as its member sees it.
+    # B92, review-log X7-3: the group chat's roster helpers, called only inside the database (triggers and policies'
+    # definer functions).
+    - private.bookings_sync_group()
+    - private.conversation_group_member(uuid,uuid)
+    - private.rotate_group_topic()
+    - private.sync_trip_group(uuid,boolean)
     - private.assert_chat_reader(uuid)
     - private.conversation_view(uuid, public.conversations)
     # B35 part 2c, 08 §9.4 (drafted by Claude): does a text hold a term of moderation.denylist.
@@ -3393,6 +3399,8 @@ private:
     - private.rls_trip_topic(text)
     # B35 part 1a, 02 §5.1, §6.5.1 (02 :285-287): the policy helper of conversations and messages.
     - private.rls_conversation_member(uuid)
+    # B92: the roster policy of conversation_members.
+    - private.rls_conversation_roster(uuid,uuid)
     # B38 part 1c, 02 §5.3: a live seat of the caller on the trip (no awaiting_funds before X6); arrival_events_select
     # only until B33 part 1b wires it into rls_trip_participant.
     - private.rls_trip_passenger(uuid)

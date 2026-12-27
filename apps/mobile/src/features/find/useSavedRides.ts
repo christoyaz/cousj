@@ -1,12 +1,15 @@
 // M69's read and delete (05 M69; B91): list_saved_searches once when the page opens, under 05 §4.4's 10 s; delete
 // drops the row once it went through, or when it is already gone (not_found). A refusal or a thrown call keeps the
-// row and says `failed`; a second tap on a row being deleted sends nothing. retry() reads again. The pins and places
+// row and says `failed`; a second tap on a row being deleted sends nothing. retry() reads again, and a read that
+// does not get through then keeps the list already shown. The pins and places
 // are personal data: state only, never logged.
 import { deleteSavedSearch, listSavedSearches, type SavedSearch } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 
 const TIMEOUT_MS = 10_000;
+/** A read that did not get through says nothing about the list: the one already shown stays (05 §4.1). */
+const NOT_THROUGH: readonly string[] = ['network', 'timeout', 'edge_blocked', 'unknown'];
 
 export type SavedRidesState =
   | { status: 'loading' }
@@ -36,15 +39,16 @@ export function useSavedRides(): {
     const read = new AbortController();
     const timer = setTimeout(() => read.abort(), TIMEOUT_MS);
     let live = true;
+    const failed = { next: { status: 'error', retrying: false } as const, keeps: true };
     void listSavedSearches(getSupabase(), read.signal)
-      .then((result): SavedRidesState =>
+      .then((result): { next: SavedRidesState; keeps: boolean } =>
         result.error === null
-          ? { status: 'ready', rides: result.data }
-          : { status: 'error', retrying: false },
+          ? { next: { status: 'ready', rides: result.data }, keeps: false }
+          : { ...failed, keeps: NOT_THROUGH.includes(result.error.code) },
       )
-      .catch((): SavedRidesState => ({ status: 'error', retrying: false }))
-      .then((next) => {
-        if (live) setState(next);
+      .catch(() => failed)
+      .then(({ next, keeps }) => {
+        if (live) setState((last) => (keeps && last.status === 'ready' ? last : next));
       })
       .finally(() => clearTimeout(timer));
     return () => {

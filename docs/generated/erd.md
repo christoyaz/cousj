@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-60 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+61 tables in the schemas `public`, `private`, `svc` and `wallet`, 109 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -289,10 +289,17 @@ erDiagram
     text source
     timestamptz created_at
   }
+  public_conversation_members {
+    uuid conversation_id PK, FK
+    uuid member_id PK, FK
+    timestamptz joined_at
+    timestamptz left_at "nullable"
+    timestamptz read_at "nullable"
+  }
   public_conversations {
     uuid id PK
     uuid trip_id FK
-    uuid booking_id FK, UK
+    uuid booking_id FK, UK "nullable"
     uuid driver_id FK "nullable"
     uuid passenger_id FK "nullable"
     timestamptz opened_at
@@ -305,6 +312,8 @@ erDiagram
     timestamptz passenger_read_at "nullable"
     timestamptz created_at
     timestamptz updated_at
+    text kind
+    uuid topic_key "nullable"
   }
   public_data_exports {
     uuid id PK
@@ -878,7 +887,9 @@ erDiagram
   public_ride_requests |o--o| public_bookings : "bookings_ride_request_id_fkey"
   public_series_bookings |o--o{ public_bookings : "bookings_series_booking_id_fkey"
   public_trips ||--o{ public_bookings : "bookings_trip_id_fkey"
-  public_bookings ||--o| public_conversations : "conversations_booking_id_fkey"
+  public_conversations ||--o{ public_conversation_members : "conversation_members_conversation_id_fkey"
+  public_profiles ||--o{ public_conversation_members : "conversation_members_member_id_fkey"
+  public_bookings |o--o| public_conversations : "conversations_booking_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_driver_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_passenger_id_fkey"
   public_trips ||--o{ public_conversations : "conversations_trip_id_fkey"

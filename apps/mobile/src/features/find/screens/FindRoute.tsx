@@ -17,10 +17,13 @@ import { ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { useHomePlace } from '../../pin';
 import { FindTopBar } from '../components/FindTopBar';
+import { SavedRidesSection } from '../components/SavedRidesSection';
 import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from '../form';
 import { searchableDay } from '../search-window';
+import { savedRideLines } from '../saved-ride-text';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
 import { rememberDirection, rememberedDirection, startSearch } from '../session';
+import { useSavedRides } from '../useSavedRides';
 import { WhereToScreen } from './WhereToScreen';
 import { OfflineNotice } from '../../connection';
 
@@ -86,6 +89,9 @@ export function FindRoute() {
   // One Search opens one results page: a second tap before M22 is focused again does nothing (search_trips is
   // rate-limited, 08 §14.2; review, Tue 15 Dec 2026).
   const leaving = useRef(false);
+  // M22 stays under the results page, where a ride may be saved: read the list again on coming back.
+  const { state: saved, retry: rereadSaved } = useSavedRides();
+  const focused = useRef(false);
 
   // Back from the campus list opened over the trip step goes back to the trip step, not off the page. Only while M22
   // is focused: a page pushed over it keeps its own Back.
@@ -108,6 +114,13 @@ export function FindRoute() {
         dispatch({ type: 'place', place: { label: point.label, lat: point.lat, lng: point.lng } });
       }
     }, [purpose, dispatch]),
+  );
+  // Its own effect: it must not run again when the direction, and so the purpose, changes.
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) rereadSaved();
+      focused.current = true;
+    }, [rereadSaved]),
   );
 
   const onBack = () => {
@@ -157,8 +170,35 @@ export function FindRoute() {
       });
       router.push('/find/results');
     };
+    const rows =
+      saved.status === 'ready'
+        ? saved.rides.flatMap((ride) => {
+            const campus = list.find((c) => c.id === ride.campusId);
+            return campus === undefined
+              ? []
+              : [{ id: ride.id, ...savedRideLines(ride, campus.short_name, t) }];
+          })
+        : [];
+    const open = (to: () => void) => {
+      if (leaving.current) return;
+      leaving.current = true;
+      to();
+    };
     body = (
       <WhereToScreen
+        // Nothing at all without a saved ride, so the campus list keeps its one group (05 §4.3).
+        saved={
+          saved.status === 'ready' && saved.rides.length > 0 ? (
+            <SavedRidesSection
+              rides={rows}
+              any
+              onPressRide={(id) =>
+                open(() => router.push({ pathname: '/find/results', params: { saved: id } }))
+              }
+              onManage={() => open(() => router.push('/saved-searches'))}
+            />
+          ) : undefined
+        }
         form={form}
         dispatch={dispatch}
         campuses={list}
