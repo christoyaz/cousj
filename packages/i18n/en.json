@@ -601,7 +601,7 @@
   "console.pricing.confirm": "Record",
   "console.pricing.electricity.caption": "Electricity price",
   "console.pricing.electricity.current": "{{tier}}, in force: {{month}}",
-  "console.pricing.electricity.entry": "{{tier}}, {{month}}: {{price}} per kWh",
+  "console.pricing.electricity.entry": "{{tier}}, {{month}}: {{amount}} per kWh",
   "console.pricing.electricity.month": "Month",
   "console.pricing.electricity.monthField": "Month (YYYY-MM)",
   "console.pricing.electricity.none": "{{tier}}: no month recorded",

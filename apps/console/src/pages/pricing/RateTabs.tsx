@@ -318,7 +318,7 @@ export function ElectricityTab() {
         t('console.pricing.electricity.entry', {
           tier: tierText(value(values, 'tier')),
           month: month(`${value(values, 'month')}-01`),
-          price: lbp(Number(values['price'])),
+          amount: lbp(Number(values['price'])),
         })
       }
       notice={(rows) => (
