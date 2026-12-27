@@ -10,10 +10,10 @@ The seat cost reads the car review (x3 §3.2 and §4.3). `features.pricing` stay
 
 ## decisions-log
 
-| Date            | Id         | Decision                                                                                                                                                  |
-| --------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sun 27 Dec 2026 | B71-CAR-01 | Decided by Claude: a category default car the review never saw stays capped; a later approval does not price a stopped trip or raise a lock again.        |
-| Sun 27 Dec 2026 | B71-CAR-02 | Decided by Claude: publishing a series with no date made yet still compares a cap with the capped category figure for an approved default car (stricter). |
+| Date            | Id         | Decision                                                                                                                                                  | Recorded in full |
+| --------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B71-CAR-01 | Decided by Claude: a category default car the review never saw stays capped; a later approval does not price a stopped trip or raise a lock again.        | This note        |
+| Sun 27 Dec 2026 | B71-CAR-02 | Decided by Claude: publishing a series with no date made yet still compares a cap with the capped category figure for an approved default car (stricter). | This note        |
 
 ## AI-USAGE
 
