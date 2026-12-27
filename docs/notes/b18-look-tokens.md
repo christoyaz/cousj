@@ -2,7 +2,7 @@
 
 ### Added
 
-- The console's theme has the colours, corner and shadows its new look needs. Nothing on screen changes yet.
+- The console's theme has the colours, corner and shadows its new look needs. Nothing on screen changes yet (the public pages' style sheet lists the new variables too).
 
 ## AI-USAGE
 
