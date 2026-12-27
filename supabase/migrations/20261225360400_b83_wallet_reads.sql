@@ -56,9 +56,11 @@ begin
         'departure_at', t.departure_at,
         'direction', t.direction,
         'campus_code', c.code,
-        -- 02 DM-7, DM-8: no name across a block, or to a member who may not take part (the money stays theirs).
-        'driver_name', case when private.is_active_member(v_uid) and not private.is_blocked_between(v_uid, h.payee_id)
-          then d.first_name || ' ' || d.last_name end,
+        -- 02 DM-7, DM-8: the driver as private.person shows them (none across a block, or once they are restricted
+        -- or leaving), and no name to a member who may not take part. The money stays the caller's.
+        'driver_name', case when private.is_active_member(v_uid)
+          then (select (p.who ->> 'first_name') || ' ' || (p.who ->> 'last_name')
+            from (select private.person(v_uid, h.payee_id) as who) as p) end,
         'amount_minor', h.held_minor,
         'state', case when b.status = 'disputed' then 'disputed' else 'held' end
       ) order by t.departure_at, h.booking_id), '[]'::jsonb)
@@ -66,7 +68,6 @@ begin
     join public.bookings as b on b.id = h.booking_id
     join public.trips as t on t.id = b.trip_id
     join public.campuses as c on c.id = t.campus_id
-    left join public.profiles as d on d.id = h.payee_id
     where h.payer_id = v_uid and h.status <> 'settled'
   );
 end;

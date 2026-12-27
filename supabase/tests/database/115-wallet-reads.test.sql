@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(16);
+select plan(19);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -73,6 +73,14 @@ rollback to savepoint seen;
 update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
 where user_id = pg_temp.uid('U-ACC');
 select is(pg_temp.name_shown(), false, 'a suspended member sees their money, not the driver''s name');
+rollback to savepoint seen;
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
+where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.name_shown(), false, 'a suspended driver is not named');
+update public.profile_private set account_status = 'banned', suspended_until = null where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.name_shown(), false, 'nor a banned one');
+update public.profile_private set account_status = 'deleting' where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.name_shown(), false, 'nor one being deleted');
 rollback to savepoint seen;
 select pg_temp.as_member('U-DRV');
 select is(public.list_wallet_holds(), '[]'::jsonb, 'the driver sees no hold of the passenger''s');
