@@ -1459,6 +1459,8 @@
   "find.trip.search": "Search",
   "find.trip.time.latest": "On this day, choose {{time}} or earlier.",
   "find.trip.time.past": "That time has passed. Choose a later one.",
+  "find.saved.manage": "Manage",
+  "find.saved.manage.a11y": "Manage saved rides",
   "find.saved.title": "Saved rides",
   "find.saved.count": "{{count}} of {{max}} saved",
   "find.saved.toCampus": "To {{campus}}, by {{time}}",
