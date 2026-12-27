@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 123.
+Functions: 124.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ Functions: 123.
 | `accept_ride_request` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_request_an_invite_not_its_passenger_or_a_request_not_the_trips_driver: `not_found`; not_pending: `invalid_state`; past_its_expiry: `outcome expired`; an_invite_whose_fresh_quote_breaks_the_promise_or_grows_the_detour_by_over_300_s: `outcome invite_stale`; an_invites_pin_no_longer_open: `outcome unavailable`; the_passenger_inactive: `outcome unavailable`; a_block_either_way: `not_found`; trip_not_scheduled: `invalid_state`; no_free_seat: `seat_unavailable`; a_same_need_booking_or_an_overlapping_trip_or_booking_of_the_passenger: `booking_conflict`; not_the_requests_insert_quote_on_that_trip: `invalid_input`; stops_not_the_live_ones_or_a_new_stop_off_the_request_point: `invalid_input`; quote_made_on_another_route_version: `route_changed`; quote_past_its_expiry: `quote_expired`; breaks_the_promise_to_campus_without_the_ack: `late_risk_not_acknowledged`; same_key_other_arguments: `idempotency_key_reused` | `booking.create` |
 | `acknowledge_trip_change` | U-ACC | `42501`: anon, svc | `not_found` | unknown_booking_or_not_its_passenger_or_across_a_block: `not_found`; a_seat_that_is_not_confirmed: `invalid_state`; an_edit_seq_outside_1_to_the_trips: `invalid_input`; an_older_edit_seq: `keeps the newer one` | — |
 | `attest_driver` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | licence_or_insurance_not_true: `invalid_input`; version_not_the_current_one: `invalid_input` | — |
+| `begin_book_quote` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN; `invalid_input`: U-DRV | `invalid_input` | feature_off: `invalid_input`; a_blocked_member: `not_found` | — |
 | `begin_edit_quote` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_trips_driver: `not_found`; trip_not_scheduled: `invalid_state`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `begin_insert_quote` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_trips_driver_or_blocked_either_way: `not_found`; request_not_pending: `invalid_state`; trip_not_scheduled: `invalid_state`; trip_full: `seat_unavailable`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
 | `begin_invite_quote` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | not_the_driver_or_the_invited_owner_or_blocked_either_way_or_pin_not_open: `not_found`; trip_not_scheduled: `invalid_state`; pin_not_matching_the_trip: `invalid_input`; trip_full: `trip_full`; more_than_limits_quotes_per_min_a_minute: `rate_limited` | — |
@@ -204,11 +205,12 @@ Functions: 54.
 
 ## Server functions (`svc`)
 
-Functions: 31.
+Functions: 32.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
 | `svc.apply_route_recompute` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; quote_missing_not_a_recompute_quote_or_another_trips: `not_found` | — |
+| `svc.book_quote_context` | none on the fixtures | `42501`: anon; `not_found`: svc | `42501` | trip_not_instant: `not_found` | — |
 | `svc.delete_account` | svc | `42501`: anon | `42501` | unknown_member: `not_found`; deletion_not_requested_a_trip_running_or_an_open_dispute_before_the_tenth_day: `invalid_state`; a_null_member_or_time: `invalid_input` | — |
 | `svc.edit_quote_context` | svc | `42501`: anon | `42501` | trip_missing: `not_found`; trip_not_scheduled: `invalid_state`; departure_missing: `invalid_input` | — |
 | `svc.export_account` | svc | `42501`: anon | `42501` | unknown_export: `not_found`; not_requested_or_asked_before_the_build_window: `invalid_state`; account_deleting: `account_inactive` | — |
