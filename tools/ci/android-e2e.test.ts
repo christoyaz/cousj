@@ -2,7 +2,7 @@
 // same runner. It holds no secret and no environment, and it is started by hand or called, never per pull request.
 // Running it is the only proof that the steps work; these tests hold what it may do.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -201,6 +201,7 @@ describe('a failed run', () => {
         ],
         { cwd: dir, encoding: 'utf8' },
       );
+      rmSync(dir, { recursive: true, force: true });
       return { status: ran.status, out: ran.stdout };
     };
     expect(attempt(0)).toEqual({ status: 0, out: 'built\n' });
