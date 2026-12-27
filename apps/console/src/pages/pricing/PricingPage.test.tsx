@@ -172,6 +172,9 @@ describe('PricingPage', () => {
     fill('Source address (https)', 'https://prices.example.test/march');
     fill('Month (YYYY-MM)', 'March 2027');
     expect(record.getAttribute('aria-disabled')).toBe('true');
+    // It stays focusable, so the page itself must ignore the press.
+    fireEvent.click(record);
+    expect(screen.queryByRole('dialog')).toBeNull();
     fill('Month (YYYY-MM)', '2027-03');
     expect(record.getAttribute('aria-disabled')).toBe('false');
     fill('Source address (https)', 'http://prices.example.test/march');
