@@ -308,9 +308,15 @@ select json_build_object('old', (select count(*) from private.place_names where 
   });
 
   it('refuses a second load on a database that already holds accounts', () => {
-    expect(() => seeded(`${demoSql(new Date())}\nselect 'null'::json`)).toThrow(
-      /demo seed refused/,
-    );
+    // psql stops at the guard without reading the rest of a long script, so the throw can be node's EPIPE: the
+    // refusal is then in psql's own error output.
+    let said = '';
+    try {
+      seeded(`${demoSql(new Date())}\nselect 'null'::json`);
+    } catch (error) {
+      said = `${(error as Error).message}\n${(error as { stderr?: string }).stderr ?? ''}`;
+    }
+    expect(said).toMatch(/demo seed refused/);
   });
 
   it('seeds the rides: 18 seats (7 upcoming, 11 completed), 12 pending requests, one chat per seat', () => {
