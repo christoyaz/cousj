@@ -317,12 +317,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_route_retry(timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_route_retry(timestamp with time zone)', false);
-insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)', false);
-insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)', false);
-insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
@@ -716,6 +719,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_read_only(public.conversations)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_read_only(public.conversations)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_read_only(public.conversations)', false);
@@ -1079,6 +1085,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_hold(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_hold(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_hold(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_visible(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_visible(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_visible(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
