@@ -191,12 +191,27 @@ describe('a failed run', () => {
       new URL('./gradle/plugin-mirror.init.gradle', import.meta.url),
       'utf8',
     );
-    // Only the root build: an included build names its own lists, which the mirror script already moves.
+    // The root is filled before its script runs, since its classpath is resolved while it does.
     expect(script).toContain('if (settings.gradle.parent != null) return');
     // The portal stays, since adding any repository removes Gradle's default.
+    expect(script).toContain('mirrorThenPortal(settings.pluginManagement.repositories)');
     expect(script).toMatch(
-      /pluginManagement\.repositories \{\n\s+maven \{ url = 'https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/' \}\n\s+gradlePluginPortal\(\)\n\s+\}/,
+      /repositories\.with \{\n\s+maven \{ url = 'https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/' \}\n\s+gradlePluginPortal\(\)\n\s+\}/,
     );
+  });
+
+  // Review round 2: expo-modules-core's and expo-dev-launcher's Gradle plugins are included builds with no settings
+  // file, so their list is empty too and Gradle asks the portal alone (429 reproduced with Gradle 9.3.1).
+  it('fills the list of an included build that names no plugin repository, once its settings are read', () => {
+    const script = readFileSync(
+      new URL('./gradle/plugin-mirror.init.gradle', import.meta.url),
+      'utf8',
+    );
+    const late = script.indexOf('settings.gradle.settingsEvaluated { evaluated ->');
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(script.indexOf('if (settings.gradle.parent != null) return'));
+    expect(script).toContain('if (!evaluated.pluginManagement.repositories.isEmpty()) return');
+    expect(script).toContain('mirrorThenPortal(evaluated.pluginManagement.repositories)');
   });
 
   // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which the first mirror script does not cover.
