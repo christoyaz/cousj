@@ -40,7 +40,8 @@ create function pg_temp.arrive(p_price bigint, p_source public.arrival_source, p
 returns void language plpgsql volatile as $$
 begin
   set local session_replication_role = replica;
-  update public.trips set status = 'arrived', started_at = now(), arrived_at = now(), late_status = p_late
+  update public.trips set status = 'arrived', started_at = now(), arrived_at = now(), late_status = p_late,
+    late_by_s = case when p_late is not null then 600 end
   where id = 'a2800000-0000-4000-8000-000000000001';
   update public.bookings set status = 'completed', completed_at = now(), arrival_source = p_source,
     price_final_minor = p_price
