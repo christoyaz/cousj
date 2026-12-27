@@ -31,8 +31,21 @@ language sql volatile as $$
   select pg_temp.try(format('select svc.set_avatar(%L, %L)', pg_temp.uid(p_code), p_path))
 $$;
 create function pg_temp.begin_upload(p_code text) returns text
-language sql volatile as $$
-  select pg_temp.try(format('select svc.avatar_upload_begin(%L)', pg_temp.uid(p_code)))
+language plpgsql as $$
+declare
+  v text;
+begin
+  perform tests.authenticate_as(p_code);
+  begin
+    perform public.begin_photo_upload();
+    v := 'ok';
+  exception when others then
+    v := sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end;
 $$;
 create function pg_temp.remove(p_code text) returns text
 language plpgsql as $$

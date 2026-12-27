@@ -9,6 +9,7 @@
   },
   "lock": false,
   "lint": {
+    "exclude": ["_shared/vendor/"],
     "rules": { "tags": ["recommended"] }
   }
 }
