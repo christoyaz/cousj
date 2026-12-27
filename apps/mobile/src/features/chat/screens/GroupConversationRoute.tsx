@@ -4,8 +4,9 @@
 // the others' bubbles. The header opens the trip (M26). No ⋯ and no report of a line: create_report takes no
 // group yet. With features.group_chat off it is M68 and calls nothing of the group.
 import { useIsFocused, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReadOnNotification } from '../../../lib/app-active';
 import { errorText } from '../../../lib/errors';
 import { useFeatureFlag } from '../../../lib/feature-flags';
 import { NotFoundRoute } from '../../boot';
@@ -52,6 +53,8 @@ function GroupThread({ conversationId }: { conversationId: string }) {
     focused,
     source,
   );
+  // As the Chats list does: a new notification may mean someone joined.
+  useReadOnNotification(useCallback(() => source.reread(), [source]));
   const now = useNow();
   const [draft, setDraft] = useState('');
 

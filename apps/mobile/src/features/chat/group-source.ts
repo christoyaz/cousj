@@ -13,8 +13,13 @@ import type { GroupConversation } from '@cousj/schemas';
 import { getSupabase } from '../../lib/supabase';
 import type { ThreadSource } from './thread-source';
 
+export interface GroupSource extends ThreadSource<GroupConversation> {
+  /** Reads what is newer and the header again (on a new notification: someone may have joined). */
+  reread(): void;
+}
+
 /** One per screen: it holds the topic the screen is in. */
-export function groupSource(): ThreadSource<GroupConversation> {
+export function groupSource(): GroupSource {
   let key: string | undefined;
   let watching: ConversationTopicHandlers | null = null;
   let topic: { unsubscribe(): void } | null = null;
@@ -25,7 +30,8 @@ export function groupSource(): ThreadSource<GroupConversation> {
   return {
     async list(id, query, signal) {
       const result = await listGroupMessages(getSupabase(), id, query, signal);
-      const next = result.data?.conversation.topicKey;
+      // An older page answered late may still name the topic from before someone left.
+      const next = query.before === undefined ? result.data?.conversation.topicKey : undefined;
       if (next !== undefined && next !== key) {
         const rotated = key !== undefined;
         key = next;
@@ -38,6 +44,17 @@ export function groupSource(): ThreadSource<GroupConversation> {
       }
       return result;
     },
+    // Removed from the group (not_found), or features.group_chat went off (not_available).
+    gone: (error) => {
+      const params = error.params as Record<string, unknown>;
+      return (
+        error.code === 'not_found' ||
+        (error.code === 'invalid_input' &&
+          params['field'] === 'conversation_id' &&
+          params['rule'] === 'not_available')
+      );
+    },
+    reread: () => watching?.onMessageCreated(0),
     send: (id, content, clientMsgId, signal) =>
       sendGroupMessage(getSupabase(), id, content, clientMsgId, signal),
     markRead: (id, messageId, signal) => markGroupRead(getSupabase(), id, messageId, signal),

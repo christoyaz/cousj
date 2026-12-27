@@ -27,10 +27,13 @@ export const TAB_COUNTS_TIMEOUT_MS = 10_000;
 async function readCounts(signal: AbortSignal, live: () => boolean): Promise<void> {
   const client = getSupabase();
   const ticket = beginTabRead();
-  const [requests, chats, groups] = await Promise.allSettled([
+  // The groups' count takes a flag read first, so it is published by itself and holds no other badge back.
+  const groups = readGroupChats(signal).then((next) => {
+    if (live() && next !== null) publishTabCount('groupChats', unreadGroupCount(next), ticket);
+  });
+  const [requests, chats] = await Promise.allSettled([
     listRideRequests(client, 'to_answer', signal),
     listConversations(client, signal),
-    readGroupChats(signal),
   ]);
   if (!live()) return;
   if (requests.status === 'fulfilled' && requests.value.error === null) {
@@ -39,9 +42,8 @@ async function readCounts(signal: AbortSignal, live: () => boolean): Promise<voi
   if (chats.status === 'fulfilled' && chats.value.error === null) {
     publishTabCount('chats', unreadChatCount(chats.value.data), ticket);
   }
-  if (groups.status === 'fulfilled' && groups.value !== null) {
-    publishTabCount('groupChats', unreadGroupCount(groups.value), ticket);
-  }
+  // The time limit's timer is cleared only once this read is over too.
+  await groups;
 }
 
 export function useTabCounts({ active }: { active: boolean }): TabCounts {

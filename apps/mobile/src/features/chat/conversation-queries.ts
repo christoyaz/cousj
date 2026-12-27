@@ -107,6 +107,8 @@ interface Session<C extends ThreadHead> {
   /** The next try of the waiting sends. */
   retryTimer: ReturnType<typeof setTimeout> | null;
   controllers: Set<AbortController>;
+  /** Leaves the thread's topic. */
+  leave: () => void;
 }
 
 /** Runs one call under the time limit, aborted with the session; a call that throws reads as `unknown`. */
@@ -267,6 +269,17 @@ export function useConversation<C extends ThreadHead = Conversation>(
               after === undefined ? { limit: NEWER_PAGE } : { after, limit: NEWER_PAGE };
             const result = await timed(session, (signal) => source.list(session.id, query, signal));
             if (result.error !== null) {
+              if (session.alive && source.gone?.(result.error)) {
+                // No longer the caller's: nothing of it stays on screen, waits, or is heard.
+                session.alive = false;
+                session.thread = null;
+                if (session.retryTimer !== null) clearTimeout(session.retryTimer);
+                if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
+                session.leave();
+                for (const controller of session.controllers) controller.abort();
+                setHeld({ id: session.id, query: { status: 'notFound' } });
+                break;
+              }
               // The event that asked for this read is not replayed: a read that got no answer is made again, so the
               // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
               if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
@@ -311,6 +324,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
       sending: false,
       retryTimer: null,
       controllers: new Set(),
+      leave: () => undefined,
     };
     sessionRef.current = session;
     watchAccount();
@@ -339,6 +353,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
         if (anyWaiting(session)) void pump(session);
       },
     });
+    session.leave = () => topic?.unsubscribe();
     void timed(session, (signal) =>
       source.list(conversationId, { limit: FIRST_PAGE }, signal),
     ).then((result) => {
