@@ -1,7 +1,8 @@
 # b77-gate-ratings
 
 Test parts of the ratings gate (G-X4): two ratings cases in the attack script, a test that the request screen shows the counts, and the
-comment of `get_ride_request`. `features.ratings` stays off.
+comment of `get_ride_request`. The core run with `features.ratings` on uses the runner's `core+ratings`
+suite name (PR 1317). `features.ratings` stays off.
 
 ## CHANGELOG
 

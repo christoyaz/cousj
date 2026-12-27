@@ -165,6 +165,12 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     };
     await attackRun(ports);
     expect(sql.at(-1)).toContain("set value = 'false'::jsonb where key = 'features.ratings';");
+    // Off before the planted rows go, or a second killed run would lose the sign of the first.
+    const off = sql.findIndex((t) =>
+      t.startsWith("update public.app_settings set value = 'false'"),
+    );
+    expect(off).toBeGreaterThan(-1);
+    expect(off).toBeLessThan(sql.findIndex((t) => t.startsWith('begin;')));
   });
 
   it('does not count an attempt that could not run, and still removes what it planted', async () => {
