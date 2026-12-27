@@ -1,7 +1,7 @@
 -- B90 part 1 (extra X7; 02 §6.3.1, §6.3.3; docs/design/review-log.md X7-1): the driver's instant booking choice.
 -- publish_trip takes it while features.instant_booking is on, a weekly trip keeps it for the dates made from it, and
--- set_instant_booking changes it later. Nothing books by it yet. No column is granted: members read it through the
--- trip reads.
+-- set_instant_booking changes it later. Nothing books by it yet. trips' column is not granted (the trip reads answer
+-- it); trip_series is readable as a whole, so its column is read as its price choice is.
 alter table public.trips add column instant_booking boolean not null default false;
 alter table public.trip_series add column instant_booking boolean not null default false;
 comment on column public.trips.instant_booking is 'X7: a passenger books without waiting for the driver (B90).';
@@ -31,20 +31,21 @@ declare
   v_series public.trip_series;
 begin
   perform private.assert_driver(v_uid);
-  if not private.feature('instant_booking') then
-    perform private.invalid_input('instant_booking', 'not_available');
-  end if;
   if p_instant is null then
     perform private.invalid_input('instant_booking', 'required');
+  end if;
+  -- Turning it off always works: it is the driver withdrawing consent.
+  if p_instant and not private.feature('instant_booking') then
+    perform private.invalid_input('instant_booking', 'not_available');
   end if;
   if (p_trip_id is null) = (p_series_id is null) then
     perform private.invalid_input('trip_id', 'one_of');
   end if;
-  perform private.rl_hit('update_trip', coalesce(p_trip_id, p_series_id)::text,
-    (private.setting('limits.trip_edits_per_day') #>> '{}')::integer, interval '1 day');
-
   if p_series_id is not null then
     v_series := private.lock_own_series(p_series_id, v_uid, array['active', 'paused']::public.series_status[]);
+    -- After the lock, as update_trip_series takes them: the other order would let the two calls deadlock.
+    perform private.rl_hit('update_trip', p_series_id::text,
+      (private.setting('limits.trip_edits_per_day') #>> '{}')::integer, interval '1 day');
     if v_series.instant_booking <> p_instant then
       update public.trip_series as s set instant_booking = p_instant where s.id = p_series_id;
       perform private.audit(v_uid, 'trip.edit', 'trip_series', p_series_id::text,
@@ -55,6 +56,8 @@ begin
     if not found or v_trip.driver_id is distinct from v_uid then
       perform private.not_found('trip_id');
     end if;
+    perform private.rl_hit('update_trip', p_trip_id::text,
+      (private.setting('limits.trip_edits_per_day') #>> '{}')::integer, interval '1 day');
     if v_trip.status <> 'scheduled' then
       raise exception using errcode = 'PT409', message = 'invalid_state',
         detail = json_build_object('state', v_trip.status, 'allowed', array['scheduled'])::text,

@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -199,7 +199,9 @@ select is(pg_temp.out(pg_temp.go('true')), 'invalid_input not_available', 'off: 
 create temp table plain as select pg_temp.go('null', true) as r;
 select is(pg_temp.flag((select r from plain)), false, 'the default is stored as off');
 select is(pg_temp.sib('U-DRV', (select (r #>> '{ok,trip_ids,0}')::uuid from plain), null, true),
-  'invalid_input not_available', 'off: no change either');
+  'invalid_input not_available', 'off: not turned on');
+select is(pg_temp.sib('U-DRV', (select (r #>> '{ok,trip_ids,0}')::uuid from plain), null, false), 'ok',
+  'off: turning it off still works');
 delete from public.trips where id = (select (r #>> '{ok,trip_ids,0}')::uuid from plain);
 
 update public.app_settings set value = 'true' where key = 'features.instant_booking';
@@ -239,6 +241,11 @@ select is((select s.instant_booking from public.trip_series as s where s.id = (s
 select ok((select bool_and(t.instant_booking) from public.trips as t where t.series_id = (select id from series)),
   'the dates already made keep their own');
 select is(pg_temp.sib('U-ACC', null, (select id from series), true), 'not_found', 'another member''s weekly trip');
+delete from public.trips where series_id = (select id from series);
+update public.trip_series set materialised_through = null where id = (select id from series);
+select private.materialise_series((select id from series), now());
+select ok((select count(*) > 0 and not bool_or(t.instant_booking) from public.trips as t
+  where t.series_id = (select id from series)), 'the dates made after the change take it');
 
 select * from finish();
 rollback;
