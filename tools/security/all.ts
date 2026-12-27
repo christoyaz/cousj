@@ -259,7 +259,7 @@ export function steps(pnpm: Command, tool: (name: string) => string): Step[] {
         'lint',
         '--local',
         '--schema',
-        'public,private,svc',
+        'public,private,svc,wallet',
         '--level',
         'warning',
         '--fail-on',

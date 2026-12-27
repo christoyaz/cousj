@@ -61,6 +61,10 @@ ${definer()}`;
     expect(checkSql('m.sql', definer("execute format('select %I', x);"))).toEqual([]);
   });
 
+  it('refuses a wallet table without row level security', () => {
+    expect(checkSql('m.sql', 'create table wallet.things (id int);')).toHaveLength(1);
+  });
+
   it('refuses a public or svc function without a comment', () => {
     const noComment = definer().replace(
       "comment on function public.get_thing() is 'Returns a thing.';\n",
