@@ -83,5 +83,6 @@ comment on function private.job_complete_deletions(timestamptz) is
 -- taken here and held to the end of the transaction, so every row lock the call needs, and every private.emit to a member (it takes a key
 -- share on the recipient's row), comes BEFORE the first audit row; and a job that runs several audited calls in one transaction holds
 -- the chain from the second call on, so it waits for a lock only briefly (lock_timeout) or commits between calls.
+-- replaces: private.audit 20261112090000
 comment on function private.audit(uuid, text, text, text, jsonb, text) is
   '03 §1.7 and §1.8: writes one audit row under the chain''s one transaction lock, held to the end of the transaction. Take every row lock and send every private.emit BEFORE the first audit row (a call that audits and then waits for a row, or tells a member, deadlocks with a call that holds that row and wants the chain). A job that runs several audited calls in one transaction holds the chain from the second call on: it waits briefly (lock_timeout) or commits between calls (private.job_complete_deletions).';
