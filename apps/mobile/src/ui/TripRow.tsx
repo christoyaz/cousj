@@ -80,6 +80,8 @@ interface TripRowBase {
   /** A weekly trip or seat's muted line with the repeat icon, "Every Monday" (05 M12, S0-106). */
   repeat?: string;
   status: StatusVisual;
+  /** A ride's cost share, as words (x3 §4.2); drawn with the note that it is indicative. */
+  cost?: string;
   onPress: () => void;
   testID?: string;
 }
@@ -101,7 +103,7 @@ export type TripRowProps = TripRowBase &
   );
 
 export function TripRow(props: TripRowProps) {
-  const { place, time, timeSpoken, repeat, status, onPress, testID = 'trip-row' } = props;
+  const { place, time, timeSpoken, repeat, status, cost, onPress, testID = 'trip-row' } = props;
   const theme = useAppTheme();
   const { t } = useTranslation();
   const riding = props.side === 'riding';
@@ -112,6 +114,8 @@ export function TripRow(props: TripRowProps) {
     props.side === 'riding' ? props.person : props.passengers,
     verified ? t('common.verified') : undefined,
     repeat,
+    cost,
+    cost === undefined ? undefined : t('costShare.indicative'),
     status.label,
   ]
     .filter((part) => part !== undefined)
@@ -234,6 +238,16 @@ export function TripRow(props: TripRowProps) {
             <AppText role="secondary" style={secondary}>
               {props.passengers}
             </AppText>
+          )}
+          {cost === undefined ? null : (
+            <View>
+              <AppText role="secondary" style={{ color: theme.colors.onSurface }}>
+                {cost}
+              </AppText>
+              <AppText role="caption" style={secondary}>
+                {t('costShare.indicative')}
+              </AppText>
+            </View>
           )}
           {repeat === undefined ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}>
