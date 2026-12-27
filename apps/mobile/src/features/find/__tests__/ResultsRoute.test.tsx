@@ -146,6 +146,33 @@ describe('ResultsRoute (M23 wired)', () => {
     ).toBeOnTheScreen();
     expect(screen.getAllByText('Indicative amount: no payment in the app yet')).toHaveLength(1);
     expect(mockPrices).toHaveBeenCalledWith([FIRST.tripId, SECOND.tripId]);
+    // The card is a button with one name: the amount and the note are in it (05 §11, WCAG 2.5.3).
+    expect(
+      screen.getByRole('button', {
+        name: /US\$1\.65 · drops if others join · about 147,000 LBP\. Indicative amount: no payment in the app yet\./u,
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('says no drop on a card whose last seat is the one looked at', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [{ ...FIRST, seatsLeft: 1 }], estimated: false };
+    mockPrices.mockResolvedValueOnce({
+      data: [
+        {
+          tripId: FIRST.tripId,
+          state: 'priced',
+          perSeatMinor: 165,
+          perSeatLbp: null,
+          lockedMinor: null,
+          finalMinor: null,
+        },
+      ],
+      error: null,
+      args: [],
+    });
+    await renderWithI18n(<ResultsRoute />);
+    expect(await screen.findByText('US$1.65')).toBeOnTheScreen();
   });
 
   it('asks the search M22 kept, and shows the loading rows while it runs', async () => {
