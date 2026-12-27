@@ -1,11 +1,11 @@
 -- B92 part 2b (docs/design/review-log.md X7-3; 03 §3.15, §3.17; 08 §9.4): reporting a line of a trip group. A line can
--- be reported only by someone who reads it now; the snapshot holds it and, with the reporter's yes, at most 10 lines
+-- be reported by someone who could read it when it was sent, whatever a later block or a lost seat says; the snapshot holds it and, with the reporter's yes, at most 10 lines
 -- before and 10 after that the reporter reads; staff reach the snapshot and nothing else of the group. Fictitious
 -- people only; rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(27);
+select plan(39);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -88,13 +88,15 @@ select t.id, pg_temp.uid(c.code), t.driver_id, 'confirmed', 'Fixture corner', t.
   t.edit_seq
 from public.trips as t cross join (values ('U-REQ'), ('U-PIN')) as c (code)
 where t.id = 'a2800000-0000-4000-8000-000000000001';
+-- Their seats counted, as an accept counts them: the cancels below give them back.
+update public.trips set seats_booked = seats_booked + 2 where id = 'a2800000-0000-4000-8000-000000000001';
 -- U-ACC, the reporter, blocks U-PIN.
 insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-PIN'));
 
 \o /dev/null
 -- Oldest first: one line before U-ACC's join, 12 readable ones (with a blocked and a removed one among the newest),
 -- the reported line, and as many after it.
-select pg_temp.line('U-DRV', 'before the join', now() - interval '1 day');
+select pg_temp.line('U-DRV', 'before the join', now() - interval '3 days');
 select pg_temp.line(case when n % 2 = 0 then 'U-DRV' else 'U-ACC' end, 'b' || n) from generate_series(1, 12) as n;
 select pg_temp.line('U-PIN', 'blocked b');
 select pg_temp.line('U-DRV', 'removed b');
@@ -105,7 +107,7 @@ select pg_temp.line(case when n % 2 = 0 then 'U-DRV' else 'U-ACC' end, 'a' || n)
 update public.messages set hidden_at = now() where conversation_id = pg_temp.grp() and body like 'removed %';
 \o
 
--- 1. Who may report a line: whoever reads it now. Every refusal reads as a line that does not exist.
+-- 1. Who may report a line: whoever could read it when it was sent. Every refusal reads as a line that does not exist.
 select is(pg_temp.file('U-UNR', 'the reported line', true), 'not_found', 'not a member');
 select is(pg_temp.file('U-REQ', 'the reported line', true), 'not_found', 'not one''s own line');
 select is(pg_temp.file('U-ACC', 'before the join', true), 'not_found', 'not a line from before the join');
@@ -155,7 +157,63 @@ select is(pg_temp.run('U-DRV', format($q$select (x ->> 'removed') || ' ' || coal
 select is(pg_temp.run('U-DRV', format('select count(*)::text from public.messages where id = %s',
   pg_temp.id_of('the reported line'))), '0', 'and RLS no longer shows it');
 
--- 4. Retention: an open report holds the group past its purge date; after the last one closes it goes.
+-- 4. A report is a safety act (02 §5.3): neither a block made after the line nor a lost seat stops it. The roster's
+-- joins are moved back, so that a line can be dated before a block of this transaction (blocks are timed at its start).
+update public.conversation_members set joined_at = now() - interval '2 days' where conversation_id = pg_temp.grp();
+create function pg_temp.cancelled(p_code text) returns boolean
+language sql stable as $$
+  select m.left_at is not null from public.conversation_members as m
+  where m.conversation_id = pg_temp.grp() and m.member_id = pg_temp.uid(p_code)
+$$;
+create function pg_temp.seat(p_code text) returns uuid
+language sql stable as $$
+  select b.id from public.bookings as b
+  where b.trip_id = 'a2800000-0000-4000-8000-000000000001' and b.passenger_id = pg_temp.uid(p_code)
+$$;
+create function pg_temp.block(p_code text, p_other text) returns text
+language sql as $$
+  select coalesce(pg_temp.j(x.v) ->> 'blocked', x.v) from (select pg_temp.run(p_code,
+    format('select public.block_user(%L)::text', pg_temp.uid(p_other))) as v) as x
+$$;
+
+\o /dev/null
+select pg_temp.line('U-DRV', 'calm', now() - interval '3 minutes');
+select pg_temp.line('U-REQ', 'rude, then blocked by the reader', now() - interval '2 minutes');
+\o
+-- Co-passengers with no request or thread between them cannot use block_user: the row is written as it would be.
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('U-REQ'));
+select matches(pg_temp.file('U-ACC', 'rude, then blocked by the reader', true), '^[0-9a-f-]{36}$',
+  'the reader''s own block does not stop the report');
+select pg_temp.line('U-REQ', 'sent under the block') \g /dev/null
+select is(pg_temp.file('U-ACC', 'sent under the block', true), 'not_found', 'a line sent while the block stood');
+
+-- Timed by the clock, as a sent line is: each is sent just before the seat is lost.
+select pg_temp.line('U-DRV', 'rude, then removed') \g /dev/null
+select pg_temp.run('U-DRV', format(
+  'select public.remove_passenger(%L, p_reason_code => ''car_problem'', p_ack_late => true)::text',
+  pg_temp.seat('U-REQ'))) \g /dev/null
+select ok(pg_temp.cancelled('U-REQ'), 'the driver removes the reader');
+select pg_temp.line('U-DRV', 'after the removal') \g /dev/null
+select pg_temp.file('U-REQ', 'rude, then removed', false) as removed_alone \gset
+select matches(:'removed_alone'::text, '^[0-9a-f-]{36}$', 'a removed passenger reports the line');
+select pg_temp.file('U-REQ', 'rude, then removed', true) as removed \gset
+select isnt(:'removed'::text, :'removed_alone'::text, 'adding the yes is a new report: there are neighbours');
+select ok(pg_temp.snap(:'removed') like '%,rude, then removed', 'with the neighbours from the seat, none after it');
+select is(pg_temp.file('U-REQ', 'after the removal', true), 'not_found', 'not a line sent after the seat was lost');
+
+select pg_temp.line('U-DRV', 'rude, then left') \g /dev/null
+select pg_temp.run('U-PIN', format('select public.cancel_booking(%L, p_ack_late => true)::text',
+  pg_temp.seat('U-PIN'))) \g /dev/null
+select ok(pg_temp.cancelled('U-PIN'), 'the reader cancels their own seat');
+select matches(pg_temp.file('U-PIN', 'rude, then left', true), '^[0-9a-f-]{36}$', 'and still reports the line');
+
+select pg_temp.line('U-DRV', 'rude, then blocks the reader', now() - interval '1 minute') \g /dev/null
+select is(pg_temp.block('U-DRV', 'U-ACC'), 'true', 'the sender blocks the reader');
+select ok(pg_temp.cancelled('U-ACC'), 'which ends the reader''s seat');
+select matches(pg_temp.file('U-ACC', 'rude, then blocks the reader', true), '^[0-9a-f-]{36}$',
+  'the sender''s block does not stop the report');
+
+-- 5. Retention: an open report holds the group past its purge date; after the last one closes it goes.
 delete from public.disputes where trip_id = 'a2800000-0000-4000-8000-000000000001'; -- the fixtures' own contest
 update public.conversations set read_only_at = now() - interval '2 days', purge_after = now() - interval '1 day'
 where id = pg_temp.grp();
