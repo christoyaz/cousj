@@ -108,14 +108,23 @@ describe('PriceReceipt (M57)', () => {
     expect(screen.queryByText('The minimum amount applies.')).toBeNull();
   });
 
-  it('says a driver set a lower maximum, and the settled amount wins', async () => {
+  it('says the minimum beside a quote below the lock', async () => {
+    await show({
+      working: { ...worked, minimumApplied: true },
+      perSeatMinor: 100,
+      lockedMinor: 145,
+    });
+    expect(screen.getByText('The minimum amount applies.')).toBeOnTheScreen();
+  });
+
+  it('says a driver set a maximum, and the settled amount wins', async () => {
     await show({ driverMode: 'lowered', perSeatMinor: 110, finalMinor: 110, lockedMinor: 120 });
-    expect(screen.getByText('The driver set a lower maximum for this trip.')).toBeOnTheScreen();
+    expect(screen.getByText('The driver set a maximum for this trip.')).toBeOnTheScreen();
     expect(screen.getByText('US$1.10')).toBeOnTheScreen();
   });
 
   it('says no driver maximum where there is no amount', async () => {
     await show({ driverMode: 'lowered', state: 'unavailable', perSeatMinor: 0, working: null });
-    expect(screen.queryByText('The driver set a lower maximum for this trip.')).toBeNull();
+    expect(screen.queryByText('The driver set a maximum for this trip.')).toBeNull();
   });
 });
