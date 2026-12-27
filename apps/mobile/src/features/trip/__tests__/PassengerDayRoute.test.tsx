@@ -3,7 +3,7 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
@@ -1309,4 +1309,21 @@ it('names its sheet as it says the new height (05 §14)', async () => {
   expect(await screen.findByText('Pickup')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
   expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
+});
+
+// 05 M36: the button opens Google Maps' traffic layer on the trip's own campus, never on a member's stop.
+describe('See live traffic for a booked passenger', () => {
+  it.each([
+    ['to_campus', '33.95000%2C35.60000'],
+    ['from_campus', '33.90000%2C35.50000'],
+  ] as const)('opens the map on the campus only (%s)', async (direction, center) => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    mockTrip = page({ direction });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'See live traffic' }));
+    expect(open.mock.calls).toEqual([
+      [`https://www.google.com/maps/@?api=1&map_action=map&center=${center}&zoom=12&layer=traffic`],
+    ]);
+    open.mockRestore();
+  });
 });
