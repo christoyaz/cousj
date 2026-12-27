@@ -15,13 +15,14 @@
 // (a11y-annotations P9).
 import { tokens } from '@cousj/design-tokens';
 import { useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap, type CousjMapHandle } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useConnection } from '../../../lib/connection';
+import { perfMark } from '../../../lib/perf';
 import { ErrorState, MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useAnnounce } from '../../../ui/useAnnounce';
@@ -99,6 +100,11 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   // The map and its controls wait for the card's first measure: the credit line sits 8 dp above the card, so with
   // no height yet it would be drawn over the card for one frame.
   const measured = cardHeight > 0;
+  // 05 §16's cold start ends here: Home has drawn its card with what it read.
+  const ready = home !== null && measured;
+  useEffect(() => {
+    if (ready) perfMark('home_ready');
+  }, [ready]);
   const missing =
     points.status === 'error' || (points.status === 'ready' && points.points.length === 0);
   const noMap = missing || (drawn && styleFailed);

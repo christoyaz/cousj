@@ -18,8 +18,9 @@ import {
   type SearchTrip,
   type SearchTripsQuery,
 } from '@cousj/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
+import { perfMark, perfNow } from '../../lib/perf';
 import { getSupabase } from '../../lib/supabase';
 import type { FindPlace } from './form';
 
@@ -118,8 +119,11 @@ export function useSearchTrips(search: SearchTripsQuery): {
   const read = asked.key === key ? asked.read : asked.read + 1;
   const [state, setState] = useState<{ read: number; query: SearchTripsState } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // 05 §16's "search submit → results rendered": from the read's start to the render that shows its rows.
+  const started = useRef<{ read: number; at: number } | null>(null);
   useEffect(() => {
     const query = fromKey(key);
+    started.current = { read, at: perfNow() };
     return startRead(
       (signal) =>
         searchTrips(getSupabase(), query, signal).then(tripsState, (): SearchTripsState => FAILED),
@@ -130,6 +134,12 @@ export function useSearchTrips(search: SearchTripsQuery): {
     setState((last) => (last === null ? null : { ...last, query: retrying(last.query) }));
     setAttempt((count) => count + 1);
   }, []);
+  const shown = state?.read === read && state.query.status === 'ready';
+  useEffect(() => {
+    if (!shown || started.current?.read !== read) return;
+    perfMark('search_results', perfNow() - started.current.at);
+    started.current = null;
+  }, [shown, read]);
   return { query: state?.read === read ? state.query : { status: 'loading' }, retry };
 }
 

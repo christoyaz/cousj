@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
+import { perfMark, perfNow } from '../../../lib/perf';
 import type { PinPurpose } from '../../../lib/pin-result';
 import {
   CousjMap,
@@ -274,6 +275,9 @@ export function PinPickerScreen({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const map = useRef<CousjMapHandle>(null);
+  // 05 §16's "pin picker ready": from the screen's opening to the map's first load.
+  const [opened] = useState(perfNow);
+  const readyMarked = useRef(false);
   // 05 M17: at full with a screen reader on, and when the map cannot load ("Map unavailable", the lists still usable).
   const screenReader = useScreenReader();
   const [mapFailed, setMapFailed] = useState(false);
@@ -374,7 +378,13 @@ export function PinPickerScreen({
           at.current = point;
           onCenterChange?.(point);
         }}
-        onLoadState={(state) => setMapFailed(state === 'failed')}
+        onLoadState={(state) => {
+          setMapFailed(state === 'failed');
+          if (state === 'loaded' && !readyMarked.current) {
+            readyMarked.current = true;
+            perfMark('pin_ready', perfNow() - opened);
+          }
+        }}
         cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
       {mapFailed ? null : <PinPlacer driver={driver} label={pinLabel} onMove={move} />}
