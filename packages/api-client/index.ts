@@ -736,6 +736,14 @@ export {
   type SetElectricityClient,
   type SetFxClient,
 } from './src/admin-rates.ts';
+// B69: the console's cost-share rules tab.
+export type { PricingRules, PricingRulesBody, RulesPublished } from '@cousj/schemas';
+export {
+  adminGetPricingSettings,
+  adminPublishPricingSettings,
+  type GetPricingClient,
+  type PublishPricingClient,
+} from './src/admin-pricing.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
