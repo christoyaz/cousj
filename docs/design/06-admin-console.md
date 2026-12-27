@@ -982,8 +982,8 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_list_fuel_prices` | admin | `p_status`, `p_cursor` | rows + diff + notes | — | X3 |
 | `admin_approve_fuel_price` / `admin_reject_fuel_price` | admin | `p_fuel_price_id`, `p_reason` | row | `fuel_price.approve` / `.reject` | X3 |
 | `admin_enter_fuel_price` | admin | grade, price, date, decision no, `p_source_url`, `p_reason` | row | `fuel_price.enter` | X3 |
-| `admin_list_electricity_prices` / `admin_set_electricity_price` | admin | `period_month`, `tier`, price, `p_source_url`, `p_reason` | rows / row | `electricity_price.enter` | X3 |
-| `admin_list_fx_rates` / `admin_set_fx_rate` | admin | rate, date, `p_source_url`, `p_reason` | rows / row | `fx_rate.enter` | X3 |
+| `admin_list_electricity_prices` / `admin_set_electricity_price` | admin | `period_month`, `tier`, price, `p_source_url`, `p_reason` | rows / row | `electricity_price.set` | X3 |
+| `admin_list_fx_rates` / `admin_set_fx_rate` | admin | rate, date, `p_source_url`, `p_reason` | rows / row | `fx_rate.set` | X3 |
 | `admin_get_pricing_settings` / `admin_publish_pricing_settings` | admin | `p_body`, `p_expected_version`, `p_reason` | version | `pricing.update` | X3 |
 | `admin_preview_seat_share` | admin | `p_draft jsonb`, `p_sample jsonb` | breakdown | — | X3 |
 | `admin_list_vehicle_reviews` / `admin_decide_vehicle_review` | moderator | `p_vehicle_id`, `p_decision`, `p_category`, `p_reason` | rows / row | `vehicle_review.approve` / `.downgrade` / `.reject` | X3 |
