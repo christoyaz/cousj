@@ -358,6 +358,7 @@ $$;
 --   and r.passenger_id = auth.uid() and r.status = 'pending'   (requests and invites; once accepted, the booking governs)
 --   Amended Sat 28 Nov 2026 (B31 part 1a, review round 1; decisions log): and r.driver_id not in rls_block_set() (DM-7) and the caller
 --   is_active_member (DM-8), as private.rls_trip_requester is built
+--   As built Sun 27 Dec 2026 (issue #220): and r.expires_at > now(), here and in branch (1) of in_ride_context
 -- private.rls_trip_linked(p_trip)      = rls_trip_participant(p_trip) or rls_trip_requester(p_trip)
 --   or a booking of mine on p_trip cancelled less than 24 h ago (booking_is_live): the trip row only
 --   *Amended Fri 18 Dec 2026 (B33 part 1c; decisions log):* as built, the 24 h branch is a booking of the caller on p_trip in a cancelled status (`cancelled_by_passenger`, `cancelled_by_driver`, `cancelled_by_system`) whose `cancelled_at` is under 24 h old, and it needs an active caller and no block between the caller and the driver (DM-7, DM-8). It opens the `trips` row only: `trip_stops`, `get_trip`, the `trip:` topic and `route_line` stay closed to that passenger.
@@ -1425,6 +1426,7 @@ create policy ratings_select on public.ratings for select to authenticated using
 ```
 - **Grants:** `select` on all columns.
 *As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
+*As built Sun 27 Dec 2026 (B75; decisions log):* the data export gives the number of ratings received, and their average only from `ratings.min_for_average` on, so a member's first rating cannot be read from it.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline

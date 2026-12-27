@@ -14,6 +14,7 @@ import {
   flowEnv,
   flowTimeoutMs,
   flowSql,
+  switchSql,
   sceneVideos,
   parseArgs,
   parseQuarantine,
@@ -56,6 +57,29 @@ function run(
 }
 
 describe('the arguments', () => {
+  // A gate runs a whole suite with an extra switched on (G-X5: core with features.urgence).
+  it('takes switches to turn on after the suite name', () => {
+    expect(parseArgs(['--suite', 'core+urgence+group_chat', '--reset'])).toMatchObject({
+      suite: 'core',
+      on: ['urgence', 'group_chat'],
+    });
+    expect(parseArgs(['--suite', 'core']).on).toBeUndefined();
+    for (const suite of ['core+', '+urgence', "core+x'y", 'core+Urgence', 'core urgence'])
+      expect(() => parseArgs(['--suite', suite, '--reset'])).toThrow(/unknown argument or value/);
+    expect(() => parseArgs(['--suite', 'core+urgence'])).toThrow(/--reset/);
+  });
+
+  // An unknown name must not pass as a run with the switch on: the statement fails instead.
+  it('switches each one on, and fails on a switch that does not exist', () => {
+    expect(switchSql(undefined)).toBe('');
+    expect(switchSql(['urgence', 'ratings'])).toBe(
+      "update public.app_settings set value = 'true' where key = 'features.urgence';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.urgence';\n" +
+        "update public.app_settings set value = 'true' where key = 'features.ratings';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.ratings';\n",
+    );
+  });
+
   it('names the suite, at most one retry, recording and the output folder', () => {
     expect(parseArgs(['--suite', 'core', '--retry', '1', '--record', '--out', 'out'])).toEqual({
       suite: 'core',
@@ -570,6 +594,28 @@ describe('the reset before each flow', () => {
   // plus 5 min), and Arrived needs its departure to have passed.
   it("dates today's trip 600 s ahead for the chained demo run", () => {
     expect(resetArgs('demo/core-scenes.yaml')).toEqual([...RESET_ARGS.slice(0, -1), '600']);
+  });
+});
+
+// The two flows run by hand (tagged manual) need a setup the usual reset and limit do not give (their headers).
+describe('the flows that wait on the clock', () => {
+  it('dates the late-arrival demo back, so its trip has left and its promise has passed', () => {
+    expect(resetArgs('tripday/late-arrival.yaml')).toEqual([
+      ...RESET_ARGS.slice(0, -2),
+      '--ago',
+      '67',
+    ]);
+  });
+
+  // Dated back, the trip is already past the auto-close's moment: a tick before Arrived would close it, with no mark.
+  it('stops the auto-close for it, until a later reset', () => {
+    expect(flowSql('tripday/late-arrival.yaml')).toBe("select cron.unschedule('auto-close');\n");
+    expect(flowSql('tripday/geofence-arrival.yaml')).toBeUndefined();
+  });
+
+  // About 27 minutes: the server takes no geofence arrival before half the leg, and the flow waits up to 28.
+  it('gives the geofence arrival the time its header says it takes', () => {
+    expect(flowTimeoutMs('tripday/geofence-arrival.yaml')).toBe(2_100_000);
   });
 });
 
