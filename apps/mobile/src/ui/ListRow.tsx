@@ -1,5 +1,6 @@
 // ListRow (05 §4.6): a whole-row press target whose one accessible name is its visible text, the title and
-// then the supporting line (WCAG 2.5.3), so the caller cannot name it otherwise. 56 dp with one line and 72
+// then the supporting line (WCAG 2.5.3); `spokenTitle` only re-words the title's marks for the screen reader
+// (05 §4.3: a time range). 56 dp with one line and 72
 // with two (layout.listRowOneLine and layout.listRowTwoLine, 07 §3.4), a leading node the screen reader
 // skips (an icon tile, an avatar), a title that wraps to two lines and then ends in an ellipsis (07 §3.3:
 // names and place labels; the full value stays in the name), and a chevron at the end. Press feedback is
@@ -19,6 +20,8 @@ import { DISABLED, RIPPLE, hiddenFromAccessibility } from './state';
 
 export interface ListRowProps {
   title: string;
+  /** The title as a screen reader says it, when its marks read badly (05 §4.3: "between 07:30 and 08:30"). */
+  spokenTitle?: string;
   supporting?: string;
   /** A small muted label over the title, read before it (a field shown as a row). */
   overline?: string;
@@ -34,6 +37,7 @@ export interface ListRowProps {
 
 export function ListRow({
   title,
+  spokenTitle,
   supporting,
   overline,
   leading,
@@ -45,13 +49,14 @@ export function ListRow({
 }: ListRowProps) {
   const theme = useAppTheme();
   const lines = [overline, title, supporting].filter((line) => line !== undefined);
+  const spoken = [overline, spokenTitle ?? title, supporting].filter((line) => line !== undefined);
   return (
     <TouchableRipple
       onPress={onPress}
       disabled={disabled}
       rippleColor={withAlpha(theme.colors.onSurface, RIPPLE)}
       accessibilityRole="button"
-      accessibilityLabel={lines.join(', ')}
+      accessibilityLabel={spoken.join(', ')}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       testID={testID}
