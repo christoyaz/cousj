@@ -10,7 +10,8 @@ export type FeatureName =
   | 'offline_card'
   | 'place_search'
   | 'pricing'
-  | 'vehicles';
+  | 'vehicles'
+  | 'wallet';
 
 /** The part of a client getFeatureFlag uses. The generated types give the columns; a narrower interface of
  * the query builder's chain is too deep for the type checker (TS2589). */
