@@ -40,7 +40,9 @@ const EDGE = 120;
 export type ChatReadOnly = { kept: false; deletesOn: Date } | { kept: true };
 
 export interface ConversationScreenProps {
+  /** The other member; a trip group's title (B92), with `people`. */
   other: { name: string; verified: boolean };
+  people?: readonly string[];
   trip: ChatTrip;
   /** The viewer's side of the ride: it picks the quick replies (05 §13.4). */
   side: RideSide;
@@ -62,7 +64,7 @@ export interface ConversationScreenProps {
   onBack: () => void;
   onOpenPerson: () => void;
   onOpenTrip: () => void;
-  onMore: () => void;
+  onMore?: () => void;
   /** False while another screen covers this one: nothing is announced then. */
   focused?: boolean;
   /** Why the server refused the last send, already worded (B35 part 3c): an error strip above the composer. */
@@ -76,6 +78,7 @@ export interface ConversationScreenProps {
 
 export function ConversationScreen({
   other,
+  people,
   trip,
   side,
   messages,
@@ -128,6 +131,7 @@ export function ConversationScreen({
       <ChatHeader
         name={other.name}
         verified={other.verified}
+        people={people}
         trip={trip}
         now={now}
         onBack={onBack}
@@ -296,7 +300,11 @@ function useAnnounceIncoming(messages: readonly ChatMessage[], name: string, foc
           ? (message.body ?? '')
           : t(quickReplyKey(message.quickReplyCode, message.side));
       AccessibilityInfo.announceForAccessibilityWithOptions(
-        t('chat.message.a11y', { name, time: formatTime(new Date(message.at)), message: text }),
+        t('chat.message.a11y', {
+          name: message.author ?? name,
+          time: formatTime(new Date(message.at)),
+          message: text,
+        }),
         { queue: true },
       );
     }

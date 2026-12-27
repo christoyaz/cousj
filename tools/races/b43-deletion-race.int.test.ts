@@ -10,6 +10,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B43-END@@';
 const Q = 'b43a0000-0000-4000-8000-000000000001'; // the driver, the lower id: an accept takes Q's lock first
@@ -139,6 +140,8 @@ union all
 select t.id, 1, 'destination', null, c.location, c.short_name, t.planned_arrival_at
 from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id = '${TRIP}';`;
 
+withoutScheduledJobs();
+
 describe('B43 deletion against an accept and a driver cancel', () => {
   const sessions: Session[] = [];
   const open = (name: string): Session => {
@@ -154,6 +157,11 @@ describe('B43 deletion against an accept and a driver cancel', () => {
   afterAll(async () => {
     await Promise.all(sessions.map((s) => s.close()));
     cleanUp();
+  });
+
+  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case in b33-races (see scheduled-jobs.ts).
+  it("runs with the database's scheduled jobs paused, so none acts in the middle of a race", () => {
+    expect(psql('select count(*) from cron.job where active;').trim()).toBe('0');
   });
 
   it('a seat accepted while the deletion waits for a user lock is retried, never deadlocked', async () => {

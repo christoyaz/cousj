@@ -28,6 +28,7 @@ const ID_NAMES = [
   'series_id',
   'series_booking_id',
   'conversation_id',
+  'group_id',
   'booking_id',
   'saved_search_id',
 ] as const;
@@ -110,12 +111,24 @@ const TABLE: ReadonlyMap<string, Target> = new Map<string, Target>([
   ['series_booking.week_skipped', weekly],
   ['reminder.t60', day],
   ['reminder.t15', day],
+  // A trip group's push and row name group_id, not conversation_id (B92): the same page, told it is a group.
   [
     'message.new',
-    withId('conversation_id', (conversationId) => ({
-      pathname: '/chat/[conversationId]',
-      params: { conversationId },
-    })),
+    (id) => {
+      const group = id('group_id');
+      if (group !== null) {
+        return {
+          route: {
+            pathname: '/chat/[conversationId]',
+            params: { conversationId: group, kind: 'group' },
+          },
+        };
+      }
+      const conversationId = id('conversation_id');
+      return conversationId === null
+        ? null
+        : { route: { pathname: '/chat/[conversationId]', params: { conversationId } } };
+    },
   ],
   ['noshow.marked', wrapUp],
   ['driver_no_show.reported', wrapUp],

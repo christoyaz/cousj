@@ -1,7 +1,8 @@
 // compose-smoke (design 01 §5.3, 09 §5.4; part of AC-ARCH-12 and AC-ARCH-17): the production compose, installed on
 // the runner's empty disk by the host's own deploy.sh (which builds the console, applies every migration and runs
 // smoke.sh), deployed again by the script that first run installed, and then asked whether two clients behind a
-// trusted proxy get their own rate-limit buckets (the bucket half of PT-RATE-06). The systemd units are installed,
+// trusted proxy get their own rate-limit buckets (the bucket half of PT-RATE-06). Then the stack is removed and
+// installed once more in production mode, after preflight has refused the forbidden profiles (B100). The systemd units are installed,
 // but none of their services is exercised. It runs as root and changes the machine (certificates, /etc/hosts, /opt-like
 // folders, systemd timers), so it refuses to run anywhere but in GitHub Actions, whose runner is thrown away.
 // Everything is fictitious: a .test domain, a certificate made here, secrets made by env-assemble.sh for this run.
@@ -57,6 +58,36 @@ export const ciSettings = (root: string): Record<string, string> => ({
   ACME_EMAIL: 'ci@cousj.test',
   TRUSTED_PROXY_CIDRS: '172.16.0.0/12',
 });
+
+/** USJ's tenant, which preflight requires of a production host (08 §5.1). Nothing here contacts it. */
+const USJ_TENANT = '2ad96934-43e5-41c2-9761-f335fe214cc3';
+export const FORBIDDEN_IN_PRODUCTION = ['idp-dev', 'mockwallet', 'waf'] as const;
+
+/** The same host as a production one (B100). The Azure client is made up: no sign-in is ever started. */
+export const productionSettings = (root: string): Record<string, string> => ({
+  ...ciSettings(root),
+  APP_ENV: 'production',
+  COMPOSE_PROFILES: 'core,pooler,edge',
+  CADDY_IDP_SITE: 'off',
+  AUTH_PROVIDER: 'azure',
+  AUTH_ALLOWED_PROVIDERS: 'azure',
+  AUTH_ALLOWED_TIDS: USJ_TENANT,
+  AUTH_ALLOWED_EMAIL_DOMAINS: 'usj.edu.lb,net.usj.edu.lb',
+  ADDITIONAL_REDIRECT_URLS: `cousj://auth/callback,https://console.${DOMAIN}/auth/callback`,
+  KEYCLOAK_ENABLED: 'false',
+  AZURE_ENABLED: 'true',
+  AZURE_CLIENT_ID: '00000000-0000-4000-8000-000000000000',
+  AZURE_SECRET: 'fictitious-azure-secret-never-used',
+  AZURE_TENANT_URL: `https://login.microsoftonline.com/${USJ_TENANT}`,
+});
+
+/** What is wrong with preflight's answer to a production file that turns every forbidden profile on. */
+export function refusedProfiles(status: number | null, output: string): string[] {
+  if (status === 0) return ['preflight passed with the forbidden profiles'];
+  return FORBIDDEN_IN_PRODUCTION.filter(
+    (profile) => !output.includes(`production must not run the ${profile} profile`),
+  ).map((profile) => `preflight did not refuse the ${profile} profile in production`);
+}
 
 /**
  * The Docker daemon's settings with the open files a host's Docker lets a container have. The pooler's start script
@@ -239,7 +270,45 @@ async function main(): Promise<void> {
   const firstClient = Array.from({ length: cap + 1 }, () => call(ca, key, '203.0.113.1'));
   const findings = rateFindings(firstClient, call(ca, key, '203.0.113.2'), cap);
   if (findings.length > 0) throw new Error(`PT-RATE-06: ${findings.join('; ')}`);
-  console.log(`compose-smoke: OK (two deploys; separate buckets per client at ${String(cap)}/min)`);
+  console.log(`compose-smoke: staging OK (two deploys; separate buckets at ${String(cap)}/min)`);
+  await production(origin, second);
+  console.log('compose-smoke: OK');
+}
+
+/**
+ * B100: the production compose, again from an empty database and data folder (the images and timers stay). The staging stack goes first, containers and volumes: the
+ * runner holds nothing else. preflight must refuse the forbidden profiles, then deploy.sh and smoke.sh must pass.
+ */
+async function production(origin: string, sha: string): Promise<void> {
+  const ids = (args: string[]): string[] => run('docker', args).split('\n').filter(Boolean);
+  const containers = ids(['ps', '-aq']);
+  if (containers.length > 0) run('docker', ['rm', '-f', ...containers]);
+  const volumes = ids(['volume', 'ls', '-q']);
+  if (volumes.length > 0) run('docker', ['volume', 'rm', ...volumes]);
+
+  const root = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'cousj-production-'));
+  run('bash', [join(REPO, 'infra/scripts/env-assemble.sh')], { COUSJ_ROOT: root });
+  const envFile = join(root, '.env');
+  const file = patchEnv(moveDomain(readFileSync(envFile, 'utf8')), productionSettings(root));
+  certificates(root);
+  const env = { COUSJ_ROOT: root, COUSJ_REPO_URL: origin };
+
+  writeFileSync(
+    envFile,
+    patchEnv(file, {
+      COMPOSE_PROFILES: ['core,pooler,edge', ...FORBIDDEN_IN_PRODUCTION].join(','),
+    }),
+  );
+  const refused = spawnSync('bash', [join(REPO, 'infra/scripts/preflight.sh')], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+  const findings = refusedProfiles(refused.status, `${refused.stdout}${refused.stderr}`);
+  if (findings.length > 0) throw new Error(`production: ${findings.join('; ')}`);
+
+  writeFileSync(envFile, file);
+  console.log('compose-smoke: a production install, on an empty database');
+  await deploy(deployScripts(root).first, sha, env);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -15,6 +15,7 @@ import { errorText } from '../../../lib/errors';
 import { ErrorState } from '../../../ui';
 import { useAppTheme } from '../../../theme/theme';
 import { chatSections } from '../chat-rows';
+import { useGroupChats } from '../group-queries';
 import { ChatsList, type ChatsListState } from '../components/ChatsList';
 import { useChats } from '../queries';
 import { OfflineNotice } from '../../connection';
@@ -26,7 +27,14 @@ export function ChatsScreen() {
   const theme = useAppTheme();
   const router = useRouter();
   const { t } = useTranslation();
-  const { query, retry, refresh } = useChats();
+  const chats = useChats();
+  const { query, retry } = chats;
+  const { groups, refresh: refreshGroups } = useGroupChats();
+  const { refresh: refreshChats } = chats;
+  const refresh = useCallback(() => {
+    refreshChats();
+    refreshGroups();
+  }, [refreshChats, refreshGroups]);
   const { offline } = useConnection();
 
   // And on a new notification or a return to the app (05 §8).
@@ -54,8 +62,8 @@ export function ChatsScreen() {
         retrying: query.retrying,
       };
     }
-    return { kind: 'ready', sections: chatSections(query.conversations, t) };
-  }, [query, retry, router, t]);
+    return { kind: 'ready', sections: chatSections(query.conversations, t, groups) };
+  }, [query, retry, router, t, groups]);
 
   return (
     <>
@@ -76,7 +84,7 @@ export function ChatsScreen() {
         <ChatsList
           state={state}
           now={new Date()}
-          onOpen={(id) => router.push(`/chat/${id}` as Href)}
+          onOpen={(id, group) => router.push(`/chat/${id}${group ? '?kind=group' : ''}` as Href)}
           onFindRide={() => router.push('/find')}
         />
       </ScrollView>

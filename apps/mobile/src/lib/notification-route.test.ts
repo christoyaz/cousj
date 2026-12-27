@@ -263,3 +263,18 @@ describe('openRoute: what the app navigates to for a notification', () => {
     expect(openRoute(route(notificationRoute('trip.cancelled', IDS)))).toStrictEqual(trip);
   });
 });
+
+describe('message.new of a trip group (B92)', () => {
+  it('opens the group from ctx.group_id', () => {
+    expect(notificationRoute('message.new', { group_id: CHAT })).toEqual({
+      kind: 'route',
+      route: {
+        pathname: '/chat/[conversationId]',
+        params: { conversationId: CHAT, kind: 'group' },
+      },
+    });
+  });
+  it('refuses a malformed group id', () => {
+    expect(notificationRoute('message.new', { group_id: 'x' })).toEqual({ kind: 'invalid' });
+  });
+});

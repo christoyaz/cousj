@@ -21,21 +21,13 @@
 // Everything still running when the screen goes is aborted and its answer dropped; the topic is left. What is
 // still unsent goes to waiting-sends.ts, in memory, which sends it while the chat is closed and gives it back
 // when it opens (05 §9.1; X7 brings the durable queue, §9.3). Nothing is sent that its bubble did not show.
-import {
-  listMessages,
-  markConversationRead,
-  sendMessage,
-  subscribeConversation,
-  type MessageContent,
-  type MessagePageQuery,
-  type RpcResult,
-} from '@cousj/api-client';
-import type { Conversation, Message, MessagePage } from '@cousj/schemas';
+import type { MessageContent, MessagePageQuery, RpcResult } from '@cousj/api-client';
+import type { Conversation, Message } from '@cousj/schemas';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppActive } from '../../lib/app-active';
 import type { AppError } from '../../lib/errors';
-import { getSupabase } from '../../lib/supabase';
+import { directSource, type ThreadHead, type ThreadPage, type ThreadSource } from './thread-source';
 import { keepWaiting, takeWaiting, waitingEpoch, watchAccount } from './waiting-sends';
 
 export const CONVERSATION_READ_TIMEOUT_MS = 10_000;
@@ -64,8 +56,8 @@ export interface PendingSend {
 /** The pages older than those held: some (`more`), being read, a read that failed, or none. */
 export type OlderPages = 'more' | 'loading' | 'failed' | 'none';
 
-interface Thread {
-  conversation: Conversation;
+interface Thread<C extends ThreadHead = Conversation> {
+  conversation: C;
   /** Oldest first, one per id. */
   messages: readonly Message[];
   /** In the order they were written. */
@@ -75,13 +67,14 @@ interface Thread {
   older: OlderPages;
 }
 
-export type ConversationQuery =
+export type ConversationQuery<C extends ThreadHead = Conversation> =
   | { status: 'loading' }
   | { status: 'notFound' }
   | { status: 'error'; error: AppError; retrying: boolean }
-  | ({ status: 'ready'; reconnecting: boolean } & Thread);
+  | ({ status: 'ready'; reconnecting: boolean } & Thread<C>);
 
-type Held = Exclude<ConversationQuery, { status: 'ready' }> | ({ status: 'ready' } & Thread);
+type Held<C extends ThreadHead> =
+  Exclude<ConversationQuery, { status: 'ready' }> | ({ status: 'ready' } & Thread<C>);
 
 const FAILED: AppError = { code: 'unknown', params: {} };
 
@@ -89,10 +82,10 @@ const FAILED: AppError = { code: 'unknown', params: {} };
 type Settled<T> = { data: T; error: null } | { data: null; error: AppError };
 
 /** What one screen's thread holds outside React's state: the source of every update (see `update`). */
-interface Session {
+interface Session<C extends ThreadHead> {
   id: string;
   alive: boolean;
-  thread: Thread | null;
+  thread: Thread<C> | null;
   /** A message.created came before the first read was in. */
   missed: boolean;
   lost: boolean;
@@ -114,11 +107,13 @@ interface Session {
   /** The next try of the waiting sends. */
   retryTimer: ReturnType<typeof setTimeout> | null;
   controllers: Set<AbortController>;
+  /** Leaves the thread's topic. */
+  leave: () => void;
 }
 
 /** Runs one call under the time limit, aborted with the session; a call that throws reads as `unknown`. */
-async function timed<T>(
-  session: Session,
+async function timed<C extends ThreadHead, T>(
+  session: Session<C>,
   call: (signal: AbortSignal) => Promise<RpcResult<T>>,
 ): Promise<Settled<T>> {
   const controller = new AbortController();
@@ -135,7 +130,7 @@ async function timed<T>(
 }
 
 /** The messages held and those read, one per id, oldest first; the pending sends they answer leave. */
-function merged(thread: Thread, page: MessagePage): Thread {
+function merged<C extends ThreadHead>(thread: Thread<C>, page: ThreadPage<C>): Thread<C> {
   const byId = new Map(thread.messages.map((message) => [message.id, message]));
   for (const message of page.messages) byId.set(message.id, message);
   const stored = new Set(
@@ -151,10 +146,15 @@ function merged(thread: Thread, page: MessagePage): Thread {
 
 const newestId = (messages: readonly Message[]) => messages.at(-1)?.id;
 
-const anyWaiting = (session: Session) => session.thread?.pending.some((p) => p.waiting) ?? false;
+const anyWaiting = <C extends ThreadHead>(session: Session<C>) =>
+  session.thread?.pending.some((p) => p.waiting) ?? false;
 
 /** The thread with one send changed. */
-function withSend(thread: Thread, clientMsgId: string, change: Partial<PendingSend>): Thread {
+function withSend<C extends ThreadHead>(
+  thread: Thread<C>,
+  clientMsgId: string,
+  change: Partial<PendingSend>,
+): Thread<C> {
   return {
     ...thread,
     pending: thread.pending.map((p) => (p.clientMsgId === clientMsgId ? { ...p, ...change } : p)),
@@ -166,33 +166,51 @@ const NO_ANSWER = new Set<string>(['network', 'timeout']);
 /** A read behind the screen is made again also when a filter or an unreadable answer stood in the way. */
 const READ_AGAIN = new Set<string>([...NO_ANSWER, 'edge_blocked', 'unknown']);
 
-export function useConversation(
+export function useConversation<C extends ThreadHead = Conversation>(
   conversationId: string,
   focused: boolean,
+  // The same object for the screen's life.
+  source: ThreadSource<C> = directSource as unknown as ThreadSource<C>,
 ): {
-  query: ConversationQuery;
+  query: ConversationQuery<C>;
   retry: () => void;
   send: (content: MessageContent) => void;
   resend: (clientMsgId: string) => void;
   loadOlder: () => void;
 } {
   const valid = UUID.test(conversationId);
-  const [held, setHeld] = useState<{ id: string; query: Held } | null>(null);
+  const [held, setHeld] = useState<{ id: string; query: Held<C> } | null>(null);
   const [attempt, setAttempt] = useState(0);
   // The thread whose topic is joined, and the one whose topic has been away 5 s.
   const [joinedTo, setJoinedTo] = useState<string | null>(null);
   const [slowFor, setSlowFor] = useState<string | null>(null);
-  const sessionRef = useRef<Session | null>(null);
+  const sessionRef = useRef<Session<C> | null>(null);
 
-  const update = useCallback((session: Session, change: (thread: Thread) => Thread) => {
+  const update = useCallback((session: Session<C>, change: (thread: Thread<C>) => Thread<C>) => {
     if (!session.alive || session.thread === null) return;
     session.thread = change(session.thread);
     setHeld({ id: session.id, query: { status: 'ready', ...session.thread } });
   }, []);
 
+  // A refusal that says the thread is no longer the caller's: nothing of it stays on screen, waits, or is heard.
+  const dropIfGone = useCallback(
+    (session: Session<C>, error: AppError): boolean => {
+      if (!session.alive || !source.gone?.(error)) return false;
+      session.alive = false;
+      session.thread = null;
+      if (session.retryTimer !== null) clearTimeout(session.retryTimer);
+      if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
+      session.leave();
+      for (const controller of session.controllers) controller.abort();
+      setHeld({ id: session.id, query: { status: 'notFound' } });
+      return true;
+    },
+    [source],
+  );
+
   // Sends the pending messages one at a time, oldest first; see the header for what happens on a failure.
   const pump = useCallback(
-    async (session: Session) => {
+    async (session: Session<C>) => {
       if (session.sending) return;
       session.sending = true;
       if (session.retryTimer !== null) clearTimeout(session.retryTimer);
@@ -204,9 +222,10 @@ export function useConversation(
           if (next.waiting)
             update(session, (thread) => withSend(thread, next.clientMsgId, { waiting: false }));
           const result = await timed(session, (signal) =>
-            sendMessage(getSupabase(), session.id, next.content, next.clientMsgId, signal),
+            source.send(session.id, next.content, next.clientMsgId, signal),
           );
           if (!session.alive) return;
+          if (result.error !== null && dropIfGone(session, result.error)) return;
           if (result.error === null) {
             const stored: Message = {
               id: result.data.messageId,
@@ -247,11 +266,11 @@ export function useConversation(
         session.sending = false;
       }
     },
-    [update],
+    [dropIfGone, source, update],
   );
 
   const readNewer = useCallback(
-    async (session: Session) => {
+    async (session: Session<C>) => {
       if (session.fetching) {
         session.again = true;
         return;
@@ -265,10 +284,9 @@ export function useConversation(
             const after = session.cursor;
             const query: MessagePageQuery =
               after === undefined ? { limit: NEWER_PAGE } : { after, limit: NEWER_PAGE };
-            const result = await timed(session, (signal) =>
-              listMessages(getSupabase(), session.id, query, signal),
-            );
+            const result = await timed(session, (signal) => source.list(session.id, query, signal));
             if (result.error !== null) {
+              if (dropIfGone(session, result.error)) break;
               // The event that asked for this read is not replayed: a read that got no answer is made again, so the
               // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
               if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
@@ -293,12 +311,12 @@ export function useConversation(
         session.fetching = false;
       }
     },
-    [pump, update],
+    [dropIfGone, pump, source, update],
   );
 
   useEffect(() => {
     if (!valid) return undefined;
-    const session: Session = {
+    const session: Session<C> = {
       id: conversationId,
       alive: true,
       thread: null,
@@ -313,11 +331,12 @@ export function useConversation(
       sending: false,
       retryTimer: null,
       controllers: new Set(),
+      leave: () => undefined,
     };
     sessionRef.current = session;
     watchAccount();
     const epoch = waitingEpoch();
-    const topic = subscribeConversation(getSupabase(), conversationId, {
+    const topic = source.subscribe(conversationId, {
       onMessageCreated: () => {
         if (session.thread === null) session.missed = true;
         else void readNewer(session);
@@ -341,12 +360,13 @@ export function useConversation(
         if (anyWaiting(session)) void pump(session);
       },
     });
+    session.leave = () => topic?.unsubscribe();
     void timed(session, (signal) =>
-      listMessages(getSupabase(), conversationId, { limit: FIRST_PAGE }, signal),
+      source.list(conversationId, { limit: FIRST_PAGE }, signal),
     ).then((result) => {
       if (!session.alive) return;
       if (result.error !== null) {
-        const query: Held =
+        const query: Held<C> =
           result.error.code === 'not_found'
             ? { status: 'notFound' }
             : { status: 'error', error: result.error, retrying: false };
@@ -374,13 +394,18 @@ export function useConversation(
     });
     return () => {
       session.alive = false;
-      keepWaiting(session.id, session.thread?.pending ?? [], epoch);
+      keepWaiting(
+        session.id,
+        session.thread?.pending ?? [],
+        epoch,
+        source as unknown as ThreadSource,
+      );
       if (session.retryTimer !== null) clearTimeout(session.retryTimer);
       if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
       topic?.unsubscribe();
       for (const controller of session.controllers) controller.abort();
     };
-  }, [conversationId, valid, attempt, pump, readNewer, update]);
+  }, [conversationId, valid, attempt, pump, readNewer, source, update]);
 
   // "Reconnecting…" once the topic has been away 5 s (05 M42 S-OFF).
   const joined = joinedTo === conversationId;
@@ -415,13 +440,12 @@ export function useConversation(
     if (theirs <= session.marked) return;
     const before = session.marked;
     session.marked = newest;
-    void timed(session, (signal) =>
-      markConversationRead(getSupabase(), session.id, newest, signal),
-    ).then((result) => {
+    void timed(session, (signal) => source.markRead(session.id, newest, signal)).then((result) => {
+      if (result.error !== null && dropIfGone(session, result.error)) return;
       // A mark that failed is tried again on the next render that sees the thread focused.
       if (result.error !== null && session.marked === newest) session.marked = before;
     });
-  }, [seen, messages]);
+  }, [seen, messages, source, dropIfGone]);
 
   const send = useCallback(
     (content: MessageContent) => {
@@ -470,8 +494,9 @@ export function useConversation(
     if (before === undefined) return;
     update(session, (held) => ({ ...held, older: 'loading' }));
     void timed(session, (signal) =>
-      listMessages(getSupabase(), session.id, { before, limit: FIRST_PAGE }, signal),
+      source.list(session.id, { before, limit: FIRST_PAGE }, signal),
     ).then((result) => {
+      if (result.error !== null && dropIfGone(session, result.error)) return;
       update(session, (held) =>
         result.error === null
           ? {
@@ -482,7 +507,7 @@ export function useConversation(
           : { ...held, older: 'failed' },
       );
     });
-  }, [update]);
+  }, [dropIfGone, source, update]);
 
   const retry = useCallback(() => {
     setHeld((last) =>
@@ -491,7 +516,7 @@ export function useConversation(
     setAttempt((count) => count + 1);
   }, []);
 
-  let shown: ConversationQuery;
+  let shown: ConversationQuery<C>;
   if (!valid) shown = { status: 'notFound' };
   else if (query === null) shown = { status: 'loading' };
   else if (query.status === 'ready') {

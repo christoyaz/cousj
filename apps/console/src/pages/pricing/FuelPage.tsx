@@ -18,6 +18,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
+import { day, lbp } from './format';
 
 const CALL_LIMIT_MS = 20_000;
 const GRADES = ['ron95', 'ron98', 'diesel'] as const;
@@ -44,16 +45,6 @@ const codeOf = (error: unknown): string =>
     ? error.code
     : 'unknown';
 
-/** A calendar date, not an instant: read and written as UTC, so no time zone moves it. */
-const day = (date: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`));
-
-const lbp = (amount: number) => `${new Intl.NumberFormat('en-US').format(amount)} L.L.`;
 const percent = (value: number | null) =>
   value === null ? '' : `${value > 0 ? '+' : ''}${String(value)}%`;
 

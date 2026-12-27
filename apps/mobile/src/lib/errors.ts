@@ -45,6 +45,7 @@ const KEYS = {
   gate_too_far: tk('errors.gate_too_far'),
   horizon_exceeded: tk('errors.horizon_exceeded'),
   idempotency_key_reused: tk('errors.idempotency_key_reused'),
+  insufficient_funds: tk('errors.insufficient_funds'),
   invalid_input: tk('errors.invalid_input'),
   invalid_state: tk('errors.invalid_state'),
   involved_party: tk('errors.involved_party'),
