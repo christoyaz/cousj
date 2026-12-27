@@ -35,6 +35,7 @@ import {
 import { useConversation } from '../conversation-queries';
 import { quickRepliesOpen } from '../quick-replies';
 import { ConversationScreen } from './ConversationScreen';
+import { GroupConversationRoute } from './GroupConversationRoute';
 import { chatMessages, OVER, PENDING, ThreadFallback, useNow } from './thread-view';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
@@ -45,6 +46,13 @@ type Sheet = 'closed' | 'menu' | 'report';
 type Filed = Exclude<ReportOutcome, 'failed'>;
 
 export function ConversationRoute() {
+  const params = useLocalSearchParams<{ conversationId?: string | string[]; kind?: string }>();
+  if (params.kind !== 'group') return <DirectConversationRoute />;
+  const id = typeof params.conversationId === 'string' ? params.conversationId : '';
+  return <GroupConversationRoute key={id} conversationId={id} />;
+}
+
+function DirectConversationRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();

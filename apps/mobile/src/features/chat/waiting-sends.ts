@@ -95,7 +95,7 @@ async function flushOne(id: string): Promise<void> {
   if (held.get(id) !== sends || read === null) return;
   if (read.error !== null) {
     // Only a chat that is not there is final; a server fault or a rate limit is tried again.
-    if (read.error.code === 'not_found') held.set(id, failAll(sends));
+    if (read.error.code === 'not_found' || source.gone?.(read.error)) held.set(id, failAll(sends));
     return;
   }
   if (read.data.conversation.state !== 'open') {
