@@ -123,6 +123,15 @@ grant execute on function public.admin_publish_pricing_settings(jsonb, integer, 
 comment on function public.admin_publish_pricing_settings(jsonb, integer, text) is
   'B69, 06 §9.12: an admin publishes a new version of the cost-share rules; admin with MFA, a reason, audited pricing.update.';
 
+do $migration$
+begin
+  execute format(
+    'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
+    '', format('select %L::jsonb', (private.audit_catalogue()
+      || '{"pricing.preview": {"fields": [], "reason": false}}'::jsonb)::text));
+end;
+$migration$;
+
 create function public.admin_preview_seat_share(p_body jsonb, p_sample jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -172,6 +181,8 @@ begin
   v_distance_m := (p_sample ->> 'km')::numeric * 1000;
   select * into v_rules from public.pricing_settings as s order by s.version desc limit 1;
   v_rules := private.pricing_draft_row(p_body, v_rules);
+  -- The answer holds the legal ceiling, so each preview is on the trail: who and when, never a figure.
+  perform private.audit(v_actor, 'pricing.preview', 'pricing_settings', v_rules.version::text);
   -- The sample has no date and no drive time: a window holds the departure from its start up to its end. Holidays
   -- and the rush-hour region are the published trip's to decide (04 §7.1).
   v_peak := exists (select 1 from pg_catalog.jsonb_array_elements(v_rules.peak_windows) as w
@@ -203,4 +214,4 @@ $$;
 revoke all on function public.admin_preview_seat_share(jsonb, jsonb) from public, anon, service_role;
 grant execute on function public.admin_preview_seat_share(jsonb, jsonb) to authenticated;
 comment on function public.admin_preview_seat_share(jsonb, jsonb) is
-  'B69, 06 §9.12: the cost share of a sample trip under unpublished rules; admin with MFA, saves nothing.';
+  'B69, 06 §9.12: the cost share of a sample trip under unpublished rules; admin with MFA, saves no rule, audited pricing.preview.';

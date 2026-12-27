@@ -128,6 +128,7 @@
   "console.audit.action.place.deactivate": "Place turned off",
   "console.audit.action.place.update": "Place changed",
   "console.audit.action.pricing.fuel_auto_approved": "Fuel price applied automatically",
+  "console.audit.action.pricing.preview": "Cost-share rules tried on a sample",
   "console.audit.action.pricing.update": "Cost-share rules published",
   "console.audit.action.report.assign": "Report taken or released",
   "console.audit.action.report.create": "Report filed",
