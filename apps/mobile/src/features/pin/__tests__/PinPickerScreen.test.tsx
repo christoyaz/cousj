@@ -479,3 +479,20 @@ it('marks once how long the map took to be ready', async () => {
   });
   expect(mockPerfMark.mock.calls).toEqual([['pin_ready', 0]]);
 });
+
+it('gives no time for a map that failed first: it would hold the outage', async () => {
+  mockPerfMark.mockClear();
+  await renderWithI18n(<PinPickerScreen {...props()} />);
+  const map = screen.getByTestId('maplibre-map', HIDDEN);
+  await act(() => {
+    (map.props['onDidFailLoadingMap'] as () => void)();
+    return Promise.resolve();
+  });
+  const again = screen.queryByTestId('maplibre-map', HIDDEN);
+  await act(() => {
+    (again?.props['onDidFinishLoadingMap'] as (() => void) | undefined)?.();
+    return Promise.resolve();
+  });
+  expect(again).not.toBeNull();
+  expect(mockPerfMark).not.toHaveBeenCalled();
+});

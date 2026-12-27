@@ -80,6 +80,12 @@ jest.mock('../../pin', () => ({ useHomePlace: () => mockHome }));
 let mockRecent: { campusId: string }[] = [];
 let mockSaved: unknown = { status: 'ready', rides: [] };
 const mockReread = jest.fn<undefined, []>();
+// The timing mark of a search (05 §16): only that it is stamped at the send.
+const mockSubmitted = jest.fn<void, []>();
+jest.mock('../../../lib/perf', () => ({
+  ...jest.requireActual<typeof import('../../../lib/perf')>('../../../lib/perf'),
+  perfSubmitted: () => mockSubmitted(),
+}));
 jest.mock('../useSavedRides', () => ({
   useSavedRides: () => ({
     state: mockSaved,
@@ -224,9 +230,11 @@ describe('FindRoute (M22 wired)', () => {
     await act(() => mockFocus?.());
     await setTime('2026-12-16T05:55:00Z');
     const search = screen.getByRole('button', { name: 'Search' });
+    mockSubmitted.mockClear();
     await fireEvent.press(search);
     await fireEvent.press(search);
     expect(mockPush.mock.calls).toEqual([['/find/results']]);
+    expect(mockSubmitted).toHaveBeenCalledTimes(1);
     await act(() => mockFocus?.());
     await fireEvent.press(search);
     expect(mockPush.mock.calls).toEqual([['/find/results'], ['/find/results']]);
