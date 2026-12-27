@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -211,6 +211,12 @@ update public.bookings set late_by_s = 200 where id = pg_temp.seat();
 set local session_replication_role = origin;
 select pg_temp.due('25 hours');
 select is(pg_temp.sides(), '(settled,230,0) 1770/0 2230/0', 'three minutes late is on time');
+
+-- Without a mark there is nothing the driver could contest, so nothing is taken.
+rollback to savepoint held;
+select pg_temp.late(600);
+select pg_temp.due('25 hours');
+select is(pg_temp.sides(), '(settled,230,0) 1770/0 2230/0', 'no mark, no cut');
 
 -- A passenger who deletes their account while the driver contests the late mark: the mark stands as it is.
 rollback to savepoint held;
