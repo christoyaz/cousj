@@ -8,8 +8,9 @@
 -- replaces: private.wallet_close_member 20261225356800
 
 -- The driver's part of a booking's held price as the seat now stands. Null while it cannot be told: the seat is still
--- ahead or under way, contested, not priced yet, or a mark on it can still be contested.
-create function private.wallet_share(p_booking_id uuid) returns bigint
+-- ahead or under way, contested, not priced yet, or a mark on it can still be contested. With p_as_it_stands (a wallet
+-- that closes) a late mark that is not voided counts. The percentages and thresholds are the booking's own (03 §1.6).
+create function private.wallet_share(p_booking_id uuid, p_as_it_stands boolean default false) returns bigint
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -18,6 +19,13 @@ declare
   v_mark public.reliability_status;
 begin
   select * into v from public.bookings as b where b.id = p_booking_id;
+  -- 06 §9.4: a contest the passenger wins, or one that finds neither claim right, costs them nothing, however the
+  -- decision leaves the seat.
+  if v.status <> 'disputed' and exists (select 1 from public.disputes as d
+      where d.booking_id = v.id and d.status = 'decided'
+        and (d.decision = 'both_void' or (d.decision = 'void' and d.opened_role = 'passenger'))) then
+    return 0;
+  end if;
   if v.status in ('cancelled_by_driver', 'cancelled_by_system') then
     return 0;
   end if;
@@ -25,12 +33,16 @@ begin
     if v.late_cancel is not true then
       return 0;
     end if;
-    -- 03 §2: half of today's price with the canceller still counted, never of more than was locked.
+    -- 03 §2: the booking's percentage of the price with the roster of the moment of the cancel, the canceller counted,
+    -- never of more than was locked.
     select least(coalesce(v.price_locked_minor, 0), q.amount_minor) into v_price
     from private.seat_price(v.trip_id, 1 + (select count(*)::integer from public.bookings as b
-      where b.trip_id = v.trip_id and b.status in ('confirmed', 'boarded')), v.cancelled_at, v.id) as q;
+      where b.trip_id = v.trip_id and b.id <> v.id and b.confirmed_at <= v.cancelled_at
+        and (b.cancelled_at is null or b.cancelled_at > v.cancelled_at)
+        and (b.driver_no_show_reported_at is null or b.driver_no_show_reported_at > v.cancelled_at)
+        and (b.absent_marked_at is null or b.absent_marked_at > v.cancelled_at)), v.cancelled_at, v.id) as q;
     return pg_catalog.div(coalesce(v_price, v.price_locked_minor, 0)
-      * (private.setting('cancel.passenger_late_fee_pct') #>> '{}')::integer, 500) * 5;
+      * private.booking_rule(v, 'cancel.passenger_late_fee_pct'), 500) * 5;
   end if;
   if v.status in ('no_show', 'driver_no_show') then
     select e.status into v_mark from public.reliability_events as e
@@ -45,25 +57,25 @@ begin
   if v.status <> 'completed' or v.price_final_minor is null then
     return null;
   end if;
-  if coalesce(v.late_by_s, 0) <= (private.setting('late.grace_s') #>> '{}')::integer then
+  if coalesce(v.late_by_s, 0) <= greatest(private.booking_rule(v, 'late.grace_s'), 300) then
     return v.price_final_minor;
   end if;
   -- 03 §3.10: one mark per trip, and the driver's to contest.
   select e.status into v_mark from public.reliability_events as e
   where e.trip_id = v.trip_id and e.kind = 'late_arrival' order by e.id desc limit 1;
-  if v_mark in ('pending', 'disputed') then
+  if v_mark in ('pending', 'disputed') and not p_as_it_stands then
     return null;
   end if;
   if v_mark = 'voided' then
     return v.price_final_minor;
   end if;
-  if v.late_by_s > (private.setting('late.full_refund_after_s') #>> '{}')::integer then
+  if v.late_by_s > private.booking_rule(v, 'late.full_refund_after_s') then
     return 0;
   end if;
-  return pg_catalog.div(v.price_final_minor * (private.setting('late.half_refund_pct') #>> '{}')::integer, 500) * 5;
+  return pg_catalog.div(v.price_final_minor * private.booking_rule(v, 'late.half_refund_pct'), 500) * 5;
 end;
 $$;
-revoke all on function private.wallet_share(uuid) from public, anon, authenticated, service_role;
+revoke all on function private.wallet_share(uuid, boolean) from public, anon, authenticated, service_role;
 
 create function private.wallet_rule(p_status public.booking_status, p_late_cancel boolean) returns public.hold_rule
 language sql immutable set search_path = ''
@@ -139,8 +151,7 @@ end;
 $$;
 revoke all on function private.job_release_due(timestamptz) from public, anon, authenticated, service_role;
 
--- As 20261225356800 wrote it, with the shares above. A seat whose mark could still be contested when its member goes
--- is paid as it stands: nobody is left to contest it.
+-- As 20261225356800 wrote it, with the shares above, each seat as it stands: a closed wallet cannot wait.
 create or replace function private.wallet_close_member(p_user uuid) returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -160,7 +171,7 @@ begin
       detail = json_build_object('reason', 'wallet_busy')::text, hint = 'errors.invalid_state';
   end if;
   for v_hold in select h.id, b.status, b.late_cancel,
-      least(coalesce(private.wallet_share(b.id), case when b.status in ('completed', 'no_show')
+      least(coalesce(private.wallet_share(b.id, true), case when b.status in ('completed', 'no_show')
         then coalesce(b.price_final_minor, h.held_minor) end, 0), h.held_minor)::bigint as due
     from wallet.wallet_holds as h join public.bookings as b on b.id = h.booking_id
     where (h.payer_id = p_user or h.payee_id = p_user) and h.status <> 'settled' order by h.id
