@@ -616,7 +616,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the photo is replaced or removed, else the account lifetime
+    retention: "until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it"
     retention_job: the profiles_queue_photo trigger queues the object; the media job deletes it (B58)
     on_account_deletion: delete
     tag: X1
@@ -627,7 +627,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -638,7 +638,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -649,7 +649,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -660,7 +660,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -6327,7 +6327,7 @@ entries:
     tag: Core
   - table: public.reports
     column: evidence
-    purpose: 'the frozen server-built snapshot (06 §9.3 v1): the target card, the trip with role labels, up to 50 messages, the request note; no address, coordinate or plate'
+    purpose: "the frozen server-built snapshot (06 §9.3 v1): the target card, the trip with role labels, up to 50 messages, the request note, the name of the reported member's photo (whose object is kept while the report is); no address, coordinate or plate"
     sensitivity: S
     source: system
     visible_to: [staff through audited RPCs (admin_get_report in B40)]
