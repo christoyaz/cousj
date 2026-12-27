@@ -392,6 +392,35 @@ rpcs:
     rules:
       reason_outside_10_to_500: reason_required
       a_value_outside_its_range: invalid_input
+  admin_get_pricing_settings: # 06 §9.12: the Cost-share rules tab; admin only, MFA
+    call: 'public.admin_get_pricing_settings()'
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_publish_pricing_settings: # 06 §9.12: a new version of the cost-share rules; MFA, a reason
+    call: 'public.admin_publish_pricing_settings(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, 1, ''matrix check of the rules'')'
+    audit: pricing.update
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      a_value_outside_its_range: invalid_input
+      written_from_an_old_version: version_conflict
   admin_list_fx_rates: # 06 §9.12: the exchange rate tab; admin only, MFA
     call: 'public.admin_list_fx_rates()'
     allow: [ADM]
@@ -3575,6 +3604,8 @@ private:
     - private.bookings_wallet_hold()
     - private.wallet_release_at(uuid)
     - private.job_release_due(timestamp with time zone)
+    - private.wallet_share(uuid, boolean)
+    - private.wallet_rule(booking_status, boolean)
     - private.profiles_close_wallet()
     - private.wallet_switched_off()
   # RLS helpers: authenticated, with no viewer parameter.
