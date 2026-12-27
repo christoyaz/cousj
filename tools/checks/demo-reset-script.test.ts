@@ -985,7 +985,7 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
       [{ STUB_KEYCLOAK_UP_STATUS: '1' }, /Keycloak was not healthy after its restart/],
       [
         { STUB_KEYCLOAK_CHECK_FAILS: '999', COUSJ_DEMO_KEYCLOAK_SECONDS: '1' },
-        /its admin did not answer in 1 s: the Keycloak admin sign-in failed/,
+        /its admin did not answer after \d+ s: the Keycloak admin sign-in failed/,
       ],
       [
         {

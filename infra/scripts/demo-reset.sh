@@ -147,7 +147,7 @@ staff_run() {
   return 1
 }
 staff_fail() {
-  die "the staff accounts of Keycloak could not be prepared: $1; the database was not changed. A closed staff account stays closed until a run succeeds: run it again"
+  die "the staff accounts of Keycloak could not be prepared: $1; the database was not changed. A closed staff account stays closed until a reset or staff-password run succeeds"
 }
 
 # The private password on both staff accounts, with no way left in from before: they are closed, Keycloak restarts
@@ -165,7 +165,7 @@ prepare_staff() {
   started=$SECONDS
   until staff_run check; do
     ((SECONDS - started < KEYCLOAK_SECONDS)) ||
-      staff_fail "Keycloak was restarted but its admin did not answer in $KEYCLOAK_SECONDS s: $STAFF_SAID"
+      staff_fail "Keycloak was restarted but its admin did not answer after $((SECONDS - started)) s: $STAFF_SAID"
     sleep "$KEYCLOAK_RETRY_SECONDS"
   done
   if ! staff_run set; then
