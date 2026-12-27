@@ -3174,8 +3174,9 @@ private:
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
-    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    - private.full_cost_ceiling_minor(integer, pricing_settings) # B70, the legal ceiling, for the price and the admin preview
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
     - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()
