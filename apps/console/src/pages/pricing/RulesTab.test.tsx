@@ -121,7 +121,9 @@ describe('RulesTab', () => {
     await screen.findByLabelText('Peak factor');
     fill('Peak factor', '1.2');
     const dialog = await publish();
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Someone else published a version first, so yours was not published. Close this and load the newer version.',
+    );
     expect(field('Peak factor')).toHaveProperty('value', '1.2');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Load version 5' }));
@@ -172,6 +174,7 @@ describe('RulesTab', () => {
     expect(off()).toBe('true');
     fill("Driver's share of the split (0 to 1)", '0.5');
     fireEvent.click(screen.getByRole('button', { name: 'Add a window' }));
+    expect(screen.getByText('Each window needs a day, and a start before its end.')).toBeTruthy();
     const added = within(screen.getByRole('group', { name: 'Peak window 2' }));
     fireEvent.click(added.getByRole('checkbox', { name: 'Monday' }));
     fireEvent.change(added.getByLabelText('Start, Beirut time'), { target: { value: '08:00' } });
