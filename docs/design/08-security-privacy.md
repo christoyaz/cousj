@@ -434,7 +434,7 @@ Every rejection is recorded with a reason code (`B1`…`B9`), the provider and t
 |---|---|---|
 | C1 | The user has exactly one row in `auth.identities`, with an allowed provider | 403 `not_eligible` |
 | C2 | Its `identity_data.custom_claims` pass B3–B5 again (defence in depth, and the only tenant check on paths that skip B, such as the ID-token grant [V, 07 A.2 #3]) | 403 `not_eligible` |
-| C3 | First token: insert `identity_links(user_id, provider, tid, oid, first_seen_at, last_sso_at)` and the `profiles` row (first-login provisioning, one transaction). Later tokens: the stored `(provider, tid, oid)` must equal the identity's | 403 `not_eligible` |
+| C3 | First token: insert `identity_links(user_id, provider, tid, oid, last_sso_at)` and the `profiles` row (first-login provisioning, one transaction). Later tokens: the stored `(provider, tid, oid)` must equal the identity's | 403 `not_eligible` |
 | C4 | If `authentication_method` ≠ `token_refresh`: set `identity_links.last_sso_at = now()` and upsert `session_sso(session_id = claims.session_id, user_id, sso_at = now())` (used by step-up, §5.9) | — |
 | C5 | `now() − auth.sessions.created_at` (for `claims.session_id`) ≤ `auth.max_session_age` (30 days) | 401 `reauth_required` → the app restarts SSO |
 | C6 | `profile_private.account_status` ≠ `deleting` (02) | 403 `account_inactive` |
@@ -1880,7 +1880,7 @@ The data-model section owns table and column names; the domain-logic section own
 **Tables**
 | Name | Schema | Purpose |
 |---|---|---|
-| `identity_links` | private | `user_id` (pk), `provider`, `tid`, `oid` (unique with `tid`), `first_seen_at`, `last_sso_at` |
+| `identity_links` | private | `user_id` (pk), `provider`, `tid`, `oid` (unique with `tid`), `last_sso_at` |
 | `session_sso` | private | `session_id` (pk, = `auth.sessions.id`), `user_id`, `sso_at`: the time of the real SSO that created the session, for step-up (§5.9) |
 | (`reports.evidence` withdrawn: 02 stores the snapshot in `reports.evidence` and the hold in `conversations.legal_hold`) | — | — |
 | `rate_limit_counters` | private | `action`, `subject`, `window_start`, `hits` (pk on the first three) |

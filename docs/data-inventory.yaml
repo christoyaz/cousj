@@ -918,28 +918,6 @@ entries:
     on_account_deletion: delete
     tag: P1
   - table: private.identity_links
-    column: email_domain
-    purpose: the domain of the e-mail, generated
-    sensitivity: P
-    source: derived
-    visible_to: [system]
-    legal_basis: membership
-    retention: account lifetime
-    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
-    on_account_deletion: delete
-    tag: P1
-  - table: private.identity_links
-    column: first_seen_at
-    purpose: the first sign-in
-    sensitivity: P
-    source: system
-    visible_to: [system]
-    legal_basis: membership
-    retention: account lifetime
-    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
-    on_account_deletion: delete
-    tag: P1
-  - table: private.identity_links
     column: last_sso_at
     purpose: the last real sign-in (not a refresh)
     sensitivity: P

@@ -67,8 +67,6 @@ erDiagram
     uuid tid UK
     uuid oid UK
     text email
-    text email_domain
-    timestamptz first_seen_at
     timestamptz last_sso_at
   }
   private_impact_steps {

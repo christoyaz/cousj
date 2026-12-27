@@ -514,9 +514,9 @@ create policy profile_private_select on public.profile_private for select to aut
 | `tid` | uuid | no | — | tenant id |
 | `oid` | uuid | no | — | object id |
 | `email` | text | no | — | `email ~ '^[^@\s]+@[^@\s]+$'`; never returned to another member |
-| `email_domain` | text | no | generated | `generated always as (lower(split_part(email, '@', 2))) stored` |
-| `first_seen_at`, `last_sso_at` | timestamptz | no | now() | |
+| `last_sso_at` | timestamptz | no | now() | |
 
+- *Changed Sun 27 Dec 2026 (B55, RCM S-06):* `email_domain` and `first_seen_at` are dropped. Nothing read them: the domain is derived from `email` where a rule needs it, and `profiles.created_at` holds the first sign-in.
 - **Keys/indexes:** PK; `unique (tid, oid)`.
 - **Written by:** the Custom Access Token hook on the first token (section 08 §5.5 C3), from provider-written `identity_data`, never from `raw_user_meta_data` (user-editable [V, research 03 §4.4]); later tokens must match (C3). Spike S-AUTH-1 (section 08) confirms where `custom_claims` land for Azure and Keycloak [U].
 - **RLS:** enabled, no policy. **Grants:** none.
