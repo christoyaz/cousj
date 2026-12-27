@@ -529,7 +529,7 @@ describe('M20 wired', () => {
     past.setUTCDate(past.getUTCDate() - 7);
     await renderIn(
       <PublishReviewRoute />,
-      filled({ repeat: true, day: past.toISOString().slice(0, 10) as PublishForm['day'] }),
+      filled({ repeat: true, day: past.toISOString().slice(0, 10) }),
     );
     await waitFor(() => expect(mockPreviews).toHaveLength(1));
     const [{ p_departure_at: asked }] = mockPreviews as [{ p_departure_at: string }];
