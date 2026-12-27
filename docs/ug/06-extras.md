@@ -4,7 +4,7 @@
 
 The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except ratings and the Emergency screen, described below ahead of their checks.
 
-> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. The wallet and the other comforts are not built. None has been tried on a phone as part of this guide. What follows is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. The wallet and the other comforts are not built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -30,7 +30,7 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 **Your figures.** **Profile**, **Ratings & reliability** shows your average (after 3 ratings), how often each tag was picked, and your late cancellations, no-shows and late arrivals.
 
-**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. The app does not show who gave you which stars, but with few rides you may be able to guess. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
+**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. Once both of you have rated, treat your rating as known to the other person: the app's screens do not show who gave which stars, but the rating itself is no longer secret from them. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
 
 ## 6.5 Emergency screen
 
@@ -51,7 +51,7 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 ## How each section will be written
 
-When an extra ships, its section goes here, numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
+The other extras' sections go here when they ship; 6.4 and 6.5 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
 
 Until then, the money-related questions members ask are answered in chapter 09.
 

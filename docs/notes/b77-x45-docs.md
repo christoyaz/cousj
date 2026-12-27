@@ -14,3 +14,9 @@ chapter 06. Both extras stay switched off; neither gate is passed.
 | Date            | Step | What was done                                                                                                                  |
 | --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Sun 27 Dec 2026 | B77  | Cloud thread (Claude Sonnet, critic Claude Opus): wrote the X5 and X4 sections of FS-30, FS-29, SD 06 and 13, TD 11 and UG 06. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                                         | Recorded in full |
+| --------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B77 | Decided by Claude: the user guide may describe a built, switched-off extra before its gate, under a « Switched off today » box; screenshots and a phone check wait for the gate. | this row         |

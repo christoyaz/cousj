@@ -66,7 +66,7 @@ Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/dat
 | --- | --- | --- |
 | `app_settings` rows `features.urgence` and `urgence.numbers` (read) | every signed-in member (member rows) | anon |
 | `admin_update_settings` (switch and numbers) | an admin with MFA | anon, members, moderators |
-| `get_trip_share_card(trip)` | the trip's driver, or a passenger with a confirmed or boarded seat | anon; not onboarded, suspended or banned members (`account_inactive`); anyone else and a blocked passenger (`not_found`); everyone while the flag is off (`invalid_input`) |
+| `get_trip_share_card(trip)` | the trip's driver, or a passenger with a confirmed or boarded seat | anon; not onboarded, suspended or banned members (`account_inactive`); anyone else and a blocked passenger (`not_found`); the driver and those passengers too while the flag is off (`invalid_input`) |
 
 Data: X5 adds no table and no column. `app_settings` holds the flag and the numbers (public official numbers, their sources and check dates; no personal data). The phone keeps the last flag and numbers; the share card stays in memory only. The card holds names, place labels, times, the campus, a short trip reference and, with `features.vehicles` on, the car and plate; no coordinate.
 

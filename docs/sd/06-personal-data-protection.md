@@ -80,7 +80,7 @@ The in-app page "What CoUSJ keeps about you" states the chat and 12-month period
 
 ## Ratings (X4, switched off)
 
-Behind `features.ratings`; nothing is collected while it is off. With it on, one row per rater per completed seat holds stars, fixed tags, the ride, both members and times (`public.ratings`; each column is in the inventory), and the member's averages and counts are kept in `private` columns of their profile.
+Behind `features.ratings`; nothing is collected while it is off. With it on, one row per rater per completed seat holds stars, fixed tags, the ride, both members and times (`public.ratings`; each column is in the inventory), and the member's averages and counts are kept in `public.profile_private`, in columns no client can read.
 
 - **Retention.** The nightly job removes the ride and the rater from a rating and resets its times 12 months after the ride (a trip with a report or contest keeps them); the rated member keeps the stars (`84-ratings.test.sql`).
 - **Deletion.** `svc.delete_account` takes the deleted member off the ratings they gave and received; the other side's totals stay.

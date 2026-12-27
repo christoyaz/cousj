@@ -79,15 +79,15 @@ Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/dat
 | `reliability_events` rows | the subject only; others see counts | everyone else |
 | `submit_rating` | the seat's driver or passenger | anon; not onboarded, suspended or banned members; anyone else (`not_found`) |
 | `list_pending_ratings`, `get_my_rating_summary` | an active member, own rows only | anon; not onboarded, suspended or banned members |
-| `get_person_card`, `search_trips`, `list_ride_requests`, `get_ride_request` | as for the core; they carry counts and the grouped average only while the flag is on | as for the core |
-| `admin_get_user` (Ratings block) | a moderator or admin with MFA | members, anon |
+| `get_person_card`, `search_trips`, `list_ride_requests`, `get_ride_request` | as for the core; they carry counts and the grouped average only while the flag is on (requests: only while pending) | as for the core |
+| `admin_get_user` (Ratings block, while the flag is on) | a moderator or admin with MFA | members, anon |
 
 Data, all in the inventory:
 
 | Column | What | Kept |
 | --- | --- | --- |
 | `ratings.stars`, `tags`, `ratee_id`, `ratee_role` | the rating and who it is about | while the accounts exist; the person link is removed on account deletion |
-| `ratings.booking_id`, `trip_id`, `rater_id`, `window_closes_at`, `revealed_at`, `created_at` | the ride, the rater and the times | 12 months after the ride, then removed or reset |
+| `ratings.id`, `ratings.booking_id`, `trip_id`, `rater_id`, `window_closes_at`, `revealed_at`, `created_at` | the ride, the rater and the times | 12 months after the ride, then removed or reset (kept while the trip has a report or a contest) |
 | `profile_private.rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count` | the member's own and the grouped figures | account lifetime |
 | `reliability_events` (existing core table) | the marks the counts are made from | 12 months |
 
