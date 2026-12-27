@@ -151,6 +151,19 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     expect(await failed(weak)).toEqual([expected]);
   });
 
+  it('switches ratings off after a killed run left them on with its planted rows', async () => {
+    const { ports, sql } = server();
+    const before = ports.sql;
+    ports.sql = (text) => {
+      const answered = before(text);
+      if (text.startsWith('select value') && text.includes('features.ratings')) return 'true';
+      if (text.startsWith('select count(*) from public.trips')) return '1';
+      return answered;
+    };
+    await attackRun(ports);
+    expect(sql.at(-1)).toContain("set value = 'false'::jsonb where key = 'features.ratings';");
+  });
+
   it('does not count an attempt that could not run, and still removes what it planted', async () => {
     const { ports, sql } = server();
     ports.joins = () => Promise.reject(new Error('no answer'));
