@@ -15,6 +15,7 @@
     "**/*.ts",
     "../security/*.ts",
     "../packages/i18n/index.ts",
+    "../supabase/functions/_shared/eta-model.ts",
     "../supabase/functions/_shared/geo.ts",
     "../supabase/functions/_shared/route-key.ts"
   ],
