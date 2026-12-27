@@ -22,6 +22,6 @@ recording stops after 12 minutes, so the geofence arrival itself is not filmed.
 
 ## AI-USAGE
 
-| Date | Step | What was done |
-| --------------- | ---- | --------------------------------------------------------------------------------- | --- |
-| Sun 27 Dec 2026 | B21 | Cloud thread (Claude Sonnet): runner setup for the two clock-bound arrival flows. |
+| Date            | Step | What was done                                                                     |
+| --------------- | ---- | --------------------------------------------------------------------------------- |
+| Sun 27 Dec 2026 | B21  | Cloud thread (Claude Sonnet): runner setup for the two clock-bound arrival flows. |
