@@ -1,8 +1,8 @@
 // The Trivy image scan (design 08 §18.1; 09 §5.4; ADR 0034): every image of infra/compose/images.lock, by its
 // digest and for linux/amd64, for a Critical vulnerability that has a fix (B100: none may be left). An image that
 // could not be scanned, or in which Trivy reads no package, fails the run too. Trivy sees only what a package
-// manager or a language's manifest records: a program built or copied into an image (PostgreSQL in the Postgres
-// image, Envoy) is not checked, so a pass is not a statement about it (ADR 0034). Trivy runs in an empty folder and
+// manager or a language's manifest records: a program with no such record (PostgreSQL in the Postgres image,
+// Envoy) is not checked, so a pass is not a statement about it (ADR 0034). Trivy runs in an empty folder and
 // without the caller's TRIVY_* settings, so no ignore file or setting hides a finding. It is run apart from
 // `pnpm security:all`: it needs the registries and the vulnerability database. The compose files are not scanned.
 // Usage, on Linux (the only pinned platform): node tools/ci/fetch-tool.ts trivy && node tools/ci/trivy.ts

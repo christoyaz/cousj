@@ -23,7 +23,7 @@ and without `trivy-action`.
 - It is run by hand, on Linux: the weekly job and the runs on a compose change are not built, nor is the config scan.
 - An image with no package Trivy can read (PostgREST's linux/amd64 image today) fails the run; accepting it would
   need its own decision.
-- Trivy sees only recorded packages. A program built or copied into an image (PostgreSQL in the Postgres image,
+- Trivy sees only recorded packages. A program with no package record in an image (PostgreSQL in the Postgres image,
   Envoy, the edge runtime) is not checked, so RB-PATCH's reading of each image's advisories stays.
 - The Caddy image the hosts run is built from `infra/caddy/Dockerfile`; only its base images are scanned.
 - The pin moves in the milestone dependency pass.
