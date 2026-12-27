@@ -246,7 +246,28 @@ const CONSOLE: [string, string][] = [
   // ext tokens (each measured on white in contrast-pairs.json; no foreground variable until a fill needs one).
   ['--success', 'color.ext.success'],
   ['--warning', 'color.ext.warning'],
+  // The console's look B (Sun 27 Dec 2026): the page behind the cards, the destructive fill's text, the badge
+  // tints, the brand tile's corner and the two shadows.
+  ['--page', 'color.sys.light.background'],
+  ['--destructive-foreground', 'color.sys.light.onError'],
+  ['--error-container', 'color.sys.light.errorContainer'],
+  ['--on-error-container', 'color.sys.light.onErrorContainer'],
+  ['--warning-container', 'color.ext.warningContainer'],
+  ['--on-warning-container', 'color.ext.onWarningContainer'],
+  ['--success-container', 'color.ext.successContainer'],
+  ['--on-success-container', 'color.ext.onSuccessContainer'],
+  ['--tile', 'radius.tile'],
+  ['--elevation-1', 'elevation.1'],
+  ['--elevation-3', 'elevation.3'],
 ];
+
+/** A one-layer shadow token as a CSS `box-shadow`. */
+function boxShadow(value: unknown, path: string): string {
+  if (!isGroup(value)) throw new Error(`not a CSS value: ${path}`);
+  const parts = ['offsetX', 'offsetY', 'blur', 'spread', 'color'].map((key) => value[key]);
+  if (!parts.every((part) => typeof part === 'string')) throw new Error(`not a shadow: ${path}`);
+  return parts.join(' ');
+}
 
 /**
  * The three files of dist/ for a tokens.json; it throws on a reference that does not resolve, on a token
@@ -295,7 +316,8 @@ export function buildOutputs(tokens: TokenTree): Outputs {
   };
 
   const variables = CONSOLE.map(([variable, path]) => {
-    const css = path === 'white' ? '#FFFFFF' : resolved(tokens, path);
+    const raw = path === 'white' ? '#FFFFFF' : resolved(tokens, path);
+    const css = path.startsWith('elevation.') ? boxShadow(raw, path) : raw;
     if (typeof css !== 'string') throw new Error(`not a CSS value: ${path}`);
     return `  ${variable}: ${css};`;
   });
