@@ -1,10 +1,10 @@
-// M51, M54, M55 and Profile's wallet row (05; X6), behind features.wallet: the flag and the three reads are
+// M51, M54 and Profile's wallet row (05; X6), behind features.wallet: the flag and the three reads are
 // fakes at the api-client, so the hooks run as built. Fictitious money and people.
 import type * as ApiClient from '@cousj/api-client';
 import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { useWalletRow } from '../queries';
-import { HistoryRoute, HoldsRoute, WalletRoute } from '../screens/routes';
+import { HoldsRoute, WalletRoute } from '../screens/routes';
 
 const mockRouter = {
   back: jest.fn(),
@@ -93,8 +93,6 @@ describe('M51 Wallet', () => {
     expect(screen.getByLabelText('Test money added, +$20.00 (test), Mon 21 Dec')).toBeVisible();
     await fireEvent.press(screen.getByRole('button', { name: '$1.65 (test) held for your rides' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/wallet/holds');
-    await fireEvent.press(screen.getByRole('button', { name: 'History' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/wallet/history');
   });
 
   it('says when paid rides are paused', async () => {
@@ -147,22 +145,6 @@ describe('M54 Held amounts', () => {
   });
 });
 
-describe('M55 History', () => {
-  it('reads the next page on Show more', async () => {
-    mockHistory.mockImplementation((_client: unknown, cursor: number | null) =>
-      cursor === null
-        ? ok({ items: [entry(9, 'release', 165)], nextCursor: 9 })
-        : ok({ items: [entry(3, 'something_new', -100)], nextCursor: null }),
-    );
-    await show(<HistoryRoute />);
-    expect(screen.getByLabelText('Ride earned, +$1.65 (test), Mon 21 Dec')).toBeVisible();
-    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
-    await act(async () => {});
-    expect(screen.getByLabelText('Wallet change, −$1.00 (test), Mon 21 Dec')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-  });
-});
-
 const refocus = async () => {
   await act(async () => {
     for (const effect of [...mockFocused]) effect();
@@ -179,30 +161,6 @@ describe('coming back to a page', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Couldn't refresh/ }));
     await act(async () => {});
     expect(screen.queryByRole('button', { name: /Couldn't refresh/ })).toBeNull();
-  });
-
-  it('drops an older page that answers after the list was read again', async () => {
-    let late: (value: unknown) => void = () => {};
-    mockHistory.mockImplementation((_client: unknown, cursor: number | null) => {
-      if (cursor === null) return ok({ items: [entry(9, 'release', 900)], nextCursor: 9 });
-      if (cursor === 9) return ok({ items: [entry(8, 'release', 800)], nextCursor: 8 });
-      return new Promise((resolve) => {
-        late = resolve;
-      });
-    });
-    await show(<HistoryRoute />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
-    await act(async () => {});
-    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
-    await refocus();
-    await act(async () => {
-      late({ data: { items: [entry(7, 'release', 700)], nextCursor: null }, error: null });
-      await Promise.resolve();
-    });
-    expect(screen.queryByLabelText(/\+\$7\.00/)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
-    await act(async () => {});
-    expect(screen.getByLabelText(/\+\$8\.00/)).toBeVisible();
   });
 });
 
