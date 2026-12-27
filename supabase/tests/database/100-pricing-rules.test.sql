@@ -74,7 +74,7 @@ select results_eq($$select n.peak_region is not distinct from o.peak_region,
   $$values (true, true, true, true, true, true, true, true, true)$$, 'what the form does not hold carries over');
 select is((select diff from private.audit_log
     where action = 'pricing.update' and entity_id = pg_temp.version()::text),
-  '{"driver_weight": true, "full_cost_usd_per_km": true, "full_cost_source": true, "peak_windows": true}'::jsonb,
+  '{"driver_weight": true, "full_cost_usd_per_km": true, "peak_windows": true}'::jsonb,
   'audited with the fields that changed');
 select is(pg_temp.why(pg_temp.publish('{}', (select version from first))), 'version_conflict:',
   'a version written from an old one is refused');

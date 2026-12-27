@@ -84,7 +84,7 @@ begin
   end if;
   if pg_catalog.jsonb_typeof(p_body -> 'full_cost_source') <> 'string'
     or not private.is_clean_text(p_body ->> 'full_cost_source', 500)
-    or pg_catalog.btrim(p_body ->> 'full_cost_source') = '' then
+    or pg_catalog.btrim(p_body ->> 'full_cost_source', E' \n' || U&'\00A0') = '' then
     perform private.invalid_input('full_cost_source', 'format');
   end if;
   if pg_catalog.jsonb_typeof(p_body -> 'frozen_fuel_price_id') not in ('number', 'null') then
