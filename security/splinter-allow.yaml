@@ -523,3 +523,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_set_instant_booking_p_instant boolean, p_trip_id uuid, p_series_id uuid
     reason: by design (03 §1.1, review-log X7-1), a driver turns instant booking on or off for their own trip or weekly trip through this SECURITY DEFINER RPC since trips and trip_series have no client write; the caller is auth.uid(), an active member who owns the row, with a current driver attestation to turn it on, proved by supabase/tests/database/105-instant-booking-settings.test.sql (B90)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_book_quote_p_trip_id uuid
+    reason: by design (03 §4.3, review-log X7-1), a passenger starts the quote for booking an instant trip through this SECURITY DEFINER RPC; the caller is auth.uid(), an active member not blocked from the driver, and it returns only their own id and the trip's, proved by supabase/tests/database/106-book-quote.test.sql (B90)
