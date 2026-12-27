@@ -264,4 +264,66 @@ describe('FuelPage', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
+
+  const fill = async (amount: string) => {
+    const form = await screen.findByRole('form', { name: 'Enter a fuel price by hand' });
+    const type = (label: string | RegExp, value: string) =>
+      fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+    type('Grade', 'diesel');
+    type('Per 20 L (L.L.)', amount);
+    type('Effective date', '2027-03-16');
+    type('Source address (https)', 'https://prices.example.test/b');
+    return form;
+  };
+  const record = async (form: HTMLElement) => {
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the fuel price' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
+      target: { value: 'The hourly read is down' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record' }));
+    return dialog;
+  };
+
+  it('records a fuel price typed by hand, with its source and a reason', async () => {
+    const { calls } = setup((call) =>
+      call.name === 'admin_enter_fuel_price' ? ok({ id: 12 }) : ok(body()),
+    );
+    const form = await fill('1850000');
+    const dialog = await record(form);
+    expect(within(dialog).getByText('Diesel, 16 Mar 2027: 1,850,000 L.L. per 20 L')).toBeTruthy();
+    expect(await screen.findByText('Recorded.')).toBeTruthy();
+    expect(calls.find((call) => call.name === 'admin_enter_fuel_price')?.args).toEqual({
+      p_grade: 'diesel',
+      p_price_lbp_per_20l: 1850000,
+      p_effective_on: '2027-03-16',
+      p_source_url: 'https://prices.example.test/b',
+      p_decision_no: '',
+      p_reason: 'The hourly read is down',
+    });
+    // The entry cannot be sent twice.
+    expect((within(form).getByLabelText('Per 20 L (L.L.)') as HTMLInputElement).value).toBe('');
+    await waitFor(() =>
+      expect(calls.filter((call) => call.name === 'admin_list_fuel_prices')).toHaveLength(2),
+    );
+  });
+
+  it('does not ask for an amount with a fraction', async () => {
+    setup();
+    const form = await fill('1850000.5');
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the fuel price' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the typed entry and says why when the server refuses it', async () => {
+    setup((call) =>
+      call.name === 'admin_enter_fuel_price' ? refused('fuel_price_invalid', 400) : ok(body()),
+    );
+    const form = await fill('1850000');
+    const dialog = await record(form);
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect((within(form).getByLabelText('Per 20 L (L.L.)') as HTMLInputElement).value).toBe(
+      '1850000',
+    );
+  });
 });
