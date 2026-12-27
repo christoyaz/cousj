@@ -5,7 +5,7 @@
 ## Components
 
 ```mermaid
-flowchart LR
+flowchart TB
   app[Mobile app: Expo, React Native]
   con[Console: React SPA]
   idp[Identity provider]

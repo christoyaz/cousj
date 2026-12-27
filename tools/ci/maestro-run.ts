@@ -74,6 +74,7 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     ].includes(file)
   )
     return { CLEAR_CHROME: 'yes' };
+  if (file === 'demo/core-scenes.yaml') return demoChainEnv(now);
   const campuses = file === 'find/campus-separation.yaml';
   const weekly = file === 'find/weekly-request.yaml';
   // map-01 part 2 and priv-01 need the same passenger and day as the search.
@@ -103,6 +104,36 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   return campuses
     ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
     : env;
+}
+
+/**
+ * The chained demo run: DS-02 and DS-03 are on the next Monday, DS-06 on the next Wednesday, as the demo seed places
+ * its trips. A weekly trip skips a seeded holiday, so on such a Monday the run publishes that one day only.
+ */
+function demoChainEnv(now: Date): Record<string, string> {
+  const today = new Date(
+    `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' })}T12:00:00Z`,
+  );
+  const next = (weekday: number): { date: Date; chip: string } => {
+    const ahead = (weekday - today.getUTCDay() + 7) % 7 || 7;
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + ahead);
+    return { date, chip: ahead === 1 ? 'Tomorrow' : dayChip(date) };
+  };
+  const monday = next(1);
+  // The seed keeps today's Monday or Wednesday while its trip is still ahead, and "Tomorrow" goes stale at midnight:
+  // then no day is given and the flow refuses to start (its first step says why).
+  const [hour, minute] = now
+    .toLocaleTimeString('en-GB', { timeZone: 'Asia/Beirut', hour12: false })
+    .split(':')
+    .map(Number) as [number, number];
+  const seedDay = [1, 3].includes(today.getUTCDay()) && hour * 60 + minute < 8 * 60 + 5;
+  return {
+    CLEAR_CHROME: 'yes',
+    DEMO_DAY: seedDay || hour >= 23 ? '' : monday.chip,
+    DEMO_WEEKLY: holidays().has(monday.date.toISOString().slice(0, 10)) ? 'no' : 'yes',
+    DEMO_WED: next(3).chip,
+  };
 }
 
 /** The first Tuesday to Friday after `day` that is no seeded holiday. */
@@ -250,6 +281,8 @@ const FLOW_FLAGS: Record<string, string> = {
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
+  // The chained demo run holds seven scenes and nine sign-ins.
+  if (file === 'demo/core-scenes.yaml') return 2_400_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
     'find/campus-separation.yaml',
@@ -275,6 +308,14 @@ export const RESET_ARGS = [
   '--today-in',
   '220',
 ];
+
+/**
+ * The chained demo run reaches today's trip many minutes after its reset: 600 s keeps the trip open (it closes 5 min
+ * after its planned arrival) and past its departure by then.
+ */
+export function resetArgs(file: string): string[] {
+  return file === 'demo/core-scenes.yaml' ? [...RESET_ARGS.slice(0, -1), '600'] : RESET_ARGS;
+}
 
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
@@ -552,8 +593,11 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
-        .status !== 0
+      spawnSync(process.execPath, resetArgs(file), {
+        cwd: repoRoot,
+        stdio: 'inherit',
+        timeout: 600_000,
+      }).status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
