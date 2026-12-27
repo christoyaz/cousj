@@ -12,10 +12,12 @@ import { TAB_COUNTS_TIMEOUT_MS, useTabCounts } from '../useTabCounts';
 
 const mockListRideRequests = jest.fn();
 const mockListConversations = jest.fn();
+const mockFlag = jest.fn();
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
   listRideRequests: (...args: unknown[]) => mockListRideRequests(...args) as unknown,
   listConversations: (...args: unknown[]) => mockListConversations(...args) as unknown,
+  getFeatureFlag: (...args: unknown[]) => mockFlag(...args) as unknown,
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
@@ -37,6 +39,7 @@ beforeEach(() => {
     appStateListener = listener;
     return { remove: jest.fn() };
   });
+  mockFlag.mockResolvedValue(ok(false));
   mockListRideRequests.mockResolvedValue(ok([request('1'), request('2'), request('3', null)]));
   mockListConversations.mockResolvedValue(ok([thread('a', 4), thread('b', 0), thread('c', 1)]));
 });
@@ -57,6 +60,12 @@ describe('useTabCounts', () => {
       'to_answer',
       expect.any(AbortSignal),
     );
+  });
+
+  it('does not hold the Requests and Chats badges back while the group count is read', async () => {
+    mockFlag.mockReturnValue(new Promise(() => undefined));
+    const { result } = await renderHook(() => useTabCounts({ active: true }));
+    await waitFor(() => expect(result.current).toEqual({ trips: 0, requests: 2, chats: 2 }));
   });
 
   it('follows what a tab publishes after its own read', async () => {

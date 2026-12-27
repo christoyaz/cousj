@@ -4,12 +4,22 @@
 // Fictitious personas only.
 import type { Conversation, GroupConversation, Message } from '@cousj/schemas';
 import { act, cleanup, fireEvent, renderHook, screen } from '@testing-library/react-native';
+import { signalNotification } from '../../../lib/notification-signal';
 import { getTabCounts, resetTabCounts } from '../../../lib/tab-count-store';
 import { renderWithI18n } from '../../../test/render';
 import { chatSections } from '../chat-rows';
 import { ChatsList } from '../components/ChatsList';
 import { useGroupChats } from '../group-queries';
+import { groupSource } from '../group-source';
 import { ConversationRoute } from '../screens/ConversationRoute';
+import type { ThreadSource } from '../thread-source';
+import {
+  clearWaitingSends,
+  flushWaiting,
+  keepWaiting,
+  takeWaiting,
+  waitingEpoch,
+} from '../waiting-sends';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -127,6 +137,12 @@ const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
 const page = (topicKey = KEY) =>
   ok({ conversation: { ...group, topicKey }, messages: [line], hasMore: false });
 const settle = () => act(() => jest.advanceTimersByTimeAsync(0));
+const refused = (code: string, params: Record<string, string> = {}) =>
+  Promise.resolve({ data: null, error: { code, params } });
+const notFound = () => refused('not_found', { field: 'conversation_id' });
+// What the group's calls answer with features.group_chat off.
+const switchedOff = () =>
+  refused('invalid_input', { field: 'conversation_id', rule: 'not_available' });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -144,6 +160,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await cleanup();
+  clearWaitingSends();
   jest.useRealTimers();
 });
 
@@ -224,6 +241,41 @@ describe('the group screen (M71)', () => {
     expect(mockJoin).toHaveBeenLastCalledWith(NEXT_KEY);
   });
 
+  it.each([
+    ['the member was removed (not_found)', notFound],
+    ['the flag went off (not_available)', switchedOff],
+  ])('drops an open thread when a later read says %s', async (_why, answer) => {
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    mockPage.mockImplementation(answer);
+    await act(() => {
+      mockRoster?.onJoined();
+    });
+    await settle();
+    expect(mockPage.mock.calls.length).toBeGreaterThan(1);
+    expect(screen.queryByText("Monday's ride · 3 people")).toBeNull();
+    expect(screen.queryByLabelText('Message')).toBeNull();
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+  });
+
+  it('reads again on a new notification, so someone who joined shows', async () => {
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    const nour = { ...maya, id: '3c000000-0000-4000-8000-0000000000a3', firstName: 'Nour' };
+    mockPage.mockImplementation(() =>
+      ok({
+        conversation: { ...group, members: [karim, maya, nour] },
+        messages: [],
+        hasMore: false,
+      }),
+    );
+    await act(() => {
+      signalNotification();
+    });
+    await settle();
+    expect(screen.getByText("Monday's ride · 4 people")).toBeOnTheScreen();
+  });
+
   it('is M68 with the flag off, and calls nothing of the group', async () => {
     mockFlag.mockImplementation(() => ok(false));
     await renderWithI18n(<ConversationRoute />);
@@ -231,6 +283,41 @@ describe('the group screen (M71)', () => {
     expect(screen.queryByLabelText('Message')).toBeNull();
     expect(mockPage).not.toHaveBeenCalled();
     expect(mockJoin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the group’s calls behind the screen', () => {
+  it('keeps the newer topic when an older page is answered late', async () => {
+    const source = groupSource();
+    const { signal } = new AbortController();
+    source.subscribe(GROUP, { onMessageCreated: jest.fn(), onStatus: jest.fn() });
+    await source.list(GROUP, { limit: 30 }, signal);
+    let answerLate: (value: unknown) => void = () => undefined;
+    mockPage.mockImplementationOnce(() => new Promise((resolve) => (answerLate = resolve)));
+    const older = source.list(GROUP, { before: 1, limit: 30 }, signal);
+    mockPage.mockImplementation(() => page(NEXT_KEY));
+    await source.list(GROUP, { after: 1, limit: 100 }, signal);
+    answerLate(await page(KEY));
+    await older;
+    expect(mockJoin.mock.calls.map((call) => call[0])).toEqual([KEY, NEXT_KEY]);
+  });
+
+  it('gives up a waiting line once the flag is off, with no further tries', async () => {
+    mockPage.mockImplementation(switchedOff);
+    const send = {
+      clientMsgId: '3c000000-0000-4000-8000-0000000000f1',
+      content: { body: 'On the way' },
+      at: '2026-12-27T09:00:00.000Z',
+      failed: false,
+      waiting: true,
+    };
+    // As the hook hands a group's calls over.
+    keepWaiting(GROUP, [send], waitingEpoch(), groupSource() as unknown as ThreadSource);
+    await flushWaiting();
+    await flushWaiting();
+    expect(mockPage).toHaveBeenCalledTimes(1);
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(takeWaiting(GROUP)).toEqual([{ ...send, failed: true }]);
   });
 });
 
