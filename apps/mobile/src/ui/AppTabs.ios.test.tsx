@@ -44,8 +44,8 @@ function nativeTabs(): TabHost[] {
         testID: node.props.tabBarItemTestID,
         badgeValue: node.props.badgeValue,
         accessibilityLabel: node.props.tabBarItemAccessibilityLabel,
-        icon: node.props.imageIconSource,
-        selectedIcon: node.props.selectedImageIconSource,
+        icon: node.props.iconImageSource,
+        selectedIcon: node.props.selectedIconImageSource,
         badgeColour: {
           normal: stacked?.normal?.tabBarItemBadgeBackgroundColor,
           selected: stacked?.selected?.tabBarItemBadgeBackgroundColor,
@@ -71,7 +71,7 @@ async function ready(glyphs: string[]): Promise<void> {
 
 const OUTLINE = TABS.map((tab) => tabGlyphs(tab).outline);
 const FILLED = TABS.map((tab) => tabGlyphs(tab).filled);
-const image = (glyph: string) => ({ uri: `glyph:${glyph}` });
+const image = (glyph: string) => ({ uri: `glyph:${glyph}`, width: 24, height: 24, scale: 1 });
 
 describe('AppTabs on iOS: the native glass tab bar (07 §5.12)', () => {
   beforeEach(async () => {
@@ -160,8 +160,8 @@ describe('AppTabs on iOS: the native glass tab bar (07 §5.12)', () => {
     await ready(OUTLINE);
     expect(nativeTabs().map((tab) => [tab.icon, tab.selectedIcon])).toEqual(
       TABS.map((tab) => [
-        expect.objectContaining(image(tabGlyphs(tab).outline)),
-        expect.objectContaining(image(tabGlyphs(tab).filled)),
+        expect.objectContaining(image(tabGlyphs(tab).outline)) as unknown,
+        expect.objectContaining(image(tabGlyphs(tab).filled)) as unknown,
       ]),
     );
   });
