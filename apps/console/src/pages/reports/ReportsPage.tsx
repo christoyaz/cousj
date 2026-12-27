@@ -23,7 +23,7 @@ import { REPORT_STATUS_TONE } from './labels';
 import { Reporter } from './Reporter';
 
 const SELECT =
-  'min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
+  'min-h-12 w-full min-w-0 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
 
 /** The address's value when it is one of the page's choices, else undefined (an unknown value is ignored). */
 function choice<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
@@ -60,7 +60,7 @@ export function ReportsPage() {
   ) {
     const id = `reports-filter-${name}`;
     return (
-      <div className="grid gap-1">
+      <div className="grid min-w-0 max-w-full grid-cols-1 gap-1">
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
