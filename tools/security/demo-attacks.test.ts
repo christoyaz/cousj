@@ -40,11 +40,12 @@ function server(weak = ''): { ports: Ports; sql: string[] } {
         return Promise.resolve(answer(200, { rows: 1 }));
       if (method === 'PATCH')
         return Promise.resolve(is('status') ? answer(204) : answer(403, { code: '42501' }));
-      if (path.startsWith('ratings?')) {
-        if (bearer === 'maya.khoury')
-          return Promise.resolve(answer(200, { rows: is('rating-own') ? 0 : 1 }));
-        return Promise.resolve(answer(200, { rows: is('rating-hidden') ? 1 : 0 }));
-      }
+      if (path.startsWith('ratings?'))
+        return Promise.resolve(
+          is('rating-row') ? answer(200, { rows: 1 }) : answer(403, { code: '42501' }),
+        );
+      if (path === 'rpc/get_my_rating_summary')
+        return Promise.resolve(is('rating-totals') ? answer(404) : answer(200));
       if (path === 'rpc/submit_rating') {
         if (bearer === 'karim.haddad' && !is('rating-closed')) {
           const details = '{"field":"tags","rule":"allowed"}';
@@ -103,7 +104,7 @@ const failed = async (weak: string) =>
 describe('security/demo-attacks: the attempts of 08 §25.7', () => {
   it('names all eleven, the two wallet ones as not built', async () => {
     expect(ATTACKS.map((attack) => attack.id)).toEqual(
-      'anon cross status role wallet-replay double-spend topic arrival price rating-hidden rating-stranger'.split(
+      'anon cross status role wallet-replay double-spend topic arrival price rating-row rating-stranger'.split(
         ' ',
       ),
     );
@@ -136,7 +137,7 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     ['topic', 'topic NOT REFUSED'],
     ['arrival', 'arrival NOT REFUSED'],
     ['price', 'price NOT REFUSED'],
-    ['rating-hidden', 'rating-hidden NOT REFUSED'],
+    ['rating-row', 'rating-row NOT REFUSED'],
     ['rating-stranger', 'rating-stranger NOT REFUSED'],
   ])('fails the run when the server lets %s through', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);
@@ -145,7 +146,7 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
   it.each([
     ['own', 'cross NOT PROVEN'],
     ['passenger', 'topic NOT PROVEN'],
-    ['rating-own', 'rating-hidden NOT PROVEN'],
+    ['rating-totals', 'rating-row NOT PROVEN'],
     ['rating-closed', 'rating-stranger NOT PROVEN'],
   ])('does not count a refusal whose control fails (%s)', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);

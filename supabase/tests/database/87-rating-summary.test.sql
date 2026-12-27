@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(14);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -48,8 +48,10 @@ update public.profile_private set rating_avg = 4.50, rating_count = 2 where user
 
 select is(pg_temp.summary('U-DRV') ->> 'count', '2', 'the revealed ratings count');
 select ok(pg_temp.summary('U-DRV') -> 'average' = 'null'::jsonb, 'no average before the third');
-select is(pg_temp.summary('U-DRV') -> 'tags', '{"punctual": 2, "friendly": 1}'::jsonb, 'a hidden rating adds no tag');
+select is(pg_temp.summary('U-DRV') -> 'tags', '{}'::jsonb,
+  'no tags before the third: one rating''s tags would be that rating');
 update public.profile_private set rating_count = 3 where user_id = pg_temp.uid('U-DRV');
+select is(pg_temp.summary('U-DRV') -> 'tags', '{"punctual": 2, "friendly": 1}'::jsonb, 'a hidden rating adds no tag');
 select is(pg_temp.summary('U-DRV') ->> 'average', '4.50', 'the average from the third');
 
 -- Drivers count trips, passengers count rows; only confirmed marks inside reliability.window.
