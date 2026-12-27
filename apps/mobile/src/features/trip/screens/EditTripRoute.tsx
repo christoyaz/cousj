@@ -1,8 +1,10 @@
 // M30 wired for one trip (05 M30, S0-111; §3.2 `(app)/trip/[tripId]/edit.tsx`; B36 part 4c, DS-09): the driver's
 // Edit trip page. It reads get_trip (useTrip) and edits the seats (SeatStepper, never below the seats booked,
 // seats_total - seats_left), the note (NoteField), the departure ("Leave at") and, to a campus, the promise ("At
-// {{campus}} by") as Beirut times on the trip's day (TimeField). The start (from a campus, the end) is shown as it
-// is: the pin is not moved here. A time that changed is quoted first (trip-quote's `edit` mode, useEditQuote); the
+// {{campus}} by") as Beirut times on the trip's day (TimeField), and the trip's point, the start to a campus or the
+// end from it, which opens the map (M17, B36 pin edit): the point it hands back when this page is shown again is
+// quoted and sent with its label, for this day alone (a series has no point). A time or a point that changed is
+// quoted first (trip-quote's `edit` mode, useEditQuote); the
 // quote's own arrival is judged against the promise as it will stand after the save (the quote's flag is against
 // the old one), and a campus arrival after it asks "Save anyway?" (03 §3.8 step 5) before update_trip is sent with
 // the quote and the acknowledgement. When someone has a seat, the muted line "{{n}} passengers will be told and
@@ -17,13 +19,15 @@
 import type { DriverTrip, SeriesPatch, TripSeries } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText, type ErrorText } from '../../../lib/errors';
+import { takePinResult, type PinPurpose } from '../../../lib/pin-result';
 import { formatDate, formatTime, formatWeekdays } from '../../../lib/time';
+import { setPinStart } from '../../pin/pin-start';
 import { beirutDate, beirutInstant } from '../../publish/when';
 import { useAppTheme } from '../../../theme/theme';
 import {
@@ -34,6 +38,7 @@ import {
   ConfirmSheet,
   EmptyState,
   ErrorState,
+  ListRow,
   NoteField,
   SeatStepper,
   SEATS_MIN,
@@ -72,6 +77,15 @@ type Notice =
       params?: undefined;
     };
 
+/** The point M17 handed back, at five decimals like every pin the server reads, with its label. */
+interface PickedPin {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+const round5 = (value: number) => Math.round(value * 1e5) / 1e5;
+
 interface Form {
   /** The trip version the form was filled from. */
   editSeq: number;
@@ -94,7 +108,12 @@ const formOf = (trip: DriverTrip): Form => ({
 });
 
 /** Only what changed; an emptied note is none; a time is its Beirut instant on the trip's day. */
-function patchOf(trip: DriverTrip, form: Form, car: string | null | undefined): EditPatch {
+function patchOf(
+  trip: DriverTrip,
+  form: Form,
+  car: string | null | undefined,
+  pin: PickedPin | undefined,
+): EditPatch {
   const note = form.note.trim();
   const day = beirutDate(new Date(trip.departureAt));
   const was = formOf(trip);
@@ -108,6 +127,7 @@ function patchOf(trip: DriverTrip, form: Form, car: string | null | undefined): 
     ...(car === undefined || form.vehicleId === undefined || form.vehicleId === car
       ? {}
       : { vehicleId: form.vehicleId }),
+    ...(pin === undefined ? {} : { pin }),
   };
 }
 
@@ -266,6 +286,8 @@ export function EditTripRoute() {
   // The series values sent with no answer back.
   const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
   const [late, setLate] = useState<LateRisk | null>(null);
+  // The point M17 handed back, for the version of the trip it was picked on (a newer version fills the page again).
+  const [picked, setPicked] = useState<{ editSeq: number; pin: PickedPin } | null>(null);
   // The save whose answer was lost (network, timeout): asked again unchanged, it is the same save, so the quote and
   // the key are reused (05 §7.3 "retries reuse it"; the server's edit_seq check would otherwise answer the driver's
   // own first save with "this trip changed").
@@ -283,6 +305,23 @@ export function EditTripRoute() {
   useEffect(() => {
     latestSeq.current = trip?.editSeq ?? null;
   }, [trip?.editSeq]);
+  const direction = trip?.direction ?? null;
+  const seqNow = trip?.editSeq ?? null;
+  // M17's hand-back is taken each time this page is shown again; a point for the other direction is dropped.
+  useFocusEffect(
+    useCallback(() => {
+      if (direction === null || seqNow === null) return;
+      const mine: PinPurpose = direction === 'to_campus' ? 'departure' : 'destination';
+      takePinResult(mine === 'departure' ? 'destination' : 'departure');
+      const point = takePinResult(mine);
+      if (point !== null) {
+        setPicked({
+          editSeq: seqNow,
+          pin: { lat: round5(point.lat), lng: round5(point.lng), label: point.label },
+        });
+      }
+    }, [direction, seqNow]),
+  );
   // A newer version of the trip fills the page again, so nothing chosen for the old one still applies: the choice
   // is back on this day alone, and a "Save anyway?" judged on the old version closes unsent.
   const [seenSeq, setSeenSeq] = useState<number | null>(null);
@@ -384,20 +423,33 @@ export function EditTripRoute() {
   const booked = trip.seatsTotal - trip.seatsLeft;
   // The car is sent only while the extra is on and the driver's cars are on screen.
   const car = carFlag === 'on' && carsShown ? tripCar : undefined;
-  const patch = patchOf(trip, shown, car);
-  const tripChanged = Object.keys(patch).length > 0;
-  const seatsLabel = t('trip.edit.seats');
   const end =
     trip.stops.find(
       (stop) => stop.kind === (trip.direction === 'to_campus' ? 'origin' : 'destination'),
     ) ?? null;
-
+  const endPoint = end?.point ?? null;
+  // The point picked on this version, unless it is the stop's own point again.
+  const pin =
+    picked === null ||
+    picked.editSeq !== trip.editSeq ||
+    (endPoint !== null &&
+      round5(endPoint.lat) === picked.pin.lat &&
+      round5(endPoint.lng) === picked.pin.lng)
+      ? undefined
+      : picked.pin;
+  const patch = patchOf(trip, shown, car, pin);
+  const tripChanged = Object.keys(patch).length > 0;
+  const seatsLabel = t('trip.edit.seats');
   const day = beirutDate(new Date(trip.departureAt));
   const arriveStart =
     shown.arriveBy === ''
       ? new Date(trip.latestArrivalAt ?? trip.departureAt)
       : beirutInstant(day, shown.arriveBy);
-  const timeChanged = patch.departureAt !== undefined || patch.latestArrivalAt !== undefined;
+  // A time or a point moves the route: the server's quote first.
+  const timeChanged =
+    patch.departureAt !== undefined ||
+    patch.latestArrivalAt !== undefined ||
+    patch.pin !== undefined;
   // 03 DL-6: a time outside the window is refused by the server, so it is said at its field and not sent.
   const windowError = (at: Date | undefined) =>
     at !== undefined && outsideWindow(at, LOCAL_TIME_WINDOW)
@@ -530,6 +582,7 @@ export function EditTripRoute() {
       .quote({
         tripId: trip.id,
         departureAt: patch.departureAt ?? new Date(trip.departureAt),
+        ...(patch.pin === undefined ? {} : { pin: { lat: patch.pin.lat, lng: patch.pin.lng } }),
       })
       .then((answer) => {
         if (answer === null) return;
@@ -605,12 +658,34 @@ export function EditTripRoute() {
               testID="trip.edit.arrive-by"
             />
           ) : null}
-          {end === null ? null : (
+          {end === null ? null : endPoint === null ? (
             <ShownRow
               name={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
               value={end.label}
             />
+          ) : (
+            <ListRow
+              overline={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
+              title={pin?.label ?? end.label}
+              accessibilityHint={t('trip.edit.pin.hint')}
+              disabled={busy || late !== null}
+              onPress={() => {
+                const mine: PinPurpose =
+                  trip.direction === 'to_campus' ? 'departure' : 'destination';
+                setPinStart(mine, pin ?? endPoint);
+                router.push({
+                  pathname: '/pin',
+                  params: { purpose: mine, direction: trip.direction, campus: trip.campus.id },
+                });
+              }}
+              testID="trip.edit.point"
+            />
           )}
+          {pin !== undefined && scope === 'series' && weekly !== null ? (
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('trip.edit.pin.dayOnly')}
+            </AppText>
+          ) : null}
           <View
             style={{
               flexDirection: 'row',

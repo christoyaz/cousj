@@ -157,12 +157,14 @@ export type UpdateTripResult =
   { ok: true; editSeq: number; notified: number } | { ok: false; error: AppError };
 
 /** What M30 changes: the seats, the note (trimmed; null clears it), the departure and the promise (DS-09; these
- * two need the quote of `useEditQuote`). The pin is not offered. */
+ * two need the quote of `useEditQuote`, and so does the pin, the driver's new point from M17 with its label). */
 export interface EditPatch {
   seatsTotal?: number;
   notes?: string | null;
   departureAt?: Date;
   latestArrivalAt?: Date;
+  /** The trip's new point (the start to a campus, the end from it), as M17 snapped it. */
+  pin?: { lat: number; lng: number; label: string };
   /** X1: another of the driver's own cars. */
   vehicleId?: string;
 }
@@ -225,13 +227,17 @@ export type EditQuoteResult = { ok: true; quote: EditQuote } | { ok: false; erro
 /** M30's quote of a new departure (trip-quote `edit`; 03 §4.3), under the same time limit; the page that goes aborts it. */
 export function useEditQuote(): {
   quoting: boolean;
-  quote: (input: { tripId: string; departureAt: Date }) => Promise<EditQuoteResult | null>;
+  quote: (input: {
+    tripId: string;
+    departureAt: Date;
+    pin?: { lat: number; lng: number };
+  }) => Promise<EditQuoteResult | null>;
 } {
   const { submitting, run } = useWrite();
   const quote = useCallback(
-    (input: { tripId: string; departureAt: Date }) =>
+    (input: { tripId: string; departureAt: Date; pin?: { lat: number; lng: number } }) =>
       run(
-        JSON.stringify([input.tripId, input.departureAt]),
+        JSON.stringify([input.tripId, input.departureAt, input.pin ?? null]),
         async (_clientRequestId, signal): Promise<EditQuoteResult> => {
           try {
             const result = await quoteEdit(getSupabase(), input, signal);

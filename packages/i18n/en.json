@@ -2283,6 +2283,8 @@
   "trip.edit.late.title": "Save anyway?",
   "trip.edit.leaveAt": "Leave at",
   "trip.edit.note": "Note for passengers (optional)",
+  "trip.edit.pin.dayOnly": "A new point is saved for this day only.",
+  "trip.edit.pin.hint": "Opens the map to choose another point.",
   "trip.edit.save": "Save changes",
   "trip.edit.scope": "Which trips",
   "trip.edit.scope.one": "Only {{date}}",

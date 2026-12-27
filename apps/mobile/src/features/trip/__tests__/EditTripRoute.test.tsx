@@ -893,7 +893,7 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
   it('to a campus the Start row opens the map for the departure, starting at the stop', async () => {
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
-    expect(row('Start')).toHaveAccessibilityState({ disabled: false });
+    expect(row('Start')).toBeEnabled();
     await fireEvent.press(row('Start'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/pin',
@@ -919,7 +919,7 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
     putPinResult('departure', { ...NEW, lat: 33.975123, lng: 35.612344 });
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
-    expect(row('Start')).toHaveTextContent('Zouk Mosbeh, main road');
+    expect(row('Start')).toHaveTextContent(/Zouk Mosbeh, main road/u);
     expect(save()).toBeEnabled();
     await fireEvent.press(save());
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
@@ -1015,7 +1015,7 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
     await fireEvent.press(save());
     await fireEvent.press(row('Start'));
     expect(mockPush).not.toHaveBeenCalled();
-    await act(async () => {
+    await act(() => {
       release(editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'));
     });
   });
@@ -1035,7 +1035,12 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
       get_trip: () => ok(driverPage),
       'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'),
       update_trip: () => saved,
-      update_trip_series: () => ok({ series_id: 'x', edit_seq: 8, made_trip_ids: [TRIP] }),
+      update_trip_series: () =>
+        ok({
+          series_id: '8a2b4c6d-1e3f-4a5b-9c7d-0e1f2a3b4c5d',
+          edit_seq: 8,
+          made_trip_ids: [TRIP],
+        }),
     });
     putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
