@@ -622,10 +622,12 @@ describe('what a failed simulator keeps to say why (issue #74)', () => {
       'show',
       '--style',
       'compact',
+      '--info',
       '--last',
       '10m',
       '--predicate',
-      'process == "CoUSJE2E"',
+      // Other processes (SpringBoard, launchd) are where a kill from outside would be explained.
+      'process == "CoUSJE2E" OR eventMessage CONTAINS "CoUSJE2E" OR eventMessage CONTAINS "app.cousj.dev"',
     ]);
     expect(at).toBeLessThan(calls.findIndex((call) => call.args[1] === 'shutdown'));
   });
@@ -650,8 +652,53 @@ describe('what a failed simulator keeps to say why (issue #74)', () => {
       throw new Error('disk full');
     };
     expect(await runLane(run, 'abc1234', deps)).toBe(1);
-    expect(logs).toContain('ios-sim-run: iPhone 17: no crash evidence kept: disk full');
+    expect(logs).toContain('ios-sim-run: CoUSJE2E-2026-12-27-105500.ips was not kept: disk full');
     expect(files.get('out/ios/abc1234-summary.json')).toContain('"maestro": "failed"');
+  });
+
+  // macOS writes the report some seconds after the app stops (M1 of the review).
+  it('waits for a report that is written late', async () => {
+    const { deps, copies } = withReports(1, []);
+    let looks = 0;
+    deps.list = (dir) => {
+      if (dir !== REPORTS) return ['CoUSJE2E.app'];
+      looks += 1;
+      return looks > 3 ? ['CoUSJE2E-late.ips'] : [];
+    };
+    await runLane(run, 'abc1234', deps);
+    expect(copies).toContain(`${REPORTS}/CoUSJE2E-late.ips > out/ios/CoUSJE2E-late.ips`);
+  });
+
+  it('says that there is no report, and which others there are, so a miss is not silent', async () => {
+    const { deps, logs } = withReports(1, ['SpringBoard-1.ips']);
+    await runLane(run, 'abc1234', deps);
+    expect(logs).toContain(
+      'ios-sim-run: no crash report for CoUSJE2E; reports there: SpringBoard-1.ips',
+    );
+  });
+
+  it('keeps what log show printed even when it did not end cleanly', async () => {
+    const { deps, files } = withReports(1, []);
+    const inner = deps.run.bind(deps);
+    deps.run = (command, args) =>
+      args.includes('spawn')
+        ? { status: null, stdout: 'half a log\n', stderr: 'too long' }
+        : inner(command, args);
+    await runLane(run, 'abc1234', deps);
+    expect(files.get('out/ios/abc1234-iphone-17.log')).toBe('half a log\ntoo long');
+  });
+
+  it("keeps Maestro's own log of the About run, which says what kind of stop it saw", async () => {
+    const { deps, calls } = withReports(1, []);
+    await runLane(run, 'abc1234', deps);
+    const maestro = calls.find((call) => call.command === 'maestro')?.args ?? [];
+    expect(maestro[maestro.indexOf('--debug-output') + 1]).toBe('out/ios/debug/iphone-17-suite');
+    const lanes = (
+      parse(readFileSync(new URL('../../codemagic.yaml', import.meta.url), 'utf8')) as {
+        workflows: Record<string, { artifacts: string[] }>;
+      }
+    ).workflows;
+    expect(lanes['ios-sim-lane']?.artifacts).toContain('out/ios/debug/**/maestro.log');
   });
 
   it('both Codemagic workflows upload the crash reports, and only the About one the log', () => {

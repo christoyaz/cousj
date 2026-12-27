@@ -430,42 +430,80 @@ export interface Deps {
   /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
   crashReports?: string;
   copy?(from: string, to: string): void;
+  sleep?(ms: number): Promise<void>;
+}
+
+/** macOS writes a crash report some seconds after the app has stopped: how long one is waited for. */
+const REPORT_WAIT = { tries: 20, ms: 1000 };
+
+const isReport = (file: string): boolean => /\.(ips|crash)$/.test(file);
+
+/** Copies the app's crash reports into the artefacts; the names it found. */
+function copyReports(app: string, out: string, deps: Deps): string[] {
+  const reports = deps.crashReports;
+  if (reports === undefined || !deps.exists(reports)) return [];
+  const name = basename(app, '.app');
+  const ours = deps
+    .list(reports)
+    .filter(
+      (file) => isReport(file) && (file.startsWith(`${name}-`) || file.startsWith(`${name}_`)),
+    );
+  for (const file of ours) {
+    // One that cannot be copied does not cost the others.
+    try {
+      deps.copy?.(join(reports, file), join(out, file));
+    } catch (error) {
+      deps.log(`ios-sim-run: ${file} was not kept: ${(error as Error).message}`);
+    }
+  }
+  return ours;
 }
 
 /**
  * Why a suite failed, when the app itself stopped (issue #74): its crash reports, and on the signed-out
- * About run its own lines of the simulator's log. A signed-in run keeps no log: it may hold what a member saw.
+ * About run the simulator's lines about it. A signed-in run keeps no log: it may hold what a member saw.
  */
-function keepEvidence(
+async function keepEvidence(
   udid: string,
   app: string,
   log: string | undefined,
   out: string,
   deps: Deps,
-): void {
+): Promise<void> {
   const name = basename(app, '.app');
   if (log !== undefined) {
-    const shown = deps.run('xcrun', [
-      'simctl',
-      'spawn',
-      udid,
-      'log',
-      'show',
-      '--style',
-      'compact',
-      '--last',
-      '10m',
-      '--predicate',
-      `process == "${name}"`,
-    ]);
-    deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stderr);
+    try {
+      const shown = deps.run('xcrun', [
+        'simctl',
+        'spawn',
+        udid,
+        'log',
+        'show',
+        '--style',
+        'compact',
+        '--info',
+        '--last',
+        '10m',
+        '--predicate',
+        `process == "${name}" OR eventMessage CONTAINS "${name}" OR eventMessage CONTAINS "app.cousj.dev"`,
+      ]);
+      deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
+    } catch (error) {
+      deps.log(`ios-sim-run: no simulator log kept: ${(error as Error).message}`);
+    }
   }
-  const reports = deps.crashReports;
-  if (reports === undefined || !deps.exists(reports)) return;
-  for (const file of deps.list(reports)) {
-    const ours = file.startsWith(`${name}-`) || file.startsWith(`${name}_`);
-    if (ours && /\.(ips|crash)$/.test(file)) deps.copy?.(join(reports, file), join(out, file));
+  if (deps.crashReports === undefined) return;
+  for (let tries = 1; ; tries += 1) {
+    if (copyReports(app, out, deps).length > 0) return;
+    if (tries === REPORT_WAIT.tries) break;
+    await deps.sleep?.(REPORT_WAIT.ms);
   }
+  const others = deps.exists(deps.crashReports)
+    ? deps.list(deps.crashReports).filter(isReport)
+    : [];
+  deps.log(
+    `ios-sim-run: no crash report for ${name}; reports there: ${others.join(', ') || 'none'}`,
+  );
 }
 
 interface DeviceResult {
@@ -512,15 +550,13 @@ async function runDevice(
     try {
       const flows = deps.flows ?? join(repoRoot, 'e2e/maestro');
       // The staging runs' screenshots: Maestro 2.11 writes them in its debug folder, one per flow here.
-      const debug = (args: string[], name: string): string[] =>
-        options.variant === undefined
-          ? args
-          : [
-              ...args,
-              '--debug-output',
-              `${options.out}/debug/${slug(plan.label)}-${name}`,
-              '--flatten-debug-output',
-            ];
+      // On the About run, Maestro's log says which kind of stop it saw (issue #74).
+      const debug = (args: string[], name: string): string[] => [
+        ...args,
+        '--debug-output',
+        `${options.out}/debug/${slug(plan.label)}-${name}`,
+        '--flatten-debug-output',
+      ];
       const calls =
         plan.steps === undefined
           ? [debug(maestroArgs(udid, options.suite, files.junit, sha, flows), 'suite')]
@@ -539,7 +575,7 @@ async function runDevice(
         const log =
           options.variant === undefined ? files.screenshot.replace(/png$/, 'log') : undefined;
         try {
-          keepEvidence(udid, app, log, options.out, deps);
+          await keepEvidence(udid, app, log, options.out, deps);
         } catch (error) {
           deps.log(
             `ios-sim-run: ${plan.label}: no crash evidence kept: ${(error as Error).message}`,
@@ -695,6 +731,10 @@ async function main(): Promise<void> {
     },
     crashReports: join(homedir(), 'Library/Logs/DiagnosticReports'),
     copy: copyFileSync,
+    sleep: (ms) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      }),
     exists: existsSync,
     list: (dir) => readdirSync(dir),
     writeFile: (path, text) => {
