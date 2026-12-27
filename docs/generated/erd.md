@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-58 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+63 tables in the schemas `public`, `private`, `svc` and `wallet`, 114 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -164,6 +164,12 @@ erDiagram
     uuid session_id PK
     uuid user_id FK
     timestamptz sso_at
+  }
+  private_storage_deletions {
+    int8 id PK
+    text bucket UK
+    text path UK
+    timestamptz queued_at
   }
   public_app_settings {
     text key PK
@@ -557,6 +563,7 @@ erDiagram
     timestamptz updated_at
     uuid home_campus_id FK "nullable"
     timestamptz verified_at "nullable"
+    text avatar_path "nullable"
   }
   public_push_tokens {
     uuid id PK
@@ -840,6 +847,57 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  wallet_wallet_accounts {
+    uuid id PK
+    uuid owner_id FK "nullable"
+    wallet_account_kind kind
+    bpchar currency
+    int8 balance_minor
+    int8 version
+    wallet_provider provider
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz closed_at "nullable"
+  }
+  wallet_wallet_holds {
+    uuid id PK
+    uuid booking_id FK, UK
+    uuid payer_id FK "nullable"
+    uuid payee_id FK "nullable"
+    bpchar currency
+    int8 held_minor
+    int8 released_minor
+    int8 returned_minor
+    hold_status status
+    hold_outcome outcome "nullable"
+    hold_rule rule "nullable"
+    text tier "nullable"
+    timestamptz release_at "nullable"
+    uuid dispute_id FK "nullable"
+    timestamptz settled_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  wallet_wallet_journals {
+    uuid id PK
+    wallet_journal_kind kind
+    text idempotency_key UK
+    text ref_type
+    uuid ref_id
+    uuid actor_id "nullable"
+    text reason "nullable"
+    timestamptz created_at
+  }
+  wallet_wallet_ledger {
+    int8 id PK
+    uuid journal_id FK
+    uuid account_id FK
+    int8 amount_minor
+    bpchar currency
+    bytea prev_hash
+    bytea row_hash
+    timestamptz created_at
+  }
   private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
@@ -947,4 +1005,11 @@ erDiagram
   public_vehicle_models |o--o{ public_vehicle_models : "vehicle_models_alias_of_fkey"
   public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
   public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
+  public_profiles |o--o{ wallet_wallet_accounts : "wallet_accounts_owner_id_fkey"
+  public_bookings ||--o| wallet_wallet_holds : "wallet_holds_booking_id_fkey"
+  public_disputes |o--o{ wallet_wallet_holds : "wallet_holds_dispute_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payee_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payer_id_fkey"
+  wallet_wallet_accounts ||--o{ wallet_wallet_ledger : "wallet_ledger_account_id_fkey"
+  wallet_wallet_journals ||--o{ wallet_wallet_ledger : "wallet_ledger_journal_id_fkey"
 ```
