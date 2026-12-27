@@ -15,11 +15,22 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - **Dependency pass** (S0-163): `deps/g-x3`, recorded in `evidence/deps/g-x3.md`, merged before the gate.
 - **Flag:** off until this gate passes (`CLAUDE.md`). The plan of 27 Dec puts price fifth in the order of switching on, from Thu 31 Dec, only if the core is green. That order does not replace this gate.
 
-## The fuel page: the blocker
+## The fuel page: checked, not copied
 
-`supabase/functions/_shared/testing/fuel-page.ts` is **written by hand**: its first page guesses the layout, its second copies only the structure the PC manager described, with invented names, dates and figures. **A real page must replace the sample**, by **Sat 2 Jan** with the rest of the price (x3-pricing-impact §2.3; the plan of 27 Dec).
+The test pages in `supabase/functions/_shared/testing/fuel-page.ts` stay **written by hand**, with invented names, dates and figures. The PC manager asked first that IPT's page not be copied into this public repository, later that a real page replace the sample. Claude's choice, which the student can change: keep the page out, record a check of the reader on it, and match the invented page's elements and attributes to what the reader judges on the real one.
 
-What is known: on Sat 26 Dec the PC manager ran the reader of head `0ce225c6` on one real read of IPT's page and got 24 Dec 2026 with 2,134,000, 2,152,000 and 1,956,000 LBP per 20 L, all right, and spoiled copies gave no table (comment on [#1169](https://github.com/christoyaz/cousj/pull/1169), 13:54 UTC). That is one week's page, run by hand; the saved page is not in the repository, and no hourly job has read it. The PC manager had also asked that the page not be copied into the repository, which is public. So how a real page replaces the sample has to be settled first: a saved page kept out of the repository and run as a recorded check, or a cut-down copy that the student accepts.
+The check, Sun 27 Dec 2026 15:38 UTC, reader as of `8e737380`, on one read of https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices made that day from a cloud session (145,075 bytes, SHA-256 `c071d73625be5c733f017e36bb16fd30d3ced80dc7b4de7321053d96ef2361da`):
+
+```
+as served: {"effectiveOn":"2026-12-24","ron95":2134000,"ron98":2152000,"diesel":1956000}
+impossible date: null
+second price line lower down: null
+price table hidden: null
+price in words: null
+page cut short: null
+```
+
+The last five are spoiled copies of the same read. It is one week's page: the change cell was empty, and no hourly job has read it. A page the reader does not know gives no table, and an admin enters the price by hand.
 
 ## The card's checks
 
@@ -68,26 +79,25 @@ Open, not counted: #1300 (the preview with draft rules) and #1303 (the console's
 
 | #   | Item                                                                                                                                                                                                                                               | Who                                    |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1   | The real page in place of the hand-written sample, by Sat 2 Jan: supply the saved page and say how it may be used                                                                                                                                  | the PC manager                         |
-| 2   | The reader's test or recorded check against it                                                                                                                                                                                                     | a thread                               |
-| 3   | #1300 and #1303 landed; the preview calculator on the rules tab                                                                                                                                                                                    | a thread                               |
-| 4   | App: M57 "How is it calculated?", the M29 invited passenger's page, M19's price sheet (lower or free), the second tap when the amount changed (the server does not yet take the expected amount); LBP and wording checked against the banned words | a thread                               |
-| 5   | C13, the vehicle review queue, with `vehicles.review_*` (B71)                                                                                                                                                                                      | a thread                               |
-| 6   | Impact's footer still reads "from each ride's distance", while DS-X3-2 expects "distance and car" (x3-pricing-impact §5)                                                                                                                           | a thread                               |
-| 7   | The migration that makes `features.pricing` editable, with its pgTAP                                                                                                                                                                               | a thread                               |
-| 8   | Demo seed of x3-pricing-impact §7.1: Karim's car and pin, a fuel row, impact records                                                                                                                                                               | a thread                               |
-| 9   | PT-PRICE-01 to 03 with rows in `security/pt-coverage.yaml`; PT-BOPLA-05's price part                                                                                                                                                               | a thread                               |
-| 10  | `e3-01` with its Impact step, written and run on the emulator; `pricing.spec`, `vehicles.spec`, `stats.spec` with axe                                                                                                                              | a thread                               |
-| 11  | Docs (table below); `deps/g-x3`                                                                                                                                                                                                                    | a thread                               |
-| 12  | A way to run the `core` suite with the flag on, and that run green                                                                                                                                                                                 | a thread                               |
-| 13  | The attack script's run on the gate's commit                                                                                                                                                                                                       | a thread                               |
-| 14  | TalkBack on M57 and the share and Impact screens                                                                                                                                                                                                   | the phone session                      |
-| 15  | Privacy notice lines for price and Impact (a version after 5, which is ratings, car and photo only)                                                                                                                                                | a thread drafts; the student approves  |
-| 16  | The contact address in the reader's User-Agent                                                                                                                                                                                                     | the student                            |
-| 17  | The legal ceiling and USJ legal (amounts say "indicative" until then); IPT's permission before production (DG 12 §7.1)                                                                                                                             | the student                            |
-| 18  | G1 and G2 on staging with the flag on; the flag itself                                                                                                                                                                                             | the PC manager, with the student's yes |
-| 19  | The share, the breakdown and Impact seen on a phone                                                                                                                                                                                                | the phone session                      |
-| 20  | B68's design pass signed; the earlier gates; this gate's decision and tag                                                                                                                                                                          | the student                            |
+| 1   | Accept the recorded check of the reader in place of a real page in the repository, or say how one may be used                                                                                                                                      | the student                            |
+| 2   | #1300 and #1303 landed; the preview calculator on the rules tab                                                                                                                                                                                    | a thread                               |
+| 3   | App: M57 "How is it calculated?", the M29 invited passenger's page, M19's price sheet (lower or free), the second tap when the amount changed (the server does not yet take the expected amount); LBP and wording checked against the banned words | a thread                               |
+| 4   | C13, the vehicle review queue, with `vehicles.review_*` (B71)                                                                                                                                                                                      | a thread                               |
+| 5   | Impact's footer still reads "from each ride's distance", while DS-X3-2 expects "distance and car" (x3-pricing-impact §5)                                                                                                                           | a thread                               |
+| 6   | The migration that makes `features.pricing` editable, with its pgTAP                                                                                                                                                                               | a thread                               |
+| 7   | Demo seed of x3-pricing-impact §7.1: Karim's car and pin, a fuel row, impact records                                                                                                                                                               | a thread                               |
+| 8   | PT-PRICE-01 to 03 with rows in `security/pt-coverage.yaml`; PT-BOPLA-05's price part                                                                                                                                                               | a thread                               |
+| 9   | `e3-01` with its Impact step, written and run on the emulator; `pricing.spec`, `vehicles.spec`, `stats.spec` with axe                                                                                                                              | a thread                               |
+| 10  | Docs (table below); `deps/g-x3`                                                                                                                                                                                                                    | a thread                               |
+| 11  | A way to run the `core` suite with the flag on, and that run green                                                                                                                                                                                 | a thread                               |
+| 12  | The attack script's run on the gate's commit                                                                                                                                                                                                       | a thread                               |
+| 13  | TalkBack on M57 and the share and Impact screens                                                                                                                                                                                                   | the phone session                      |
+| 14  | Privacy notice lines for price and Impact (a version after 5, which is ratings, car and photo only)                                                                                                                                                | a thread drafts; the student approves  |
+| 15  | The contact address in the reader's User-Agent                                                                                                                                                                                                     | the student                            |
+| 16  | The legal ceiling and USJ legal (amounts say "indicative" until then); IPT's permission before production (DG 12 §7.1)                                                                                                                             | the student                            |
+| 17  | G1 and G2 on staging with the flag on; the flag itself                                                                                                                                                                                             | the PC manager, with the student's yes |
+| 18  | The share, the breakdown and Impact seen on a phone                                                                                                                                                                                                | the phone session                      |
+| 19  | B68's design pass signed; the earlier gates; this gate's decision and tag                                                                                                                                                                          | the student                            |
 
 ## Privacy notice wording
 
@@ -112,7 +122,7 @@ The last sentence must change if the test wallet goes on ([G-X6](G-X6.md)).
 
 ## Remaining work (informational)
 
-- By Sat 2 Jan: items 1 to 10 above. If they are not on `main`, price and the wallet stay off.
+- By Sat 2 Jan: items 1 to 9 above. If they are not on `main`, price and the wallet stay off.
 - After X3: the later extras and B98–B114, against the submission of Thu 14 Jan 2027.
 
 ## What the student would sign
