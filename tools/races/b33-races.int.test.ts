@@ -1078,9 +1078,10 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     expect(answers).toEqual(['ok', 'ok']);
   });
 
-  // accept_legal_document (the real call): its user lock, the consent row, the audit row, then the caller's profile_private row
-  // (complete_onboarding). A sanction on the member (admin_apply_sanction) locks that row first, then takes the member's user lock
-  // (suspend_effects), then audits: both the user lock and the audit row must come after the row in the acceptance too.
+  // accept_legal_document (the real call): the member's private row first (and no user lock), then the consent row, the audit row and
+  // complete_onboarding. A sanction on the member (admin_apply_sanction) locks that row first, then takes the member's user lock
+  // (suspend_effects), then audits: the acceptance must not take the user lock or the audit row before the row.
+
   it("an acceptance of the charter and a staff call that holds the member's private row and then audits never deadlock", async () => {
     const [who, staff] = [member(55), member(43)];
     const sanction = open('p3-sanction');
@@ -1131,7 +1132,8 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     await job.beginOwner();
     const done = job.run('select private.job_complete_deletions(now());');
     done.catch(() => undefined);
-    expect(await waitingOnLock('d43-job', done)).toMatch(/^Lock\/(transactionid|tuple)$/);
+    // The job now waits only 300 ms for the trip, so a slow probe may find it already settled (not committed: it still holds the chain).
+    expect(await waitingOnLock('d43-job', done)).toMatch(/^(Lock\/(transactionid|tuple)|settled)$/);
     const held = holder.run(
       `select private.audit('${driver}', 'account.deleted', 'user', '${other}', '{"trips_cancelled": 0}'::jsonb);`,
     );
