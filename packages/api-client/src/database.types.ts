@@ -3668,6 +3668,9 @@ export type Database = {
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
       fuel_grade: 'ron95' | 'ron98' | 'diesel';
+      hold_outcome: 'released' | 'split' | 'returned';
+      hold_rule: 'arrival' | 'no_show' | 'driver_no_show' | 'late_cancel' | 'admin';
+      hold_status: 'held' | 'scheduled' | 'disputed' | 'release_blocked' | 'settled';
       holiday_kind: 'public' | 'usj' | 'closure';
       late_status: 'on_time' | 'half' | 'full' | 'not_measured';
       legal_document_kind:
@@ -3940,6 +3943,9 @@ export const Constants = {
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
       fuel_grade: ['ron95', 'ron98', 'diesel'],
+      hold_outcome: ['released', 'split', 'returned'],
+      hold_rule: ['arrival', 'no_show', 'driver_no_show', 'late_cancel', 'admin'],
+      hold_status: ['held', 'scheduled', 'disputed', 'release_blocked', 'settled'],
       holiday_kind: ['public', 'usj', 'closure'],
       late_status: ['on_time', 'half', 'full', 'not_measured'],
       legal_document_kind: [
