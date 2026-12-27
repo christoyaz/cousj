@@ -89,7 +89,7 @@ Deno.test('a bad request or no token: no call at all', async () => {
     { kind: 'export', member_id: MEMBER },
     { kind: 'avatar', member_id: '../x' },
     { kind: 'avatar', member_id: MEMBER, trip_id: 'x' },
-    { kind: 'avatar', member_id: MEMBER, pad: 'x'.repeat(2000) },
+    { kind: 'avatar', member_id: 'x'.repeat(2000) },
   ];
   for (const body of bad) {
     const { status, calls } = await run({ body });
@@ -143,4 +143,59 @@ Deno.test('no redirect is followed with a key or a token', async () => {
   );
   await response.body?.cancel();
   assert.deepEqual(redirects, ['error', 'error']);
+});
+
+Deno.test(
+  'a key the function does not take is refused by name, and nothing is called',
+  async () => {
+    const { status, answer, calls } = await run({
+      body: { kind: 'avatar', member_id: MEMBER, user_id: MEMBER },
+    });
+    assert.equal(status, 400);
+    assert.deepEqual((answer as { detail?: unknown }).detail, {
+      field: 'user_id',
+      rule: 'unknown_key',
+    });
+    assert.equal(calls.length, 0);
+  },
+);
+
+async function configured(publicApiUrl: string | undefined, found?: Response) {
+  const paths: string[] = [];
+  const handler = mediaUrlHandler({
+    config: {
+      supabaseUrl: 'http://kong.test:8000',
+      publicKey: 'pub',
+      serverKey: 'sb_secret_test',
+      publicApiUrl,
+    },
+    log: () => {},
+    fetch: (input) => {
+      paths.push(new URL(input instanceof Request ? input.url : input).pathname);
+      return Promise.resolve(found?.clone() ?? Response.json(PATH));
+    },
+  });
+  const response = await handler(
+    new Request('http://fn.test/get-media-url', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ kind: 'avatar', member_id: MEMBER }),
+    }),
+  );
+  await response.body?.cancel();
+  return { status: response.status, paths };
+}
+
+Deno.test('the database judges the token even where no public address is set', async () => {
+  const refused = new Response('{}', { status: 401 });
+  assert.equal((await configured(undefined, refused)).status, 401);
+  const unset = await configured(undefined);
+  assert.equal(unset.status, 500);
+  assert.deepEqual(unset.paths, ['/rest/v1/rpc/get_photo_path']);
+});
+
+Deno.test('a plain http public address signs nothing outside a local run', async () => {
+  const { status, paths } = await configured('http://api.test');
+  assert.equal(status, 500);
+  assert.equal(paths.length, 1);
 });

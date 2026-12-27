@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(29);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -36,7 +36,7 @@ $$;
 \set t1 '''a2800000-0000-4000-8000-000000000001'''
 
 update public.profiles as p set avatar_path = p.id::text || '/0a000000-0000-4000-8000-000000000001.jpg'
-where p.id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'));
+where p.id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'), pg_temp.uid('U-CXL'));
 
 select is(pg_temp.ask('U-DRV', 'U-DRV'), 'invalid_input', 'off: no photo is read');
 update public.app_settings set value = 'true' where key = 'features.vehicles';
@@ -79,6 +79,47 @@ update public.trips as t set route_line = (
 where t.id = :t1;
 select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), false, 'its whole line is inside the circles');
 
+-- Each of search's other conditions closes the trip branch on its own.
+create function pg_temp.shut(p_change text) returns boolean
+language plpgsql as $$
+declare
+  v boolean;
+begin
+  begin
+    execute p_change;
+    v := not private.trip_open_to('a2800000-0000-4000-8000-000000000001', pg_temp.uid('U-UNR'));
+    raise exception 'undo';
+  exception when others then
+    if sqlerrm <> 'undo' then raise; end if;
+  end;
+  return v;
+end;
+$$;
+update public.trips as t set route_line = (
+  select extensions.st_makeline(t.home_pin::extensions.geometry, c.location::extensions.geometry)::extensions.geography
+  from public.campuses as c where c.id = t.campus_id)
+where t.id = :t1;
+select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), true, 'open with a long line');
+select ok(pg_temp.shut($q$update public.campuses set active = false
+  where id = (select campus_id from public.trips where id = 'a2800000-0000-4000-8000-000000000001')$q$),
+  'a closed campus');
+select ok(pg_temp.shut($q$update public.app_settings set value = '100000'
+  where key = 'request.expiry_before_departure'$q$), 'too close to departure');
+select ok(pg_temp.shut($q$update public.trips set departure_at = departure_at + interval '364 days',
+  latest_arrival_at = latest_arrival_at + interval '364 days', window_end_at = window_end_at + interval '364 days'
+  where id = 'a2800000-0000-4000-8000-000000000001'$q$), 'past the publish horizon');
+select ok(pg_temp.shut($q$update public.trip_stops set point = null
+  where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind in ('pickup', 'dropoff')$q$),
+  'a stop without a point');
+-- A stale route is read as the straight line between the two ends, whatever the stored line says.
+update public.trips as t set route_status = 'stale', route_line = (
+  select extensions.st_makeline(s.point::extensions.geometry,
+    extensions.st_project(s.point, 20, 0)::extensions.geometry)::extensions.geography
+  from public.trip_stops as s
+  where s.trip_id = t.id and s.kind in ('pickup', 'dropoff') and s.status <> 'removed' limit 1)
+where t.id = :t1;
+select is(private.trip_open_to(:t1, pg_temp.uid('U-UNR')), true, 'a stale route is not judged by its old line');
+
 -- AZ-12: the search limits, on their own counter.
 update public.app_settings set value = '1' where key = 'limits.search_per_10min';
 delete from private.rate_limit_counters;
@@ -89,6 +130,11 @@ select is(pg_temp.ask('U-UNR', 'U-DRV'), 'not_found', 'a refused look-up');
 select is(pg_temp.ask('U-UNR', 'U-DRV'), 'rate_limited', 'counts too');
 
 update public.app_settings set value = '60' where key = 'limits.search_per_10min';
+update public.app_settings set value = '1' where key = 'limits.search_per_day';
+delete from private.rate_limit_counters;
+select pg_temp.ask('U-ACC', 'U-DRV');
+select is(pg_temp.ask('U-ACC', 'U-DRV'), 'rate_limited', 'the daily limit too');
+update public.app_settings set value = '200' where key = 'limits.search_per_day';
 delete from private.rate_limit_counters;
 update public.trips set status = 'cancelled', cancelled_at = now() where id = :t1;
 select is(pg_temp.ask('U-UNR', 'U-DRV', :t1), 'not_found', 'a cancelled trip is not in search');

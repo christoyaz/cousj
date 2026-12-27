@@ -7,6 +7,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 export const LINK_SECONDS = 600;
 const MAX_BODY = 1024;
+const KEYS = new Set(['kind', 'member_id', 'trip_id']);
 
 export interface MediaUrlConfig {
   supabaseUrl: string | undefined;
@@ -35,9 +36,9 @@ interface Answer {
   body: unknown;
 }
 
-const badRequest = (field: string): Answer => ({
+const badRequest = (field: string, rule = 'format'): Answer => ({
   status: 400,
-  body: { code: 'invalid_input', detail: { field, rule: 'format' } },
+  body: { code: 'invalid_input', detail: { field, rule } },
 });
 
 /** A PostgREST refusal as the app reads it: the code and the detail, nothing else of the body. */
@@ -71,13 +72,7 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     if (!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(authorization)) {
       return { status: 401, body: { code: 'unauthenticated' } };
     }
-    if (
-      !supabaseUrl ||
-      !publicKey ||
-      !serverKey ||
-      !publicApiUrl ||
-      !(publicApiUrl.startsWith('https://') || (allowHttp && publicApiUrl.startsWith('http://')))
-    )
+    if (!supabaseUrl || !publicKey || !serverKey)
       return { status: 500, body: { code: 'internal' } };
 
     let input: { kind?: unknown; member_id?: unknown; trip_id?: unknown };
@@ -90,6 +85,10 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     } catch {
       return badRequest('body');
     }
+    const unknown = Object.keys(input)
+      .filter((key) => !KEYS.has(key))
+      .sort()[0];
+    if (unknown !== undefined) return badRequest(unknown, 'unknown_key');
     const { kind, member_id: member, trip_id: trip = null } = input;
     if (kind !== 'avatar') return badRequest('kind');
     if (typeof member !== 'string' || !UUID.test(member)) return badRequest('member_id');
@@ -111,6 +110,13 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     if (typeof path !== 'string' || !PATH.test(path)) {
       return { status: 502, body: { code: 'upstream_error' } };
     }
+
+    // Checked here, after the database has judged the token: a host with no public address signs nothing.
+    if (
+      !publicApiUrl ||
+      !(publicApiUrl.startsWith('https://') || (allowHttp && publicApiUrl.startsWith('http://')))
+    )
+      return { status: 500, body: { code: 'internal' } };
 
     const signed = await doFetch(`${base}/storage/v1/object/sign/avatars/${path}`, {
       method: 'POST',
