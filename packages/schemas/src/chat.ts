@@ -85,6 +85,26 @@ export interface Message {
   mine: boolean;
   /** The id the app sent with one of its own messages; always null for the other member's. */
   clientMsgId: string | null;
+  /** Its sender in a trip group's page (B92); null when hidden. A 1:1 page has none. */
+  sender?: ChatPerson | null;
+}
+
+/** A trip's group (B92; 05 M71) as list_group_conversations and list_group_messages give it. */
+export interface GroupConversation extends Omit<
+  Conversation,
+  'otherMember' | 'lastMessage' | 'otherReadAt'
+> {
+  /** The others on the ride now, none across a block. */
+  members: readonly ChatPerson[];
+  lastMessage: (LastMessage & { sender: ChatPerson | null }) | null;
+  /** Names the group's conversation: topic; it changes when someone leaves. */
+  topicKey: string;
+}
+
+export interface GroupMessagePage {
+  conversation: GroupConversation;
+  messages: readonly Message[];
+  hasMore: boolean;
 }
 
 /** One page of a thread, newest first, under its header. */
@@ -222,42 +242,49 @@ const read = z.object({ read_at: timestamp });
 // every broadcast it delivers), which is let through and dropped.
 const created = z.strictObject({ id: z.uuid().optional(), message_id: messageId });
 
+const toPerson = (p: z.infer<typeof person>): ChatPerson => ({
+  id: p.id,
+  firstName: p.first_name,
+  lastName: p.last_name,
+  verified: p.verified,
+});
+
+const toTrip = (t: z.infer<typeof trip>): ChatThreadTrip => ({
+  id: t.id,
+  status: t.status,
+  direction: t.direction,
+  campus: { id: t.campus.id, code: t.campus.code, shortName: t.campus.short_name },
+  departureAt: t.departure_at,
+});
+
+const toLast = (m: z.infer<typeof lastMessage>): LastMessage => ({
+  kind: m.kind,
+  excerpt: m.excerpt,
+  quickReplyCode: m.quick_reply_code,
+  removed: m.removed,
+  at: m.at,
+  mine: m.is_mine,
+});
+
+const toMessage = (m: z.infer<typeof message>): Message => ({
+  id: m.id,
+  kind: m.kind,
+  body: m.kind === 'quick_reply' ? null : m.body,
+  quickReplyCode: m.quick_reply_code,
+  removed: m.removed,
+  createdAt: m.created_at,
+  mine: m.is_mine,
+  clientMsgId: m.is_mine ? m.client_msg_id : null,
+});
+
 function toConversation(c: z.infer<typeof thread>): Conversation {
   const m = c.last_message;
   return {
     id: c.id,
     role: c.role,
-    otherMember:
-      c.other_member === null
-        ? null
-        : {
-            id: c.other_member.id,
-            firstName: c.other_member.first_name,
-            lastName: c.other_member.last_name,
-            verified: c.other_member.verified,
-          },
-    trip: {
-      id: c.trip.id,
-      status: c.trip.status,
-      direction: c.trip.direction,
-      campus: {
-        id: c.trip.campus.id,
-        code: c.trip.campus.code,
-        shortName: c.trip.campus.short_name,
-      },
-      departureAt: c.trip.departure_at,
-    },
-    lastMessage:
-      m === null
-        ? null
-        : {
-            kind: m.kind,
-            excerpt: m.excerpt,
-            quickReplyCode: m.quick_reply_code,
-            removed: m.removed,
-            at: m.at,
-            mine: m.is_mine,
-          },
+    otherMember: c.other_member === null ? null : toPerson(c.other_member),
+    trip: toTrip(c.trip),
+    lastMessage: m === null ? null : toLast(m),
     unreadCount: c.unread_count,
     state: c.state,
     openedAt: c.opened_at,
@@ -278,18 +305,78 @@ export function parseMessagePage(answer: unknown): MessagePage | null {
   if (!parsed.success) return null;
   return {
     conversation: toConversation(parsed.data.conversation),
+    messages: parsed.data.messages.map(toMessage),
+    hasMore: parsed.data.has_more,
+  };
+}
+
+const group = z.object({
+  ...thread.omit({ other_member: true, last_message: true, other_read_at: true }).shape,
+  kind: z.literal('trip_group'),
+  topic_key: z.uuid(),
+  members: z.array(person),
+  last_message: z
+    .object({ ...lastMessage.shape, sender: person.nullable() })
+    .refine((m) => wellFormed(m, m.excerpt))
+    .nullable(),
+});
+
+const groupPage = z.object({
+  conversation: group,
+  messages: z
+    .array(
+      z
+        .object({ ...message.shape, sender: person.nullable() })
+        .refine((m) => wellFormed(m, m.kind === 'quick_reply' ? null : m.body))
+        .refine((m) => m.kind !== 'system' || !m.is_mine),
+    )
+    .max(100),
+  has_more: z.boolean(),
+});
+
+function toGroup(c: z.infer<typeof group>): GroupConversation {
+  const m = c.last_message;
+  return {
+    id: c.id,
+    role: c.role,
+    trip: toTrip(c.trip),
+    topicKey: c.topic_key,
+    members: c.members.map(toPerson),
+    lastMessage:
+      m === null ? null : { ...toLast(m), sender: m.sender === null ? null : toPerson(m.sender) },
+    unreadCount: c.unread_count,
+    state: c.state,
+    openedAt: c.opened_at,
+    readOnlyAt: c.read_only_at,
+    purgeAfter: c.purge_after,
+  };
+}
+
+/** The caller's trip groups in the server's order; an empty list is []. */
+export function parseGroupConversations(answer: unknown): readonly GroupConversation[] | null {
+  const parsed = z.array(group).safeParse(answer);
+  return parsed.success ? parsed.data.map(toGroup) : null;
+}
+
+export function parseGroupMessagePage(answer: unknown): GroupMessagePage | null {
+  const parsed = groupPage.safeParse(answer);
+  if (!parsed.success) return null;
+  return {
+    conversation: toGroup(parsed.data.conversation),
     messages: parsed.data.messages.map((m) => ({
-      id: m.id,
-      kind: m.kind,
-      body: m.kind === 'quick_reply' ? null : m.body,
-      quickReplyCode: m.quick_reply_code,
-      removed: m.removed,
-      createdAt: m.created_at,
-      mine: m.is_mine,
-      clientMsgId: m.is_mine ? m.client_msg_id : null,
+      ...toMessage(m),
+      sender: m.sender === null ? null : toPerson(m.sender),
     })),
     hasMore: parsed.data.has_more,
   };
+}
+
+// The roster_changed event on a member's user: topic; Realtime adds its own `id`.
+const rosterChanged = z.strictObject({ id: z.uuid().optional(), conversation_id: z.uuid() });
+
+export function parseGroupRosterChanged(payload: unknown): { conversationId: string } | null {
+  const parsed = rosterChanged.safeParse(payload);
+  return parsed.success ? { conversationId: parsed.data.conversation_id } : null;
 }
 
 export function parseSentMessage(answer: unknown): SentMessage | null {
