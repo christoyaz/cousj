@@ -8,10 +8,10 @@ as-built lines of the X3 branches stay on those branches.
 
 ## 1. Where X3 stands
 
-On `main` on Sat 26 Dec 2026, all switched off: the price tables and settings, the fuel reader, ingest and hourly job,
+On `main` on Sat 26 Dec 2026 (the reader's line: 27 Dec), all switched off: the price tables and settings, the fuel reader, ingest and hourly job,
 `admin_enter_fuel_price`, the seat formula and rush-hour rule (B70 part 1), the impact records, own figures and USJ
 totals with their app screen, and the car tables and calls (X1). Not built: B70 part 2 (§3), the other admin calls and
-C12 (§2), B71, C13, C14 and the gate. The reader does not yet read IPT's real page.
+C12 (§2), B71, C13, C14 and the gate. The reader reads IPT's real page (B69; one week's page, run by hand).
 
 ## 2. B69: what is left
 
@@ -72,6 +72,8 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 1. **A real IPT page is read** from a place that can reach it, saved, and replaces the synthetic fixture (the parser
    may refuse the real shape; that is the safe failure). This gives the first fuel table. Without it, the demo and the
    gate use an admin entry with its cited source (§7).
+   *As built (27 Dec 2026):* the page is not kept in the repository; the reader's run on it is recorded in
+   `docs/gates/G-X3.md`, and the hand-written pages still test the rules.
 2. Snapshot retention: objects in `fuel-snapshots` over 13 months old are deleted. *As built:* `fuel-price-fetch`
    does it after each of its runs (a SQL job cannot: the files go through the Storage API), so it runs while
    `features.pricing` is on. Nothing new is stored while it is off; pages already stored then stay until it is on again.
@@ -111,6 +113,9 @@ Each column gets its inventory row and matrix cells. Who reads them:
   - Pending review: until B71, a category fallback model (`is_category_default`); after it,
     `vehicles.review_status = 'pending'`.
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
+  - *As built (B71, Sun 27 Dec 2026):* a category default still `not_required` stays capped; a trip already
+    stopped keeps the figures of its stop. On the breakdown read only the driver gets the reason; anyone else
+    gets `not_available` for every missing amount, so a rejection is not named (review log X1-2).
   - **With `p_booking_id`** it prices from the rows named on the booking (approved or superseded), not from the rows in
     force. This is how settlement is deterministic (B70 review L1). It replaces 04 §7.4's `p_at => arrived_at`.
     `seat_price_for` gains the four row ids as optional arguments. **For the member:** a table, rate or rule changed
@@ -271,6 +276,10 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has no such link: `preview_seat_share` gives the amount only.
 
+*As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
+
+*As built Sun 27 Dec 2026 (B71):* a live request reads `least(price_seen, price)` the same way, so never more than acceptance can lock, and one that kept no amount reads as free. The breakdown still shows today's working.
+
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
 
 ### 4.2 Screens
@@ -302,6 +311,8 @@ price (07 §8.3), and the banned-words check covers the new keys.
 - The migration backfills: every live car already on a category default becomes `pending` with `category_fallback`
   (cars saved between X1 and this migration). Test: backfill, the trigger on both changes, and a downgrade that stays
   `downgraded`.
+- *As built (B59, Sun 27 Dec 2026):* the trigger also watches `plate` and `model_year`, which reopen an approved or
+  downgraded car and never lift a rejection; the decide call also takes the model and year the moderator saw (06 §9.13).
 - `admin_list_vehicle_reviews()`, `admin_decide_vehicle_review(p_vehicle_id, p_decision, p_category, p_reason)`,
   moderator or admin (06 §9.13); audit `vehicle_review.decide`; the driver gets `vehicle.review_decided`.
 - The page: the list (driver, category chosen, year) and the Decide panel. No plate: the decision does not need it.
@@ -323,6 +334,7 @@ price (07 §8.3), and the banned-words check covers the new keys.
    member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
    one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
+   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer are still owed.
 3. **C14, Impact block** (below).
 
 No Home figure: Impact is on Profile only (S0-87).
@@ -402,7 +414,7 @@ The PC manager answered for the student on Sat 26 Dec 2026 (a comment on PR 1145
 | --- | --- | --- |
 | Q1 | DS-X3-2: build the missing parts, or change the scene? | Build them (§7.2 A). The script stays. |
 | Q2 | C14's Impact block: semester totals only, or periods and campuses with a new small-group design? | Per semester only, no filters. |
-| Q3 | Who reads IPT's real page? | The PC manager read it once. The reader is being fitted to that shape; an admin entry is the fallback. |
+| Q3 | Who reads IPT's real page? | The PC manager read it once. Added 27 Dec: the reader reads it (B69; one week's page); an admin entry is the fallback. |
 | Q4 | Legal texts and the ceiling | Amounts say "indicative" until the student has an answer on the ceiling. The privacy sentence and the contact with USJ legal are the student's. |
 | Q5 | Cut the held-table calls, the snapshot download or the declared consumption? | Keep approve and reject. No snapshot download. No member-typed consumption. |
 

@@ -23,6 +23,7 @@ const SECTIONS = [
   { to: '/', label: tk('console.overview.title') },
   { to: '/reports', label: tk('console.reports.title'), queue: 'reports' },
   { to: '/contests', label: tk('console.contests.title'), queue: 'contests' },
+  { to: '/car-reviews', label: tk('console.carReviews.title'), flag: 'vehicles' },
   { to: '/users', label: tk('console.shell.nav.users') },
   { to: '/sanctions', label: tk('console.sanctions.title') },
   { to: '/campuses', label: tk('console.campuses.title') },

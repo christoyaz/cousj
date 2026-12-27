@@ -208,4 +208,16 @@ describe('PricingPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Exchange rate' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
+
+  it('keeps Record off for a day with a year of five digits', async () => {
+    setup();
+    await openTab('Exchange rate');
+    fill('In force from', '12027-03-16');
+    fill('L.L. for 1 US$', '89750');
+    fill('Source address (https)', 'https://rates.example.test/new');
+    const record = screen.getByRole('button', { name: 'Record the rate' });
+    expect(record.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(record);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(48);
+select plan(51);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -180,6 +180,34 @@ create trigger b91_planted before insert on public.notifications for each row
 select is(private.job_saved_search_match(now()), 1, 'the next member is still told');
 select is((select j.error from private.job_runs as j where j.job = 'saved-search-match' and j.error is not null),
   'tell: P0001', 'and the run notes the failure by its code');
+rollback to savepoint clean;
+
+-- A run makes no more searches than it is given: the ride left out is served by the next run, and which ride goes
+-- first changes with the run's time, so none waits behind the same others every five minutes.
+insert into public.saved_searches (id, member_id, campus_id, direction, pin, point_label, weekdays, window_start,
+  window_end, created_at)
+select 'a9100000-0000-4000-8000-0000000000fe', pg_temp.uid('U-UNR'), s.campus_id, s.direction, s.pin, s.point_label,
+  s.weekdays, s.window_start, s.window_end, s.created_at
+from public.saved_searches as s where s.member_id = pg_temp.uid('U-PIN');
+create temp table firsts (member uuid);
+do $$
+declare
+  v uuid;
+begin
+  for i in 1..20 loop
+    begin
+      perform private.job_saved_search_match(now() + make_interval(secs => i), 1);
+      select n.user_id into v from public.notifications as n where n.type = 'saved_search.match';
+      raise exception 'undo';
+    exception when others then
+      insert into firsts values (v);
+    end;
+  end loop;
+end;
+$$;
+select is((select count(distinct member)::int from firsts), 2, 'either ride may go first');
+select is(private.job_saved_search_match(now(), 1), 1, 'one search, one member told');
+select is(private.job_saved_search_match(now(), 1), 1, 'the other is told by the next run');
 rollback to savepoint clean;
 
 -- The window is read on the latest arrival to a campus (T1 leaves 07:30 and arrives by 07:55).

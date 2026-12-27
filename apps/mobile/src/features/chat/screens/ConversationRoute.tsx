@@ -19,31 +19,29 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { AppSnackbar, ModalSheet } from '../../../ui';
+import { ModalSheet } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { NotFoundRoute } from '../../boot';
-import {
-  MemberMenuSheet,
-  ReportSheet,
-  useReportMember,
-  type ReportOutcome,
-  type ReportSubmission,
-} from '../../safety';
+import { MemberMenuSheet, ReportSheet, useReportMember, type ReportSubmission } from '../../safety';
 import { useConversation } from '../conversation-queries';
 import { quickRepliesOpen } from '../quick-replies';
 import { ConversationScreen } from './ConversationScreen';
 import { GroupConversationRoute } from './GroupConversationRoute';
-import { chatMessages, OVER, PENDING, ThreadFallback, useNow } from './thread-view';
+import {
+  chatMessages,
+  OVER,
+  PENDING,
+  ReportFiled,
+  ThreadFallback,
+  useNow,
+  type Filed,
+} from './thread-view';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M42';
 /** The ⋯ menu, then M62's sheets (S0-127): one is open at a time. */
 type Sheet = 'closed' | 'menu' | 'report';
-/** What the snackbar says after a send that filed the report. */
-type Filed = Exclude<ReportOutcome, 'failed'>;
 
 export function ConversationRoute() {
   const params = useLocalSearchParams<{ conversationId?: string | string[]; kind?: string }>();
@@ -54,9 +52,7 @@ export function ConversationRoute() {
 
 function DirectConversationRoute() {
   const router = useRouter();
-  const theme = useAppTheme();
   const { t } = useTranslation();
-  const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   // A list or no value is no id: useConversation answers notFound for it without a call.
   const conversationId = typeof params.conversationId === 'string' ? params.conversationId : '';
@@ -103,11 +99,6 @@ function DirectConversationRoute() {
       setSheet('closed');
       setFiled(outcome);
       if (outcome === 'sent_blocked') setBlocked(true);
-    };
-    const filedText: Record<Filed, string> = {
-      sent: t('report.sent'),
-      sent_blocked: t('report.sent.blocked', { name }),
-      sent_block_failed: t('report.sent.blockFailed', { name }),
     };
     return (
       <View style={{ flex: 1 }}>
@@ -188,24 +179,7 @@ function DirectConversationRoute() {
             onClose={closeSheet}
           />
         </ModalSheet>
-        {/* Above the composer, so the confirmation hides nothing the member types in. */}
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: theme.space['0'],
-            start: theme.space['0'],
-            end: theme.space['0'],
-            bottom: bottom + theme.size.touchMin + theme.space['4'],
-          }}
-        >
-          <AppSnackbar
-            visible={filed !== null}
-            message={filed === null ? '' : filedText[filed]}
-            onDismiss={() => setFiled(null)}
-            testID="conversation-report-sent"
-          />
-        </View>
+        <ReportFiled filed={filed} name={name} onDismiss={() => setFiled(null)} />
       </View>
     );
   }
