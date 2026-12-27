@@ -2,7 +2,7 @@
 -- member still has consent records, which private.job_retention_consents dates by it. Rolled back.
 begin;
 lock table private.job_runs in share mode;
-select plan(4);
+select plan(5);
 
 -- Start from an empty log (the job's own exception to the append-only guard), inside this transaction.
 select set_config('cousj.retention_job', 'on', true);
@@ -40,6 +40,7 @@ delete from public.consents where user_id = pg_temp.id_(1);
 select set_config('cousj.retention_job', '', true);
 select is(private.purge_audit_log(pg_temp.now_()), 1, 'then the row is removed');
 select is(pg_temp.left_(), 'user.view:3', 'and only the young row is left');
+select is((select count(*)::int from private.verify_audit_chain()), 0, 'and the chain still verifies');
 
 select * from finish();
 rollback;
