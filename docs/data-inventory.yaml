@@ -610,6 +610,61 @@ entries:
     on_account_deletion: delete
     tag: P1
   - table: public.profiles
+    column: avatar_path
+    purpose: the object name of the member's optional photo in the private bucket avatars (X1)
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the photo is replaced or removed, else the account lifetime
+    retention_job: the profiles_queue_photo trigger queues the object; the media job deletes it (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: id
+    purpose: 'the queued deletion (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: bucket
+    purpose: 'the bucket of the object to delete (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: path
+    purpose: 'the object name, which starts with the member id (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: private.storage_deletions
+    column: queued_at
+    purpose: 'when the object was queued (X1-10)'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: until the object is deleted, within minutes
+    retention_job: the media job removes the row once the object is gone (B58)
+    on_account_deletion: delete
+    tag: X1
+  - table: public.profiles
     column: badge
     purpose: the member role, for console totals only (S0-19, S0-37), from the IdP role or the e-mail domain
     sensitivity: P
@@ -1477,6 +1532,61 @@ entries:
     retention: until account deletion
     retention_job: none
     on_account_deletion: delete
+    tag: X7
+  - table: private.place_names
+    column: id
+    purpose: "the town name's id"
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: name
+    purpose: 'the public name of a town or village (B94)'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: location
+    purpose: 'its public map point'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: locality
+    purpose: 'its wider area'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: X7
+  - table: private.place_names
+    column: district
+    purpose: 'its district'
+    sensitivity: R
+    source: system
+    visible_to: [members (search results), system]
+    legal_basis: membership
+    retention: while the town data is loaded
+    retention_job: none
+    on_account_deletion: not_personal
     tag: X7
   - table: public.places
     column: id
@@ -8280,3 +8390,124 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: 'delete'
     tag: X3
+  - table: public.saved_searches
+    column: id
+    purpose: the saved ride's key (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: member_id
+    purpose: whose saved ride it is (B91)
+    sensitivity: X
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: campus_id
+    purpose: the campus of the ride looked for (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: direction
+    purpose: to or from the campus (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: pin
+    purpose: the place the member rides from or to (B91)
+    sensitivity: L
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: 'svc.delete_account (the cascade from auth.users through profiles, Core)'
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: point_label
+    purpose: the place's name shown on the list (B91)
+    sensitivity: M
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: weekdays
+    purpose: the days of the week looked for (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: window_start
+    purpose: the start of the time window (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: window_end
+    purpose: the end of the time window (B91)
+    sensitivity: R
+    source: member
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: created_at
+    purpose: when it was saved, so only newer trips match (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7
+  - table: public.saved_searches
+    column: last_match_at
+    purpose: the last alert, so there is at most one a day (B91)
+    sensitivity: R
+    source: system
+    visible_to: [owner, system]
+    legal_basis: membership
+    retention: until the member deletes it or asks for the account's deletion
+    retention_job: none
+    on_account_deletion: delete
+    tag: X7

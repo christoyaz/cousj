@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AppTextField, ErrorState, Skeleton } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
 import { PrivacyBar } from '../components/PrivacyBar';
 
 export type DeleteAccountState =
@@ -65,6 +66,8 @@ export function DeleteAccountScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
+  // What the ribbon takes above the screen, which the keyboard's padding would otherwise miss (05 §4.7).
+  const topOffset = useTopOffset();
   const title = t('privacy.delete.title');
 
   const list = (heading: string, keys: readonly string[]) => (
@@ -175,6 +178,7 @@ export function DeleteAccountScreen({
     // The typed e-mail sits low on a long page: the keyboard must not cover it (found in review).
     <KeyboardAvoidingView
       behavior="padding"
+      keyboardVerticalOffset={topOffset}
       style={{ flex: 1, backgroundColor: theme.colors.surface }}
       testID="privacy-delete"
     >

@@ -67,7 +67,7 @@ If a `--live` restore fails, its message says which state it left: the database 
 
 ### After a restore
 
-Re-run the account deletions newer than the backup. The restored `audit_log` is the backup's own, so take the `account.deleted` entries newer than the snapshot from the copy saved in `backups/pre-restore/<time>.dump`, if it can be read, and STI's records of deletion requests. No restore script or administrator tool deletes those accounts again: the ten-minute job completes only members whose request is in the restored data (at least 7 days old), so the others must make the request again (no app screen offers it yet). This is a known gap.
+Re-run the account deletions newer than the backup. The restored `audit_log` is the backup's own, so take the `account.deleted` entries newer than the snapshot from the copy saved in `backups/pre-restore/<time>.dump`, if it can be read, and STI's records of deletion requests. No restore script or administrator tool deletes those accounts again: the ten-minute job completes only members whose request is in the restored data (at least 7 days old), so the others must make the request again (from Delete my account in the app). This is a known gap.
 
 ## Verification
 

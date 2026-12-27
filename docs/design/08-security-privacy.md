@@ -1530,6 +1530,8 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 *As built Thu 24 Dec 2026 (B43):* `privacy@v3` of the demo (staging and local) is published with the delete screen: it says how to delete an account, what happens and what stays, the faculty line no longer says a member can remove it, reports, moderators' decisions and deleted accounts' consent records are listed as removed after 12 months, and the backup line says download files are left out. It does not re-ask, as `privacy@v2`.
 
+*As built Sat 26 Dec 2026 (B43):* `privacy@v4` of the demo corrects what v3 says is removed automatically (the 30-day, 90-day and 12-month removals now on main, the audit log included), the kept list, the download line and the deletion confirmation. It does not re-ask.
+
 *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 (d)): the first texts are charter version 1 and privacy notice version 1, stored as `charter@v1` and `privacy@v1` (02 §6.1.8's `legal_documents.version`); the `terms@v1` and `privacy@v2` ids in the table below are replaced by them. The current version of the charter, the privacy notice, the live-location notice and the wallet terms is their newest published `legal_documents` row; `age_18_plus@v1`, `driver_licence_insurance@v1`, `location_pin@v1` and `notifications@v1` are constants in the database (`private.attestation_version`, `private.consent_version`). A grant must name the current version; a withdrawal records the version of the grant it closes.*
 
 | Key | When | Text (current version) |
@@ -1553,7 +1555,7 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 ### 20.9 Privacy centre (in the app, Phase 2 core)
 - What we hold (a summary per category of §20.4) and who can see it.
-- Consents with switches: location for pins, notifications (links to OS settings), live location (required to offer rides since S0-58: switching it off blocks publishing, a published trip not yet started asks again at Start trip, and it never stops a trip under way), photo (X1).
+- Consents with switches: location for pins, notifications (links to OS settings), live location (required to offer rides since S0-58: switching it off blocks publishing, a published trip not yet started asks again at Start trip, and it never stops a trip under way). *Amended Thu 24 Dec 2026 (the student): no photo switch and no photo consent record; the photo is optional, one line explains it before it is added, and Remove photo takes it away.*
 - Download my data (§20.10).
 - Delete my account (§20.11), showing blockers first. *(Superseded by S0-143, Fri 16 Oct 2026: deletion can always be started; what is still open schedules it.)*
 - Blocked members list (unblock).

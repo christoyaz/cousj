@@ -100,7 +100,7 @@ grant execute on function public.accept_ride_request(uuid, uuid, boolean, uuid) 
 
 Suspended or banned members may still call: the privacy-centre reads, `get_deletion_blockers`, `export-my-data`, `delete-my-account`, `mark_notifications_read`, `start_withdrawal`, `open_contest` on their own past bookings, and the trip-day calls needed to finish a trip already in progress (`report_arrival`, `confirm_arrival`). *Amended Sat 28 Nov 2026 (B25; the student's answer of the same day in the chat, "Yes, their own data"):* also `list_notifications` and `get_unread_counts`, the inbox's reads beside `mark_notifications_read`, so they refuse no more than the table's own-rows policy does (the `public.notifications` row of `security/rls-matrix.yaml` reads own rows in any account state); like it, they refuse only a member being deleted (`assert_not_deleted`). The reason of a suspension or a ban is shown by M09, from `get_my_account_state` (05 M09), not by the inbox.
 
-*Amended Sat 28 Nov 2026 (B26; the student's answer of the same day in the chat, "Yes, their own data"; decisions log):* the list also holds `get_my_profile` and `list_faculties`, which check only `assert_not_deleted`: the first reads the member's own data (T-VER-6: a suspended member still reads its own mark) and the second reference rows every member may already select, and a banned member can already export all of its data.
+*Amended Sat 28 Nov 2026 (B26; the student's answer of the same day in the chat, "Yes, their own data"; decisions log):* the list also holds `get_my_profile` and `list_faculties`, which check only `assert_not_deleted`: the first reads the member's own data (T-VER-6: a suspended member still reads its own mark) and the second reference rows every member may already select, and a banned member can already export all of its data. *Amended Sat 26 Dec 2026 (B58):* `remove_avatar` too checks only `assert_not_deleted`, so a suspended or banned member, or one whose deletion is scheduled, can still take their own photo down (removal only, never a new photo; decided Sat 26 Dec 2026 under the student's delegation, decisions log).
 
 ### 1.3 Error model
 - Raise with `using errcode = 'PTxxx', message = '<code>', detail = '<json>', hint = 'errors.<code>'`. PostgREST turns `PTxyz` into HTTP status `xyz` [V] and returns `code`, `message`, `details` and `hint` in the body [V]. The `message` is a stable machine code; the app maps `hint` to an English i18n string.
@@ -137,7 +137,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `wallet_limit_exceeded` | 409 | `detail = {"limit": ..., "max_minor": ...}`, where `limit` is `balance`, `monthly_inflow` or `paid_trips_per_day` |
 | `deletion_blocked` | 409 | `detail = {"blockers": [...]}` (§3.18) |
 | `idempotency_key_reused` | 422 | The same `client_request_id` with different arguments |
-| `limit_reached` | 409 | A cap on what a member may hold; `detail = {"max": ...}` (X1: a fourth active car; *added Thu 24 Dec 2026, B57 part 2*) |
+| `limit_reached` | 409 | A cap on what a member may hold; `detail = {"max": ...}` (X1: a fourth active car; *added Thu 24 Dec 2026, B57 part 2*; X7: a sixth saved ride, B91) |
 | `vehicle_in_use` | 409 | `delete_vehicle` while a ride not yet over, or a series not ended, uses the car; `detail = {"departure_at": ...}` (null when only a series holds it); `upsert_vehicle` changing that car's model or plate, `detail = {"rule": "identity"}` (X1; *added Thu 24 Dec 2026, B57 part 2*) |
 | `rate_limited` | 429 | `detail = {"limit": ..., "retry_after_s": ...}` |
 | `upstream_timeout` | 504 | An Edge Function's own call to the database ran out of its time limit (`search-trips`: its `search_trips` call, 2 s). Raised by a function, never by an RPC; the body has the same four fields (`code` `PT504`, `hint` `errors.upstream_timeout`) *(Added Thu 24 Dec 2026 (B101): the 24 Dec staging burst answered 500 `internal` for it)* |
@@ -233,6 +233,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
+| `limits.uploads_per_day` | 10 | — | `svc.avatar_upload_begin`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B58; X1) |
 | `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
@@ -912,6 +913,7 @@ Switching it back on affects new acceptances only.
 | `push.account` | "Account notice" |
 | `push.rating` | "How was your trip?" |
 | `push.staff` | "CoUSJ staff: an item needs review" (section 06 §12) |
+| `push.saved_search` | "A ride matches a saved ride" (X7, B91: no day or time) |
 
 **Event catalogue** (push = P, in-app only = I; every event also lands in the inbox):
 | Event | Recipient | P/I | Generic key | Priority |
@@ -950,7 +952,7 @@ Switching it back on affects new acceptances only.
 | `live.started` (Core since S0-58; the push is `trip.started`) | passengers | I | — | — |
 | `vehicle.review_decided` (X3) | the driver | P | `push.account` | normal |
 | `wallet.hold_created` (X6, at acceptance) | the passenger | I | — | — |
-| `saved_search.match` (X7) | the passenger | P | `push.trip_update` | normal |
+| `saved_search.match` (X7) | the passenger | P | `push.saved_search` | normal |
 | Staff events: section 06 §12 owns them (`staff.report_new`, `staff.report_escalated`, `staff.contest_new`, `staff.admin_granted`, X3 `staff.fuel_price_pending`, X6 `staff.release_blocked`, `staff.wallet_invariants_red`) | staff, never the involved ones | P (digest, at most one per 10 min per type) | `push.staff` | normal |
 
 *Amended Sat 28 Nov 2026 (B25): the staff list above lacks `staff.fuel_price_failed`, which 06 §9.12 (S0-139) sends to every admin when a fetched fuel price fails the hard checks; it is an X3 staff event like `staff.fuel_price_pending`, with the same recipient rule, push digest and key. 06 §12's own table does not list it yet either. Like every `staff.*` type, the app opens the inbox for it (05 §11).*
@@ -1002,7 +1004,7 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
   9. ≤ 10 publishes per Beirut day, all campuses together (a series counts once);
   10. X3: `auto` needs a vehicle with a `vehicle_models` row; `lowered` needs `100 ≤ price_cap_minor ≤ seat_price(1 passenger)` in US$0.05 steps (lower only, never raise; below US$1.00 the only choice is `free`, section 04 N5); X1: the vehicle belongs to the caller;
   11. a current `live_location` consent at `live_location@v2` or later (`private.has_consent`), in **either direction** (else `live_consent_required`, 04 §1.4; the app shows M38 inside the publish flow). Live sharing is a condition to offer rides (§3.16; amended Thu 8 Oct 2026, S0-58). *Amended Sat 28 Nov 2026 (B28 part 2a; decisions log), the student's answer "Keep 8 Oct rule": the current version exactly (`private.consent_version('live_location')`), read through `private.has_consent(uid, purpose, p_version)`; a null version is never consented.*
-- **Effects:** a `trips` row (one-off) or a `trip_series` row plus inline materialisation (SE-1), each carrying `campus_id` and `direction` (a series' occurrences inherit them, §3.2); stops (origin + destination, the campus end at that campus's point) and the route line from the quote; `route_version = 1`; `seats_booked = 0`; `audit_log` (*Amended Sat 28 Nov 2026 (B28 part 2a; decisions log): `trip.publish` {campus_id, direction}, suggested, waits for the student, doc item 15*); X7 saved-search alerts (`saved_search.match`, one per search per day).
+- **Effects:** a `trips` row (one-off) or a `trip_series` row plus inline materialisation (SE-1), each carrying `campus_id` and `direction` (a series' occurrences inherit them, §3.2); stops (origin + destination, the campus end at that campus's point) and the route line from the quote; `route_version = 1`; `seats_booked = 0`; `audit_log` (*Amended Sat 28 Nov 2026 (B28 part 2a; decisions log): `trip.publish` {campus_id, direction}, suggested, waits for the student, doc item 15*); X7 saved-search alerts (`saved_search.match`, one per search per day; *as built, B91:* sent by the job `saved-search-match` of §6, not by publishing itself).
 - **Errors:** `invalid_input`, `horizon_exceeded`, `promise_impossible`, `booking_conflict`, `rate_limited`, `driver_attestation_required`, `vehicle_required`, `quote_expired`, `not_found` (campus), `live_consent_required` (S0-58); *Amended Sat 28 Nov 2026 (B28 part 2a; decisions log): also `pin_out_of_area` (step 4), `idempotency_key_reused` (step 1) and `account_inactive` (Auth)*.
 - **Idempotency:** `p_client_request_id`.
 - **Notifications:** none at publish (X7 alerts only).
@@ -1456,6 +1458,7 @@ All schedules are **UTC** (pg_cron's default is GMT [V]); every job computes Bei
 | `push-receipts` | `11-59/15 * * * *` | pg_net → Edge Function `push-receipts` | Reads Expo receipts ≥ 15 min old; prunes dead tokens | P1 |
 | `materialise-series` | `5 * * * *` | `private.job_materialise_series(now())` | §3.2 (SE-3 resumes, SE-4 `ends_on` passed, TR-1, §3.6 renewals) | Core |
 | `ratings-prompt` | `3-59/5 * * * *` | `private.job_ratings_prompt(now())` | *(Replaces `ratings-close`, Thu 24 Dec 2026, B75 part 2; decisions log.)* Sends `rating.requested` once to each side of a completed seat from `ratings.prompt_after_arrival` until the window closes. Nothing needs closing: the window is read by `submit_rating` and a one-sided rating stays hidden | X4 |
+| `saved-search-match` | `4-59/5 * * * *` | `private.job_saved_search_match(now())` | *(Added Sat 26 Dec 2026, B91; behind `features.saved_searches`.)* Tells a member about a new trip their search would show that serves one of their saved rides, at most once a day per saved ride (review-log X7-2) | X7 |
 | `release-blocked-retry` | `35 * * * *` | `private.job_release_blocked_retry(now())` | WH-7 when the driver's limits allow it again | X6 |
 | `privacy-retention` | `15 0 * * *` (02:15 / 03:15 Beirut) | `private.job_privacy_retention(now())` | Purges: messages and conversations at trip + 30 days unless `legal_hold`; `arrival_events` and `live_sessions` at trip + 30 days unless a dispute or report holds them; passenger and driver pin coordinates (`trip_stops.point` for pickups, drop-offs and the driver's pin, `ride_requests` and `passenger_requests` pins) nulled at trip + 30 days (distances kept for Impact USJ); `route_quotes` older than 1 day; `idempotency_keys` older than 7 days; outbox rows `sent`/`dead`/`cancelled` older than 7 days; `notifications` older than 90 days; closed reports and `audit_log` older than 12 months (unless on hold); bookings and trips older than 12 months pseudonymised (research 05 §4.6). Money records are never purged | Core |
 | `export-sweep` | `20 * * * *` | `private.job_export_sweep(now())` | *(Added Tue 22 Dec 2026, B43 part 7.)* Wakes the Edge Function `export-sweep`, which removes the files of the `exports` bucket that belong to no ready export and are at least an hour old, so an export file is removed within about an hour after its 24 h (01 §11); the nightly job above only marks exports expired and deletes their rows. A wake that cannot be queued is an error in `job_runs` (`wake: not_configured`), and so is a file of the bucket over 26 h old that no ready export names (`files_overdue`) | Core |

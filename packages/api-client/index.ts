@@ -648,7 +648,7 @@ export {
 // B46: the console's Overview counts.
 export type { AdminOverview, OverviewCampus } from '@cousj/schemas';
 export { adminOverview, type OverviewClient } from './src/admin-overview.ts';
-export type { AdminStats, StatsCampus, StatsCell } from '@cousj/schemas';
+export type { AdminStats, StatsCampus, StatsCell, StatsImpact } from '@cousj/schemas';
 export { adminStats, type StatsClient } from './src/admin-stats.ts';
 // B45: the console's settings registry (Rules and App settings pages).
 export type { JsonValue, SettingRow, SettingSaved, SettingVersion } from '@cousj/schemas';
@@ -759,3 +759,14 @@ export {
   type SaveNotificationPreferencesClient,
 } from './src/notification-preferences.ts';
 export type { NotificationPreferences } from '@cousj/schemas';
+// B91: the saved rides.
+export type { SavedSearch } from '@cousj/schemas';
+export {
+  deleteSavedSearch,
+  listSavedSearches,
+  saveSearch,
+  type DeleteSavedSearchClient,
+  type ListSavedSearchesClient,
+  type SaveSearchClient,
+  type SaveSearchInput,
+} from './src/saved-searches.ts';

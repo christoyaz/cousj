@@ -61,6 +61,16 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - Push: the lock screen stays generic (`push.trip_update`; APP-CONCEPT §2 ranks above S0-91's sample text, which
   names a campus). The inbox row reads "A ride matches your saved ride" with the trip line, and opens
   `/find/results?saved=<id>`.
+  *As built Sat 26 Dec 2026 (B91):* the lock screen reads "A ride matches a saved ride" (`push.saved_search`), not
+  `push.trip_update`, since the member has no trip there.
+  *As built Thu 24 Dec 2026 (B91 database part; decisions log):* matching is its own job,
+  `saved-search-match`, every 5 minutes, not a step inside publishing: it looks at trips made since the ride was
+  saved and in the last 24 h, and runs `search_trips` as the member, so search's rules are the ones applied; the
+  search's own block is undone, so none of the member's searches are spent. A trip is therefore told within about
+  5 minutes. `delete_saved_search` works with the flag off; saving the same ride again answers the saved one. The weekday and the window are read on the time search
+  itself matches: the latest arrival to a campus, the departure from one (so M69 says "arrive by" to a campus).
+  Like the home point (08 §20.11), a member's saved rides are removed as soon as the account's deletion is asked,
+  and none can be added while it is scheduled; cancelling the deletion does not bring them back *(added Sat 26 Dec)*.
 
 **X7-3 · Group chat (B92; M71, M14, M42; 02 §6.5; 03 §3.15, §3.17).**
 - Beside, not instead: each booking keeps its 1:1 chat (`unique (booking_id)` unchanged); the trip also has one
@@ -118,6 +128,10 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - `search_places(p_query)` (authenticated, rate-limited like the other read RPCs): `places` of kind `landmark`, `meeting_point`, `highway_exit` and a new `locality` (B94 adds the enum value, forward-only); never a `campus_gate` and never a campus as the point. A locality row has its own name in `name`, its wider area in `locality`, and the `district` its boundary falls in (one of the nine of 02);
   at least 2 characters; matched on `private.search_key` (accents and case folded) with the existing trigram index;
   at most 8 results, each a label and its area, never an address.
+  *As built Sat 26 Dec 2026 (B94; decisions log):* the town and village names are not a `places` kind but their own
+  table, `private.place_names`, so no other reader of `places` changes; the answer still calls them `locality`.
+  Names are also matched with hyphens and apostrophes folded, then by close spelling. No index is used: a search
+  reads the whole list (about 2,100 rows once the towns are loaded).
 - The localities are curated rows we seed from our own OpenStreetMap extract (the one the tiles and OSRM already
   use) at build time, with the ODbL attribution the About page already carries and a licence line for the derived
   data; no geocoder is called at run time, so no member input leaves our servers. Picking a result moves the map;

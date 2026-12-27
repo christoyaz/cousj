@@ -37,6 +37,7 @@ import { useClockSince } from '../useClockSince';
 import { useAboutYouRequired } from '../about-you-required';
 import { useHowItWorksIntro } from '../how-it-works-intro';
 import { OfflineNotice } from '../../connection';
+import { OfflineCardEntry } from '../../offline-card';
 // From its own file, not the ratings index.
 import { usePendingRatings } from '../../ratings/usePendingRatings';
 
@@ -149,6 +150,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
             onOffer={() => router.push('/publish')}
           >
             <OfflineNotice line={false} loaded={home !== null} />
+            <OfflineCardEntry />
             {stale === undefined ? null : (
               <ErrorState
                 loaded

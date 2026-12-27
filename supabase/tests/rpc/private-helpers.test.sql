@@ -185,6 +185,15 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.broadcast(text, text, jsonb)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.broadcast(text, text, jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.saved_search_json(public.saved_searches)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.drop_saved_searches()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.drop_saved_searches()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.drop_saved_searches()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.push_catalogue(text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.push_catalogue(text)', false);
@@ -740,6 +749,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.small_count(bigint, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.small_count(bigint, boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.small_count(bigint, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.place_key(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.place_key(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.place_key(text, text)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.searchable_places()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.searchable_places()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.searchable_places()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.sanction_trips(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sanction_trips(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sanction_trips(uuid, timestamp with time zone)', false);
@@ -776,6 +791,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_queue_photo()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_queue_photo()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_queue_photo()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_own_car(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_own_car(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_own_car(uuid, uuid)', false);
@@ -962,6 +980,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_demo_privacy_v3()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_demo_privacy_v3()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_demo_privacy_v3()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_demo_privacy_v4()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_demo_privacy_v4()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_demo_privacy_v4()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.publish_legal_document(uuid, text, text, text, text, text)', false);

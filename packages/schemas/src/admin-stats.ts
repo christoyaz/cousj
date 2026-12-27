@@ -6,6 +6,21 @@ import { z } from 'zod';
 const count = z.number().int().min(0);
 const cell = z.union([count, z.literal('<5'), z.literal('hidden')]);
 
+// USJ's published Impact totals of this semester (B72), as the app reads them; null while pricing is off.
+const impact = z.object({
+  since: z.iso.date(),
+  through: z.iso.date().nullable(),
+  totals: z
+    .object({
+      rides: count,
+      on_board_m: count,
+      co2_g: count,
+      litres_ml: count,
+      money_minor: count.nullable(),
+    })
+    .nullable(),
+});
+
 const stats = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
@@ -38,6 +53,7 @@ const stats = z.object({
     median_first_action_h: z.number().min(0).nullable(),
   }),
   sanctions: z.object({ warn: cell, suspend: cell, ban: cell }),
+  impact: impact.nullable(),
   by_campus: z.array(
     z.object({
       campus_id: z.uuid(),
@@ -61,6 +77,7 @@ const stats = z.object({
 export type AdminStats = z.infer<typeof stats>;
 export type StatsCampus = AdminStats['by_campus'][number];
 export type StatsCell = z.infer<typeof cell>;
+export type StatsImpact = z.infer<typeof impact>;
 
 export function parseAdminStats(answer: unknown): AdminStats | null {
   const parsed = stats.safeParse(answer);

@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(248);
+select plan(264);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.profiles'::regclass), 'RLS is enabled on public.profiles');
 select tests.check_select('anon', 'public.profiles', 'true', false, 'anon reads no row of public.profiles');
@@ -204,6 +204,22 @@ select matches(tests.call_as('U-BAN', $$select verified_at from public.profiles 
 select matches(tests.call_as('MOD', $$select verified_at from public.profiles where false$$), '^42501:', 'MOD may not select public.profiles.verified_at');
 select matches(tests.call_as('ADM', $$select verified_at from public.profiles where false$$), '^42501:', 'ADM may not select public.profiles.verified_at');
 select matches(tests.call_as('svc', $$select verified_at from public.profiles where false$$), '^42501:', 'svc may not select public.profiles.verified_at');
+select matches(tests.call_as('anon', $$select avatar_path from public.profiles where false$$), '^42501:', 'anon may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-DRV', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-DRV may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-ACC', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-ACC may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-REQ', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-REQ may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-INV', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-INV may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-PIN', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-PIN may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-UNR', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-UNR may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-BLK', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-BLK may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-SUS', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-SUS may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-PAST', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-PAST may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-CXL', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-CXL may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-NEW', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-NEW may not select public.profiles.avatar_path');
+select matches(tests.call_as('U-BAN', $$select avatar_path from public.profiles where false$$), '^42501:', 'U-BAN may not select public.profiles.avatar_path');
+select matches(tests.call_as('MOD', $$select avatar_path from public.profiles where false$$), '^42501:', 'MOD may not select public.profiles.avatar_path');
+select matches(tests.call_as('ADM', $$select avatar_path from public.profiles where false$$), '^42501:', 'ADM may not select public.profiles.avatar_path');
+select matches(tests.call_as('svc', $$select avatar_path from public.profiles where false$$), '^42501:', 'svc may not select public.profiles.avatar_path');
 select ok(tests.no_write_privilege('public.profiles'), 'anon, authenticated and service_role hold no write privilege on public.profiles, truncate and column grants included (02 DM-1)');
 select matches(tests.call_as('anon', tests.write_sql('insert', 'public.profiles')), '^42501:', 'anon may not insert on public.profiles');
 select matches(tests.call_as('U-DRV', tests.write_sql('insert', 'public.profiles')), '^42501:', 'U-DRV may not insert on public.profiles');

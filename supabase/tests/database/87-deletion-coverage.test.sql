@@ -58,6 +58,7 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'reports.target_user_id set null',
   'ride_requests.driver_id set null',
   'ride_requests.passenger_id set null',
+  'saved_searches.member_id cascade',
   'series_bookings.driver_id set null',
   'series_bookings.passenger_id set null',
   'trip_series.driver_id cascade',
