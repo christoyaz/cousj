@@ -15,7 +15,8 @@
 # 60 s dwell is the first thing a run has to show. Android only.
 appId: app.cousj.dev
 tags:
-  # Not in a suite of maestro-run: see the header. Run it by hand.
+  # Not in core: the suite `manual` runs it, set up by maestro-run (see the header). Its film stops after 12 minutes,
+  # before the arrival: the screenshot day-04-arrived is the picture of it.
   - manual
 ---
 - runFlow: ../common/start-dev-client.yaml

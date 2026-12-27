@@ -582,7 +582,7 @@ describe('the flows that wait on the clock', () => {
   });
 
   // Dated back, the trip is already past the auto-close's moment: a tick before Arrived would close it, with no mark.
-  it('stops the auto-close for it, until the next flow resets the database', () => {
+  it('stops the auto-close for it, until a later reset', () => {
     expect(flowSql('tripday/late-arrival.yaml')).toBe("select cron.unschedule('auto-close');\n");
     expect(flowSql('tripday/geofence-arrival.yaml')).toBeUndefined();
   });
