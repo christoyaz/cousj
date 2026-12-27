@@ -1,12 +1,14 @@
 // M26's cost share line (x3-pricing-impact §4.2): the server's amount, and nothing at all while cost sharing is off
 // or when the read fails.
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { TripCostShare } from '../components/TripCostShare';
 
 const mockRead = jest.fn();
+const mockBreakdown = jest.fn();
 jest.mock('@cousj/api-client', () => ({
   getTripPrices: (...args: unknown[]) => mockRead(...args) as unknown,
+  getTripPriceBreakdown: (...args: unknown[]) => mockBreakdown(...args) as unknown,
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
 
@@ -106,5 +108,35 @@ describe('TripCostShare (M26)', () => {
         'US$1.45 · drops if others join · about 147,000 LBP · at most US$1.65',
       ),
     ).toBeOnTheScreen();
+  });
+
+  it('opens "How is this calculated?" and reads the figures only then (M57)', async () => {
+    answer([price]);
+    mockBreakdown.mockResolvedValue({
+      data: {
+        price: {
+          ...price,
+          passengers: 1,
+          driverMode: 'auto',
+          working: null,
+          car: null,
+          fuel: null,
+        },
+      },
+      error: null,
+    });
+    await renderWithI18n(<TripCostShare tripId="t1" />);
+    const link = await screen.findByRole('button', { name: 'How is this calculated?' });
+    expect(mockBreakdown).not.toHaveBeenCalled();
+    await fireEvent.press(link);
+    expect(await screen.findByTestId('price.receipt')).toBeOnTheScreen();
+    expect(mockBreakdown).toHaveBeenCalledWith({}, 't1', expect.anything());
+  });
+
+  it('has no such link while asking for a seat', async () => {
+    answer([price]);
+    await renderWithI18n(<TripCostShare tripId="t1" ask />);
+    await screen.findByTestId('trip.cost_share');
+    expect(screen.queryByRole('button', { name: 'How is this calculated?' })).toBeNull();
   });
 });
