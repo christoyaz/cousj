@@ -5,7 +5,7 @@
 // sent the button is busy, so a second tap sends nothing; a failed send shows the caller's message above
 // it. It takes typed props and calls no server; the modal sheet around it comes with the screen.
 import { tokens } from '@cousj/design-tokens';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime, pickupRange } from '../../../lib/time';
@@ -49,6 +49,8 @@ export interface RequestSeatSheetProps {
   submitting?: boolean;
   /** The message of a failed send, already translated. */
   error?: string;
+  /** The cost share of this seat, under where it is picked up (M27). */
+  cost?: ReactNode;
 }
 
 /** The pickup range's two times and the server's added minutes, which the client never computes. */
@@ -73,6 +75,7 @@ export function RequestSeatSheet({
   submitting = false,
   onClose,
   error,
+  cost,
 }: RequestSeatSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -124,6 +127,7 @@ export function RequestSeatSheet({
           </AppText>
         )}
       </View>
+      {cost}
       {weeklyOn === undefined ? null : (
         <SwitchRow
           label={t('trip.request.weekly.label', { weekday: weeklyOn })}

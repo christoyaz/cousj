@@ -88,6 +88,14 @@ export {
   type ConversationChannel,
   type ConversationListClient,
   type ConversationReadClient,
+  listGroupConversations,
+  listGroupMessages,
+  markGroupRead,
+  sendGroupMessage,
+  type GroupListClient,
+  type GroupPageClient,
+  type GroupReadClient,
+  type GroupSendClient,
   type ConversationTopicClient,
   type ConversationTopicHandlers,
   type MessageContent,
@@ -367,6 +375,7 @@ export {
 
 // B25: the member's own user: topic, shared by its listeners (live.restart now, notification.created next).
 export {
+  subscribeGroupRoster,
   subscribeNotifications,
   type NotificationHandlers,
   type UserTopicChannel,
@@ -714,6 +723,19 @@ export {
   type DecideFuelClient,
   type ListFuelClient,
 } from './src/admin-fuel.ts';
+// B69: the console's electricity and exchange rate tabs.
+export type { ElectricityPrices, FxRates, RateRecorded } from '@cousj/schemas';
+export {
+  adminListElectricityPrices,
+  adminListFxRates,
+  adminSetElectricityPrice,
+  adminSetFxRate,
+  type ElectricityEntry,
+  type FxEntry,
+  type ListRatesClient,
+  type SetElectricityClient,
+  type SetFxClient,
+} from './src/admin-rates.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
@@ -772,3 +794,4 @@ export {
 } from './src/saved-searches.ts';
 // B94: place-name search.
 export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
+export * from './src/prices.ts';

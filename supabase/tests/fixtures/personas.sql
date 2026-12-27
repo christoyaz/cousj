@@ -302,6 +302,19 @@ order by now() - v.ago::interval;
 update public.conversations as c set last_message_at = m.last
 from (select conversation_id, max(created_at) as last from public.messages group by conversation_id) as m
 where m.conversation_id = c.id;
+-- B92 part 1: G1, the group of T2 (the flag is off, so it is written as the owner, not by the booking trigger): U-DRV,
+-- U-ACC and U-BLK (blocked by U-DRV: the block hides their rows from each other, X7-3) current, U-CXL gone.
+insert into public.conversations (id, trip_id, kind, topic_key, read_only_at, purge_after)
+select 'a3500000-0000-4000-8000-000000000004', t.id, 'trip_group', 'a3510000-0000-4000-8000-000000000004',
+  t.window_end_at + interval '7 days', t.window_end_at + interval '30 days'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
+insert into public.conversation_members (conversation_id, member_id, left_at)
+select 'a3500000-0000-4000-8000-000000000004', p.user_id, case when p.code = 'U-CXL' then now() end
+from tests.personas as p where p.code in ('U-DRV', 'U-ACC', 'U-BLK', 'U-CXL');
+-- B92 part 2: one line in G1, so the matrix has a group row to refuse.
+insert into public.messages (conversation_id, sender_id, kind, body)
+select 'a3500000-0000-4000-8000-000000000004', p.user_id, 'text', 'Fixture group line'
+from tests.personas as p where p.code = 'U-ACC';
 -- B36 part 3a (02 §6.3.5): TC1, U-DRV's edit of T2's note (edit_seq 1 to 2), after U-BLK's seat on T2 was
 -- cancelled, so nobody was told. One trip_changes row, as update_trip writes it.
 update public.trips set notes = 'Fixture note', edit_seq = 2 where id = 'a2800000-0000-4000-8000-000000000002';
@@ -586,6 +599,17 @@ values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1')
 insert into public.consents (user_id, purpose, action, text_version)
 select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
 from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
+
+-- B82: one balanced movement between two system accounts of the test wallet, so the matrix has rows to be refused.
+-- No member holds an account here.
+select private.post_journal('admin_adjust', 'fixture:wallet', 'adjustment', 'b8200000-0000-4000-8000-0000000000ff',
+  jsonb_build_array(
+    jsonb_build_object('account', private.wallet_account(null, 'platform_writeoff'), 'amount', -1),
+    jsonb_build_object('account', private.wallet_account(null, 'ext_withdraw_clearing'), 'amount', 1)),
+  null, 'fixture row');
+-- A settled hold with no member on it, on the seat the driver cancelled.
+insert into wallet.wallet_holds (booking_id, held_minor, returned_minor, status, outcome, rule, settled_at)
+values ('a3300000-0000-4000-8000-000000000003', 1, 1, 'settled', 'returned', 'admin', now());
 
 -- B58: one photo waiting for its deletion, of no persona (the object name of a member already gone).
 insert into private.storage_deletions (bucket, path)

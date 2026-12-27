@@ -7,6 +7,8 @@ begin;
 lock table private.job_runs in share mode;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
+-- B92: the fixtures' group (G1) is 104-group-chat's; this file counts 1:1 threads.
+delete from public.conversations where kind = 'trip_group';
 select plan(34);
 set local search_path = "$user", public, extensions;
 

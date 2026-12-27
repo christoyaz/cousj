@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(231);
+select plan(247);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.trips'::regclass), 'RLS is enabled on public.trips');
 select tests.check_select('anon', 'public.trips', 'true', false, 'anon reads no row of public.trips');
@@ -107,6 +107,22 @@ select matches(tests.call_as('U-BAN', $$select price_cap_minor from public.trips
 select matches(tests.call_as('MOD', $$select price_cap_minor from public.trips where false$$), '^42501:', 'MOD may not select public.trips.price_cap_minor');
 select matches(tests.call_as('ADM', $$select price_cap_minor from public.trips where false$$), '^42501:', 'ADM may not select public.trips.price_cap_minor');
 select matches(tests.call_as('svc', $$select price_cap_minor from public.trips where false$$), '^42501:', 'svc may not select public.trips.price_cap_minor');
+select matches(tests.call_as('anon', $$select instant_booking from public.trips where false$$), '^42501:', 'anon may not select public.trips.instant_booking');
+select matches(tests.call_as('U-DRV', $$select instant_booking from public.trips where false$$), '^42501:', 'U-DRV may not select public.trips.instant_booking');
+select matches(tests.call_as('U-ACC', $$select instant_booking from public.trips where false$$), '^42501:', 'U-ACC may not select public.trips.instant_booking');
+select matches(tests.call_as('U-REQ', $$select instant_booking from public.trips where false$$), '^42501:', 'U-REQ may not select public.trips.instant_booking');
+select matches(tests.call_as('U-INV', $$select instant_booking from public.trips where false$$), '^42501:', 'U-INV may not select public.trips.instant_booking');
+select matches(tests.call_as('U-PIN', $$select instant_booking from public.trips where false$$), '^42501:', 'U-PIN may not select public.trips.instant_booking');
+select matches(tests.call_as('U-UNR', $$select instant_booking from public.trips where false$$), '^42501:', 'U-UNR may not select public.trips.instant_booking');
+select matches(tests.call_as('U-BLK', $$select instant_booking from public.trips where false$$), '^42501:', 'U-BLK may not select public.trips.instant_booking');
+select matches(tests.call_as('U-SUS', $$select instant_booking from public.trips where false$$), '^42501:', 'U-SUS may not select public.trips.instant_booking');
+select matches(tests.call_as('U-PAST', $$select instant_booking from public.trips where false$$), '^42501:', 'U-PAST may not select public.trips.instant_booking');
+select matches(tests.call_as('U-CXL', $$select instant_booking from public.trips where false$$), '^42501:', 'U-CXL may not select public.trips.instant_booking');
+select matches(tests.call_as('U-NEW', $$select instant_booking from public.trips where false$$), '^42501:', 'U-NEW may not select public.trips.instant_booking');
+select matches(tests.call_as('U-BAN', $$select instant_booking from public.trips where false$$), '^42501:', 'U-BAN may not select public.trips.instant_booking');
+select matches(tests.call_as('MOD', $$select instant_booking from public.trips where false$$), '^42501:', 'MOD may not select public.trips.instant_booking');
+select matches(tests.call_as('ADM', $$select instant_booking from public.trips where false$$), '^42501:', 'ADM may not select public.trips.instant_booking');
+select matches(tests.call_as('svc', $$select instant_booking from public.trips where false$$), '^42501:', 'svc may not select public.trips.instant_booking');
 select matches(tests.call_as('anon', $$select peak_applied from public.trips where false$$), '^42501:', 'anon may not select public.trips.peak_applied');
 select matches(tests.call_as('U-DRV', $$select peak_applied from public.trips where false$$), '^42501:', 'U-DRV may not select public.trips.peak_applied');
 select matches(tests.call_as('U-ACC', $$select peak_applied from public.trips where false$$), '^42501:', 'U-ACC may not select public.trips.peak_applied');

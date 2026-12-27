@@ -5746,6 +5746,83 @@ entries:
   # B35 part 1a (02 §6.5, §10.1; 08 §20.4 :1444, §20.7 :1483): the 1:1 chat of a booking, P (02 §6.5.1 and §6.5.2
   # class both tables P, every column with it, as bookings follow their table's class); its two members only.
   - table: public.conversations
+    column: kind
+    purpose: 'whether the thread is a 1:1 one or a trip group (B92)'
+    sensitivity: P
+    source: system
+    visible_to: [the members of the thread]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: 'kept until purge_after'
+    tag: X7
+  - table: public.conversations
+    column: topic_key
+    purpose: "the group chat's Realtime topic key, rotated when a member leaves (B92)"
+    sensitivity: P
+    source: system
+    visible_to: [the current members of the group]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: 'kept until purge_after'
+    tag: X7
+  - table: public.conversation_members
+    column: conversation_id
+    purpose: 'the group the roster row is on'
+    sensitivity: P
+    source: system
+    visible_to: [the current members of the group]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: cascade
+    tag: X7
+  - table: public.conversation_members
+    column: member_id
+    purpose: 'a member of the trip group chat'
+    sensitivity: P
+    source: system
+    visible_to: [the current members of the group]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: cascade
+    tag: X7
+  - table: public.conversation_members
+    column: joined_at
+    purpose: 'when the member last joined the group'
+    sensitivity: P
+    source: system
+    visible_to: [the current members of the group]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: cascade
+    tag: X7
+  - table: public.conversation_members
+    column: left_at
+    purpose: 'when the member left the group (null while in it)'
+    sensitivity: P
+    source: system
+    visible_to: [none; a row that left is read by nobody]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: cascade
+    tag: X7
+  - table: public.conversation_members
+    column: read_at
+    purpose: "the member's read marker (unread badge)"
+    sensitivity: P
+    source: system
+    visible_to: [the current members of the group]
+    legal_basis: membership
+    retention: 'as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7)'
+    retention_job: 'private.job_privacy_retention, its chat sub-step job_retention_chat (08 §20.7; B43)'
+    on_account_deletion: cascade
+    tag: X7
+  - table: public.conversations
     column: id
     purpose: 'the conversation id (02 §6.5.1)'
     sensitivity: P
@@ -7995,6 +8072,17 @@ entries:
     on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
     tag: X3
   - table: public.trip_series
+    column: instant_booking
+    purpose: 'whether passengers book without waiting for the driver'
+    sensitivity: M
+    source: member
+    visible_to: [self (the driver), 'standing passengers (B37)']
+    legal_basis: membership
+    retention: 'deleted 30 days after ended_at with the row (02 §6.3.1)'
+    retention_job: 'private.job_privacy_retention, its location sub-step (08 §20.7; B43): the row deleted 30 days after ended_at'
+    on_account_deletion: 'deleted with the account (cascade; the series is ended first, 03 §3.18)'
+    tag: X7
+  - table: public.trip_series
     column: price_cap_minor
     purpose: "the driver's lower price per seat, in cents"
     sensitivity: M
@@ -8226,6 +8314,17 @@ entries:
     on_account_deletion: 'kept with the trip'
     tag: X3
   - table: public.trips
+    column: instant_booking
+    purpose: 'whether passengers book without waiting for the driver'
+    sensitivity: M
+    source: member
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the trip (02 §6.3.3)'
+    retention_job: 'none'
+    on_account_deletion: 'kept with the trip'
+    tag: X7
+  - table: public.trips
     column: price_cap_minor
     purpose: "the driver's lower price per seat, in cents"
     sensitivity: M
@@ -8390,6 +8489,479 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: 'delete'
     tag: X3
+  - table: wallet.wallet_accounts
+    column: id
+    purpose: 'a test wallet account'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: owner_id
+    purpose: 'whose account it is; null for a system account or a deleted member'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: pseudonymise
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: kind
+    purpose: 'available, held, pending withdrawal or a system account'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: currency
+    purpose: "the account's currency, USD"
+    sensitivity: R
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: balance_minor
+    purpose: 'the pretend money on the account, in cents'
+    sensitivity: F
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: version
+    purpose: 'how many ledger lines were applied'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: provider
+    purpose: 'the stand-in payment provider, mock'
+    sensitivity: R
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: created_at
+    purpose: 'when the account was made'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: updated_at
+    purpose: 'when the account last changed'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_accounts
+    column: closed_at
+    purpose: 'when the account was closed'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: id
+    purpose: 'one balanced movement of pretend money'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: kind
+    purpose: 'what the movement is (hold, release and so on)'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: idempotency_key
+    purpose: 'stops the same movement being posted twice'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: ref_type
+    purpose: 'what the movement is about'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: ref_id
+    purpose: 'the id of what the movement is about'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: actor_id
+    purpose: 'who caused it; null is the system'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: 'kept with the books'
+    retention_job: 'none: kept with the books; no foreign key, so the id points to nobody once the profile is gone'
+    on_account_deletion: 'kept; actor_id has no FK and points to nobody once the profile is gone (02 §6 deletion)'
+    tag: X6
+  - table: wallet.wallet_journals
+    column: reason
+    purpose: 'why an admin correction was made'
+    sensitivity: M
+    source: admin
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_journals
+    column: created_at
+    purpose: 'when it was posted'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: id
+    purpose: 'a line number, in chain order'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: journal_id
+    purpose: 'the movement the line belongs to'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: account_id
+    purpose: 'the account the line moves'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: amount_minor
+    purpose: 'the pretend money moved, in cents, signed'
+    sensitivity: F
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: currency
+    purpose: "the line's currency, USD"
+    sensitivity: R
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: prev_hash
+    purpose: 'the hash of the line before'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: row_hash
+    purpose: 'the hash of this line, for tamper evidence'
+    sensitivity: M
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_ledger
+    column: created_at
+    purpose: 'when it was written'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the account"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: id
+    purpose: "one seat's money set aside"
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: booking_id
+    purpose: 'the booked seat the money is for'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: payer_id
+    purpose: 'the passenger whose money it is'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: set_null
+    tag: X6
+  - table: wallet.wallet_holds
+    column: payee_id
+    purpose: 'the driver who is paid'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: set_null
+    tag: X6
+  - table: wallet.wallet_holds
+    column: currency
+    purpose: 'USD'
+    sensitivity: R
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: held_minor
+    purpose: 'the pretend money set aside, in cents'
+    sensitivity: F
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: released_minor
+    purpose: 'what the driver got, in cents'
+    sensitivity: F
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: returned_minor
+    purpose: 'what went back to the passenger, in cents'
+    sensitivity: F
+    source: derived
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: status
+    purpose: 'held, scheduled, disputed, blocked or settled'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: outcome
+    purpose: 'released, split or returned'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: rule
+    purpose: 'the rule that settled it'
+    sensitivity: F
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: tier
+    purpose: 'how long the release waits'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: release_at
+    purpose: 'when the release is due'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: dispute_id
+    purpose: 'the contest that keeps the money held'
+    sensitivity: P
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: settled_at
+    purpose: 'when the money moved'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: created_at
+    purpose: 'when it was set aside'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
+  - table: wallet.wallet_holds
+    column: updated_at
+    purpose: 'when it last changed'
+    sensitivity: M
+    source: system
+    visible_to: [system]
+    legal_basis: membership
+    retention: "kept with the books; a deleted member's id is taken off the hold"
+    retention_job: none
+    on_account_deletion: keep
+    tag: X6
   - table: public.saved_searches
     column: id
     purpose: the saved ride's key (B91)

@@ -348,6 +348,7 @@ The read RPCs proposed by 05 (for example `get_home`, `list_my_trips`, `get_trip
 | `eta-live` | app (core since S0-58; was X2) | 04 §5.6 | B38b (was B63; X2's B64 wires in the traffic hint) |
 | `notify-dispatch`, `push-receipts` | pg_net / pg_cron | 01 §10, 03 §3.20 | B13 |
 | `export-sweep` | pg_net / pg_cron (hourly) | 01 §11, 02 §10.1 | B43 |
+| `media-sweep` | pg_net / pg_cron (5 minutes) | 03 §6, review-log X1-10 | B58 |
 | `fuel-price-fetch` | pg_cron (X3) | 04 §7.7 | B69 |
 | `media-upload`, `get-media-url` | app (X1) | 02 §7.3, 08 §6.9 | B58 |
 | `export-my-data`, `delete-my-account` | app | 03 §4.10, 08 §20 | B43 |
@@ -753,7 +754,7 @@ Not changed on purpose: the records written before this entry (pass 2, `## Criti
 | `EXPO_PUBLIC_APP_VARIANT`, `EXPO_PUBLIC_AUTH_PROVIDER`, `EXPO_PUBLIC_MAP_STYLE_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_ENV_LABEL` (05, 07) | build profile `APP_ENV`; runtime `get_public_config()` keys | 01 / 05 |
 | `TOMTOM_API_KEY`; `TrafficProvider` `osrm_tod` / `tomtom` (01) | `MAPBOX_TOKEN`; `none` / `mapbox` | 04 |
 | EAS profile `preview`; app ids `lb.edu.usj.cousj.dev` / `.staging` (01, 05) | `staging`; `app.cousj.dev` / `app.cousj.staging` | 05 / 01 |
-| Audit codes `setting.update`, `moderation.unban`, `report.evidence_viewed`, `price.fuel_approved`, `price.fuel_rejected`, `price.electricity_set`, `vehicle.review_decided`, `wallet.kill_switch`, `wallet.history_viewed_by_admin`, `wallet.adjust_requested`, `wallet.adjust_approved` (02, 08) | `settings.update`, `moderation.lift`, `report.view`, `fuel_price.approve`, `fuel_price.reject`, `electricity_price.enter`, `vehicle_review.*`, `wallet.kill_switch_on` / `_off`, `ledger.view`, `wallet.adjust`, `wallet.adjust_approve` | 06 |
+| Audit codes `setting.update`, `moderation.unban`, `report.evidence_viewed`, `price.fuel_approved`, `price.fuel_rejected`, `price.electricity_set`, `vehicle.review_decided`, `wallet.kill_switch`, `wallet.history_viewed_by_admin`, `wallet.adjust_requested`, `wallet.adjust_approved` (02, 08) | `settings.update`, `moderation.lift`, `report.view`, `fuel_price.approve`, `fuel_price.reject`, `electricity_price.set`, `vehicle_review.*`, `wallet.kill_switch_on` / `_off`, `ledger.view`, `wallet.adjust`, `wallet.adjust_approve` | 06 |
 | `audit_log.target_type`, `target_id`, `meta`, `actor_kind` `service` (08) | `entity`, `entity_id`, `diff`, `system` | 02 |
 | Screen ids M01–M90, C01–C50 (07 provisional) | 05's M01–M71, 06's C01–C17 | 05 / 06 |
 | Console page numbers 1–17 (06) | C01–C17 | 06 |

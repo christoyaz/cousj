@@ -1,6 +1,7 @@
 # Runbook: the release checklist (B100)
 
-**Never run:** no release has been made, and the `release.yml` workflow of design 09 §5.8 is not in the repository.
+**Never run:** no release has been made. The `release.yml` workflow of design 09 §5.8 is in the repository and has
+never run.
 
 ## Purpose
 
@@ -14,8 +15,10 @@ A gate tag or a patch release (the table of design 09 §7.1; [gate records](../g
 
 Settle what you can before the first tag.
 
-- No `release.yml`: nothing runs on a `v*` tag, asks for an approval, builds the signed APK or makes a draft release (09 §5.8).
-- `compose-smoke` runs weekly, by hand and on changes to itself, never on a tag (09 §5.8 and §7.1 want it green on the tagged commit).
+- Before the first tag, **the student** sets up the environment `release`, its secrets and the repository variables
+  that the head of `release.yml` names.
+- `compose-smoke` runs weekly, by hand and on changes to itself, never on a tag: `release.yml` refuses a tag whose
+  commit has no green run, so start it by hand first (step 5).
 - The root `package.json` says `0.0.0`, and `apps/mobile/app.config.ts` has its own `version: '1.0.0'` instead of reading it (09 §7.1).
 - `app.config.ts` does not read the `BUILD_NUMBER` of 09 §7.2.
 - `eas-android-build` builds from `main` only, on Expo's servers, so it cannot build an older tag and is not the release-signed build of 09 §5.8.
@@ -40,7 +43,9 @@ The tag, the approval and the publication are the student's. The assistant never
    git push origin vX.Y.Z
    ```
 
-7. **The student** approves the `release` workflow. Until `release.yml` exists there is nothing to approve. The design has it build the APK, the PDFs, the licence report (`pnpm licences`), the SBOM (`pnpm sbom --sbom-format cyclonedx --sbom-spec-version 1.6 --sbom-type application --out sbom.cdx.json`, [ADR 0004](../adr/0004-sbom-tool.md)) and the security report (`pnpm security:all`), then a draft release with them and the CHANGELOG section. The repository has no script for that whole job, and no hand-made replacement has been tried.
+7. **The student** approves the `sign` job of the `release` workflow, the only one that reads the signing key. The
+   workflow builds the APK, the PDFs, the licence report, the SBOM and the security report, and ends in a draft
+   release with them and the CHANGELOG section. If a download fails, **re-run failed jobs**.
 
 ## Verification
 

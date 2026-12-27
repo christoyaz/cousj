@@ -1,5 +1,5 @@
 // The SQL conventions of design 09's SQL row and CLAUDE.md, checked on every migration (B03a): every table
-// created in our schemas (public, private, svc) enables row level security in the same migration; every
+// created in our schemas (public, private, svc, wallet) enables row level security in the same migration; every
 // SECURITY DEFINER function or procedure has `set search_path = ''` and its own `revoke … from public,
 // anon`; dynamic SQL goes only through format() with %I, %L (and %%) or a fixed string; every public and
 // svc routine has its own `comment on`. A scan with no database: comments are dropped, string literals
@@ -9,7 +9,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { read, repoRoot } from './lib/repo.ts';
 
-const OURS = new Set(['public', 'private', 'svc']);
+const OURS = new Set(['public', 'private', 'svc', 'wallet']);
 const COMMENTED = new Set(['public', 'svc']);
 const PART = String.raw`(?:"[^"]+"|\w+)`;
 const NAME = String.raw`(${PART}(?:\s*\.\s*${PART})?)`;

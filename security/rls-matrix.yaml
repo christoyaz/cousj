@@ -65,6 +65,38 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  wallet.wallet_accounts: # B82, 02 §6.12.1: system only; members read through the wallet RPCs
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  wallet.wallet_journals: # B82, 02 §6.12.2
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  wallet.wallet_ledger: # B82, 02 §6.12.3
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
+  wallet.wallet_holds: # B82 part 2, 02 §6.12.4: system only
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   private.canary: # B10, 08 §7.5: the harness's own table, created by the fixtures (fixture_only); the
     # test-only supabase/canary/canary-wrong-policy.sql gives it a wrong policy in the canary run
     rls: required
@@ -339,6 +371,7 @@ tables:
       # B70 part 2a (x3-pricing-impact §3.1): members read amounts through the price calls (B71), never these.
       price_mode: { select: [] }
       price_cap_minor: { select: [] }
+      instant_booking: { select: [] } # B90: the trip reads will answer it
       peak_applied: { select: [] }
       final_paid_seats: { select: [] } # B70 part 2c: the settlement's divisor and the car figures kept with it
       settle_l_per_100km: { select: [] }
@@ -500,7 +533,9 @@ tables:
       c1: "id = 'a3500000-0000-4000-8000-000000000001'" # C1: U-DRV and U-ACC, B1's thread
       ccx: "id = 'a3500000-0000-4000-8000-000000000002'" # Ccx: U-DRV and U-CXL, the booking cancelled 1 h ago
       cblk: "id = 'a3500000-0000-4000-8000-000000000003'" # Cblk: U-DRV and U-BLK, closed by the block
+      g1: "id = 'a3500000-0000-4000-8000-000000000004'" # B92: T2's group (U-DRV, U-ACC, U-BLK; U-CXL gone)
     select:
+      g1: [U-DRV, U-ACC, U-BLK] # X7-3: a block filters inside a group and never closes it; U-CXL left
       c1: [U-DRV, U-ACC] # 02 §12.2; 08 :737
       # Decided for you (no design source): readable by its two members until purge (02 :1098's policy has no time
       # term; 02 :1104). Decided for you (the Orchestrator's rule, Wed 9 Dec 2026).
@@ -518,11 +553,27 @@ tables:
       m1: "conversation_id = 'a3500000-0000-4000-8000-000000000001'"
       mcx: "conversation_id = 'a3500000-0000-4000-8000-000000000002'"
       mblk: "conversation_id = 'a3500000-0000-4000-8000-000000000003'"
+      mg1: "conversation_id = 'a3500000-0000-4000-8000-000000000004'" # B92: a line in T2's group
     select:
+      mg1: [] # the flag is off in the fixtures; on: 105-group-messages
       m1: [U-DRV, U-ACC] # 08 :735-737
       # Decided for you (no design source): as its conversation, ccx. Decided for you (the Orchestrator's rule, Wed 9 Dec 2026).
       mcx: [U-DRV, U-CXL]
       mblk: [] # 02 :1098, DM-7
+  # B92 part 1 (review-log X7-3): the roster of a trip's group. Current rows, read by current members; a block hides
+  # the pair's rows from each other; a row with left_at is read by nobody.
+  public.conversation_members:
+    rls: required
+    rows:
+      gdrv: "conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000001'"
+      gacc: "conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000002'"
+      gblk: "conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000007'"
+      gone: "conversation_id = 'a3500000-0000-4000-8000-000000000004' and left_at is not null"
+    select:
+      gdrv: [U-DRV, U-ACC]
+      gacc: [U-DRV, U-ACC, U-BLK]
+      gblk: [U-ACC, U-BLK]
+      gone: []
   private.pickup_codes: # B38 pickup code, 02 §6.4.6: system only; its passenger reads it through get_pickup_code
     # (drafted by Claude from the student's decision of Wed 16 Dec 2026: RLS on, no policy, no grant)
     rls: required

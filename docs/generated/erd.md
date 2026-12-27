@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-60 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+65 tables in the schemas `public`, `private`, `svc` and `wallet`, 116 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -289,10 +289,17 @@ erDiagram
     text source
     timestamptz created_at
   }
+  public_conversation_members {
+    uuid conversation_id PK, FK
+    uuid member_id PK, FK
+    timestamptz joined_at
+    timestamptz left_at "nullable"
+    timestamptz read_at "nullable"
+  }
   public_conversations {
     uuid id PK
     uuid trip_id FK
-    uuid booking_id FK, UK
+    uuid booking_id FK, UK "nullable"
     uuid driver_id FK "nullable"
     uuid passenger_id FK "nullable"
     timestamptz opened_at
@@ -305,6 +312,8 @@ erDiagram
     timestamptz passenger_read_at "nullable"
     timestamptz created_at
     timestamptz updated_at
+    text kind
+    uuid topic_key "nullable"
   }
   public_data_exports {
     uuid id PK
@@ -729,6 +738,7 @@ erDiagram
     uuid vehicle_id FK "nullable"
     price_mode price_mode
     int8 price_cap_minor "nullable"
+    bool instant_booking
   }
   public_trip_series_exceptions {
     uuid id PK
@@ -807,6 +817,7 @@ erDiagram
     numeric settle_l_per_100km "nullable"
     numeric settle_kwh_per_100km "nullable"
     bool settle_pending_review "nullable"
+    bool instant_booking
   }
   public_user_roles {
     uuid user_id PK, FK
@@ -854,6 +865,57 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  wallet_wallet_accounts {
+    uuid id PK
+    uuid owner_id FK "nullable"
+    wallet_account_kind kind
+    bpchar currency
+    int8 balance_minor
+    int8 version
+    wallet_provider provider
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz closed_at "nullable"
+  }
+  wallet_wallet_holds {
+    uuid id PK
+    uuid booking_id FK, UK
+    uuid payer_id FK "nullable"
+    uuid payee_id FK "nullable"
+    bpchar currency
+    int8 held_minor
+    int8 released_minor
+    int8 returned_minor
+    hold_status status
+    hold_outcome outcome "nullable"
+    hold_rule rule "nullable"
+    text tier "nullable"
+    timestamptz release_at "nullable"
+    uuid dispute_id FK "nullable"
+    timestamptz settled_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  wallet_wallet_journals {
+    uuid id PK
+    wallet_journal_kind kind
+    text idempotency_key UK
+    text ref_type
+    uuid ref_id
+    uuid actor_id "nullable"
+    text reason "nullable"
+    timestamptz created_at
+  }
+  wallet_wallet_ledger {
+    int8 id PK
+    uuid journal_id FK
+    uuid account_id FK
+    int8 amount_minor
+    bpchar currency
+    bytea prev_hash
+    bytea row_hash
+    timestamptz created_at
+  }
   private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
@@ -878,7 +940,9 @@ erDiagram
   public_ride_requests |o--o| public_bookings : "bookings_ride_request_id_fkey"
   public_series_bookings |o--o{ public_bookings : "bookings_series_booking_id_fkey"
   public_trips ||--o{ public_bookings : "bookings_trip_id_fkey"
-  public_bookings ||--o| public_conversations : "conversations_booking_id_fkey"
+  public_conversations ||--o{ public_conversation_members : "conversation_members_conversation_id_fkey"
+  public_profiles ||--o{ public_conversation_members : "conversation_members_member_id_fkey"
+  public_bookings |o--o| public_conversations : "conversations_booking_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_driver_id_fkey"
   public_profiles |o--o{ public_conversations : "conversations_passenger_id_fkey"
   public_trips ||--o{ public_conversations : "conversations_trip_id_fkey"
@@ -961,4 +1025,11 @@ erDiagram
   public_vehicle_models |o--o{ public_vehicle_models : "vehicle_models_alias_of_fkey"
   public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
   public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
+  public_profiles |o--o{ wallet_wallet_accounts : "wallet_accounts_owner_id_fkey"
+  public_bookings ||--o| wallet_wallet_holds : "wallet_holds_booking_id_fkey"
+  public_disputes |o--o{ wallet_wallet_holds : "wallet_holds_dispute_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payee_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payer_id_fkey"
+  wallet_wallet_accounts ||--o{ wallet_wallet_ledger : "wallet_ledger_account_id_fkey"
+  wallet_wallet_journals ||--o{ wallet_wallet_ledger : "wallet_ledger_journal_id_fkey"
 ```

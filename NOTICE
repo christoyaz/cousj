@@ -46,6 +46,9 @@ Each entry is added by the step that first ships the material (design 09 §2.1),
   from ADEME's « ADEME - Car Labelling » dataset (https://data.ademe.fr/datasets/ademe-car-labelling), data of
   15 Dec 2026, Licence Ouverte / Etalab 2.0. Changed by CoUSJ: trimmed to the listed models, and the published
   figures multiplied by 1.20. This data is under that licence, not the Apache License, Version 2.0.
+- JPEG codec (B58): `supabase/functions/_shared/vendor/jpeg-js/`, jpeg-js 0.4.4 (ADR 0035), BSD 3-Clause,
+  Copyright (c) 2014, Eugene Ware; its encoder is Copyright (c) 2008, Adobe Systems Incorporated (BSD), and its
+  decoder Copyright 2011 notmasteryet (Apache License 2.0). Each file keeps its notice; the folder holds LICENSE.
 In the repository only, not shipped in the app: the vendored AI-assistant skills in `.claude/skills`
 (B04d): `expo-router`, Copyright (c) 2025-present 650 Industries, Inc. (aka Expo), MIT; `react-native-testing`,
 Copyright (c) 2018 Callstack and Rally Health, MIT; `expo-animation` (from expo/skills), Copyright (c) 2026 Emil

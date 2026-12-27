@@ -484,14 +484,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      conversation_members: {
+        Row: {
+          conversation_id: string;
+          joined_at: string;
+          left_at: string | null;
+          member_id: string;
+          read_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          conversation_id: string;
+          joined_at?: string;
+          left_at?: string | null;
+          member_id: string;
+          read_at?: string | null;
+        };
+        Update: {
+          conversation_id?: string;
+          joined_at?: string;
+          left_at?: string | null;
+          member_id?: string;
+          read_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'conversation_members_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'conversation_members_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       conversations: {
         Row: {
-          booking_id: string;
+          booking_id: string | null;
           closed_reason: string | null;
           created_at: string;
           driver_id: string | null;
           driver_read_at: string | null;
           id: string;
+          kind: string;
           last_message_at: string | null;
           legal_hold: boolean;
           opened_at: string;
@@ -499,17 +540,19 @@ export type Database = {
           passenger_read_at: string | null;
           purge_after: string;
           read_only_at: string;
+          topic_key: string | null;
           trip_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
-          booking_id: string;
+          booking_id?: string | null;
           closed_reason?: string | null;
           created_at?: string;
           driver_id?: string | null;
           driver_read_at?: string | null;
           id?: string;
+          kind?: string;
           last_message_at?: string | null;
           legal_hold?: boolean;
           opened_at?: string;
@@ -517,16 +560,18 @@ export type Database = {
           passenger_read_at?: string | null;
           purge_after: string;
           read_only_at: string;
+          topic_key?: string | null;
           trip_id: string;
           updated_at?: string;
         };
         Update: {
-          booking_id?: string;
+          booking_id?: string | null;
           closed_reason?: string | null;
           created_at?: string;
           driver_id?: string | null;
           driver_read_at?: string | null;
           id?: string;
+          kind?: string;
           last_message_at?: string | null;
           legal_hold?: boolean;
           opened_at?: string;
@@ -534,6 +579,7 @@ export type Database = {
           passenger_read_at?: string | null;
           purge_after?: string;
           read_only_at?: string;
+          topic_key?: string | null;
           trip_id?: string;
           updated_at?: string;
         };
@@ -2323,6 +2369,7 @@ export type Database = {
           home_label: string;
           home_pin: unknown;
           id: string;
+          instant_booking: boolean;
           local_departure_time: string;
           local_latest_arrival_time: string | null;
           materialised_through: string | null;
@@ -2354,6 +2401,7 @@ export type Database = {
           home_label: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           local_departure_time: string;
           local_latest_arrival_time?: string | null;
           materialised_through?: string | null;
@@ -2384,6 +2432,7 @@ export type Database = {
           home_label?: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           local_departure_time?: string;
           local_latest_arrival_time?: string | null;
           materialised_through?: string | null;
@@ -2571,6 +2620,7 @@ export type Database = {
           home_label: string;
           home_pin: unknown;
           id: string;
+          instant_booking: boolean;
           is_full: boolean;
           late_by_s: number | null;
           late_cancel: boolean | null;
@@ -2625,6 +2675,7 @@ export type Database = {
           home_label: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           is_full?: never;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -2678,6 +2729,7 @@ export type Database = {
           home_label?: string;
           home_pin?: unknown;
           id?: string;
+          instant_booking?: boolean;
           is_full?: never;
           late_by_s?: number | null;
           late_cancel?: boolean | null;
@@ -2979,6 +3031,7 @@ export type Database = {
       admin_entity_audit: { Args: { p_entity: string; p_entity_id: string }; Returns: Json };
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_get_dispute: { Args: { p_dispute_id: string }; Returns: Json };
+      admin_get_pricing_settings: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_get_report: { Args: { p_report_id: string }; Returns: Json };
       admin_get_report_conversation: {
         Args: { p_reason: string; p_report_id: string };
@@ -3007,8 +3060,10 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_electricity_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_fuel_prices: { Args: { p_before?: string; p_limit?: number }; Returns: Json };
+      admin_list_fx_rates: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
@@ -3032,6 +3087,10 @@ export type Database = {
           p_title: string;
           p_version: string;
         };
+        Returns: Json;
+      };
+      admin_publish_pricing_settings: {
+        Args: { p_body: Json; p_expected_version: number; p_reason: string };
         Returns: Json;
       };
       admin_reject_fuel_price: {
@@ -3086,6 +3145,20 @@ export type Database = {
         Returns: Json;
       };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_set_electricity_price: {
+        Args: {
+          p_period_month: string;
+          p_price_lbp_per_kwh: number;
+          p_reason: string;
+          p_source_url: string;
+          p_tier: Database['public']['Enums']['electricity_tier'];
+        };
+        Returns: Json;
+      };
+      admin_set_fx_rate: {
+        Args: { p_effective_on: string; p_rate: number; p_reason: string; p_source_url: string };
+        Returns: Json;
+      };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
         Returns: Json;
@@ -3123,6 +3196,7 @@ export type Database = {
         Returns: Json;
       };
       begin_invite_quote_for_request: { Args: { p_request_id: string }; Returns: Json };
+      begin_photo_upload: { Args: Record<PropertyKey, never>; Returns: string };
       begin_pin_refine: {
         Args: { p_passenger_request_ids: string[]; p_trip_id: string };
         Returns: Json;
@@ -3254,6 +3328,7 @@ export type Database = {
       get_notification_preferences: { Args: Record<PropertyKey, never>; Returns: Json };
       get_passenger_request: { Args: { p_passenger_request_id: string }; Returns: Json };
       get_person_card: { Args: { p_user_id: string }; Returns: Json };
+      get_photo_path: { Args: { p_member_id: string; p_trip_id?: string }; Returns: string };
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
       get_privacy_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       get_public_config: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -3275,6 +3350,11 @@ export type Database = {
       list_blocked_users: { Args: Record<PropertyKey, never>; Returns: Json };
       list_conversations: { Args: Record<PropertyKey, never>; Returns: Json };
       list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_group_conversations: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_group_messages: {
+        Args: { p_after?: number; p_before?: number; p_conversation_id: string; p_limit?: number };
+        Returns: Json;
+      };
       list_messages: {
         Args: { p_after?: number; p_before?: number; p_conversation_id: string; p_limit?: number };
         Returns: Json;
@@ -3296,6 +3376,10 @@ export type Database = {
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {
+        Args: { p_conversation_id: string; p_last_message_id: number };
+        Returns: Json;
+      };
+      mark_group_read: {
         Args: { p_conversation_id: string; p_last_message_id: number };
         Returns: Json;
       };
@@ -3434,7 +3518,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      send_message_to_group: {
+        Args: {
+          p_body?: string;
+          p_client_msg_id?: string;
+          p_conversation_id: string;
+          p_quick_reply?: string;
+        };
+        Returns: Json;
+      };
       set_commute_counterfactual: { Args: { p_answer: string }; Returns: Json };
+      set_instant_booking: {
+        Args: { p_instant: boolean; p_series_id?: string; p_trip_id?: string };
+        Returns: Json;
+      };
       set_my_home_point: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       set_notification_preferences: {
         Args: {
@@ -3587,6 +3684,9 @@ export type Database = {
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
       fuel_grade: 'ron95' | 'ron98' | 'diesel';
+      hold_outcome: 'released' | 'split' | 'returned';
+      hold_rule: 'arrival' | 'no_show' | 'driver_no_show' | 'late_cancel' | 'admin';
+      hold_status: 'held' | 'scheduled' | 'disputed' | 'release_blocked' | 'settled';
       holiday_kind: 'public' | 'usj' | 'closure';
       late_status: 'on_time' | 'half' | 'full' | 'not_measured';
       legal_document_kind:
@@ -3657,6 +3757,29 @@ export type Database = {
         | 'hybrid'
         | 'electric';
       vehicle_powertrain: 'ice' | 'hev' | 'phev' | 'bev';
+      wallet_account_kind:
+        | 'user_available'
+        | 'user_held'
+        | 'user_withdraw_pending'
+        | 'user_receivable'
+        | 'ext_topup_clearing'
+        | 'ext_withdraw_clearing'
+        | 'platform_suspense'
+        | 'platform_writeoff';
+      wallet_journal_kind:
+        | 'topup_credit'
+        | 'hold'
+        | 'hold_return'
+        | 'release'
+        | 'late_cancel_split'
+        | 'no_show_capture'
+        | 'late_arrival_refund'
+        | 'withdrawal_request'
+        | 'withdrawal_complete'
+        | 'withdrawal_fail'
+        | 'admin_adjust'
+        | 'reversal';
+      wallet_provider: 'mock';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -3836,6 +3959,9 @@ export const Constants = {
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
       fuel_grade: ['ron95', 'ron98', 'diesel'],
+      hold_outcome: ['released', 'split', 'returned'],
+      hold_rule: ['arrival', 'no_show', 'driver_no_show', 'late_cancel', 'admin'],
+      hold_status: ['held', 'scheduled', 'disputed', 'release_blocked', 'settled'],
       holiday_kind: ['public', 'usj', 'closure'],
       late_status: ['on_time', 'half', 'full', 'not_measured'],
       legal_document_kind: [
@@ -3926,6 +4052,31 @@ export const Constants = {
         'electric',
       ],
       vehicle_powertrain: ['ice', 'hev', 'phev', 'bev'],
+      wallet_account_kind: [
+        'user_available',
+        'user_held',
+        'user_withdraw_pending',
+        'user_receivable',
+        'ext_topup_clearing',
+        'ext_withdraw_clearing',
+        'platform_suspense',
+        'platform_writeoff',
+      ],
+      wallet_journal_kind: [
+        'topup_credit',
+        'hold',
+        'hold_return',
+        'release',
+        'late_cancel_split',
+        'no_show_capture',
+        'late_arrival_refund',
+        'withdrawal_request',
+        'withdrawal_complete',
+        'withdrawal_fail',
+        'admin_adjust',
+        'reversal',
+      ],
+      wallet_provider: ['mock'],
     },
   },
 } as const;

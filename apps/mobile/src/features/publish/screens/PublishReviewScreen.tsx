@@ -24,6 +24,8 @@ export interface PublishReviewScreenProps {
   map?: ReactNode;
   /** The car the publish sends, in one line (X1); left out without one. */
   car?: string;
+  /** One seat's cost share as a line; absent while cost sharing is off. */
+  cost?: string;
   /** The draft holds a car that cannot be shown yet: Publish waits, so nothing is sent unseen. */
   carUnread?: boolean;
   /** Set when that read failed: the page says so, and a press reads again. */
@@ -61,6 +63,7 @@ export function PublishReviewScreen({
   map,
   car,
   carUnread = false,
+  cost,
   onCarsRetry,
   onCarGone,
   publishing = false,
@@ -104,6 +107,14 @@ export function PublishReviewScreen({
         <Fact value={times} />
         <Fact value={t('common.seats.value', { count: form.seats })} />
         {car === undefined ? null : <Fact value={car} />}
+        {cost === undefined ? null : (
+          <View>
+            <Fact caption={t('costShare.perSeat')} value={cost} />
+            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('costShare.indicative')}
+            </AppText>
+          </View>
+        )}
         {onCarsRetry === undefined ? null : (
           <ListRow
             testID="publish-car-error"

@@ -23,6 +23,7 @@ import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useCampusPoints } from '../../campuses';
+import { costLine, useSeatPreview } from '../../cost-share';
 import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
@@ -31,6 +32,7 @@ import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
+import { beirutInstant } from '../when';
 import { publishRouteMap } from '../publish-map';
 import { useClock } from '../useClock';
 import { PublishReviewScreen } from './PublishReviewScreen';
@@ -142,6 +144,34 @@ export function PublishReviewRoute() {
   if (listed !== undefined && listed !== heldCampus) setHeldCampus(listed);
   const campus = listed ?? heldCampus;
 
+  // The departure the publish sends: a series' first one.
+  const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
+  // Held while Publish asks a new quote, as the route is: the same trip is not read again meanwhile.
+  const [heldQuote, setHeldQuote] = useState<string | null>(null);
+  if (quote.status === 'ready' && quote.quote.quoteId !== heldQuote) {
+    setHeldQuote(quote.quote.quoteId);
+  }
+  // With no car the answer reads as not available, so nothing is asked while a car may still be taken: whatever
+  // the flag says, until the cars are read and hold no default, or the extra is off.
+  const carUnknown =
+    !chosenCar &&
+    (myCars.status === 'loading' ||
+      myCars.status === 'error' ||
+      (myCars.status === 'ready' && myCars.cars.some((c) => c.isDefault)));
+  const share = useSeatPreview(
+    carUnknown ? null : heldQuote,
+    form.vehicleId ?? null,
+    form.leaveAt === null ? null : beirutInstant(firstDay, form.leaveAt).toISOString(),
+  );
+  const cost =
+    share === null
+      ? undefined
+      : costLine(
+          t,
+          { ...share, tripId: '', lockedMinor: null, finalMinor: null },
+          { canDrop: form.seats > 1 },
+        );
+
   // M20's small map: the quote's route, the driver's start and the campus. It frames once, when it mounts, so it
   // is keyed by the route it draws. The form cannot change on this page, so while Publish asks a new quote (an
   // expired one, or after quote_expired) the last route stays up, and the facts do not jump; it is left out
@@ -176,10 +206,11 @@ export function PublishReviewRoute() {
       >
         <PublishReviewScreen
           form={form}
-          firstDay={repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES)}
+          firstDay={firstDay}
           campus={campus}
           {...(car === undefined ? {} : { car: carLine(car) })}
           carUnread={carUnread || carGone || carComing}
+          {...(cost === undefined ? {} : { cost })}
           {...(carGone ? { onCarGone: () => router.back() } : {})}
           {...((chosenCar || (noCar && flag === 'on')) && myCars.status === 'error'
             ? { onCarsRetry: retryCars }

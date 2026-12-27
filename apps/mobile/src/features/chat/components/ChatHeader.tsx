@@ -15,6 +15,7 @@ import { AppIconButton, AppText, Avatar, VerifiedBadge } from '../../../ui';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE, hiddenFromAccessibility } from '../../../ui/state';
 import { tripDay } from '../../trip';
+import { StackedAvatars } from './StackedAvatars';
 
 /** The conversation's trip as the header writes it. */
 export interface ChatTrip {
@@ -29,6 +30,8 @@ export interface ChatHeaderProps {
   name: string;
   /** The read model's `verified` (S0-35): the check only when true. */
   verified: boolean;
+  /** A trip group (B92): the others' names, stacked; `name` is then its title. */
+  people?: readonly string[];
   trip: ChatTrip;
   /** The caller's clock, for "Today" and "Tomorrow". */
   now: Date;
@@ -37,8 +40,8 @@ export interface ChatHeaderProps {
   onOpenPerson: () => void;
   /** Opens the trip (M26). */
   onOpenTrip: () => void;
-  /** Opens the menu with Report and Block. */
-  onMore: () => void;
+  /** Opens the menu with Report and Block; without it no button is drawn. */
+  onMore?: () => void;
   testID?: string;
 }
 
@@ -47,6 +50,7 @@ const OPEN_TRIP = 'openTrip';
 export function ChatHeader({
   name,
   verified,
+  people,
   trip,
   now,
   onBack,
@@ -112,7 +116,11 @@ export function ChatHeader({
           backgroundColor: pressed && Platform.OS === 'ios' ? ripple : undefined,
         })}
       >
-        <Avatar name={name} size="sm" testID={`${testID}-avatar`} />
+        {people === undefined ? (
+          <Avatar name={name} size="sm" testID={`${testID}-avatar`} />
+        ) : (
+          <StackedAvatars names={people} />
+        )}
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <AppText role="cardTitle" numberOfLines={2} style={{ flexShrink: 1 }}>
@@ -135,12 +143,14 @@ export function ChatHeader({
           </AppText>
         </View>
       </Pressable>
-      <AppIconButton
-        icon="overflow"
-        accessibilityLabel={t('chat.header.more.a11y')}
-        onPress={onMore}
-        testID={`${testID}-more`}
-      />
+      {onMore === undefined ? null : (
+        <AppIconButton
+          icon="overflow"
+          accessibilityLabel={t('chat.header.more.a11y')}
+          onPress={onMore}
+          testID={`${testID}-more`}
+        />
+      )}
     </View>
   );
 }

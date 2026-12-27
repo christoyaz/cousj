@@ -25,6 +25,7 @@ select is((select coalesce(array_agg(x order by x), '{}') from (
   'blocks.blocker_id cascade',
   'bookings.driver_id set null',
   'bookings.passenger_id set null',
+  'conversation_members.member_id cascade',
   'conversations.driver_id set null',
   'conversations.passenger_id set null',
   'data_exports.user_id cascade',

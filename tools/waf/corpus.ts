@@ -101,11 +101,17 @@ export const CALLS: readonly Call[] = [
     p_body: "Salut ! I'm near the union building at 8 or 8:15, is that 1=1 with you? مرحبا",
     p_client_msg_id: UUID,
   }),
+  rpc('send_message_to_group', {
+    p_conversation_id: UUID,
+    p_body: "Salut ! I'm near the union building at 8 or 8:15, is that 1=1 with you? مرحبا",
+    p_client_msg_id: UUID,
+  }),
   rpc('send_message', {
     p_conversation_id: UUID,
     p_body: 'Here: https://maps.example.test/?q=33.89,35.50 (the gate after the café)',
   }),
   rpc('send_message', { p_conversation_id: UUID, p_body: NOTE, p_client_msg_id: UUID }),
+  rpc('send_message_to_group', { p_conversation_id: UUID, p_body: NOTE, p_client_msg_id: UUID }),
   rpc('create_report', {
     p_category: 'other',
     p_source: 'chat',
@@ -126,6 +132,11 @@ export const CALLS: readonly Call[] = [
   rpc('create_ride_request', { p_trip_id: UUID, p_note: LINK_NOTE }),
   rpc('cancel_trip', { p_trip_id: UUID, p_reason_code: 'other', p_reason_text: LINK_NOTE }),
   rpc('send_message', { p_conversation_id: UUID, p_body: LINK_NOTE, p_client_msg_id: UUID }),
+  rpc('send_message_to_group', {
+    p_conversation_id: UUID,
+    p_body: LINK_NOTE,
+    p_client_msg_id: UUID,
+  }),
   rpc('create_report', {
     p_category: 'harassment',
     p_source: 'chat',
@@ -182,6 +193,28 @@ export const CALLS: readonly Call[] = [
     `disputes?select=id,trip_id,booking_id,subject,opened_role,status&trip_id=eq.${UUID}&status=in.(open,withdrawn)`,
   ),
   rpc('admin_search_users', { p_mode: 'name', p_query: "O'Brien-Haddad" }),
+  // The console's price entry (06 §9.12, its page not built yet): the source is a link to another domain.
+  rpc('admin_enter_fuel_price', {
+    p_grade: 'ron95',
+    p_price_lbp_per_20l: 1_500_000,
+    p_effective_on: '2026-12-01',
+    p_source_url: 'https://prices.example.test/fuel/2026-12-01',
+    p_decision_no: '12/2026',
+    p_reason: 'The price the ministry published this week',
+  }),
+  // The driver app's arrival times call (packages/api-client/src/eta-live.ts): no Referer, as a phone sends none.
+  {
+    name: 'eta live',
+    host: 'api',
+    method: 'POST',
+    path: '/functions/v1/eta-live',
+    headers: { ...signedIn, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      session_id: UUID,
+      pos: { lat: PIN_LAT, lng: PIN_LNG },
+      remaining_seqs: [1, 2],
+    }),
+  },
   { name: 'console page', host: 'console', method: 'GET', path: '/reports?status=open' },
   {
     name: 'tiles range',

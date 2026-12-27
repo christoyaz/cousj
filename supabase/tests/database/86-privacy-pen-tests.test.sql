@@ -52,6 +52,8 @@ select ok((select count(*) from pg_temp.own_tables()) > 40, 'the catalogue query
 --                                     which the export gives in 'trips' as instants; the two differ only after a
 --                                     clock-rule change, until dst-reanchor moves the trip (or while it cannot)
 --   audit_checkpoints, audit_bridges  the audit log's own chain: row numbers and hashes, no person
+--   wallet_accounts, wallet_journals, wallet_ledger, wallet_holds  no member can have a row yet (B82: nothing places a
+--                                     hold); the export reads them in the part that first gives a member an account
 -- Not about a person: canary, job_runs, faculties, places, place_names (public town names). route_cache holds routes
 -- between curated places, with no member id (04 §3.3.5); impact_steps holds a semester and a day (02 §6.11.7).
 select set_eq(
@@ -63,7 +65,8 @@ select set_eq(
     'private.series_trip_times',
     'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places', 'private.place_names',
     'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'public.pricing_settings',
-    'private.audit_checkpoints', 'private.audit_bridges'],
+    'private.audit_checkpoints', 'private.audit_bridges',
+    'wallet.wallet_accounts', 'wallet.wallet_journals', 'wallet.wallet_ledger', 'wallet.wallet_holds'],
   'PT-PRIV-01: every table of ours is read by the export or listed here; a new one must be added to one of the two');
 select ok((select count(*) from public.attestations) > 0 and (select count(*) from public.passenger_requests) > 0,
   'set-up: the fixtures hold attestations and pins');

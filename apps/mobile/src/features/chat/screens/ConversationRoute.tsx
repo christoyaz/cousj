@@ -15,7 +15,6 @@
 // other member's read marker (`other_read_at`, the time of the newest message they read) reaches its time, to
 // the microsecond; a send waiting for the network is a pending bubble like one being sent (05 §9.1); the
 // earlier messages load from the top of the thread.
-import type { Conversation, Message } from '@cousj/schemas';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -23,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppSnackbar, ErrorState, ModalSheet, Skeleton } from '../../../ui';
+import { AppSnackbar, ModalSheet } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { NotFoundRoute } from '../../boot';
 import {
@@ -33,93 +32,31 @@ import {
   type ReportOutcome,
   type ReportSubmission,
 } from '../../safety';
-import type { ChatMessage } from '../components/MessageThread';
-import { useConversation, type PendingSend } from '../conversation-queries';
-import { quickRepliesOpen, type RideSide } from '../quick-replies';
+import { useConversation } from '../conversation-queries';
+import { quickRepliesOpen } from '../quick-replies';
 import { ConversationScreen } from './ConversationScreen';
-import { OfflineNotice } from '../../connection';
+import { GroupConversationRoute } from './GroupConversationRoute';
+import { chatMessages, OVER, PENDING, ThreadFallback, useNow } from './thread-view';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
 const REF = 'M42';
-const TICK_MS = 30_000;
-const PENDING = 'pending:';
-const OVER = new Set<Conversation['trip']['status']>([
-  'arrived',
-  'completed',
-  'cancelled',
-  'lapsed',
-]);
-
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
-
-/**
- * An ISO 8601 instant as [whole seconds since the epoch, microseconds], so two server times that share a
- * millisecond still compare (Date keeps milliseconds; Postgres keeps microseconds).
- */
-function instant(iso: string): [number, number] {
-  const fraction = /\.(\d+)/.exec(iso)?.[1] ?? '';
-  const seconds = Math.floor(Date.parse(iso.replace(/\.\d+/, '')) / 1000);
-  return [seconds, Number(fraction.slice(0, 6).padEnd(6, '0'))];
-}
-
-function notAfter(a: string, b: string): boolean {
-  const [as, au] = instant(a);
-  const [bs, bu] = instant(b);
-  return as < bs || (as === bs && au <= bu);
-}
-
-/** The screen's messages: the stored ones, then my pending sends, each in the words of its sender's side. */
-function chatMessages(
-  side: RideSide,
-  messages: readonly Message[],
-  pending: readonly PendingSend[],
-  removed: string,
-  otherReadAt: string | null,
-): ChatMessage[] {
-  const theirs: RideSide = side === 'driver' ? 'passenger' : 'driver';
-  return [
-    ...messages.map((m) => ({
-      id: String(m.id),
-      at: m.createdAt,
-      mine: m.mine,
-      side: m.mine ? side : theirs,
-      body: m.removed ? removed : m.body,
-      quickReplyCode: m.removed ? null : m.quickReplyCode,
-      reportable: !m.mine && !m.removed && m.kind !== 'system',
-      state:
-        m.mine && otherReadAt !== null && notAfter(m.createdAt, otherReadAt)
-          ? ('read' as const)
-          : ('sent' as const),
-    })),
-    ...pending.map((p) => ({
-      id: `${PENDING}${p.clientMsgId}`,
-      at: p.at,
-      mine: true,
-      side,
-      body: p.content.body ?? null,
-      quickReplyCode: p.content.quickReply ?? null,
-      state: p.failed ? ('failed' as const) : ('sending' as const),
-    })),
-  ];
-}
-
 /** The ⋯ menu, then M62's sheets (S0-127): one is open at a time. */
 type Sheet = 'closed' | 'menu' | 'report';
 /** What the snackbar says after a send that filed the report. */
 type Filed = Exclude<ReportOutcome, 'failed'>;
 
 export function ConversationRoute() {
+  const params = useLocalSearchParams<{ conversationId?: string | string[]; kind?: string }>();
+  if (params.kind !== 'group') return <DirectConversationRoute />;
+  const id = typeof params.conversationId === 'string' ? params.conversationId : '';
+  return <GroupConversationRoute key={id} conversationId={id} />;
+}
+
+function DirectConversationRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ conversationId?: string | string[] }>();
   // A list or no value is no id: useConversation answers notFound for it without a call.
   const conversationId = typeof params.conversationId === 'string' ? params.conversationId : '';
@@ -272,34 +209,13 @@ export function ConversationRoute() {
       </View>
     );
   }
-  let body;
-  if (query.status === 'loading') {
-    body = <Skeleton screen={t('chat.loading.screen')} rows={3} testID="conversation-loading" />;
-  } else {
-    const message = errorText(query.error, REF);
-    body = (
-      <ErrorState
-        text={t(message.key, message.params)}
-        onRetry={retry}
-        onHelp={() => router.push('/help')}
-        retrying={query.retrying}
-        testID="conversation-error"
-      />
-    );
-  }
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.surface, paddingTop: top }}>
-      <View style={{ paddingHorizontal: theme.space['1'], alignItems: 'flex-start' }}>
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back.a11y')}
-          onPress={onBack}
-          color="onSurface"
-          testID="conversation-back"
-        />
-      </View>
-      <OfflineNotice loaded={false} />
-      <View style={{ paddingHorizontal: theme.space['4'] }}>{body}</View>
-    </View>
+    <ThreadFallback
+      error={query.status === 'error' ? query.error : null}
+      retrying={query.status === 'error' && query.retrying}
+      onRetry={retry}
+      onBack={onBack}
+      reference={REF}
+    />
   );
 }

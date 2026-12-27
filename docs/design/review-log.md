@@ -43,6 +43,7 @@ this pass** (07 §12.6 item 4, S0-161: they had no artboard): M69 and M70, Andro
 - Copy: M19 row "Instant booking", hint "Passengers book without waiting for you", a switch, off by default
   (S0-102: the hint is the driver's consent; they can still remove a passenger as in the core); M27 button "Book now"
   on an instant trip, "Request a seat" otherwise; M26 then shows the booked state or today's "Request sent".
+- *As built Sun 27 Dec 2026 (B90 part 1; decisions log):* `publish_trip` takes the choice; a later change is `set_instant_booking`, not a key of `edit_trip`. Turning it off works with the flag off.
 
 **X7-2 · Saved rides (B91; M22, M23, M69; 08 §23 X7).**
 - Name: "Saved rides" everywhere the member sees it (S0-91); "saved search" stays the code and table name.
@@ -300,7 +301,11 @@ the member themself; a member for whom `private.in_ride_context(caller, member)`
 whom `search_trips` could return that trip of the member's (the same visibility check, in one private helper both
 use: search is not a ride context on the server, 08 §6.4, so it needs its own branch); or a moderator on an open
 report about the member (audited, B59). A blocked pair, a suspended caller, a suspended or banned owner, or anyone
-else gets `not_found`. The function is rate-limited per caller like `search_trips` (08 AZ-12). The answer is
+else gets `not_found`. The function is rate-limited per caller like `search_trips` (08 AZ-12).
+*As built, Sun 27 Dec 2026 (B58):* the database side is `public.get_photo_path`, called with the caller's own token,
+with the search limits on a counter of its own; the trip branch is `private.trip_open_to`, which `search_trips` will
+use when it gains `has_photo`; the moderator branch comes with B59. A refused look-up answers null, so that it is
+counted too, and the function says `not_found`. The answer is
 `{url (signed, 10 min), expires_at, cache_key}`. DTOs (`get_my_profile`, `get_person_card`, the trip's driver and
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.

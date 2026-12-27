@@ -221,6 +221,18 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_send_message_p_conversation_id uuid, p_body text, p_quick_reply text, p_client_msg_id uuid
     reason: by design (03 §4.8; 02 DM-1), a member writes in their own thread only through this SECURITY DEFINER RPC; anyone else, or anyone a block separates, gets not_found, proved by 36-send-message and the generated matrix (B35)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_group_conversations_
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group lists their groups only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_group_messages_p_conversation_id uuid, p_before bigint, p_after bigint, p_limit integer
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group reads lines from their newest join, none across a block, only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_mark_group_read_p_conversation_id uuid, p_last_message_id bigint
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group moves their own read marker only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_send_message_to_group_p_conversation_id uuid, p_body text, p_quick_reply text, p_client_msg_id uuid
+    reason: by design (review-log X7-3; 02 DM-1), a current member of a trip group writes a line only through this SECURITY DEFINER RPC behind features.group_chat, proved by supabase/tests/database/105-group-messages.test.sql and the generated matrix (B92)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_list_conversations_
     reason: by design (03 §4.8; 05 M14), a member lists their own threads only through this SECURITY DEFINER read; a blocked thread and one past purge_after are left out, proved by 37-chat-reads and the generated matrix (B35)
   - name: authenticated_security_definer_function_executable
@@ -455,6 +467,18 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_set_commute_counterfactual_p_answer text
     reason: by design (04 §8.1; 02 DM-1), profile_private has no client write, so an active member stores its own commute answer here; it takes one listed value, updates auth.uid()'s row only and refuses while features.pricing is off, proved by the same pgTAP file (B72)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_electricity_price_p_period_month date, p_tier public.electricity_tier, p_price_lbp_per_kwh bigint, p_source_url text, p_reason text
+    reason: by design (06 §9.12), an admin types a month's electricity price since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_electricity_prices_
+    reason: by design (06 §9.12), an admin reads who decided each electricity price and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_fx_rate_p_rate numeric, p_effective_on date, p_source_url text, p_reason text
+    reason: by design (06 §9.12), an admin types a day's exchange rate since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_fx_rates_
+    reason: by design (06 §9.12), an admin reads who decided each rate and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/96-rate-entry.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_list_fuel_prices_p_before date, p_limit integer
     reason: by design (06 §9.12), an admin reads the held and refused fuel rows that RLS hides from members; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/94-fuel-held.test.sql
   - name: authenticated_security_definer_function_executable
@@ -496,3 +520,18 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
     reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_photo_path_p_member_id uuid, p_trip_id uuid
+    reason: by design (review-log X1-9), get-media-url asks with the member's own token which photo name it may sign; the caller is auth.uid(), only self, a ride context or a findable trip of the owner answers, every look-up is counted, proved by supabase/tests/database/93-photo-read.test.sql (B58)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_photo_upload_
+    reason: by design (review-log X1-8), media-upload asks with the member's own token before it reads a picture; the caller is auth.uid(), an active member who is not leaving, counted against the day's limit, proved by supabase/tests/database/91-avatar.test.sql (B58)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_instant_booking_p_instant boolean, p_trip_id uuid, p_series_id uuid
+    reason: by design (03 §1.1, review-log X7-1), a driver turns instant booking on or off for their own trip or weekly trip through this SECURITY DEFINER RPC since trips and trip_series have no client write; the caller is auth.uid(), an active member who owns the row, with a current driver attestation to turn it on, proved by supabase/tests/database/105-instant-booking-settings.test.sql (B90)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_get_pricing_settings_
+    reason: by design (06 §9.12), an admin reads the full cost, who wrote each version and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_publish_pricing_settings_p_body jsonb, p_expected_version integer, p_reason text
+    reason: by design (06 §9.12), an admin publishes a version of the cost-share rules since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql

@@ -331,9 +331,11 @@ describe('notify-dispatch end to end against the fake Expo Push server (B13 Done
     expect(
       fake.deliveries.filter((d) => d.message.data['id'] === id).map((d) => d.message.to),
     ).toEqual([token('rami-new')]);
-    expect(
-      psql(`select string_agg(token, ',') from public.push_tokens where user_id = '${RAMI}';`),
-    ).toBe(token('rami-new'));
+    // The function marks the row before it prunes, so `sent` can be read while the dead token is still there.
+    const tokens = () =>
+      psql(`select string_agg(token, ',') from public.push_tokens where user_id = '${RAMI}';`);
+    await until(() => tokens() === token('rami-new'), 'the prune', 15_000);
+    expect(tokens()).toBe(token('rami-new'));
   }, 60_000);
 });
 
