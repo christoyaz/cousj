@@ -8307,7 +8307,7 @@ entries:
     purpose: "the driver's choice of how the seat is priced"
     sensitivity: M
     source: member
-    visible_to: [system]
+    visible_to: ['self (the driver)', 'the export']
     legal_basis: membership
     retention: 'kept with the trip (02 §6.3.3)'
     retention_job: 'none'
@@ -8329,7 +8329,7 @@ entries:
     purpose: "the driver's lower price per seat, in cents"
     sensitivity: M
     source: member
-    visible_to: [system]
+    visible_to: ['self (the driver)', 'the export']
     legal_basis: membership
     retention: 'kept with the trip (02 §6.3.3)'
     retention_job: 'none'
@@ -8395,7 +8395,7 @@ entries:
     purpose: 'the price per seat the passenger was shown, in cents'
     sensitivity: M
     source: derived
-    visible_to: [system]
+    visible_to: ['self (the passenger)', 'the export']
     legal_basis: membership
     retention: 'kept with the request (02 §6.4.3)'
     retention_job: 'none'
