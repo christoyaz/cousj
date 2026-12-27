@@ -579,3 +579,94 @@ describe('the ios-evidence suite exists', () => {
     expect(tagged.some((text) => text.includes('${COMMIT}'))).toBe(true);
   });
 });
+
+// The first real run (issue #74) lost the reason the app stopped: nothing kept the crash report or the log.
+describe('what a failed simulator keeps to say why (issue #74)', () => {
+  const REPORTS = '/Users/builder/Library/Logs/DiagnosticReports';
+  const run = { ...RUN, devices: ['iPhone 17'] };
+  const withReports = (maestroStatus: number, names: string[]) => {
+    const fake = fakeDeps({ maestroStatus });
+    const copies: string[] = [];
+    const inner = fake.deps.run.bind(fake.deps);
+    fake.deps.run = (command, args) =>
+      args.includes('spawn')
+        ? (inner(command, args), { status: 0, stdout: 'the app log\n', stderr: '' })
+        : inner(command, args);
+    fake.deps.crashReports = REPORTS;
+    fake.deps.list = (dir) => (dir === REPORTS ? names : ['CoUSJE2E.app']);
+    fake.deps.copy = (from, to) => copies.push(`${from} > ${to}`);
+    return { ...fake, copies };
+  };
+
+  it('copies the crash reports of the app, and no other process, into the artefacts', async () => {
+    const { deps, copies } = withReports(1, [
+      'CoUSJE2E-2026-12-27-105500.ips',
+      'maestro-driver-2026-12-27-105501.ips',
+      'CoUSJE2E_2026-12-27-105502_host.crash',
+      'CoUSJE2E-notes.txt',
+    ]);
+    expect(await runLane(run, 'abc1234', deps)).toBe(1);
+    expect(copies).toEqual([
+      `${REPORTS}/CoUSJE2E-2026-12-27-105500.ips > out/ios/CoUSJE2E-2026-12-27-105500.ips`,
+      `${REPORTS}/CoUSJE2E_2026-12-27-105502_host.crash > out/ios/CoUSJE2E_2026-12-27-105502_host.crash`,
+    ]);
+  });
+
+  it('keeps the simulator log of the app, read before the simulator is shut down', async () => {
+    const { deps, calls, files } = withReports(1, []);
+    await runLane(run, 'abc1234', deps);
+    expect(files.get('out/ios/abc1234-iphone-17.log')).toBe('the app log\n');
+    const at = calls.findIndex((call) => call.args.includes('spawn'));
+    expect(calls[at]?.args.slice(3)).toEqual([
+      'log',
+      'show',
+      '--style',
+      'compact',
+      '--last',
+      '10m',
+      '--predicate',
+      'process == "CoUSJE2E"',
+    ]);
+    expect(at).toBeLessThan(calls.findIndex((call) => call.args[1] === 'shutdown'));
+  });
+
+  it('keeps no log of a signed-in run, which may hold what a member saw', async () => {
+    const { deps, calls, copies } = withReports(1, ['CoUSJE2E-2026-12-27-105500.ips']);
+    await runLane({ ...run, variant: 'staging' }, 'abc1234', deps);
+    expect(calls.some((call) => call.args.includes('spawn'))).toBe(false);
+    expect(copies).toHaveLength(1);
+  });
+
+  it('reads nothing after a suite that passed', async () => {
+    const { deps, calls, copies } = withReports(0, ['CoUSJE2E-2026-12-27-105500.ips']);
+    expect(await runLane(run, 'abc1234', deps)).toBe(0);
+    expect(calls.some((call) => call.args.includes('spawn'))).toBe(false);
+    expect(copies).toEqual([]);
+  });
+
+  it('says so, and still reports the suite as failed, when the evidence cannot be read', async () => {
+    const { deps, logs, files } = withReports(1, ['CoUSJE2E-2026-12-27-105500.ips']);
+    deps.copy = () => {
+      throw new Error('disk full');
+    };
+    expect(await runLane(run, 'abc1234', deps)).toBe(1);
+    expect(logs).toContain('ios-sim-run: iPhone 17: no crash evidence kept: disk full');
+    expect(files.get('out/ios/abc1234-summary.json')).toContain('"maestro": "failed"');
+  });
+
+  it('both Codemagic workflows upload the crash reports, and only the About one the log', () => {
+    const lanes = (
+      parse(readFileSync(new URL('../../codemagic.yaml', import.meta.url), 'utf8')) as {
+        workflows: Record<string, { artifacts: string[] }>;
+      }
+    ).workflows;
+    const about = lanes['ios-sim-lane']?.artifacts ?? [];
+    const signedIn = lanes['ios-sim-signed-in']?.artifacts ?? [];
+    for (const kept of [about, signedIn]) {
+      expect(kept).toContain('out/ios/*.ips');
+      expect(kept).toContain('out/ios/*.crash');
+    }
+    expect(about).toContain('out/ios/*.log');
+    expect(signedIn.filter((path) => path.endsWith('.log'))).toEqual([]);
+  });
+});
