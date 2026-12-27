@@ -3630,6 +3630,7 @@ private:
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
     - private.profiles_queue_photo() # B58: trigger, a photo no profile holds any more goes to the deletion queue
+    - private.reports_free_photo() # B59: trigger, a deleted report frees the photo it kept, without calling it late
     - private.assert_own_car(uuid, uuid) # B57: the car a publish names is the caller's, and the extra is on
     - private.trips_take_series_car() # B57: trigger, a series' trip takes the series' car
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name
