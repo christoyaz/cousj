@@ -30,6 +30,8 @@ const OLD_MONTH_MS = 45 * 86_400_000;
 /** The shapes the form asks for; the server also refuses a month before 2020 or in the future. */
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const HTTPS = /^https:\/\/\S+$/;
+/** A date input takes a year of five or six digits, which no later step can print. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** The server's first day. It also refuses a day after today in Beirut, which a page left open cannot judge. */
 const FIRST_DAY = '2020-01-01';
 const TIERS = ['urban_below_700m', 'rural_above_700m'] as const;
@@ -379,6 +381,8 @@ export function FxTab() {
           label: t('console.pricing.fx.day'),
           type: 'date',
           min: FIRST_DAY,
+          max: '9999-12-31',
+          pattern: DAY,
         },
         {
           key: 'rate',
