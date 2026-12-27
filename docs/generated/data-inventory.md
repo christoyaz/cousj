@@ -743,17 +743,17 @@ intent: chapter 6 says which jobs run today.
 
 | Column | Purpose | Sensitivity | Source | Visible to | Legal basis | Retention | Retention job | On account deletion | Tag |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `id` | the ratings key | S | system | the rater, the ratee once revealed | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
-| `booking_id` | the completed seat that is rated | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
-| `trip_id` | the trip of that seat | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
-| `rater_id` | who rated; unlinked when that account is deleted | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | anonymise | P1 |
-| `ratee_id` | who was rated; unlinked when that account is deleted | S | system | the rater, the ratee once revealed | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | anonymise | P1 |
-| `ratee_role` | whether the rated member drove or rode | S | system | the rater, the ratee once revealed | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
-| `stars` | one to five stars | S | member | the rater, the ratee once revealed | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
-| `tags` | the positive tags picked | S | member | the rater, the ratee once revealed | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
-| `window_closes_at` | until when the other side may still rate | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
-| `revealed_at` | when both sides had rated | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
-| `created_at` | when the rating was given | S | system | the rater, the ratee once revealed | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
+| `id` | the ratings key | S | system | no member (totals only, 27 Dec 2026) | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
+| `booking_id` | the completed seat that is rated | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
+| `trip_id` | the trip of that seat | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
+| `rater_id` | who rated; unlinked when that account is deleted | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | anonymise | P1 |
+| `ratee_id` | who was rated; unlinked when that account is deleted | S | system | no member (totals only, 27 Dec 2026) | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | anonymise | P1 |
+| `ratee_role` | whether the rated member drove or rode | S | system | no member (totals only, 27 Dec 2026) | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
+| `stars` | one to five stars | S | member | no member (totals only, 27 Dec 2026) | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
+| `tags` | the positive tags picked | S | member | no member (totals only, 27 Dec 2026) | membership | while the accounts exist | none (the links are unlinked by svc.delete_account) | retain | P1 |
+| `window_closes_at` | until when the other side may still rate | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
+| `revealed_at` | when both sides had rated | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
+| `created_at` | when the rating was given | S | system | no member (totals only, 27 Dec 2026) | membership | 12 months after the ride | private.job_pseudonymise_history | retain | P1 |
 
 ## `public.reliability_events`
 

@@ -1422,8 +1422,8 @@ create policy disputes_select on public.disputes for select to authenticated usi
 
 - **Keys/indexes:** `unique (booking_id, rater_id)`; `(ratee_id) where revealed_at is not null` (average); `(window_closes_at) where revealed_at is null`.
 - **RLS:** no member reads a single rating, neither the one they gave nor one about them (the student, Sun 27 Dec
-  2026): no policy, no grant. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`), a search row's driver and a pending request's other member (B76). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once). The tags of the own summary wait for `ratings.min_for_average`, as the
-  average does. The data export still lists the ratings the member gave (08 §20.10).
+  2026): no policy, no grant. A member reads their own summary with `get_my_rating_summary()`; others see the grouped average (03 §3.14) on the person card (`get_person_card`), a search row's driver and a pending request's other member (B76). The aggregate is kept in `profile_private.rating_avg/rating_count`. No DML (`submit_rating`: a booking in `completed`, within the window, once). The member's own average and tags are the
+  grouped ones others see; the count is live. The data export still lists the ratings the member gave (08 §20.10).
 - **Grants:** none.
 *As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
 *As built Sun 27 Dec 2026 (B75; decisions log):* the data export gives the number of ratings received, and their average only from `ratings.min_for_average` on, so a member's first rating cannot be read from it.
