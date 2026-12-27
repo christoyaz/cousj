@@ -9,7 +9,7 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import type { ContestReasonCode, ContestSubject } from '@cousj/schemas';
 import { useState, type Ref } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -128,6 +128,7 @@ export function ContestSheet({
         disabled={reasonCode === null || offline}
         onPress={() => {
           if (reasonCode === null || submitting) return;
+          Keyboard.dismiss(); // the note's field goes once sent: too late then on Android
           onSubmit({ reasonCode, note: note.trim() });
         }}
         testID="contest.send"

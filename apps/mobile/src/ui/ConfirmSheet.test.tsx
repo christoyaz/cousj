@@ -433,4 +433,24 @@ describe('ConfirmSheet over the keyboard (B06)', () => {
     );
     dismiss.mockRestore();
   });
+
+  // A sheet's field (the reason to interrupt or cancel a trip) goes away with the sheet: too late by then to close
+  // the keyboard on Android (the pickup code's fault, run 52040905749).
+  it('puts the keyboard away when the action is pressed, before it runs', async () => {
+    const calls: string[] = [];
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {
+      calls.push('dismiss');
+    });
+    const given = props();
+    await renderWithI18n(
+      <ConfirmSheet
+        {...given}
+        confirm={{ ...given.confirm, onPress: () => calls.push('confirm') }}
+      />,
+    );
+    calls.length = 0;
+    await fireEvent.press(screen.getByRole('button', { name: given.confirm.label }));
+    expect(calls).toEqual(['dismiss', 'confirm']);
+    dismiss.mockRestore();
+  });
 });

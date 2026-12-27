@@ -246,7 +246,11 @@ export function ConfirmSheet({
               icon={confirm.icon}
               loading={busy}
               disabled={confirm.disabled}
-              onPress={confirm.onPress}
+              // A field of this sheet goes with it: closing the keyboard then is too late on Android.
+              onPress={() => {
+                Keyboard.dismiss();
+                confirm.onPress();
+              }}
               testID={`${testID}-confirm`}
             />
             <AppButton
