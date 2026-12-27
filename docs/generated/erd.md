@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-64 tables in the schemas `public`, `private`, `svc` and `wallet`, 112 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+65 tables in the schemas `public`, `private`, `svc` and `wallet`, 116 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -875,6 +875,25 @@ erDiagram
     timestamptz updated_at
     timestamptz closed_at "nullable"
   }
+  wallet_wallet_holds {
+    uuid id PK
+    uuid booking_id FK, UK
+    uuid payer_id FK "nullable"
+    uuid payee_id FK "nullable"
+    bpchar currency
+    int8 held_minor
+    int8 released_minor
+    int8 returned_minor
+    hold_status status
+    hold_outcome outcome "nullable"
+    hold_rule rule "nullable"
+    text tier "nullable"
+    timestamptz release_at "nullable"
+    uuid dispute_id FK "nullable"
+    timestamptz settled_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
   wallet_wallet_journals {
     uuid id PK
     wallet_journal_kind kind
@@ -1005,6 +1024,10 @@ erDiagram
   public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
   public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
   public_profiles |o--o{ wallet_wallet_accounts : "wallet_accounts_owner_id_fkey"
+  public_bookings ||--o| wallet_wallet_holds : "wallet_holds_booking_id_fkey"
+  public_disputes |o--o{ wallet_wallet_holds : "wallet_holds_dispute_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payee_id_fkey"
+  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payer_id_fkey"
   wallet_wallet_accounts ||--o{ wallet_wallet_ledger : "wallet_ledger_account_id_fkey"
   wallet_wallet_journals ||--o{ wallet_wallet_ledger : "wallet_ledger_journal_id_fkey"
 ```
