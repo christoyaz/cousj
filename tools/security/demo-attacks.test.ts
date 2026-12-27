@@ -40,6 +40,20 @@ function server(weak = ''): { ports: Ports; sql: string[] } {
         return Promise.resolve(answer(200, { rows: 1 }));
       if (method === 'PATCH')
         return Promise.resolve(is('status') ? answer(204) : answer(403, { code: '42501' }));
+      if (path.startsWith('ratings?')) {
+        if (bearer === 'maya.khoury')
+          return Promise.resolve(answer(200, { rows: is('rating-own') ? 0 : 1 }));
+        return Promise.resolve(answer(200, { rows: is('rating-hidden') ? 1 : 0 }));
+      }
+      if (path === 'rpc/submit_rating') {
+        if (bearer === 'karim.haddad' && !is('rating-closed')) {
+          const details = '{"field":"tags","rule":"allowed"}';
+          return Promise.resolve(answer(400, { hint: 'errors.invalid_input', details }));
+        }
+        return Promise.resolve(
+          is('rating-stranger') ? answer(200) : answer(404, { hint: 'errors.not_found' }),
+        );
+      }
       if (path === 'user_roles')
         return Promise.resolve(is('role') ? answer(201) : answer(403, { code: '42501' }));
       const sent = (body ?? {}) as Record<string, unknown>;
@@ -87,9 +101,11 @@ const failed = async (weak: string) =>
     .map((outcome) => `${outcome.id} ${outcome.verdict}`);
 
 describe('security/demo-attacks: the attempts of 08 §25.7', () => {
-  it('names all nine, the two wallet ones as not built', async () => {
+  it('names all eleven, the two wallet ones as not built', async () => {
     expect(ATTACKS.map((attack) => attack.id)).toEqual(
-      'anon cross status role wallet-replay double-spend topic arrival price'.split(' '),
+      'anon cross status role wallet-replay double-spend topic arrival price rating-hidden rating-stranger'.split(
+        ' ',
+      ),
     );
     const run = await attackRun(server().ports);
     expect(run.ok).toBe(true);
@@ -100,6 +116,8 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
       'refused',
       'NOT BUILT',
       'NOT BUILT',
+      'refused',
+      'refused',
       'refused',
       'refused',
       'refused',
@@ -118,6 +136,8 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     ['topic', 'topic NOT REFUSED'],
     ['arrival', 'arrival NOT REFUSED'],
     ['price', 'price NOT REFUSED'],
+    ['rating-hidden', 'rating-hidden NOT REFUSED'],
+    ['rating-stranger', 'rating-stranger NOT REFUSED'],
   ])('fails the run when the server lets %s through', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);
   });
@@ -125,6 +145,8 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
   it.each([
     ['own', 'cross NOT PROVEN'],
     ['passenger', 'topic NOT PROVEN'],
+    ['rating-own', 'rating-hidden NOT PROVEN'],
+    ['rating-closed', 'rating-stranger NOT PROVEN'],
   ])('does not count a refusal whose control fails (%s)', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);
   });
@@ -145,6 +167,10 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     expect(cleared).toHaveLength(2);
     for (const text of cleared) {
       expect(text).toContain('delete from public.arrival_events');
+      expect(text.indexOf('delete from public.ratings')).toBeLessThan(
+        text.indexOf('delete from public.bookings'),
+      );
+      expect(text).toContain('delete from public.ratings');
       expect(text.indexOf('delete from public.arrival_events')).toBeLessThan(
         text.indexOf('delete from public.trips'),
       );
