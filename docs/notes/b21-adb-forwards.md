@@ -1,7 +1,7 @@
 # b21-adb-forwards
 
-In Android run 52095653234 (27 Dec, API 36) one flow failed after 19 seconds, and every flow after it stopped at the
-app's start screen. The job log fits a device connection that dropped and lost its `adb reverse` forwards, but that is
+In Android run 52095653234 (27 Dec, API 36) one flow failed after 19 seconds, and every flow after it stopped before the
+app's first screen loaded. The job log fits a device connection that dropped and lost its `adb reverse` forwards, but that is
 not proven (the device log is in the run's files, which were not read here). Before each flow the Android runner now
 puts back any forward the run started with and says so, and says when Metro does not answer. No flow, assertion or
 limit changes. Not yet seen on a run.

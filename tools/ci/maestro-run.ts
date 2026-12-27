@@ -5,6 +5,7 @@
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
+// Before each attempt it puts back any `adb reverse` forward the run started with (device-link.ts).
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
 // --reset: the step that keeps every campus findable at any hour runs after it).
@@ -34,7 +35,7 @@ import {
   sweepFlows,
 } from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
-import { forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
+import { baseline, forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
 
@@ -588,8 +589,15 @@ async function main(): Promise<void> {
     mkdirSync(join(out, name), { recursive: true });
   const adb = (args: string[]): boolean =>
     spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
-  const adbText = (args: string[]): string =>
-    spawnSync('adb', args, { encoding: 'utf8', timeout: 120_000 }).stdout;
+  // With no adb, or a failing one, the output is empty and adb's own message goes to the log.
+  const adbText = (args: string[]): string => {
+    const { stdout } = spawnSync('adb', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      timeout: 120_000,
+    });
+    return typeof stdout === 'string' ? stdout : '';
+  };
   const device: DeviceLink = {
     list: () => adbText(['reverse', '--list']),
     add: (remote, local) => adb(['reverse', remote, local]),
@@ -603,6 +611,7 @@ async function main(): Promise<void> {
   };
   // What the run started with: a dropped device connection loses them.
   const forwards = forwardsOf(adbText(['reverse', '--list']));
+  device.say(baseline(forwards));
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
@@ -639,7 +648,7 @@ async function main(): Promise<void> {
       return false;
     }
     // A device that dropped needs a moment; then its forwards are put back. The flow still runs and judges itself.
-    adb(['wait-for-device']);
+    if (!adb(['wait-for-device'])) device.say('no device answered adb wait-for-device');
     healDevice(forwards, device);
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);

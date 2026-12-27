@@ -20,6 +20,12 @@ export function forwardsOf(list: string): Forward[] {
   });
 }
 
+export function baseline(forwards: readonly Forward[]): string {
+  return forwards.length === 0
+    ? 'adb lists no forward: none will be restored'
+    : `adb forwards to restore if lost: ${forwards.map(([remote]) => remote).join(', ')}`;
+}
+
 export function healDevice(wanted: readonly Forward[], device: DeviceLink): boolean {
   const there = new Set(forwardsOf(device.list()).map(([remote]) => remote));
   let healthy = true;
