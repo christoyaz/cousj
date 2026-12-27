@@ -4,7 +4,7 @@
 --
 -- Only `editable` changes. Every value stays false: nothing shows until an admin turns it on, which
 -- admin_update_settings audits, and that waits for the X7 gate. features.group_chat, features.instant_booking and
--- features.saved_searches stay read-only: group line reports and instant booking are not landed, and saved rides owes
+-- features.saved_searches stay read-only: group line reports are not landed, instant booking is not finished, and saved rides owes
 -- its job's measured cost, a try-again state and a privacy notice sentence. The version is not moved (as 20261225347600_b79_urgence_switch.sql). No
 -- other row changes and no function is re-created.
 update public.app_settings
