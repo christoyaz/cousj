@@ -180,6 +180,41 @@ const refocus = async () => {
   });
 };
 
+describe('M55 History, a next page', () => {
+  it('keeps what is shown when it fails, and reads it again on the next press', async () => {
+    let fails = true;
+    mockHistory.mockImplementation((_client: unknown, cursor: number | null) => {
+      if (cursor === null) return ok({ items: [entry(9, 'release', 900)], nextCursor: 9 });
+      if (fails) return failed();
+      return ok({ items: [entry(8, 'release', 800)], nextCursor: null });
+    });
+    await show(<HistoryRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await act(async () => {});
+    expect(screen.getByText('Older movements could not be loaded.')).toBeVisible();
+    expect(screen.getByLabelText(/\+\$9\.00/)).toBeVisible();
+    fails = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await act(async () => {});
+    expect(screen.getByLabelText(/\+\$8\.00/)).toBeVisible();
+    expect(screen.queryByText('Older movements could not be loaded.')).toBeNull();
+  });
+
+  it('is aborted when the page is left', async () => {
+    let asked: AbortSignal | undefined;
+    mockHistory.mockImplementation((_c: unknown, cursor: number | null, signal: AbortSignal) => {
+      if (cursor === null) return ok({ items: [entry(9, 'release', 900)], nextCursor: 9 });
+      asked = signal;
+      return new Promise(() => {});
+    });
+    const page = await renderWithI18n(<HistoryRoute />);
+    await act(async () => {});
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await page.unmount();
+    expect(asked?.aborted).toBe(true);
+  });
+});
+
 describe('coming back to a page', () => {
   it('a failed read keeps what was shown, under Try again', async () => {
     await show(<WalletRoute />);

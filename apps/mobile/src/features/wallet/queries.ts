@@ -122,7 +122,9 @@ export function useWalletHistory(): HistoryPage {
   // Which reading of the first page an older page belongs to: one asked for before it was read again is dropped,
   // or the movements between the two would be skipped.
   const reading = useRef(0);
+  const asking = useRef<AbortController | null>(null);
   const restart = useCallback(() => {
+    asking.current?.abort();
     reading.current += 1;
     busy.current = false;
     setLoadingMore(false);
@@ -143,13 +145,15 @@ export function useWalletHistory(): HistoryPage {
     [restart],
   );
   const page = useWalletRead(first);
+  useEffect(() => () => asking.current?.abort(), []);
   const loadMore = () => {
     if (busy.current || older.next === null) return;
     busy.current = true;
     setLoadingMore(true);
     setMoreFailed(false);
     const asked = reading.current;
-    void withinLimit(readPage(older.next), new AbortController()).then((result) => {
+    asking.current = new AbortController();
+    void withinLimit(readPage(older.next), asking.current).then((result) => {
       if (asked !== reading.current) return;
       busy.current = false;
       setLoadingMore(false);
