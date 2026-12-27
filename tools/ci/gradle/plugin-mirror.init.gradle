@@ -1,12 +1,23 @@
-// The Android phone run passes this beside the Maven Central mirror script. The app's generated settings name no plugin
-// repository, so their classpath asks only the Gradle plugin portal, which redirects what it does not hold itself to
-// repo.maven.apache.org: HTTP 429 to the shared runners (runs 52095653234 and 52118850962, 27 Dec), past the mirror.
-// Here Google's mirror of Maven Central is asked first, then the portal as before. Not used by release or native-guard.
+// The Android phone run passes this beside the Maven Central mirror script. A build that names no plugin repository asks
+// only the Gradle plugin portal, which redirects what it does not hold itself to repo.maven.apache.org: HTTP 429 to the
+// shared runners (runs 52095653234 and 52118850962, 27 Dec), past the mirror. Those builds are the app's own (generated
+// settings) and Expo's two included plugin builds that have no settings file. Each of them asks Google's mirror of
+// Maven Central first, then the portal as before. Not used by release or native-guard.
 
-beforeSettings { settings ->
-  if (settings.gradle.parent != null) return
-  settings.pluginManagement.repositories {
+def mirrorThenPortal = { repositories ->
+  repositories.with {
     maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     gradlePluginPortal()
   }
+}
+
+beforeSettings { settings ->
+  // An included build: only if its own settings named nothing.
+  settings.gradle.settingsEvaluated { evaluated ->
+    if (!evaluated.pluginManagement.repositories.isEmpty()) return
+    mirrorThenPortal(evaluated.pluginManagement.repositories)
+  }
+  // The root: before its script runs, since its classpath is resolved while it does.
+  if (settings.gradle.parent != null) return
+  mirrorThenPortal(settings.pluginManagement.repositories)
 }

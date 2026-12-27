@@ -130,7 +130,7 @@ jobs:
           # Gradle itself is a download from GitHub's release files, which sometimes answer 403 for a while.
           for wait in 30 60 90; do ./gradlew --version && break; sleep "$wait"; done
           # As native-guard does: Maven Central has answered 429 to the shared runners.
-          # The second script keeps the app's plugin lookups off the portal's redirect to Maven Central; try again anyway.
+          # The second script asks the mirror first where a build names no plugin repository; try again anyway.
           for wait in 60 180 0; do
             APP_ENV=development ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon \
               --init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle" \
