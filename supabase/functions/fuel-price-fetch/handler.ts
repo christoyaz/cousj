@@ -4,12 +4,14 @@
 // is stored first (fuel-snapshots, `ipt/<the table's date>/<sha256>.html`, so a price row names its own page), and
 // removed again when this run stored it, the database had nothing to write and no price or refusal cites it (another
 // run may have read the same copy meanwhile). A copy an earlier run stored is never removed: a price may stand on it. Whatever goes wrong is told to svc.fuel_fetch_failed as a code; the last price
-// stays. The answer and the one log line hold codes only, never the page, a figure or an error's text.
+// stays. After the run, whatever became of it, the pages over 13 months old are removed (./prune.ts). The answer and
+// the log lines hold codes and counts only, never the page, a figure or an error's text.
 import { SafeFetchError, safeFetch } from '../../../packages/net/src/index.ts';
 import { verifyInternal } from '../_shared/internal-auth.ts';
 import { projectFetch } from '../_shared/project-fetch.ts';
 import { svcRpc } from '../_shared/svc.ts';
 import { parseFuelPage } from '../_shared/fuel-page.ts';
+import { prune } from './prune.ts';
 import { restSnapshots, type Snapshots } from './snapshots.ts';
 
 export const NAME = 'fuel-price-fetch';
@@ -151,24 +153,34 @@ export function fuelPriceHandler(options: FuelOptions): (request: Request) => Pr
       fetch: projectFetch(supabaseUrl, options.fetch),
     };
     const rpc = svcRpc(server);
-    try {
-      const snapshots = restSnapshots({
-        ...server,
-        ...(options.storageTimeoutMs === undefined ? {} : { timeoutMs: options.storageTimeoutMs }),
-      });
-      const summary = await run(options, rpc, snapshots);
-      log(summary);
-      return reply(200, summary);
-    } catch (error) {
-      const code = error instanceof RunFailure ? error.code : 'internal';
+    const snapshots = restSnapshots({
+      ...server,
+      ...(options.storageTimeoutMs === undefined ? {} : { timeoutMs: options.storageTimeoutMs }),
+    });
+    const answer = async (): Promise<Response> => {
       try {
-        await rpc<boolean>('fuel_fetch_failed', { p_code: code });
-      } catch {
-        log({ error: 'internal', code });
-        return reply(502, {});
+        const summary = await run(options, rpc, snapshots);
+        log(summary);
+        return reply(200, summary);
+      } catch (error) {
+        const code = error instanceof RunFailure ? error.code : 'internal';
+        try {
+          await rpc<boolean>('fuel_fetch_failed', { p_code: code });
+        } catch {
+          log({ error: 'internal', code });
+          return reply(502, {});
+        }
+        log({ outcome: 'failed', code });
+        return reply(200, { outcome: 'failed', code });
       }
-      log({ outcome: 'failed', code });
-      return reply(200, { outcome: 'failed', code });
+    };
+    const response = await answer();
+    try {
+      const { removed, failed } = await prune(snapshots, now());
+      if (removed + failed > 0) log({ pruned: removed, left: failed });
+    } catch {
+      log({ error: 'prune_failed' });
     }
+    return response;
   };
 }
