@@ -115,7 +115,7 @@ describe('B82 closing a wallet while the ledger is busy', () => {
     cleanUp();
   });
 
-  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case here, which then waited on the audit chain.
+  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case in b33-races (see scheduled-jobs.ts).
   it("runs with the database's scheduled jobs paused, so none acts in the middle of a race", () => {
     expect(psql('select count(*) from cron.job where active;').trim()).toBe('0');
   });
