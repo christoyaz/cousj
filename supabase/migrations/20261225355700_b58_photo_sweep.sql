@@ -74,8 +74,8 @@ revoke all on function svc.photo_sweep_done(text[]) from public, anon, authentic
 grant execute on function svc.photo_sweep_done(text[]) to service_role;
 comment on function svc.photo_sweep_done(text[]) is 'B58, review-log X1-10: the names the Storage API removed leave the queue.';
 
--- Returns 1 when the wake was queued. A run row only when something was due, with `photos_overdue` when a queued
--- name is over an hour old: the function's own answer never reaches job_runs.
+-- Returns 1 when the wake was queued. A run row every time (ops-health calls a job stale without a success in three
+-- periods), with `photos_overdue` when a queued name is over an hour old: the function's answer never reaches it.
 create function private.job_media_sweep(p_now timestamptz default now()) returns integer
 language plpgsql volatile security definer set search_path = ''
 as $$
@@ -84,6 +84,8 @@ declare
   v_error text;
 begin
   if not exists (select 1 from private.photos_due(p_now)) then
+    insert into private.job_runs (job, started_at, finished_at, rows)
+    values ('media-sweep', pg_catalog.clock_timestamp(), pg_catalog.clock_timestamp(), 0);
     return 0;
   end if;
   if exists (select 1 from private.storage_deletions as d where d.queued_at <= p_now - interval '1 hour') then

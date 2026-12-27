@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(10);
+select plan(12);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.path(p_n int) returns text
@@ -25,8 +25,12 @@ insert into private.storage_deletions (bucket, path) values ('avatars', pg_temp.
 
 select set_eq($$select unnest(svc.photo_sweep_due())$$, $$values (pg_temp.path(2)), (pg_temp.path(4))$$,
   'the queued one and the old orphan, never the photo in use or a young upload');
+-- A queued name a profile holds stays queued, whatever the caller says it removed.
+insert into private.storage_deletions (bucket, path) values ('avatars', pg_temp.path(1));
 select is(svc.photo_sweep_done(array[pg_temp.path(4), pg_temp.path(1)]), 1, 'what was removed leaves the queue');
-select is((select count(*) from private.storage_deletions), 0::bigint, 'the queue is empty');
+select is((select array_agg(d.path) from private.storage_deletions as d), array[pg_temp.path(1)],
+  'the name in use is not taken off');
+delete from private.storage_deletions;
 
 select is((select j.schedule from cron.job as j where j.jobname = 'media-sweep'), '*/5 * * * *',
   'woken every five minutes, so a removed photo goes within minutes');
@@ -38,7 +42,16 @@ select is((select r.error from private.job_runs as r where r.job = 'media-sweep'
 delete from private.job_runs where job = 'media-sweep';
 update storage.objects set created_at = now() where bucket_id = 'avatars';
 select is(private.job_media_sweep(now()), 0, 'nothing due: no wake');
-select is((select count(*) from private.job_runs where job = 'media-sweep'), 0::bigint, 'and no run row');
+-- 01 §10.1: ops-health calls a job stale without a success in three periods, so an idle run is recorded too.
+select is((select array_agg(r.rows || ':' || coalesce(r.error, 'ok')) from private.job_runs as r
+  where r.job = 'media-sweep'), array['0:ok'], 'an idle run is a success');
+insert into private.storage_deletions (bucket, path, queued_at)
+values ('avatars', pg_temp.path(5), now() - interval '2 hours');
+delete from private.job_runs where job = 'media-sweep';
+select private.job_media_sweep(now());
+select is((select r.error from private.job_runs as r where r.job = 'media-sweep'),
+  'photos_overdue; wake: not_configured', 'a photo still queued after an hour is an error');
+delete from private.storage_deletions;
 select is(svc.photo_sweep_due(), '{}'::text[], 'nothing is due');
 
 select * from finish();
