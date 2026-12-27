@@ -68,6 +68,11 @@ const DOCKER = [
   'if [[ "$1" == compose && " $* " == *" exec -T keycloak "* ]]; then',
   '  cat > "$STUB_KEYCLOAK_INPUT"',
   '  echo "docker KEYCLOAK-DONE ${*: -1}" >> "$STUB_LOG"',
+  // STUB_KEYCLOAK_<MODE>_FAILS=n: the first n runs of that mode fail, saying what the script inside would say.
+  '  mode="${*: -1}"; fails="STUB_KEYCLOAK_${mode^^}_FAILS"',
+  '  if (( $(grep -c "KEYCLOAK-DONE $mode\\$" "$STUB_LOG") <= ${!fails:-0} )); then',
+  '    echo "staff-password: ${STUB_KEYCLOAK_SAYS:-the Keycloak admin sign-in failed}" >&2; exit 1',
+  '  fi',
   '  exit "${STUB_KEYCLOAK_STATUS:-0}"',
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
@@ -193,6 +198,7 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
           STUB_PSQL_INPUT: psql,
           STUB_STORAGE_INPUT: storage,
           STUB_KEYCLOAK_INPUT: keycloak,
+          COUSJ_DEMO_KEYCLOAK_RETRY_SECONDS: '0',
           STUB_ROUTES_INPUT: join(root, 'routes-input.json'),
           STUB_ROUTES_WRITTEN: join(root, 'routes-written.sql'),
           STUB_NODE: process.execPath,
@@ -940,6 +946,62 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
       expect(run.status, JSON.stringify(env)).not.toBe(0);
       expect(run.out).toMatch(/the database was not changed/);
       expect(h.calls()).not.toMatch(/KEYCLOAK-DONE set| stop auth/);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  // A healthy Keycloak is not yet one whose admin answers: the first nightly reset stopped at this step (27 Dec).
+  it('waits for the admin to answer after the restart, then sets the password', () => {
+    const h = host();
+    const run = h.run([], { STUB_KEYCLOAK_CHECK_FAILS: '2' });
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls().match(/KEYCLOAK-DONE \w+/g)).toEqual(
+      ['disable', 'check', 'check', 'check', 'set'].map((mode) => `KEYCLOAK-DONE ${mode}`),
+    );
+    expect(h.keycloakInput()).toBe(`${STAFF_PASSWORD}\n`);
+  });
+
+  it('tries a failed `set` once more before it gives up', () => {
+    const h = host();
+    const run = h.run([], { STUB_KEYCLOAK_SET_FAILS: '1' });
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls().match(/KEYCLOAK-DONE set/g)).toHaveLength(2);
+  });
+
+  /** The lines the nightly's public log keeps: the script's own, which start with the time. */
+  const published = (out: string): string =>
+    out
+      .split('\n')
+      .filter((line) => /^\d{4}-\d{2}-\d{2}T[\d:]{8}Z /.test(line))
+      .join('\n');
+
+  it('says in its own lines which step failed and why, with no account name', () => {
+    for (const [env, said] of [
+      [
+        { STUB_KEYCLOAK_DISABLE_FAILS: '1' },
+        /could not be closed: the Keycloak admin sign-in failed/,
+      ],
+      [{ STUB_RESTART_STATUS: '1' }, /Keycloak did not restart/],
+      [{ STUB_KEYCLOAK_UP_STATUS: '1' }, /Keycloak was not healthy after its restart/],
+      [
+        { STUB_KEYCLOAK_CHECK_FAILS: '999', COUSJ_DEMO_KEYCLOAK_SECONDS: '1' },
+        /its admin did not answer in 1 s: the Keycloak admin sign-in failed/,
+      ],
+      [
+        {
+          STUB_KEYCLOAK_SET_FAILS: '9',
+          STUB_KEYCLOAK_SAYS: 'the password of lina.fares could not be set',
+        },
+        /the passwords could not be set: the password of a staff account could not be set/,
+      ],
+    ] as const) {
+      const h = host();
+      const run = h.run([], env);
+      expect(run.status, JSON.stringify(env)).not.toBe(0);
+      expect(published(run.out), run.out).toMatch(said);
+      expect(published(run.out)).toMatch(/the database was not changed/);
+      expect(published(run.out)).not.toMatch(/lina|joseph/);
+      expect(run.out).not.toContain(STAFF_PASSWORD);
       expect(h.psqlInput()).toBe('');
     }
   });
