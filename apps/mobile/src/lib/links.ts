@@ -44,7 +44,8 @@ export type LinkRoute =
   | { pathname: '/privacy/export' }
   | { pathname: '/profile/reports' }
   | { pathname: '/restricted' }
-  | { pathname: '/find/results'; params: { saved: string } };
+  // `at`, the matched trip's departure, is set by a notification's tap only; parseLink never yields it.
+  | { pathname: '/find/results'; params: { saved: string; at?: string } };
 
 /**
  * A sheet with no route of its own, presented over the route's screen (05 §3.2): M32 the driver's changes

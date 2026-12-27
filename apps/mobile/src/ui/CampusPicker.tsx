@@ -19,7 +19,7 @@
 // the `campus` icon but no `history` icon name for a recent row and no 36 dp mark size.
 import type { Database } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import {
   TextInput as NativeTextInput,
   StyleSheet,
@@ -57,6 +57,8 @@ export interface CampusPickerProps {
   recentIds?: readonly string[];
   selectedId?: string | null;
   onSelect: (campusId: string) => void;
+  /** Drawn between Recent and All campuses (M22's Saved rides), not while the field holds text. */
+  between?: ReactNode;
   testID?: string;
 }
 
@@ -92,6 +94,7 @@ export function CampusPicker({
   recentIds = [],
   selectedId = null,
   onSelect,
+  between,
   testID = 'campus-picker',
 }: CampusPickerProps) {
   const theme = useAppTheme();
@@ -177,6 +180,19 @@ export function CampusPicker({
   const none =
     all.length === 0 && searching ? t('find.campus.empty', { query: query.trim() }) : null;
   useAnnounce(none, { after: 800 }); // once the typing pauses
+  const recentRows =
+    recent.length === 0 ? null : (
+      <>
+        {heading(t('find.campus.recent'))}
+        {recent.map((campus) => row(campus, 'recent'))}
+      </>
+    );
+  const allRows = (
+    <>
+      {heading(t('find.campus.all'))}
+      {all.map((campus) => row(campus, 'all'))}
+    </>
+  );
 
   return (
     // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).
@@ -250,12 +266,19 @@ export function CampusPicker({
         />
       </View>
       {all.length > 0 ? (
-        <View accessibilityRole="radiogroup" testID={`${testID}-list`}>
-          {recent.length === 0 ? null : heading(t('find.campus.recent'))}
-          {recent.map((campus) => row(campus, 'recent'))}
-          {heading(t('find.campus.all'))}
-          {all.map((campus) => row(campus, 'all'))}
-        </View>
+        between === undefined || searching ? (
+          <View accessibilityRole="radiogroup" testID={`${testID}-list`}>
+            {recentRows}
+            {allRows}
+          </View>
+        ) : (
+          // What stands between is no radio: one group above it and one below.
+          <View testID={`${testID}-list`}>
+            {recentRows === null ? null : <View accessibilityRole="radiogroup">{recentRows}</View>}
+            {between}
+            <View accessibilityRole="radiogroup">{allRows}</View>
+          </View>
+        )
       ) : searching ? (
         <AppText
           role="body"
