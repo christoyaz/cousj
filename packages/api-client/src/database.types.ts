@@ -3329,6 +3329,7 @@ export type Database = {
       get_notification_preferences: { Args: Record<PropertyKey, never>; Returns: Json };
       get_passenger_request: { Args: { p_passenger_request_id: string }; Returns: Json };
       get_person_card: { Args: { p_user_id: string }; Returns: Json };
+      get_photo_path: { Args: { p_member_id: string; p_trip_id?: string }; Returns: string };
       get_pickup_code: { Args: { p_booking_id: string }; Returns: Json };
       get_privacy_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       get_public_config: { Args: Record<PropertyKey, never>; Returns: Json };

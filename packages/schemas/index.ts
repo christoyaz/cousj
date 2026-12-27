@@ -63,6 +63,7 @@ export * from './src/admin-rates.ts';
 export * from './src/admin-reports.ts';
 export * from './src/admin-disputes.ts';
 export * from './src/admin-overview.ts';
+export * from './src/admin-pricing.ts';
 export * from './src/admin-stats.ts';
 export * from './src/admin-sanctions.ts';
 export * from './src/admin-settings.ts';
