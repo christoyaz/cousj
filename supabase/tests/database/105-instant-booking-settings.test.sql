@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(23);
+select plan(24);
 set local search_path = "$user", public, extensions;
 
 -- The reference holidays could fall inside the week these tests publish; each test names its own.
@@ -219,6 +219,11 @@ create temp table trip as select (r #>> '{ok,trip_ids,0}')::uuid as id from inst
 select is(pg_temp.sib('U-DRV', (select id from trip), null, false), 'ok', 'turned off');
 select is((select t.instant_booking from public.trips as t where t.id = (select id from trip)), false, 'stored off');
 select is(pg_temp.sib('U-DRV', (select id from trip), null, true), 'ok', 'turned on again');
+update public.attestations set withdrawn_at = now()
+where user_id = pg_temp.uid('U-DRV') and kind = 'driver_licence_insurance';
+select is(pg_temp.sib('U-DRV', (select id from trip), null, false), 'ok', 'off again with the attestation withdrawn');
+update public.attestations set withdrawn_at = null
+where user_id = pg_temp.uid('U-DRV') and kind = 'driver_licence_insurance';
 select is(pg_temp.sib('U-ACC', (select id from trip), null, false), 'not_found', 'another member''s trip');
 select is(pg_temp.sib('U-DRV', (select id from trip), null, null), 'invalid_input required', 'a choice is needed');
 select is(pg_temp.sib('U-DRV', null, null, true), 'invalid_input one_of', 'neither a trip nor a weekly trip');
