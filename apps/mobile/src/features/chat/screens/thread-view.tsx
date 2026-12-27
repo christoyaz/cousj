@@ -8,8 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { errorText, type AppError } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
+import { AppIconButton, AppSnackbar, ErrorState, Skeleton } from '../../../ui';
 import { OfflineNotice } from '../../connection';
+import type { ReportOutcome } from '../../safety';
 import { fullName } from '../chat-rows';
 import type { ChatMessage } from '../components/MessageThread';
 import type { PendingSend } from '../conversation-queries';
@@ -65,7 +66,9 @@ export function chatMessages(
       side: m.mine ? side : theirs,
       body: m.removed ? removed : m.body,
       quickReplyCode: m.removed ? null : m.quickReplyCode,
-      reportable: group === undefined && !m.mine && !m.removed && m.kind !== 'system',
+      // In a group the report is about the line's sender, so a line with none offers nothing.
+      reportable:
+        !m.mine && !m.removed && m.kind !== 'system' && (group === undefined || Boolean(m.sender)),
       state:
         m.mine && otherReadAt !== null && notAfter(m.createdAt, otherReadAt)
           ? ('read' as const)
@@ -81,6 +84,49 @@ export function chatMessages(
       state: p.failed ? ('failed' as const) : ('sending' as const),
     })),
   ];
+}
+
+/** What the snackbar says after a send that filed the report. */
+export type Filed = Exclude<ReportOutcome, 'failed'>;
+
+/** The confirmation of a report filed from a thread, naming the member it was about. */
+export function ReportFiled({
+  filed,
+  name,
+  onDismiss,
+}: {
+  filed: Filed | null;
+  name: string;
+  onDismiss: () => void;
+}) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const { bottom } = useSafeAreaInsets();
+  const text: Record<Filed, string> = {
+    sent: t('report.sent'),
+    sent_blocked: t('report.sent.blocked', { name }),
+    sent_block_failed: t('report.sent.blockFailed', { name }),
+  };
+  return (
+    // Above the composer, so the confirmation hides nothing the member types in.
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: theme.space['0'],
+        start: theme.space['0'],
+        end: theme.space['0'],
+        bottom: bottom + theme.size.touchMin + theme.space['4'],
+      }}
+    >
+      <AppSnackbar
+        visible={filed !== null}
+        message={filed === null ? '' : text[filed]}
+        onDismiss={onDismiss}
+        testID="conversation-report-sent"
+      />
+    </View>
+  );
 }
 
 /** S-LOAD (`error` null) and S-ERR, under a back button. */
