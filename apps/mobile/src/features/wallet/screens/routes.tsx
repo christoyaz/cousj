@@ -1,4 +1,4 @@
-// The routes of M51 Wallet and M54 Held amounts (05 §3.2 `(app)/wallet/*`; S0-132), behind
+// The routes of M51 Wallet, M54 Held amounts and M55 History (05 §3.2 `(app)/wallet/*`; S0-132), behind
 // features.wallet. Top up and Withdraw are not built: the wallet is filled with test money by the server.
 import { tokens } from '@cousj/design-tokens';
 import { Redirect, useRouter } from 'expo-router';
@@ -6,12 +6,12 @@ import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, StatusStrip } from '../../../ui';
+import { AppButton, AppText, StatusStrip } from '../../../ui';
 import { usd } from '../../cost-share';
-import { useWalletHolds, useWalletOverview, type Overview } from '../queries';
+import { useWalletHistory, useWalletHolds, useWalletOverview, type Overview } from '../queries';
 import { Entries, Line, WalletFrame } from './parts';
 
-/** How many movements the first page of the wallet shows; History (M55, not built yet) will have the rest. */
+/** How many movements the first page of the wallet shows; History has the rest. */
 const RECENT = 3;
 
 function Balance({ overview }: { overview: Overview }) {
@@ -59,6 +59,11 @@ function Balance({ overview }: { overview: Overview }) {
       {summary.paidRides ? null : (
         <StatusStrip kind="neutral" icon="status.info" text={t('wallet.paused')} />
       )}
+      <AppButton
+        label={t('wallet.history')}
+        variant="secondary"
+        onPress={() => router.push('/wallet/history')}
+      />
       <Entries items={entries.slice(0, RECENT)} />
     </>
   );
@@ -104,6 +109,36 @@ export function HoldsRoute() {
           })
         )
       }
+    </WalletFrame>
+  );
+}
+
+export function HistoryRoute() {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const page = useWalletHistory();
+  return (
+    <WalletFrame title={t('wallet.history')} testID="wallet-history" reference="M55" page={page}>
+      {(items) => (
+        <>
+          {items.length === 0 ? (
+            <AppText role="body" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('wallet.history.empty')}
+            </AppText>
+          ) : (
+            <Entries items={items} />
+          )}
+          {page.moreFailed ? <StatusStrip kind="error" text={t('wallet.history.failed')} /> : null}
+          {page.more ? (
+            <AppButton
+              label={t('wallet.history.more')}
+              variant="secondary"
+              loading={page.loadingMore}
+              onPress={page.loadMore}
+            />
+          ) : null}
+        </>
+      )}
     </WalletFrame>
   );
 }
