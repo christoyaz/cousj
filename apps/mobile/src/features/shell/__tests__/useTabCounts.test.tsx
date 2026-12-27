@@ -68,6 +68,16 @@ describe('useTabCounts', () => {
     await waitFor(() => expect(result.current).toEqual({ trips: 0, requests: 2, chats: 2 }));
   });
 
+  it('handles a group read that fails while the other reads are still out', async () => {
+    mockFlag.mockRejectedValue(new Error('offline'));
+    mockListRideRequests.mockReturnValue(new Promise(() => undefined));
+    const { result, unmount } = await renderHook(() => useTabCounts({ active: true }));
+    // Real turns of the event loop: Node reports a rejection nobody handles after one, and Jest fails the test.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    expect(result.current.requests).toBe(0);
+    await unmount();
+  });
+
   it('follows what a tab publishes after its own read', async () => {
     const { result } = await renderHook(() => useTabCounts({ active: true }));
     await waitFor(() => expect(result.current.requests).toBe(2));

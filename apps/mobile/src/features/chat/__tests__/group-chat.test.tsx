@@ -2,13 +2,21 @@
 // on the 1:1 chat's components, hook and screen. Off (features.group_chat) it draws nothing and calls no group
 // RPC. The api-client's calls are fakes; the hook, the screens and the flag's read are the app's own.
 // Fictitious personas only.
+import en from '@cousj/i18n/en.json';
 import type { Conversation, GroupConversation, Message } from '@cousj/schemas';
 import { act, cleanup, fireEvent, renderHook, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
+import { createI18n } from '../../../lib/i18n';
 import { signalNotification } from '../../../lib/notification-signal';
 import { getTabCounts, resetTabCounts } from '../../../lib/tab-count-store';
 import { renderWithI18n } from '../../../test/render';
+import { AppThemeProvider } from '../../../theme/AppThemeProvider';
 import { chatSections } from '../chat-rows';
 import { ChatsList } from '../components/ChatsList';
+import { useConversation } from '../conversation-queries';
 import { useGroupChats } from '../group-queries';
 import { groupSource } from '../group-source';
 import { ConversationRoute } from '../screens/ConversationRoute';
@@ -38,11 +46,12 @@ const mockRouter = {
   dismissTo: jest.fn(),
   push: jest.fn(),
 };
+let mockFocused = true;
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useLocalSearchParams: () => mockParams,
   useRouter: () => mockRouter,
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
 jest.mock('../../../lib/supabase', () => ({
@@ -133,6 +142,18 @@ const line: Message = {
   sender: maya,
 };
 
+/** The tree renderWithI18n renders, for a rerender. */
+async function appTree(ui: ReactElement) {
+  const i18n = await createI18n(en);
+  return (
+    <SafeAreaProvider initialMetrics={safeArea.initialWindowMetrics}>
+      <AppThemeProvider>
+        <I18nextProvider i18n={i18n}>{ui}</I18nextProvider>
+      </AppThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
 const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
 const page = (topicKey = KEY) =>
   ok({ conversation: { ...group, topicKey }, messages: [line], hasMore: false });
@@ -149,6 +170,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-27T09:00:00Z') });
   resetTabCounts();
   mockRoster = undefined;
+  mockFocused = true;
   mockParams.conversationId = GROUP;
   mockParams.kind = 'group';
   mockFlag.mockImplementation(() => ok(true));
@@ -276,6 +298,22 @@ describe('the group screen (M71)', () => {
     expect(screen.getByText("Monday's ride · 4 people")).toBeOnTheScreen();
   });
 
+  it('reads again when the screen is back in front, so a rider who cancelled sees it gone', async () => {
+    const view = await renderWithI18n(<ConversationRoute />);
+    await settle();
+    // To the trip screen: the booking is cancelled there, which tells only the driver.
+    mockFocused = false;
+    await view.rerender(await appTree(<ConversationRoute />));
+    await settle();
+    mockPage.mockImplementation(notFound);
+    mockFocused = true;
+    await view.rerender(await appTree(<ConversationRoute />));
+    await settle();
+    expect(screen.queryByText("Monday's ride · 3 people")).toBeNull();
+    expect(screen.queryByLabelText('Message')).toBeNull();
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+  });
+
   it('is M68 with the flag off, and calls nothing of the group', async () => {
     mockFlag.mockImplementation(() => ok(false));
     await renderWithI18n(<ConversationRoute />);
@@ -283,6 +321,61 @@ describe('the group screen (M71)', () => {
     expect(screen.queryByLabelText('Message')).toBeNull();
     expect(mockPage).not.toHaveBeenCalled();
     expect(mockJoin).not.toHaveBeenCalled();
+  });
+});
+
+describe('a refusal that says the group is not the caller’s (M71)', () => {
+  const open = async () => {
+    const source = groupSource();
+    const hook = await renderHook(() => useConversation(GROUP, true, source));
+    await settle();
+    return hook;
+  };
+
+  it.each([
+    ['not_found', notFound],
+    ['not_available', switchedOff],
+  ])('drops the thread when a send is refused with %s', async (_code, answer) => {
+    const { result } = await open();
+    mockSend.mockImplementation(answer);
+    await act(() => {
+      result.current.send({ body: 'On the way' });
+    });
+    await settle();
+    expect(result.current.query.status).toBe('notFound');
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+    expect(takeWaiting(GROUP)).toEqual([]);
+  });
+
+  it.each([
+    ['not_found', notFound],
+    ['not_available', switchedOff],
+  ])('drops the thread when an older page is refused with %s', async (_code, answer) => {
+    mockPage.mockImplementation(() => ok({ conversation: group, messages: [line], hasMore: true }));
+    const { result } = await open();
+    mockPage.mockImplementation(answer);
+    await act(() => {
+      result.current.loadOlder();
+    });
+    await settle();
+    expect(result.current.query.status).toBe('notFound');
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+  });
+
+  it('drops the thread when the read marker is refused because the group is gone', async () => {
+    mockMark.mockImplementation(notFound);
+    const { result } = await open();
+    expect(result.current.query.status).toBe('notFound');
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+  });
+
+  it('keeps the thread when only the marked message is not found', async () => {
+    mockMark.mockImplementation(() => refused('not_found', { field: 'last_message_id' }));
+    const { result } = await open();
+    expect(result.current.query.status).toBe('ready');
+    expect(groupSource().gone?.({ code: 'not_found', params: { field: 'last_message_id' } })).toBe(
+      false,
+    );
   });
 });
 
