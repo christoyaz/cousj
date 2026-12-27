@@ -112,7 +112,7 @@ Before publishing, a thread checks each sentence against what is built. The firs
 
 ## Remaining work (informational)
 
-- Small wallet: items 1 to 6, then 9 to 11. Full gate: also items 7 and 8.
+- Small wallet: items 1 to 6, then 9 to 14. Full gate: also items 7 and 8.
 - After X6: X7 and B98–B114, against the submission of Thu 14 Jan 2027. Instant booking comes after the wallet.
 
 ## What the student would sign
