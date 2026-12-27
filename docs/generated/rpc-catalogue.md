@@ -147,7 +147,7 @@ Functions: 127.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 57.
+Functions: 58.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -185,6 +185,7 @@ Functions: 57.
 | `admin_list_vehicle_reviews` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_preview_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_step_or_ban: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member: `not_found`; banned_or_deleting_member: `invalid_state`; a_moderator_previews_staff: `forbidden` | — |
+| `admin_preview_seat_share` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | a_value_outside_its_range: `invalid_input`; over_the_preview_limit: `rate_limited` | `pricing.preview` |
 | `admin_publish_legal_document` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | — |
 | `admin_publish_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input`; written_from_an_old_version: `version_conflict` | `pricing.update` |
 | `admin_reject_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_row_already_decided: `invalid_state`; unknown_row: `not_found` | — |

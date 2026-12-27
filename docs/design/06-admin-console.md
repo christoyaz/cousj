@@ -846,6 +846,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 
 - The seed fills `full_cost_usd_per_km`; if an admin ever clears it, the page shows a red "Required before cost sharing can be switched on" notice and the server refuses `features.pricing = true` (`invalid_input`, `rule: full_cost_missing`).
 - **Preview calculator** under the form: inputs km, energy (`fuel` with L/100 km, or `ev` with kWh/100 km), weekday and local departure time, paid passengers 1–4. It calls `admin_preview_seat_share(draft_settings, sample)`, which runs **the same server function as production pricing** with the draft values and returns the breakdown (energy cost, peak factor applied or not, divisor = passengers + driver weight, raw share, after floor, after rounding, trip total vs the legal ceiling, final share per seat). The console computes nothing itself.
+  *As built (Sun 27 Dec 2026, B69), database part:* `admin_preview_seat_share(p_body, p_sample)`; `p_body` is the publish's eleven fields under the same checks, `p_sample` is `{km, energy, per_100km, weekday (1 = Monday), time, passengers}`. A rush-hour window holds the departure from its start up to its end; the sample has no date or drive time, so holidays, the region and the drive's end are not applied. It also returns the share after the rounding step and after the minimum, before the ceiling. 60 calls in 10 minutes (`limits.price_previews_per_10min`); saves no rule; each call is audited `pricing.preview` (who and when, no figure). The calculator on the page is still to come.
 - The freeze is the `frozen_fuel_price_id` field above (AC-10).
 
 **Acceptance:** [ ] a pending IPT row with a 25 % jump shows "change above 5 %" and is priced nowhere until approved; [ ] approving it with a reason writes `fuel_price.approve`; a booking accepted before keeps its locked amount; [ ] a manual entry of 143,300 LBP per 20 L (the real typo, PLAN F27) is refused by the hard check; [ ] the preview for PLAN's golden cases equals the pricing section's pgTAP golden values; [ ] saving pricing settings creates version n+1 and `bookings` accepted afterwards reference it.
@@ -989,7 +990,7 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `admin_list_electricity_prices` / `admin_set_electricity_price` | admin | `period_month`, `tier`, price, `p_source_url`, `p_reason` | rows / row | `electricity_price.set` | X3 |
 | `admin_list_fx_rates` / `admin_set_fx_rate` | admin | rate, date, `p_source_url`, `p_reason` | rows / row | `fx_rate.set` | X3 |
 | `admin_get_pricing_settings` / `admin_publish_pricing_settings` | admin | `p_body`, `p_expected_version`, `p_reason` | version | `pricing.update` | X3 |
-| `admin_preview_seat_share` | admin | `p_draft jsonb`, `p_sample jsonb` | breakdown | — | X3 |
+| `admin_preview_seat_share` | admin | `p_body jsonb`, `p_sample jsonb` | breakdown | `pricing.preview` | X3 |
 | `admin_list_vehicle_reviews` / `admin_decide_vehicle_review` | moderator | `p_vehicle_id`, `p_decision`, `p_category`, `p_reason` | rows / row | `vehicle_review.approve` / `.downgrade` / `.reject` | X3 |
 | `admin_stats` | moderator | `p_from date`, `p_to date`, `p_campus_id uuid null` | aggregates, incl. the "By campus" rows | — | X3 / X7 |
 | `admin_wallet_overview` | admin | — | switch, invariants, counts, preview | — | X6 |
