@@ -326,6 +326,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.full_cost_ceiling_minor(integer, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.check_pricing_draft(jsonb)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.pricing_draft_row(jsonb, pricing_settings)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.seat_price(uuid, integer, timestamp with time zone, uuid)', false);

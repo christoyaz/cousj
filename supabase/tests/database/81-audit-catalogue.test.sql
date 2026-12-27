@@ -2,7 +2,7 @@
 -- trail agree. It reads the functions' source, so an RPC added later is covered without a new row here: an admin
 -- RPC that may write (volatile) must call private.audit, and every catalogued action must have a writer.
 begin;
-select plan(5);
+select plan(6);
 set local search_path = "$user", public, extensions;
 
 create temp table fn as
@@ -43,9 +43,16 @@ $$, 'and the catalogue holds each of them');
 select is_empty($$
   select name from fn
   where schema = 'public' and starts_with(name, 'admin_') and volatility = 'v'
-    and name not in ('admin_list_staff', 'admin_preview_sanction')
+    and name not in ('admin_list_staff', 'admin_preview_sanction', 'admin_preview_seat_share')
     and strpos(src, 'private.audit(') = 0
 $$, 'every admin RPC that may write is audited');
+
+-- The reads left out above are volatile for a lock or a rate counter only: none writes a row of its own.
+select is_empty($$
+  select name from fn
+  where schema = 'public' and name in ('admin_list_staff', 'admin_preview_sanction', 'admin_preview_seat_share')
+    and src ~* '\m(insert\s+into|delete\s+from|update\s+(public|private)\.)'
+$$, 'and the reads left out write no table');
 
 -- The catalogue has no action without a writer. Built at run time or written outside a function: consent.* (first
 -- run), the three sanction codes ('moderation.' || action) and the deployment's role.bootstrap.

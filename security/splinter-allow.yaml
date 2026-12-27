@@ -536,5 +536,8 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_get_pricing_settings_
     reason: by design (06 §9.12), an admin reads the full cost, who wrote each version and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_preview_seat_share_p_body jsonb, p_sample jsonb
+    reason: by design (06 §9.12), an admin prices a sample trip under unpublished rules and reads the legal ceiling, which members are not granted; it saves nothing; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/117-price-preview.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_publish_pricing_settings_p_body jsonb, p_expected_version integer, p_reason text
     reason: by design (06 §9.12), an admin publishes a version of the cost-share rules since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql
