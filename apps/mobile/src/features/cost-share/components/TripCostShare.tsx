@@ -48,7 +48,9 @@ export function TripCostShare({
 
   const line = () => {
     if (price.state === 'free') return t('costShare.free');
-    if (price.state === 'unavailable') return t('costShare.unavailable');
+    // A settled amount stands even if it can no longer be worked out.
+    if (price.state === 'unavailable' && price.perSeatMinor === 0)
+      return t('costShare.unavailable');
     const amount = usd(price.perSeatMinor);
     const parts = [ask ? t('costShare.ask', { amount }) : t('costShare.usd', { amount })];
     if (!ask && price.finalMinor === null) parts.push(t('costShare.drops'));
