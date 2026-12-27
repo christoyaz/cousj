@@ -9,7 +9,7 @@
 | Steps | B56, B57, B58, B59, B60 |
 | Screens | M45, M46, M47, M15, M19, M23, M26, M35, M36 |
 | Console pages | C02, C03, C05 |
-| Settings | features.vehicles, limits.uploads_per_day |
+| Settings | features.vehicles, features.photos, limits.uploads_per_day |
 | Notifications | content.removed |
 | Test flows | e1-01, vehicles.spec |
 | Brief and addendum rows | O-01, O-02, O-03, ADD-SEC-WAF, ADD-DOC-FEAT |
