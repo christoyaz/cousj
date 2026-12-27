@@ -1,4 +1,4 @@
-// The data of M51, M54, M55 and of Profile's wallet row (05; X6). All hang on features.wallet: with the flag off
+// The data of M51, M54 and of Profile's wallet row (05; X6). All hang on features.wallet: with the flag off
 // nothing is read. The server says who has a wallet (get_wallet_summary().eligible).
 import {
   getWalletSummary,

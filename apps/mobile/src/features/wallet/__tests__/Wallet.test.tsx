@@ -95,6 +95,16 @@ describe('M51 Wallet', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/wallet/holds');
   });
 
+  it("names money received for a ride, and a movement it doesn't know", async () => {
+    mockHistory.mockImplementation(() =>
+      ok({ items: [entry(4, 'release', 165), entry(3, 'something_new', -100)], nextCursor: null }),
+    );
+    await show(<WalletRoute />);
+    expect(screen.getByLabelText('Ride money received, +$1.65 (test), Mon 21 Dec')).toBeVisible();
+    expect(screen.getByLabelText('Wallet change, −$1.00 (test), Mon 21 Dec')).toBeVisible();
+    expect(screen.getByRole('header', { name: 'Week of Mon 21 Dec' })).toBeVisible();
+  });
+
   it('says when paid rides are paused', async () => {
     mockSummary.mockImplementation(() => ok({ ...SUMMARY, paidRides: false }));
     await show(<WalletRoute />);

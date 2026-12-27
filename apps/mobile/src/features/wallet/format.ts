@@ -1,4 +1,4 @@
-// The wallet's words (05 M51, M55): signed test amounts, the name of each kind of movement, and the Beirut week
+// The wallet's words (05 M51): signed test amounts, the name of each kind of movement, and the Beirut week
 // a movement belongs to (S0-132: entries by week).
 import { tk } from '@cousj/i18n';
 import { formatTime, formatWeekday } from '../../lib/time';
@@ -20,7 +20,7 @@ const KINDS: Record<string, string> = {
 
 export function kindKey(kind: string, amountMinor: number): string {
   if (kind === 'release') {
-    return amountMinor < 0 ? tk('wallet.kind.ridePaid') : tk('wallet.kind.rideEarned');
+    return amountMinor < 0 ? tk('wallet.kind.ridePaid') : tk('wallet.kind.rideIncome');
   }
   return KINDS[kind] ?? tk('wallet.kind.other');
 }

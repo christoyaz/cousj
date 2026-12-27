@@ -1,4 +1,4 @@
-// What the wallet's three pages share: the page chrome with S-LOAD, S-ERR and the flag's leaving, the TEST MODE
+// What the wallet's pages share: the page chrome with S-LOAD, S-ERR and the flag's leaving, the TEST MODE
 // banner (05 §5.I) and one movement's line.
 import type { WalletEntry } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';

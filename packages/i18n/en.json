@@ -2697,7 +2697,7 @@
   "wallet.holds.review": "Under review",
   "wallet.kind.topup": "Test money added",
   "wallet.kind.ridePaid": "Ride paid",
-  "wallet.kind.rideEarned": "Ride earned",
+  "wallet.kind.rideIncome": "Ride money received",
   "wallet.kind.lateCancel": "Late cancellation fee",
   "wallet.kind.noShow": "No-show charge",
   "wallet.kind.lateRefund": "Late arrival refund",
