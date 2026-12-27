@@ -16,6 +16,6 @@ Issue #220: an expired pending request no longer links the two members before th
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                  |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sun 27 Dec 2026 | B31 | Decided by Claude (#220): `private.in_ride_context` branch (1) and `private.rls_trip_requester` count a pending request only while `expires_at > now()`, as the reads do. |
+| Date            | Id  | Decision                                                                                                                                                                  | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B31 | Decided by Claude (#220): `private.in_ride_context` branch (1) and `private.rls_trip_requester` count a pending request only while `expires_at > now()`, as the reads do. | This note        |
