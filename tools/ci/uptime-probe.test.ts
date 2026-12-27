@@ -14,7 +14,6 @@ import {
   probe,
   type Deps,
 } from './uptime-probe.ts';
-import { OUTBOX_LAG_MAX_S } from '../../supabase/functions/ops-health/health.ts';
 
 const repoFile = (path: string): string =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -26,6 +25,13 @@ const NOT_AN_ERROR: unknown = 'plain';
 const FAR = '2027-03-01T00:00:00Z';
 const base = { STAGING_PUBLIC_DOMAIN: DOMAIN };
 const all = { ...base, STAGING_PROBES: 'console, tiles ,www,ops-health', OPS_HEALTH_TOKEN: TOKEN };
+
+/** ops-health's own limit, read from its source: the probe holds a copy to name the check. */
+const OUTBOX_LAG_MAX_S = Number(
+  /OUTBOX_LAG_MAX_S = (\d+)/.exec(
+    readFileSync(new URL('../../supabase/functions/ops-health/health.ts', import.meta.url), 'utf8'),
+  )?.[1],
+);
 
 describe('parseConfig', () => {
   it('reads the domain; no optional probe is on by default', () => {
