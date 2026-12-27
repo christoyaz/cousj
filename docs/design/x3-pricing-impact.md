@@ -332,7 +332,7 @@ price (07 §8.3), and the banned-words check covers the new keys.
    member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
    one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
-   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer are still owed.
+   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer followed in #1354.
 3. **C14, Impact block** (below).
 
 No Home figure: Impact is on Profile only (S0-87).
@@ -384,6 +384,11 @@ The B68 card's "signed" is the student's (`docs/design/review-log.md`); it is no
   written by the `v2` records function (so "Money saved" is not blanked by a `v1` row),
   then `private.job_close_impact_steps(p_now)`: a step needs 5 other passengers for each member who knows a trip, and
   never closes on one driver's trips.
+
+*As built Sun 27 Dec 2026:* `tools/seed/seed-impact.ts` writes the records, the fuel row and the first step. The
+past rides' legs are straight-line shares of their seeded route, and they are priced with the rows in force at the
+reset, since the database has none as old as the rides. Karim's car, the 20.3 km route and the flag are not seeded
+here: the flag stays off until G-X3.
 
 ### 7.2 DS-X3-2
 
