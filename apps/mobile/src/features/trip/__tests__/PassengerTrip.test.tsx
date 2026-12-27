@@ -335,7 +335,10 @@ describe('PassengerTrip (M26, a passenger)', () => {
     mockPriceRead.mockClear();
     await renderWithI18n(<Live />);
     expect(mockPriceRead).toHaveBeenCalledTimes(1);
-    await act(async () => take());
+    await act(() => {
+      take();
+      return Promise.resolve();
+    });
     expect(mockPriceRead).toHaveBeenCalledTimes(2);
   });
 

@@ -715,7 +715,9 @@ export function PassengerTrip({
             <TripCostShare
               key={[seatKey, page?.routeVersion, page?.status, shown.trip.seatsLeft].join(':')}
               tripId={tripId}
-              canDrop={shown.trip.seatsLeft > 0 && (page === null || page.status === 'scheduled')}
+              canDrop={
+                (shown.trip.seatsLeft ?? 0) > 0 && (page === null || page.status === 'scheduled')
+              }
             />
             <TripCar key={seatKey} tripId={tripId} />
           </Fragment>
