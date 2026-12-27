@@ -283,7 +283,6 @@ describe('what a flow is given', () => {
     const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
     expect(flow).toContain('  - demo-chain');
     expect(flow).not.toContain('  - core\n');
-    // Not run yet: it must not count as any scene's coverage, nor be picked by a scene suite.
     // It has run and passed on an emulator, so its scenes count as covered.
     expect([...flow.matchAll(/^ {2}- scene:(DS-\d\d)$/gm)].map((tag) => tag[1])).toEqual(
       ['02', '03', '04', '05', '06', '07', '08'].map((n) => `DS-${n}`),
@@ -580,6 +579,13 @@ describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
     expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([
       'scenes/DS-07/tripday-board-by-code-2',
     ]);
+  });
+
+  // The recording stops after 12 minutes (recordScript) and the chain takes 17 to 20: a copy under DS-08 would be a
+  // green clip that does not show it. The single-scene flows give each scene's clip.
+  it('keeps nothing for the chained demo run, whose film stops before its last scenes', () => {
+    const chain = flow('demo/core-scenes.yaml', 'demo-chain', 'scene:DS-08');
+    expect(sceneVideos(chain, 'demo-core-scenes-1')).toEqual([]);
   });
 
   it('keeps nothing for a flow of no scene', () => {

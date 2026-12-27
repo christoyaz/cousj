@@ -15,8 +15,8 @@
 # Left to the hand run, because one device cannot do it: the lock-screen pushes (DS-04), the passenger watching the car
 # move (DS-07), both phones at once, the navigation app (DS-07), and DS-08's console half (e2e/console moderation.spec,
 # on its own data).
-# Passed on an emulator on 27 Dec 2026 (API 34, run 52053347303; the PC manager reports API 36 too). Never run on a
-# phone. Android only.
+# Passed on an emulator on 27 Dec 2026 (API 34, run 52053347303; API 36, run 52059501039). Never run on a phone.
+# Android only. Its film stops after 12 minutes, so it is kept as no scene's clip (maestro-run).
 appId: app.cousj.dev
 tags:
   - demo-chain
