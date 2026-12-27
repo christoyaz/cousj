@@ -10,9 +10,17 @@
 //          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging]
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 
 /** The Maestro CLI of ADR 0007, with the digest B04d checked against the release's published one. */
@@ -419,6 +427,45 @@ export interface Deps {
   maestro?: string;
   /** The flows' folder; e2e/maestro when not given. */
   flows?: string;
+  /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
+  crashReports?: string;
+  copy?(from: string, to: string): void;
+}
+
+/**
+ * Why a suite failed, when the app itself stopped (issue #74): its crash reports, and on the signed-out
+ * About run its own lines of the simulator's log. A signed-in run keeps no log: it may hold what a member saw.
+ */
+function keepEvidence(
+  udid: string,
+  app: string,
+  log: string | undefined,
+  out: string,
+  deps: Deps,
+): void {
+  const name = basename(app, '.app');
+  if (log !== undefined) {
+    const shown = deps.run('xcrun', [
+      'simctl',
+      'spawn',
+      udid,
+      'log',
+      'show',
+      '--style',
+      'compact',
+      '--last',
+      '10m',
+      '--predicate',
+      `process == "${name}"`,
+    ]);
+    deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stderr);
+  }
+  const reports = deps.crashReports;
+  if (reports === undefined || !deps.exists(reports)) return;
+  for (const file of deps.list(reports)) {
+    const ours = file.startsWith(`${name}-`) || file.startsWith(`${name}_`);
+    if (ours && /\.(ips|crash)$/.test(file)) deps.copy?.(join(reports, file), join(out, file));
+  }
 }
 
 interface DeviceResult {
@@ -488,6 +535,17 @@ async function runDevice(
       const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
       result.maestro = failed.length === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
+      if (failed.length > 0) {
+        const log =
+          options.variant === undefined ? files.screenshot.replace(/png$/, 'log') : undefined;
+        try {
+          keepEvidence(udid, app, log, options.out, deps);
+        } catch (error) {
+          deps.log(
+            `ios-sim-run: ${plan.label}: no crash evidence kept: ${(error as Error).message}`,
+          );
+        }
+      }
       simctl(['io', udid, 'screenshot', files.screenshot]);
       result.screenshot = files.screenshot;
     } finally {
@@ -635,6 +693,8 @@ async function main(): Promise<void> {
           }),
       };
     },
+    crashReports: join(homedir(), 'Library/Logs/DiagnosticReports'),
+    copy: copyFileSync,
     exists: existsSync,
     list: (dir) => readdirSync(dir),
     writeFile: (path, text) => {
