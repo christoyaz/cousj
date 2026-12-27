@@ -18,6 +18,7 @@ const power = (more: object = {}) => ({
   created_at: '2027-03-02T09:00:00+00:00',
   ...more,
 });
+const rural = power({ id: 3, tier: 'rural_above_700m', price_lbp_per_kwh: 23000 });
 const rate = {
   id: 2,
   rate_lbp_per_usd: 89500,
@@ -41,7 +42,7 @@ function setup(answer: (call: Call) => Answer | undefined = () => undefined) {
       answer(call) ??
       ok(
         call.name === 'admin_list_electricity_prices'
-          ? { rows: [power()] }
+          ? { rows: [power(), rural] }
           : call.name === 'admin_list_fx_rates'
             ? { rows: [rate] }
             : fuel,
@@ -93,7 +94,7 @@ describe('PricingPage', () => {
     await openTab('Electricity');
     const record = screen.getByRole('button', { name: 'Record the month' });
     expect(record).toHaveProperty('disabled', true);
-    fill('Month', '2027-03');
+    fill('Month (YYYY-MM)', '2027-03');
     fill('L.L. per kWh', '21000');
     fill('Source address (https)', 'https://prices.example.test/march');
     fireEvent.click(record);
@@ -131,14 +132,50 @@ describe('PricingPage', () => {
     });
   });
 
-  it('warns when no month of electricity is newer than 45 days', async () => {
+  it('warns for each altitude whose newest month is over 45 days old, or missing', async () => {
     setup((call) =>
       call.name === 'admin_list_electricity_prices'
-        ? ok({ rows: [power({ period_month: '2020-01-01' })] })
+        ? ok({ rows: [power({ period_month: '2020-01-01' }), rural] })
         : undefined,
     );
     await openTab('Electricity');
-    expect(screen.getByText(/45 days/)).toBeTruthy();
+    expect(screen.getByText('Urban, below 700 m: no new month for over 45 days')).toBeTruthy();
+    expect(screen.queryByText(/Rural, above 700 m: no new/)).toBeNull();
+    expect(screen.getByText('Urban, below 700 m, in force: Jan 2020')).toBeTruthy();
+    cleanup();
+    setup((call) =>
+      call.name === 'admin_list_electricity_prices' ? ok({ rows: [power()] }) : undefined,
+    );
+    await openTab('Electricity');
+    expect(screen.getByText('Rural, above 700 m: no month recorded')).toBeTruthy();
+  });
+
+  it('shows what will be recorded, then clears the form and says so', async () => {
+    setup((call) => (call.name === 'admin_set_fx_rate' ? ok({ id: 9 }) : undefined));
+    await openTab('Exchange rate');
+    fill('In force from', '2027-03-09');
+    fill('L.L. for 1 US$', '89750.25');
+    fill('Source address (https)', 'https://rates.example.test/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Record the rate' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('9 Mar 2027: 89,750.25 L.L. for 1 US$')).toBeTruthy();
+    await confirm();
+    expect(await screen.findByText('Recorded.')).toBeTruthy();
+    expect(screen.getByLabelText('L.L. for 1 US$')).toHaveProperty('value', '');
+  });
+
+  it('keeps Record off for a month or an address the server would refuse', async () => {
+    setup();
+    await openTab('Electricity');
+    const record = screen.getByRole('button', { name: 'Record the month' });
+    fill('L.L. per kWh', '21000');
+    fill('Source address (https)', 'https://prices.example.test/march');
+    fill('Month (YYYY-MM)', 'March 2027');
+    expect(record).toHaveProperty('disabled', true);
+    fill('Month (YYYY-MM)', '2027-03');
+    expect(record).toHaveProperty('disabled', false);
+    fill('Source address (https)', 'http://prices.example.test/march');
+    expect(record).toHaveProperty('disabled', true);
   });
 
   it('says why a list could not be read', async () => {
