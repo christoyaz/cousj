@@ -7,7 +7,7 @@ Written Thu 24 Dec 2026, after most of B75 and part of B76 were built on branche
 `step/b76-console-ratings-page`. The F2 boards for M48 and M49 are in `docs/design/screens/`. This page records where
 the build differs from the design and lists only what is missing. 03 §3.13 and §3.14, 05 M35, M48 and M49, and 06
 CON-X4 stay the design; where this page and they disagree, the higher document wins until the difference is accepted.
-Status: **not signed** (see "For the student").
+Status: **accepted** Sat 26 Dec 2026 (see "Decided").
 
 ## What the branches build
 
@@ -37,7 +37,10 @@ line, Rate on past trips, the seeded ratings, the console block, the Help line, 
 still off) and the Verified-mark test. `e4-01` passed on the Android emulator lane on Sat 26 Dec 2026. Left: the privacy notice, the device
 run and the gate ([G-X4](../../gates/G-X4.md)).
 
-## For the student (one batch with the other board checks)
+## Decided (Sat 26 Dec 2026)
 
-- X4-a: M48 uses a smaller initials avatar until X1 brings photos, and M49 lists no pending ratings. Recommended:
-  accept both.
+Decided by the PC manager under the student's delegation of 25 Dec (PR 1204), so the page is accepted.
+
+- X4-a, yes: M48 uses the smaller initials avatar until X1 brings photos, and M49 lists no pending ratings.
+
+Switching X4 on, the gate sign-off and tag, the next privacy notice and the phone session stay the student's.

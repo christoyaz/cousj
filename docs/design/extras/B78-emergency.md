@@ -6,7 +6,7 @@ Written Thu 24 Dec 2026, after B79 was built on two branches that are not on `ma
 (`d269e16e`) and `step/b79-emergency-screen` (`ccec452b`). This pass re-checks the frame M50 against what was built,
 records where the build differs from the design, and lists only what is missing. It does not restate 05 M50,
 03 §4.7 or 08 §23; where this page and they disagree, the higher document wins until the difference below is
-accepted. Status: **not signed**; the student signs B78 (see "For the student").
+accepted. Status: **accepted** Sat 26 Dec 2026 (see "Decided").
 
 ## What the build does
 
@@ -35,7 +35,7 @@ The wording review B79 asks for is recorded in the screen branch's note (`docs/n
 
 **No report button on M50.** The server accepts `report_source = urgence` once the flag is on and the console filters
 by it (06 CON-X5), but no board draws a button, so nothing in the app files such a report. B79's scope names the
-source, so whether that is enough is the student's call (X5-c).
+source. Decided (X5-c, below): no button; a report is filed from the member's card or the chat, as for any ride.
 
 ## Where it stands (Sat 26 Dec 2026)
 
@@ -44,10 +44,13 @@ The build parts this pass listed are done: the database piece, the screen, the i
 (`e2e/maestro/e5/emergency.yaml`) and passed on the Android emulator lane on Sat 26 Dec 2026, not yet on a phone or iOS. So of the table above, the rows marked "Built since" are built.
 The car is in the text behind `features.vehicles` (#1201). Left: the device and iOS runs and the gate ([G-X5](../../gates/G-X5.md)).
 
-## For the student (one batch with the other board checks)
+## Decided (Sat 26 Dec 2026)
 
-- X5-a: the Emergency button appears only after the phone has read the flag once. Recommended: accept it.
-- X5-b: demo scene DS-X5-1 shows the car and plate, which need `features.vehicles` on (X1, off today). If X1 stayed
-  off, the scene would need a change. Recommended: leave the script as it is.
-- X5-c: nothing on the Emergency screen files a report, so the console's "Urgence screen" source stays empty.
-  Recommended: keep the screen as drawn; reports about a trip are filed where they are today.
+Decided by the PC manager under the student's delegation of 25 Dec (PR 1204), so the page is accepted.
+
+- X5-a, yes: the Emergency button appears once the phone has read the flag; no new anonymous read.
+- X5-b, yes: the demo script stays as it is; DS-X5-1 shows the car and plate when X1 is on.
+- X5-c, yes: no report button on the Emergency screen. A report about a member is filed where it is for any ride,
+  from the member's profile card or the chat (M42).
+
+Switching X5 on, the gate sign-off and tag, the next privacy notice and the phone session stay the student's.
