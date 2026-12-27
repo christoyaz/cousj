@@ -2909,7 +2909,9 @@ sql="\${@: -1}"
 case "$sql" in
   *private_only*) echo t ;;
   *cousj_tenant_guard*) echo "\${FAKE_GUARD:-1}" ;;
-  *app.env*) echo staging ;;
+  *app.env*) echo "\${FAKE_APP_ENV:-staging}" ;;
+  # Staff MFA: an unset database setting reads as on.
+  *staff_mfa_required*) echo "\${FAKE_MFA-on}" ;;
   *has_schema_privilege*) echo 0 ;;
   # The wake check: asked as postgres, the role that calls the functions.
   *"private.call_function"*) [[ "$*" == *"-U postgres"* ]] && printf 'BEGIN\\nwake %s\\nROLLBACK\\n' "\${FAKE_WAKE:-true}" || exit 1 ;;
@@ -2927,6 +2929,28 @@ esac`;
     expect(out).toContain('smoke: OK');
     expect(out).not.toContain('FAIL');
     expect(status).toBe(0);
+  });
+
+  // 06 §4.5 (AC-3): staff MFA is on unless the database setting is exactly off; only production may turn it off.
+  it.each([
+    ['on', 'staging', 'PASS staff MFA is required', 0],
+    ['anything else', 'staging', 'PASS staff MFA is required', 0],
+    ['off', 'staging', 'FAIL staff MFA is off (app.staff_mfa_required)', 1],
+    ['', 'staging', 'FAIL staff MFA could not be checked', 1],
+  ])('reads app.staff_mfa_required = "%s" on %s', (value, appEnv, line, status) => {
+    const docker = `FAKE_MFA='${value}'\n${healthyDocker}`;
+    const h = host(stagingEnv({ APP_ENV: appEnv }), { curl: healthyCurl(), docker });
+    const ran = h.run('smoke.sh');
+    expect(ran.out).toContain(line);
+    expect(ran.status).toBe(status);
+  });
+
+  it('warns about MFA off on production, where 06 §4.5 allows it, without failing on it', () => {
+    const docker = `FAKE_MFA=off\n${healthyDocker}`;
+    const h = host(stagingEnv({ APP_ENV: 'production' }), { curl: healthyCurl(), docker });
+    const { out } = h.run('smoke.sh');
+    expect(out).toContain('WARN staff MFA is off (app.staff_mfa_required)');
+    expect(out).not.toContain('FAIL staff MFA');
   });
 
   // B101 (24 Dec 2026): the first search after a deploy met a cold functions runtime (its router loads a function and
