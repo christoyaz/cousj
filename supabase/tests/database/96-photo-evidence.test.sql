@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(9);
+select plan(10);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -56,6 +56,11 @@ select is((select error from private.job_runs where job = 'media-sweep'), 'wake:
 delete from public.reports where target_user_id = pg_temp.uid('U-DRV') and id = :'first';
 select ok(pg_temp.due(pg_temp.photo(1)), 'its report gone, the photo goes');
 select ok(not pg_temp.due(pg_temp.photo(2)), 'the other report still keeps its own');
+delete from private.storage_deletions where path = pg_temp.photo(3);
+delete from private.job_runs where job = 'media-sweep';
+select private.job_media_sweep(now()) \gset
+select is((select error from private.job_runs where job = 'media-sweep'), 'wake: not_configured',
+  'a photo its report just freed is not overdue');
 
 select * from finish();
 rollback;

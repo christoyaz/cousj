@@ -145,8 +145,9 @@ begin
   -- (same target and category) returns the existing id (03 §3.17).
   perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
   -- The photo the member wears now (06 §9.3): the snapshot names it, and the sweep leaves it while a report does.
-  -- Locked, so it cannot be removed and swept before this report is there to be seen.
-  select p.avatar_path into v_photo from public.profiles as p where p.id = v_target for share;
+  -- Not locked: a row lock here deadlocks with trip completion, which holds the trip and updates the driver. A removal
+  -- and a sweep landing before this commits would leave a name with no file, which shows nothing.
+  select p.avatar_path into v_photo from public.profiles as p where p.id = v_target;
   select r.id into v_id from public.reports as r
   where r.reporter_id = v_uid and r.target_kind = p_target_kind and r.category = p_category::public.report_category
     and r.status in ('open', 'in_review', 'escalated')
@@ -293,3 +294,17 @@ begin
 end;
 $$;
 revoke all on function private.job_media_sweep(timestamptz) from public, anon, authenticated, service_role;
+
+-- A report gone frees its photo: the queued name counts as just queued, so it is not called late.
+create function private.reports_free_photo() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update private.storage_deletions as d set queued_at = pg_catalog.clock_timestamp()
+  where d.bucket = 'avatars' and d.path = old.evidence ->> 'photo_path';
+  return old;
+end;
+$$;
+revoke all on function private.reports_free_photo() from public, anon, authenticated, service_role;
+create trigger reports_free_photo after delete on public.reports
+  for each row when (old.evidence ->> 'photo_path' is not null) execute function private.reports_free_photo();
