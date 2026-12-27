@@ -21,6 +21,16 @@ describe('parsePlaceHits', () => {
     expect(parsePlaceHits([])).toEqual([]);
   });
 
+  it('accepts a full answer of eight, of every kind the server sends', () => {
+    const kinds = ['landmark', 'highway_exit', 'meeting_point', 'locality'];
+    const eight = Array.from({ length: 8 }, (_, i) => ({
+      ...row,
+      id: `${row.id.slice(0, -1)}${String(i)}`,
+      kind: kinds[i % kinds.length],
+    }));
+    expect(parsePlaceHits(eight)).toHaveLength(8);
+  });
+
   it('keeps only what the screen shows', () => {
     expect(parsePlaceHits([{ ...row, address: '1 Fake Street' }])?.[0]).not.toHaveProperty(
       'address',
