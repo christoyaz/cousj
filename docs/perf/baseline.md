@@ -7,9 +7,13 @@ Linux cloud machine with 4 CPU cores and Node 24. The sizes are in bytes and in 
 
 | What                                                       | Measured    | Budget (05 §16)    |
 | ---------------------------------------------------------- | ----------- | ------------------ |
-| App JavaScript, Android Hermes bytecode (`staging` export) | 7,479,338 B | ≤ 6 MB: **over**   |
+| App JavaScript, Android Hermes bytecode (`staging` export) | 8,221,117 B | ≤ 6 MB: **over**   |
 | Console, first load (files `index.html` names, gzip)       | 267,901 B   | none in the design |
 | Console, all JavaScript and CSS (gzip)                     | 804,987 B   | none in the design |
+
+**New app baseline (the student, Sun 27 December 2026):** the app's JavaScript is 8,221,117 B on `main` at
+`7c00d59d5`, so the check now fails above about 9.04 MB (the same 10 %). It grew from 7,479,338 B with the features
+landed since 24 December. The console figures keep their 24 December measurements.
 
 The console's total was measured again on 24 December 2026 with the campus map preview (ADR 0025): the map library
 is a chunk read only on a campus page. The other sizes are those of `c2d5d9a`.
