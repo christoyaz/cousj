@@ -2,7 +2,7 @@
 // sees it): getTrip's requester page, createRideRequest and withdrawRideRequest. Each is one call under the
 // caller's abort signal and settles as the first run's calls do. createRideRequest sends the pin, its label, the
 // note when there is one and the client's idempotency key, and nothing the server computes or a later step adds:
-// no price (X3), no scope (B37), no passenger pin (B32).
+// no price but the amount shown, when one was (X3), no scope (B37), no passenger pin (B32).
 import { describe, expect, it } from 'vitest';
 import {
   acceptRideRequest,

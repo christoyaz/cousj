@@ -17,7 +17,7 @@ import type {
 } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { useRouter, type Href } from 'expo-router';
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -373,6 +373,12 @@ export function PassengerTrip({
   const clock = useNow();
   const now = givenNow ?? clock;
   const requestSeat = useRequestSeat();
+  /** The amount M27 draws, sent with the request; a dearer one is refused and read again (x3 §3.3). */
+  const shownShare = useRef<number | undefined>(undefined);
+  const onShownShare = useCallback((minor: number | undefined) => {
+    shownShare.current = minor;
+  }, []);
+  const [shareRevision, setShareRevision] = useState(0);
   const withdrawRequest = useWithdrawRequest();
   const [card, setCard] = useState(showDriver);
   const [asking, setAsking] = useState(false);
@@ -597,7 +603,14 @@ export function PassengerTrip({
   const onSubmit = ({ note, weekly }: { note: string; weekly?: true }) => {
     if (shown.pickup === null) return;
     setRequestError(null);
-    const ask = { tripId, pickup: shown.pickup, note, ...(weekly ? { weekly } : {}) };
+    const expectedPriceMinor = shownShare.current;
+    const ask = {
+      tripId,
+      pickup: shown.pickup,
+      note,
+      ...(weekly ? { weekly } : {}),
+      ...(expectedPriceMinor === undefined ? {} : { expectedPriceMinor }),
+    };
     void requestSeat.request(ask).then((result) => {
       if (result === null) return;
       if (result.ok) {
@@ -623,6 +636,7 @@ export function PassengerTrip({
         onClosed();
         return;
       }
+      if (result.error.code === 'price_changed') setShareRevision((n) => n + 1);
       setRequestError(refused);
     });
   };
@@ -742,7 +756,9 @@ export function PassengerTrip({
             now={now}
             weeklyOn={shown.weeklyOn}
             weeklyPreset={prospect?.weekly === true}
-            cost={<TripCostShare tripId={tripId} ask />}
+            cost={
+              <TripCostShare tripId={tripId} ask onShown={onShownShare} revision={shareRevision} />
+            }
             onSubmit={onSubmit}
             onClose={() => setAsking(false)}
             submitting={requestSeat.submitting}

@@ -53,6 +53,8 @@ export interface CreateRideRequestInput {
   note: string;
   /** "Every Monday" (M27): asks for the standing seat on the trip's weekday (scope 'weekly'). */
   weekly?: boolean;
+  /** The amount M27 showed (x3 §3.3); left out when none was. A dearer one is refused as `price_changed`. */
+  expectedPriceMinor?: number;
   /** One key per "Request a seat": a repeated tap or a retry returns the same request. */
   clientRequestId: string;
 }
@@ -70,6 +72,9 @@ export async function createRideRequest(
     p_pickup_label: input.pickup.label,
     ...(input.note === '' ? {} : { p_note: input.note }),
     ...(input.weekly === true ? { p_scope: 'weekly' } : {}),
+    ...(input.expectedPriceMinor === undefined
+      ? {}
+      : { p_expected_price_minor: input.expectedPriceMinor }),
     p_client_request_id: input.clientRequestId,
   };
   return settle(
