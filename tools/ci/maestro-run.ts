@@ -8,7 +8,9 @@
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
 // --reset: the step that keeps every campus findable at any hour runs after it).
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
+// --suite <tag>+<name>[+<name>] runs the suite with features.<name> switched on before each flow (a gate's run with
+// its extra on, such as core+urgence); with --reset only, and an unknown name fails every flow.
+// Usage: node tools/ci/maestro-run.ts --suite <tag>[+<name>] [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -262,6 +264,8 @@ $$;
  */
 export function flowSql(file: string): string | undefined {
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  // Dated back (resetArgs), the trip is already due to be closed by the job, which would leave no late mark.
+  if (file === 'tripday/late-arrival.yaml') return "select cron.unschedule('auto-close');\n";
   if (file === 'find/weekly-next-week.yaml') return NEXT_WEEK_SQL;
   if (file === 'find/post-pin-invited.yaml')
     return cstPinSql('a2800000-0000-4000-8000-000000000001');
@@ -279,6 +283,17 @@ const FLOW_FLAGS: Record<string, string> = {
   'e5/emergency.yaml': 'features.urgence',
 };
 
+/** SQL that turns on the switches a run was asked for; a name with no switch divides by zero. */
+export function switchSql(names: readonly string[] | undefined): string {
+  return (names ?? [])
+    .map(
+      (name) =>
+        `update public.app_settings set value = 'true' where key = 'features.${name}';\n` +
+        `select 1 / count(*) from public.app_settings where key = 'features.${name}';\n`,
+    )
+    .join('');
+}
+
 /**
  * How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each; the gallery
  * flow swipes and shoots every screenful of three long pages.
@@ -287,6 +302,8 @@ export function flowTimeoutMs(file: string): number {
   if (file === 'gallery.yaml') return 1_500_000;
   // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
+  // The flow takes about 27 minutes: it waits past the server's early-arrival limit, then drives and dwells.
+  if (file === 'tripday/geofence-arrival.yaml') return 2_100_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
     'find/campus-separation.yaml',
@@ -318,6 +335,8 @@ export const RESET_ARGS = [
  * after its planned arrival) and past its departure by then.
  */
 export function resetArgs(file: string): string[] {
+  // A late arrival needs a trip that left 59 minutes ago and whose promise has passed (its header).
+  if (file === 'tripday/late-arrival.yaml') return [...RESET_ARGS.slice(0, -2), '--ago', '67'];
   return file === 'demo/core-scenes.yaml' ? [...RESET_ARGS.slice(0, -1), '600'] : RESET_ARGS;
 }
 
@@ -366,6 +385,8 @@ export interface Flow {
 
 export interface Options {
   suite: string;
+  /** The extras' switches (features.<name>) to turn on before every flow. */
+  on?: string[];
   retry: 0 | 1;
   record: boolean;
   out: string;
@@ -426,8 +447,11 @@ export function parseArgs(argv: string[]): Options {
       continue;
     }
     const value = argv[++i] ?? '';
-    if (name === '--suite' && /^[a-zA-Z0-9:-]+$/.test(value)) options.suite = value;
-    else if (name === '--retry' && (value === '0' || value === '1'))
+    if (name === '--suite' && /^[a-zA-Z0-9:-]+(\+[a-z_]+)*$/.test(value)) {
+      const [suite = '', ...on] = value.split('+');
+      options.suite = suite;
+      if (on.length > 0) options.on = on;
+    } else if (name === '--retry' && (value === '0' || value === '1'))
       options.retry = value === '1' ? 1 : 0;
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
@@ -441,6 +465,8 @@ export function parseArgs(argv: string[]): Options {
     else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
+  // Only a reset run writes to the database, so without it the switches would stay off.
+  if (options.on !== undefined && !options.reset) fail('switches need --reset');
   return options;
 }
 
@@ -608,8 +634,9 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
-    const sql = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
-    if (options.reset && sql !== undefined) {
+    const prepare = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
+    const sql = switchSql(options.on) + (prepare ?? '');
+    if (options.reset && sql !== '') {
       try {
         psql(sql);
       } catch {
@@ -701,7 +728,7 @@ async function main(): Promise<void> {
 
   const summary = (outcome: Outcome): string =>
     [
-      `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
+      `Suite ${[options.suite, ...(options.on ?? [])].join('+')}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
       ...crashes,
       ...outcome.failed.map((f) => `FAILED ${f}`),
       ...outcome.notRun.map((f) => `NOT RUN ${f} (out of time)`),

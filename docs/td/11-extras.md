@@ -33,7 +33,7 @@ Flag `features.ratings`, off; an admin can switch it on from the console ([`2026
 
 ## X5 · Emergency screen (« Urgence »)
 
-Flag `features.urgence`, off. The screen, its entry points and the trip share card are on `main` (B79); not yet run on a device, and the gate (B80) is still to come. Design: 05 M50, 03 §9.
+Flag `features.urgence`, off; an admin can switch it on from the console ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), which waits for the gate. Built (B79): the screen, its entry points, the numbers setting `urgence.numbers` and `get_trip_share_card`, which also names the car when `features.vehicles` is on ([`20261225352600_b57_share_card_car.sql`](../../supabase/migrations/20261225352600_b57_share_card_car.sql); pgTAP `87-urgence`, `88-urgence-switch-on`). The flow `e2e/maestro/e5/emergency.yaml` passed on the Android emulator on 26 Dec 2026, on a branch; never run on a phone or iOS. The mini-gate record is [G-X5](../gates/G-X5.md). Design: 05 M50, 03 §9.
 
 ## X6 · Wallet in « MODE TEST »
 

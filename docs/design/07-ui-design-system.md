@@ -1272,6 +1272,8 @@ The console uses the **same tokens** through generated CSS variables (shadcn's v
 
 Console rules: tables with sortable headers and visible focus; destructive moderation actions (suspend, ban, remove message) behind a dialog that requires the reason field (APP-CONCEPT: "always a moderator's decision with a reason and an audit record"); `TestModeBanner` on wallet pages (X6); the endorsed lockup on the sign-in page and footer.
 
+*As built Sun 27 Dec 2026 (console look B, part 1):* `tokens.css` also gives `--page` (`color.sys.light.background`, the page behind the cards), `--destructive-foreground` (`sys.light.onError`), `--error-container` and `--on-error-container` (`sys.light`), `--warning-container`, `--success-container` and their `--on-…` (`color.ext`), `--tile` (`radius.tile`) and `--elevation-1` / `--elevation-3` (`elevation.1`, `.3`, as CSS shadows); `index.css` maps them to `page`, `rounded-tile`, `shadow-card`, `shadow-dialog` and so on. No page uses them yet. The sidebar divider will be `border-secondary/33`.
+
 ---
 
 ## 11. From tokens to React Native Paper
