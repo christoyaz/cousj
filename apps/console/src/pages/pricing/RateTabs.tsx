@@ -27,9 +27,10 @@ import { day, lbp, month } from './format';
 const CALL_LIMIT_MS = 20_000;
 /** 06 §9.12: electricity warns after 45 days without a new month. */
 const OLD_MONTH_MS = 45 * 86_400_000;
-/** What the server accepts (B69): a month as YYYY-MM, an https address, and nothing before 2020. */
+/** The shapes the form asks for; the server also refuses a month before 2020 or in the future. */
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const HTTPS = /^https:\/\/\S+$/;
+/** The server's first day. It also refuses a day after today in Beirut, which a page left open cannot judge. */
 const FIRST_DAY = '2020-01-01';
 const TIERS = ['urban_below_700m', 'rural_above_700m'] as const;
 const STATUSES = ['approved', 'rejected', 'superseded'] as const;
@@ -169,7 +170,12 @@ function RateTab<T extends Row>(props: TabProps<T>) {
                 />
               </div>
             ))}
-            <Button type="submit" className="justify-self-start" disabled={!complete}>
+            {/* Never natively disabled: the dialog gives the focus back to it, and the entry has just been cleared. */}
+            <Button
+              type="submit"
+              className="justify-self-start aria-disabled:opacity-50"
+              aria-disabled={!complete}
+            >
               {props.submit}
             </Button>
           </form>
@@ -247,10 +253,6 @@ function RateTab<T extends Row>(props: TabProps<T>) {
 const value = (values: Record<string, string>, key: string) => values[key] ?? '';
 
 const decimal = (amount: number) => new Intl.NumberFormat('en-US').format(amount);
-
-/** Today in Beirut as YYYY-MM-DD: the server refuses a later month or day. */
-const beirutDay = (at: number) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' }).format(at);
 
 export function ElectricityTab() {
   const { t } = useTranslation();
@@ -366,7 +368,6 @@ export function ElectricityTab() {
 export function FxTab() {
   const { t } = useTranslation();
   const client = useConsoleClient();
-  const [today] = useState(() => beirutDay(Date.now()));
   return (
     <RateTab<FxRates['rows'][number]>
       queryKey="fx"
@@ -378,7 +379,6 @@ export function FxTab() {
           label: t('console.pricing.fx.day'),
           type: 'date',
           min: FIRST_DAY,
-          max: today,
         },
         {
           key: 'rate',

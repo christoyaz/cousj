@@ -16,6 +16,6 @@ The Electricity and Exchange rate tabs of the console's pricing page (B69).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                              | Recorded in full       |
-| --------------- | --- | ----------------------------------------------------------------------------------------------------- | ---------------------- |
-| Sun 27 Dec 2026 | B69 | Decided by Claude: the sidebar entry reads "Fuel and rates", since the page now holds more than fuel. | x3-pricing-impact §2.2 |
+| Date            | Id  | Decision                                                                                              | Recorded in full |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------- | ---------------- |
+| Sun 27 Dec 2026 | B69 | Decided by Claude: the sidebar entry reads "Fuel and rates", since the page now holds more than fuel. | this note        |
