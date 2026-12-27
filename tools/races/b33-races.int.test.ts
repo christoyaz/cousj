@@ -1044,6 +1044,38 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     expect([held, deleted]).toEqual(['ok', 'ok']);
   });
 
+  // The reports ABOUT the member: a staff call on one (admin_remove_message) holds it, audits, then tells the reported member (a key share on their row).
+  const settleText = (p: Promise<string>): Promise<string> =>
+    p.then(
+      () => 'ok',
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+  const auditRow = (actor: string, entity: string): string =>
+    `select private.audit('${actor}', 'account.deleted', 'user', '${entity}', '{"trips_cancelled": 0}'::jsonb);`;
+
+  it("a staff call that holds a report, audits and tells the reported member, against that member's deletion", async () => {
+    const [target, reporter] = [member(39), member(43)];
+    psql(`insert into public.reports (id, reporter_id, target_kind, target_user_id, category, source, evidence)
+        values ('${request(72)}', '${reporter}', 'member', '${target}', 'other', 'profile', '{"schema": 1}');
+      update public.profile_private set deletion_requested_at = now() - interval '11 days' where user_id = '${target}';`);
+    const holder = open('p2-hold');
+    await holder.beginOwner();
+    await holder.run(`select 1 from public.reports where id = '${request(72)}' for update;`);
+    const deletion = open('p2-delete');
+    await deletion.beginOwner();
+    const deleted = deletion.run(`select svc.delete_account('${target}', now());`);
+    deleted.catch(() => undefined);
+    await waitingOnLock('p2-delete', deleted);
+    const held = holder.run(
+      `${auditRow(reporter, target)}\nselect private.emit('report.closed', '${target}', jsonb_build_object('report_id', '${request(72)}'), 'race:' || gen_random_uuid()::text, null, null);`,
+    );
+    held.catch(() => undefined);
+    const answers = [await settleText(held), await settleText(deleted)];
+    await holder.run('rollback;').catch(() => undefined);
+    await deletion.run('rollback;').catch(() => undefined);
+    expect(answers).toEqual(['ok', 'ok']);
+  });
+
   it('a completed deletion and a staff call on a report the deleted member filed never deadlock', async () => {
     // admin_dismiss_report and its kin: the report's row (the reporter's key is set null by the deletion), then the audit row.
     const { wait, held, deleted } = await deletionCycle(
