@@ -1025,6 +1025,8 @@ Format of each entry: **inputs** (PostgREST JSON body; coordinates always as `la
 - **Errors:** `invalid_state`, `invalid_input`, `horizon_exceeded`, `promise_impossible`, `route_changed`, `quote_expired`, `late_risk_not_acknowledged`, `version_conflict`, `booking_conflict` (the driver's own overlap), `rate_limited` (`limits.trip_edits_per_day`).
 - **Notifications:** `trip.edited` (push) to every active passenger and pending requester of each edited occurrence; with `series_future`, one push per recipient for the whole call (DL-17).
 
+*As built Sun 27 Dec 2026 (B90 part 1; decisions log):* instant booking is not a patch key. `publish_trip` takes `p_instant_booking` while `features.instant_booking` is on, and the driver changes it later with `set_instant_booking(p_instant, p_trip_id, p_series_id)`: one scheduled trip, or the dates a weekly trip still makes. It moves no `edit_seq` and tells nobody, since no seat held changes.
+
 #### `cancel_trip` (client RPC)
 - **Inputs:** `p_trip_id uuid`; `p_scope` ∈ `occurrence`, `series_future`; `p_reason_code` ∈ `schedule_change`, `car_problem`, `illness`, `emergency`, `holiday`, `other`; `p_reason_text text` (≤ 140, shown to the passengers); `p_ack_late boolean default false`; `p_client_request_id uuid`.
 - **Returns:** `{cancelled_trip_ids, late: boolean, refunded_bookings: int}`.
