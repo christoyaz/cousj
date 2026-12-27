@@ -175,7 +175,7 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `STAFF_PERSONA_PASSWORD is ...`: see "The staff password". Nothing was changed.
 - A staff account refuses the right password: wrong tries, two in quick succession included, lock an account for a minute or
   more, and anyone can try. Wait a few minutes.
-- `the staff accounts of Keycloak could not be prepared`: the line above says why. The database was not changed; run
+- `the staff accounts of Keycloak could not be prepared`: the same line says why. The database was not changed; run
   it again. `the Keycloak admin sign-in failed` means the host's `KC_BOOTSTRAP_ADMIN_PASSWORD` is not the one the
   admin account was made with, or that account is gone: tell the builder, and give no staff role meanwhile.
 - `the demo SQL could not be built`: the Node image is missing or cannot be pulled, or the release has no seed. Nothing

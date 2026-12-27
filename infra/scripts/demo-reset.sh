@@ -133,13 +133,18 @@ KEYCLOAK_SCRIPT=/tmp/set-staff-password.sh
 STAFF_SAID=''
 staff_run() {
   local said='' status=0 why
-  if ! compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null; then
+  compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null ||
+    status=$?
+  # A Ctrl-C or a TERM that the child handled itself leaves bash running: never try again, or go on, after one.
+  ((status != 130 && status != 143)) || staff_fail 'the step was interrupted'
+  if ((status != 0)); then
     STAFF_SAID='the script could not be copied into the Keycloak container'
     return 1
   fi
   said="$(if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
     compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" 2>&1)" ||
     status=$?
+  ((status != 130 && status != 143)) || staff_fail 'the step was interrupted'
   [[ -z "$said" ]] || printf '%s\n' "$said" >&2
   ((status != 0)) || return 0
   why="$(sed -n 's/^staff-password: //p' <<<"$said" | tail -n 1 | sed -E 's/[a-z]+\.[a-z]+/a staff account/g')"
