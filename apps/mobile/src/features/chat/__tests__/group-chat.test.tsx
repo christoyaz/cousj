@@ -70,6 +70,8 @@ const mockSend = jest.fn<unknown, unknown[]>();
 const mockMark = jest.fn<unknown, unknown[]>();
 const mockJoin = jest.fn<unknown, unknown[]>();
 const mockLeave = jest.fn<unknown, unknown[]>();
+const mockReport = jest.fn<unknown, unknown[]>();
+const mockBlock = jest.fn<unknown, unknown[]>();
 let mockRoster: { onRoster(id: string): void; onJoined(): void } | undefined;
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
@@ -78,6 +80,8 @@ jest.mock('@cousj/api-client', () => ({
   listGroupMessages: (...args: unknown[]) => mockPage(...args),
   sendGroupMessage: (...args: unknown[]) => mockSend(...args),
   markGroupRead: (...args: unknown[]) => mockMark(...args),
+  createReport: (...args: unknown[]) => mockReport(...args),
+  blockUser: (...args: unknown[]) => mockBlock(...args),
   subscribeConversation: (_client: unknown, topic: string) => {
     mockJoin(topic);
     return { unsubscribe: () => mockLeave(topic) };
@@ -178,6 +182,8 @@ beforeEach(() => {
   mockPage.mockImplementation(() => page());
   mockSend.mockImplementation(() => ok({ messageId: 2, createdAt: '2026-12-27T09:00:00Z' }));
   mockMark.mockImplementation(() => ok({ readAt: '2026-12-27T09:00:00Z' }));
+  mockReport.mockImplementation(() => ok({ reportId: '3c000000-0000-4000-8000-0000000000f2' }));
+  mockBlock.mockImplementation(() => ok({ blocked: true }));
 });
 
 afterEach(async () => {
@@ -411,6 +417,117 @@ describe('the group’s calls behind the screen', () => {
     expect(mockPage).toHaveBeenCalledTimes(1);
     expect(mockSend).not.toHaveBeenCalled();
     expect(takeWaiting(GROUP)).toEqual([{ ...send, failed: true }]);
+  });
+});
+
+// The report of a group line (B92): the 1:1 chat's long press and sheets, on the line's sender.
+describe('reporting a line of the group (M71)', () => {
+  const nearby = "Attach nearby messages, including other members'";
+  const theirs = () => screen.getByRole('text', { name: /^Maya Khoury, 10:00: See you all/ });
+  const open = async (role: GroupConversation['role'] = 'passenger') => {
+    mockPage.mockImplementation(() =>
+      ok({ conversation: { ...group, role }, messages: [line], hasMore: false }),
+    );
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+  };
+  const fill = async () => {
+    await fireEvent(theirs(), 'longPress');
+    await fireEvent.press(screen.getByRole('button', { name: 'Inappropriate messages' }));
+  };
+  const send = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: /Send report/ }));
+    await settle();
+  };
+
+  it('offers Report message on another member’s line, over the chat, about its sender', async () => {
+    await open();
+    expect(theirs().props.accessibilityActions).toEqual([
+      { name: 'report', label: 'Report message' },
+    ]);
+    await fireEvent(theirs(), 'accessibilityAction', { nativeEvent: { actionName: 'report' } });
+    expect(screen.getByRole('header', { name: 'Report Maya Khoury' })).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['my own', { mine: true, sender: null }],
+    ['a removed', { removed: true, body: null }],
+    ['a system', { kind: 'system' as const }],
+    ['a senderless', { sender: null }],
+  ])('offers nothing on %s line', async (_which, change) => {
+    mockPage.mockImplementation(() =>
+      ok({ conversation: group, messages: [{ ...line, ...change }], hasMore: false }),
+    );
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    const bubble = screen.getByRole('text', { name: /, 10:00: / });
+    expect(bubble.props.accessibilityActions).toBeUndefined();
+  });
+
+  it('sends the line’s id with the yes to nearby messages, others’ included, and confirms', async () => {
+    await open();
+    await fill();
+    expect(screen.getByRole('checkbox', { name: nearby })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /Attach my messages with/ })).toBeNull();
+    await send();
+    expect(mockReport).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        targetKind: 'message',
+        targetId: '1',
+        source: 'chat',
+        category: 'inappropriate_message',
+        includeConversation: true,
+      }),
+      expect.anything(),
+    );
+    expect(screen.getByText('Report sent.')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Inappropriate messages' })).toBeNull();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
+
+  it('sends the line alone when the box is unticked', async () => {
+    await open();
+    await fill();
+    await fireEvent.press(screen.getByRole('checkbox', { name: nearby }));
+    await send();
+    expect(mockReport).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ targetId: '1', includeConversation: false }),
+      expect.anything(),
+    );
+  });
+
+  // block_user refuses a co-passenger never met one to one, and a group line does not say who drives.
+  it('offers a passenger no block', async () => {
+    await open();
+    await fill();
+    expect(screen.queryByRole('checkbox', { name: /Also block/ })).toBeNull();
+  });
+
+  it('lets the driver block the sender, then leaves for Chats', async () => {
+    await open('driver');
+    await fill();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Maya Khoury' }));
+    await send();
+    expect(mockBlock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ userId: maya.id }),
+      expect.anything(),
+    );
+    expect(screen.getByText('Report sent. Maya Khoury is blocked.')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
+  });
+
+  it('says a refused report could not be sent, and keeps the sheet', async () => {
+    mockReport.mockImplementation(notFound);
+    await open();
+    await fill();
+    await send();
+    expect(screen.getByText("Couldn't send your report. Try again.")).toBeOnTheScreen();
+    expect(screen.queryByText('Report sent.')).toBeNull();
+    expect(screen.getByRole('button', { name: /Send report/ })).toBeOnTheScreen();
   });
 });
 
