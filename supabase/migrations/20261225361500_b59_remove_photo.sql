@@ -5,7 +5,7 @@ begin
   execute format(
     'create or replace function private.audit_catalogue() returns jsonb language sql immutable set search_path = %L as %L',
     '', format('select %L::jsonb', (private.audit_catalogue() || '{
-      "content.remove": {"fields": ["content_kind", "reports"], "reason": true}
+      "moderation.remove_content": {"fields": ["content_kind", "reports"], "reason": true}
     }'::jsonb)::text));
 end;
 $migration$;
@@ -88,9 +88,10 @@ begin
     v_reports, v_reason, p_user_message, p_client_request_id)
   returning id into v_action;
   -- The message before the audit row, which locks the hash chain last (03 §1.8).
-  perform private.sanction_notify('content.removed', p_target_id, jsonb_build_object('action_id', v_action),
+  perform private.sanction_notify('content.removed', p_target_id, jsonb_strip_nulls(jsonb_build_object('action_id', v_action, 'user_message', p_user_message)),
     'content.removed:' || v_action::text);
-  perform private.audit(v_actor, 'content.remove', 'user', p_target_id::text,
+  -- Named after the decision's kind, so admin_list_audit and the trails withhold it as they do other decisions (06 R-11).
+  perform private.audit(v_actor, 'moderation.remove_content', 'user', p_target_id::text,
     jsonb_build_object('content_kind', p_kind, 'reports', cardinality(v_reports)), v_reason);
   return private.idem_finish(v_actor, p_client_request_id, jsonb_build_object('action_id', v_action));
 end;
@@ -98,4 +99,4 @@ $$;
 revoke all on function public.admin_remove_content(text, uuid, text, text, uuid[], uuid) from public, anon, service_role;
 grant execute on function public.admin_remove_content(text, uuid, text, text, uuid[], uuid) to authenticated;
 comment on function public.admin_remove_content(text, uuid, text, text, uuid[], uuid) is
-  'Removes a member''s profile photo (06 §9.3, B59): moderator or admin with MFA, a reason, never an involved party, a staff member''s by an admin; the object is queued for deletion, the member told; audited content.remove.';
+  'Removes a member''s profile photo (06 §9.3, B59): moderator or admin with MFA, a reason, never an involved party, a staff member''s by an admin; the object is queued for deletion, the member told; audited moderation.remove_content.';

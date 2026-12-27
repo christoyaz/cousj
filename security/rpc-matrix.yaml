@@ -674,7 +674,7 @@ rpcs:
       the_staff_member_is_a_party_to_a_report_or_rode_with_the_member: involved_party
       no_photo_or_report_not_in_review_or_escalated: invalid_state
       a_moderator_on_a_staff_target_or_escalated_report: forbidden
-    audit: content.remove
+    audit: moderation.remove_content
   admin_lift_departed_ban: # B43 part 5d: lifts a ban decided on a deleted member's report; the success path is pgTAP 88 (the fixture report is no departed one)
     call: "public.admin_lift_departed_ban('a3900000-0000-4000-8000-000000000001', 'matrix check of the lift')"
     allow: [] # no fixture ban of that kind: the admin is let in and refused on the state, not on the role
