@@ -5,10 +5,24 @@
 # strings on main (22 Dec 2026), never run on an emulator, a phone or a simulator.
 appId: app.cousj.dev
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      location: deny
+# The location starts denied. Maestro's simulator driver takes its own word for that and fails the launch, with no
+# reason printed, on Android's (issue #74).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            location: deny
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            location: never
 # The development build forgets its dev server on a cleared start and opens Expo's launcher (as launch.yaml does).
 - extendedWaitUntil:
     visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'

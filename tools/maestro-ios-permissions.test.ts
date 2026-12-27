@@ -23,7 +23,7 @@ interface Command {
 /** Every location word a flow gives, with the phones that can reach the command. */
 function locationWords(commands: unknown[], phones: Phone[]): { phone: Phone; word: string }[] {
   return (commands as Command[]).flatMap((command) => {
-    if (typeof command !== 'object' || command === null) return [];
+    if (typeof command !== 'object') return [];
     const word = (command.launchApp ?? command.setPermissions)?.permissions?.location;
     const run = typeof command.runFlow === 'object' ? command.runFlow : undefined;
     const only = run?.when?.platform;
