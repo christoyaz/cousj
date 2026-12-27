@@ -75,6 +75,17 @@ describe('OverviewPage: Needs you', () => {
     ]);
   });
 
+  it('draws each row as a tile, tinted when overdue, and the campuses on a card', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Needs you' });
+    const tile = (name: string) => within(list).getByRole('link', { name }).className;
+    expect(tile('1 report is overdue')).toContain('bg-error-container');
+    expect(tile('4 open contests')).toContain('bg-card');
+    expect(tile('4 open contests')).toContain('shadow-card');
+    const region = screen.getByRole('region', { name: 'Campuses this week' });
+    expect(region.className).toContain('shadow-card');
+  });
+
   it('links each row to its list with the matching filter', async () => {
     setup();
     const link = async (name: string) =>
