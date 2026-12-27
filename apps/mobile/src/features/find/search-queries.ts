@@ -20,7 +20,7 @@ import {
 } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
-import { perfMark, perfNow } from '../../lib/perf';
+import { perfMark, perfNow, perfTakeSubmitted } from '../../lib/perf';
 import { getSupabase } from '../../lib/supabase';
 import type { FindPlace } from './form';
 
@@ -119,11 +119,12 @@ export function useSearchTrips(search: SearchTripsQuery): {
   const read = asked.key === key ? asked.read : asked.read + 1;
   const [state, setState] = useState<{ read: number; query: SearchTripsState } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // 05 §16's "search submit → results rendered": from the read's start to the render that shows its rows.
+  // 05 §16's "search submit → results rendered": from the send (or the read's start, for a read nobody sent) to the
+  // render that shows its rows.
   const started = useRef<{ read: number; at: number } | null>(null);
   useEffect(() => {
     const query = fromKey(key);
-    started.current = { read, at: perfNow() };
+    started.current = { read, at: perfTakeSubmitted() ?? perfNow() };
     return startRead(
       (signal) =>
         searchTrips(getSupabase(), query, signal).then(tripsState, (): SearchTripsState => FAILED),

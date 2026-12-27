@@ -658,7 +658,7 @@ describe('HomeScreen, the live pickup range', () => {
   });
 });
 
-it('marks once when Home has drawn what it read, and not before', async () => {
+it('marks when Home has drawn what it read, and not before', async () => {
   mockPerfMark.mockClear();
   mockPoints = { status: 'loading' };
   mockQuery = { status: 'loading' };

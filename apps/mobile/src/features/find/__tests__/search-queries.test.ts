@@ -45,9 +45,11 @@ const mockClient: SearchTripsClient & RecentCampusesClient & RecentPinsClient = 
 
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => mockClient }));
 const mockPerfMark = jest.fn<void, unknown[]>();
+let mockSubmitted: number | undefined;
 jest.mock('../../../lib/perf', () => ({
   perfMark: (...args: unknown[]) => mockPerfMark(...args),
   perfNow: () => 1_000,
+  perfTakeSubmitted: () => mockSubmitted,
 }));
 
 const cst = '0d000000-0000-4000-8000-000000000001';
@@ -389,4 +391,17 @@ it('marks once how long a search took to reach the screen, and nothing about the
   await waitFor(() => expect(result.current.query.status).toBe('ready'));
   await rerender(undefined);
   expect(mockPerfMark.mock.calls).toEqual([['search_results', 0]]);
+});
+
+it('counts from the moment the search was sent, not from the read', async () => {
+  mockPerfMark.mockClear();
+  mockSubmitted = 400;
+  calls.length = 0;
+  const { result } = await renderHook(() => useSearchTrips(search));
+  mockSubmitted = undefined;
+  await act(() =>
+    Promise.resolve(calls[0]?.answer({ data: [row(cst)], error: null, status: 200 })),
+  );
+  await waitFor(() => expect(result.current.query.status).toBe('ready'));
+  expect(mockPerfMark.mock.calls).toEqual([['search_results', 600]]);
 });

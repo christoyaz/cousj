@@ -1,5 +1,5 @@
 // 05 §16's timing marks: one line in the device log, a name and whole milliseconds, never in production.
-import { perfMark, perfNow } from './perf';
+import { perfMark, perfNow, perfSubmitted, perfTakeSubmitted } from './perf';
 
 let mockAppEnv: unknown;
 jest.mock('expo-constants', () => ({
@@ -28,4 +28,12 @@ it.each(['production', undefined, 'other'])('writes nothing in a %s build', (app
 it('has a clock that only goes forward', () => {
   const first = perfNow();
   expect(perfNow()).toBeGreaterThanOrEqual(first);
+});
+
+it('gives the moment a search was sent, once', () => {
+  expect(perfTakeSubmitted()).toBeUndefined();
+  const before = perfNow();
+  perfSubmitted();
+  expect(perfTakeSubmitted()).toBeGreaterThanOrEqual(before);
+  expect(perfTakeSubmitted()).toBeUndefined();
 });

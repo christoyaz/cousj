@@ -22,6 +22,7 @@ import { canSearch, findFormReducer, initialFindForm, type FindFormAction } from
 import { searchableDay } from '../search-window';
 import { savedRideLines } from '../saved-ride-text';
 import { useRecentCampuses, useRecentPickup } from '../search-queries';
+import { perfSubmitted } from '../../../lib/perf';
 import { rememberDirection, rememberedDirection, startSearch } from '../session';
 import { useSavedRides } from '../useSavedRides';
 import { WhereToScreen } from './WhereToScreen';
@@ -156,6 +157,7 @@ export function FindRoute() {
         return;
       }
       leaving.current = true;
+      perfSubmitted();
       startSearch({
         query: {
           direction: form.direction,

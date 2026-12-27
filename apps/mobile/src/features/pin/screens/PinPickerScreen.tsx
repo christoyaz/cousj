@@ -380,6 +380,8 @@ export function PinPickerScreen({
         }}
         onLoadState={(state) => {
           setMapFailed(state === 'failed');
+          // A map that failed once is not a sample: its time would hold the outage.
+          if (state === 'failed') readyMarked.current = true;
           if (state === 'loaded' && !readyMarked.current) {
             readyMarked.current = true;
             perfMark('pin_ready', perfNow() - opened);

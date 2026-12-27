@@ -11,9 +11,9 @@ device log of development, e2e and staging builds. A production build writes not
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                              | Recorded in full            |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Sun 27 Dec 2026 | B49 | Decided by Claude: a mark is a fixed name and milliseconds in the device log, in development, e2e and staging builds; `home_ready` has no duration (from `am start`). | apps/mobile/src/lib/perf.ts |
+| Date            | Id  | Decision                                                                                                                                                                                                                                                                                                                            | Recorded in full            |
+| --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Sun 27 Dec 2026 | B49 | Decided by Claude: a mark is a fixed name and milliseconds in the device log, in development, e2e and staging builds; `home_ready` has no duration (from `am start`). `pin_ready` ends at the map's full load (tiles drawn), later than "interactive", so it errs on the slow side. A session counts only runs with no failed read. | apps/mobile/src/lib/perf.ts |
 
 ## AI-USAGE
 
