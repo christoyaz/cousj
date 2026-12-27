@@ -32,7 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 DEMO_GENERATE_SECONDS="${COUSJ_DEMO_GENERATE_SECONDS:-120}"
 DEMO_MAX_SQL_BYTES=33554432
-DEMO_ROUTE_SECONDS="${COUSJ_DEMO_ROUTE_SECONDS:-600}"
+DEMO_ROUTE_SECONDS="${COUSJ_DEMO_ROUTE_SECONDS:-300}"
 # The node image's own non-root user (uid and gid 1000 in the official image).
 DEMO_USER=1000:1000
 
@@ -174,6 +174,15 @@ DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
 # (a closed pipe, a dropped ssh) cannot abort it; the file is printed afterwards.
 export ENV_FILE
 export -f env_get compose log die
+start_api() {
+  if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
+    "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
+    api_stopped=0
+    return 0
+  fi
+  cat "$work/start.log" >&2
+  return 1
+}
 cleanup() {
   local status=${1:-$?}
   # A clean-up that must finish: no signal that ends it half way (first), no early exit on an error.
@@ -184,11 +193,7 @@ cleanup() {
     log 'demo-reset: interrupted: the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat'
   fi
   if ((api_stopped)); then
-    if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
-      "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
-      api_stopped=0
-    else
-      cat "$work/start.log" >&2
+    if ! start_api; then
       log "demo-reset: ${api_services[*]} did not come back: start them (command in docs/runbooks/demo-reset.md) or run a deploy NOW"
       ((status != 0)) || status=1
     fi
@@ -327,6 +332,8 @@ if [[ "$mode" == reset ]]; then
     die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'
   # The same test lib/common.sh's compose() turns routing on by.
   if [[ -f "$(env_get COUSJ_DATA_DIR)/osrm/current/dataset.txt" ]]; then
+    # Sign-in and the API come back first: nobody waits for the routes.
+    start_api || die 'the demo data is loaded, but its saved routes could not be made: the API services did not start'
     log 'demo-reset: saving the demo routes'
     save_routes ||
       die 'the demo data is loaded, but its saved routes could not be made (the log above says why): the route server still answers; run the reset again'

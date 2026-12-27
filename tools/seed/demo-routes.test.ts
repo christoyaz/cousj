@@ -85,6 +85,31 @@ describe('demoRoutesSql', () => {
     expect(counting.snaps).toBe(1);
   });
 
+  it('names a key once when two places share a point', async () => {
+    const pair = { place: PLACE, campus: CAMPUS };
+    const out = await demoRoutesSql(input({ pairs: [pair, pair] }), server());
+    expect(out.saved).toBe(2);
+    expect(out.sql.split(await routeKey([PLACE, CAMPUS], '20261226'))).toHaveLength(2);
+  });
+
+  it('stores whole metres and seconds rounded as trip-quote does, and the line simplified', async () => {
+    const onTheWay: [number, number] = [35.555, 33.88];
+    const out = await demoRoutesSql(
+      input(),
+      server({
+        route: () =>
+          Promise.resolve({
+            distance: 5000.6,
+            duration: 600.2,
+            legs: [{ distance: 5000.6, duration: 600.2 }],
+            line: [PLACE, onTheWay, CAMPUS],
+          }),
+      }),
+    );
+    expect(out.sql).toContain(`5001, 601, '[{"distance_m":5001,"duration_s":601}]'`);
+    expect(out.sql).not.toContain('35.555');
+  });
+
   it('leaves out a pair with no road between its ends', async () => {
     const out = await demoRoutesSql(
       input({
@@ -164,6 +189,24 @@ describe('routeServer', () => {
       'http://osrm:5000/nearest/v1/driving/35.6,33.9?number=1',
       'http://osrm:5000/route/v1/driving/35.6,33.9;35.51,33.86?overview=full&geometries=geojson',
     ]);
+  });
+
+  it('tries a lost connection once more, and only once', async () => {
+    let calls = 0;
+    const flaky = (failures: number): typeof fetch =>
+      (() => {
+        calls += 1;
+        if (calls <= failures) return Promise.reject(new TypeError('closed'));
+        return Promise.resolve(
+          new Response(JSON.stringify({ code: 'Ok', waypoints: [{ distance: 1 }] })),
+        );
+      }) as typeof fetch;
+    expect(await routeServer('http://osrm:5000', flaky(1)).nearest(PLACE)).toBe(1);
+    calls = 0;
+    await expect(routeServer('http://osrm:5000', flaky(2)).nearest(PLACE)).rejects.toThrow(
+      'closed',
+    );
+    expect(calls).toBe(2);
   });
 
   it('answers null when no road fits, and fails without naming a point otherwise', async () => {

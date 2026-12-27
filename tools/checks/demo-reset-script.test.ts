@@ -1236,6 +1236,19 @@ describe('demo-reset.sh fills the demo saved routes from the route server (04 §
     expect(run.out).not.toContain(SECRET);
   });
 
+  it('starts the API and sign-in again before it saves them: nobody waits for the routes', () => {
+    const h = routed();
+    expect(h.run().status).toBe(0);
+    const calls = h.calls().split('\n');
+    const start = calls.findIndex((c) =>
+      c.includes(' up -d --wait --no-recreate auth rest functions'),
+    );
+    expect(start).toBeGreaterThan(-1);
+    expect(calls.findIndex((c) => c.includes('demo-routes-read'))).toBeGreaterThan(start);
+    // and they are not started a second time on the way out
+    expect(calls.filter((c) => c.includes(' up -d --wait --no-recreate auth'))).toHaveLength(1);
+  });
+
   it('a check asks for nothing and saves nothing', () => {
     const h = routed();
     expect(h.run(['check']).status).toBe(0);

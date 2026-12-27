@@ -29,7 +29,9 @@ const NO_ROAD = new Set(['NoRoute', 'NoSegment']);
 
 export function routeServer(origin: string, get: typeof fetch = fetch): RouteServer {
   const ask = async <T>(path: string): Promise<T | null> => {
-    const response = await get(`${origin}${path}`, { signal: AbortSignal.timeout(5_000) });
+    // One retry when the connection itself fails: the server closes it after some hundreds of requests.
+    const send = () => get(`${origin}${path}`, { signal: AbortSignal.timeout(5_000) });
+    const response = await send().catch(send);
     const body = (await response.json()) as { code?: string };
     if (body.code !== undefined && NO_ROAD.has(body.code)) return null;
     // Never the path: it holds the points.
@@ -69,7 +71,8 @@ export async function demoRoutesSql(
     return { sql: `${HEADER}: none, no routing dataset is recorded\n`, saved: 0, skipped: 0 };
   }
   const snaps = new Map<string, number>();
-  const rows: string[] = [];
+  // By key: two places at one point are one saved route, and the insert may name a key only once.
+  const rows = new Map<string, string>();
   let skipped = 0;
   for (const { place, campus } of input.pairs) {
     let snap = snaps.get(place.join());
@@ -94,22 +97,24 @@ export async function demoRoutesSql(
         distance_m: Math.round(l.distance),
         duration_s: Math.ceil(l.duration),
       }));
-      rows.push(
-        `('${await routeKey(ends, input.version)}', extensions.st_setsrid(extensions.st_geomfromgeojson(${text(line)}), 4326)::extensions.geography, ${String(distance)}, ${String(duration)}, ${text(legs)}::jsonb, 'osrm', true)`,
+      const key = await routeKey(ends, input.version);
+      rows.set(
+        key,
+        `('${key}', extensions.st_setsrid(extensions.st_geomfromgeojson(${text(line)}), 4326)::extensions.geography, ${String(distance)}, ${String(duration)}, ${text(legs)}::jsonb, 'osrm', true)`,
       );
     }
   }
-  if (rows.length === 0) throw new Error('demo routes: no route could be saved');
+  if (rows.size === 0) throw new Error('demo routes: no route could be saved');
   const sql = `${HEADER}
 begin;
 delete from private.route_cache where pinned;
 insert into private.route_cache (key, route_line, distance_m, duration_s, legs, source, pinned) values
-${rows.join(',\n')}
+${[...rows.values()].join(',\n')}
 on conflict (key) do update set route_line = excluded.route_line, distance_m = excluded.distance_m,
   duration_s = excluded.duration_s, legs = excluded.legs, source = excluded.source, computed_at = now(), pinned = true;
 commit;
 `;
-  return { sql, saved: rows.length, skipped };
+  return { sql, saved: rows.size, skipped };
 }
 
 /* v8 ignore next -- @preserve */
