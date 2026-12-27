@@ -85,6 +85,8 @@ interface TripCardBase {
   driver: { name: string; verified: boolean };
   /** The seats chip's count; null draws no chip, as on a ride the member has booked (Home's next ride, S0-86). */
   seatsLeft: number | null;
+  /** The server's cost share, as words (x3 §4.2); drawn under the times, with the note that it is indicative. */
+  cost?: string;
   /** Opens the trip (M26); without it, the sheet form of M26's peek. */
   onPress?: () => void;
   /** Opens the person card (M35). */
@@ -156,7 +158,13 @@ export function TripCard(props: TripCardProps) {
           campus: campus.shortName,
         });
 
-  const cardName = t('trip.card.a11y', { line });
+  const { cost } = props;
+  // The button's name replaces its texts for a screen reader, so it says the amount and the note too.
+  const named =
+    cost === undefined
+      ? line
+      : t('trip.card.cost.a11y', { line, cost, note: t('costShare.indicative') });
+  const cardName = t('trip.card.a11y', { line: named });
   const shownName = breakAfterHyphens(driver.name);
   const driverName =
     seatsLeft === null
@@ -238,6 +246,16 @@ export function TripCard(props: TripCardProps) {
                   </AppText>
                 </View>
               </View>
+            </View>
+          )}
+          {cost === undefined ? null : (
+            <View style={{ marginTop: theme.space['2'] }}>
+              <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                {cost}
+              </AppText>
+              <AppText role="caption" style={caption}>
+                {t('costShare.indicative')}
+              </AppText>
             </View>
           )}
         </View>

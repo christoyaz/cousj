@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText } from '../../../ui';
-import { lbp, usd } from '../amount';
+import { costLine } from '../line';
 
 const READ_TIMEOUT_MS = 10_000;
 
@@ -49,36 +49,13 @@ export function TripCostShare({
   const price = read?.tripId === tripId ? read : null;
   if (price === null) return null;
 
-  const line = () => {
-    if (price.state === 'free') return t('costShare.free');
-    // A settled amount stands even if it can no longer be worked out.
-    if (price.state === 'unavailable' && price.perSeatMinor === 0)
-      return t('costShare.unavailable');
-    const open = price.finalMinor === null;
-    const locked = open && !ask ? price.lockedMinor : null;
-    // A pending request never costs more than what it showed, though the quote can rise meanwhile.
-    const shown = locked === null ? price.perSeatMinor : Math.min(price.perSeatMinor, locked);
-    if (shown === 0 && locked !== null) return t('costShare.free');
-    const amount = usd(shown);
-    const parts = [ask ? t('costShare.ask', { amount }) : t('costShare.usd', { amount })];
-    if (!ask && open && canDrop) parts.push(t('costShare.drops'));
-    // The pounds are the server's, for its own amount only.
-    if (price.perSeatLbp !== null && shown === price.perSeatMinor) {
-      parts.push(t('costShare.aboutLbp', { amount: lbp(price.perSeatLbp) }));
-    }
-    if (locked !== null && locked > shown) {
-      parts.push(t('costShare.atMost', { amount: usd(locked) }));
-    }
-    return parts.join(' · ');
-  };
-
   return (
     <View
       testID="trip.cost_share"
       style={ask ? undefined : { paddingHorizontal: tokens.layout.gutter }}
     >
       <AppText role="body" style={{ color: theme.colors.onSurface }}>
-        {line()}
+        {costLine(t, price, { ask, canDrop })}
       </AppText>
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('costShare.indicative')}
