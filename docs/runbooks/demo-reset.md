@@ -66,9 +66,10 @@ is empty, and refuses a value that is public or short.
 
 What the script does with it, on the realm that already exists (the import at start skips it): it disables the two
 accounts, restarts Keycloak (a sign-in in progress on staging has to start again; a password-change form opened with
-the public password ends), sets the password, removes any other sign-in method in the realm, ends their Keycloak
-sessions and enables them. If a step fails, the two accounts stay disabled: run it again. The member personas keep the
-public password.
+the public password ends), waits until the Keycloak admin answers, sets the password (a second try if the first
+fails), removes any other sign-in method in the realm, ends their Keycloak sessions and enables them. If a step fails,
+a disabled account stays disabled: the script's last line names the step and why; run it again. The member personas
+keep the public password.
 
 - **After the value is first set, run a full `reset`.** `staff-password` changes Keycloak only: a console session
   opened earlier, and an authenticator enrolled for the console (both are the app's, not the realm's), stay until a

@@ -124,29 +124,55 @@ done
 "$release/infra/scripts/preflight.sh" staff-password ||
   die 'STAFF_PERSONA_PASSWORD is not set to a private value (docs/runbooks/demo-reset.md): nothing was changed'
 
-# staff_accounts disable|set|check: the release's script is written into the Keycloak container and run there. The
-# password goes on its standard input only (env_get and echo are the shell's own, so it is on no command line).
+# staff_run disable|set|check: the release's script is written into the Keycloak container and run there. The
+# password goes on its standard input only (env_get and echo are the shell's own, so it is on no command line). What
+# the run printed stays on the host; STAFF_SAID keeps why it failed, with no account name, for the script's own lines.
 KEYCLOAK_SECONDS="${COUSJ_DEMO_KEYCLOAK_SECONDS:-180}"
+KEYCLOAK_RETRY_SECONDS="${COUSJ_DEMO_KEYCLOAK_RETRY_SECONDS:-5}"
 KEYCLOAK_SCRIPT=/tmp/set-staff-password.sh
-failed='the staff accounts of Keycloak could not be prepared (the lines above say why): the database was not changed; run it again'
-staff_accounts() {
-  compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null ||
-    die "$failed"
-  if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
-    compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" ||
-    die "$failed"
+STAFF_SAID=''
+staff_run() {
+  local said='' status=0 why
+  if ! compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null; then
+    STAFF_SAID='the script could not be copied into the Keycloak container'
+    return 1
+  fi
+  said="$(if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
+    compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" 2>&1)" ||
+    status=$?
+  [[ -z "$said" ]] || printf '%s\n' "$said" >&2
+  ((status != 0)) || return 0
+  why="$(sed -n 's/^staff-password: //p' <<<"$said" | tail -n 1 | sed -E 's/[a-z]+\.[a-z]+/a staff account/g')"
+  STAFF_SAID="${why:-it gave no reason (status $status)}"
+  return 1
+}
+staff_fail() {
+  die "the staff accounts of Keycloak could not be prepared: $1; the database was not changed. A closed staff account stays closed until a run succeeds: run it again"
 }
 
 # The private password on both staff accounts, with no way left in from before: they are closed, Keycloak restarts
 # (a password-change form opened with the public password lives in its memory and would overwrite the new one), then
 # the password is set and they are opened. A step that fails leaves them closed.
 prepare_staff() {
+  local started
   log 'demo-reset: the two staff accounts stay closed until this step ends: if it is interrupted, run it again'
-  staff_accounts disable
+  staff_run disable || staff_fail "they could not be closed: $STAFF_SAID"
   log 'demo-reset: restarting Keycloak'
-  compose "$release" restart keycloak || die "$failed"
-  compose "$release" up -d --wait --wait-timeout "$KEYCLOAK_SECONDS" --no-recreate keycloak || die "$failed"
-  staff_accounts set
+  compose "$release" restart keycloak || staff_fail 'Keycloak did not restart'
+  compose "$release" up -d --wait --wait-timeout "$KEYCLOAK_SECONDS" --no-recreate keycloak ||
+    staff_fail 'Keycloak was not healthy after its restart'
+  # Healthy is not yet proof that the admin answers: a read-only sign-in and lookup, until it works.
+  started=$SECONDS
+  until staff_run check; do
+    ((SECONDS - started < KEYCLOAK_SECONDS)) ||
+      staff_fail "Keycloak was restarted but its admin did not answer in $KEYCLOAK_SECONDS s: $STAFF_SAID"
+    sleep "$KEYCLOAK_RETRY_SECONDS"
+  done
+  if ! staff_run set; then
+    log "demo-reset: the passwords could not be set ($STAFF_SAID): trying once more"
+    sleep "$KEYCLOAK_RETRY_SECONDS"
+    staff_run set || staff_fail "the passwords could not be set: $STAFF_SAID"
+  fi
 }
 
 if [[ "$mode" == staff-password ]]; then
@@ -233,7 +259,7 @@ fi
 ((wipe_ok)) || die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
 
 # Before anything is stopped or wiped: the roles the seed grants go to accounts that only the private password opens.
-if [[ "$mode" == reset ]]; then prepare_staff; else staff_accounts check; fi
+if [[ "$mode" == reset ]]; then prepare_staff; else staff_run check || staff_fail "they could not be looked up: $STAFF_SAID"; fi
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard
