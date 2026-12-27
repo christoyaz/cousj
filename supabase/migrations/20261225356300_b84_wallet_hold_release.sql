@@ -37,7 +37,8 @@ as $$
       from public.app_settings as s where s.key =
         case when b.arrival_source in ('driver_tap', 'geofence') and not exists (select 1
             from public.arrival_events as e where e.trip_id = b.trip_id and (e.booking_id = b.id or e.booking_id is null)
-              and (e.kind = 'auto_closed' or pg_catalog.cardinality(e.flags) > 0))
+              and (e.kind = 'auto_closed'
+              or pg_catalog.cardinality(pg_catalog.array_remove(e.flags, 'offline_late'::public.arrival_flag)) > 0))
           then 'release.t1_window' else 'release.t2_window' end))
   end
   from public.bookings as b where b.id = p_booking_id
@@ -71,6 +72,11 @@ begin
       select * into v_seat from public.bookings as b where b.id = v_due.booking_id for update skip locked;
       if found and v_seat.status in ('cancelled_by_passenger', 'cancelled_by_driver', 'cancelled_by_system',
           'completed') then
+        -- The kill switch may have returned a hold listed before this run got the ledger: no second notice for it.
+        perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('wallet.wallet_ledger'));
+        if exists (select 1 from wallet.wallet_holds as h where h.id = v_due.id and h.status = 'settled') then
+          continue;
+        end if;
         v_amount := case when v_seat.status = 'completed'
           then least(v_seat.price_final_minor, v_due.held_minor) else 0 end;
         perform private.wallet_settle(v_due.id, v_amount, (case when v_seat.status = 'completed' then 'arrival' end)::public.hold_rule);
@@ -87,12 +93,10 @@ begin
       v_failed := v_failed + 1;
     end;
   end loop;
-  -- A run that found nothing leaves no row: the job is every minute.
-  if v_done > 0 or v_failed > 0 then
-    insert into private.job_runs (job, started_at, finished_at, rows, error)
-    values ('release-due', p_now, pg_catalog.clock_timestamp(), v_done,
-      case when v_failed > 0 then 'releases_failed: ' || v_failed || ' (' || v_state || ')' end);
-  end if;
+  -- Every run is recorded, an empty one too: the health check reads a job with no recent run as stale.
+  insert into private.job_runs (job, started_at, finished_at, rows, error)
+  values ('release-due', p_now, pg_catalog.clock_timestamp(), v_done,
+    case when v_failed > 0 then 'releases_failed: ' || v_failed || ' (' || v_state || ')' end);
   return v_done;
 end;
 $$;
