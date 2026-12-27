@@ -36,16 +36,16 @@
 
 The test WAF's exclusions are in `infra/waf/cousj-exclusions.conf`. Each names a host, a path, one argument and the rule; no rule is switched off. They are what our rule set (CRS 4.25.3) needs; another product has its own rule IDs.
 
-| Where (`api.*`)                                                                                       | Argument               | CRS rules              | Why                                             |
-| ----------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------- | ----------------------------------------------- |
-| `/auth/v1/authorize`                                                                                  | `redirect_to`          | 931130                 | the console's callback is on `console.*`        |
-| `/rest/v1/rpc/` `publish_trip`, `create_report`, `create_ride_request`, `cancel_trip`, `send_message` | the member's free text | 931130, 942130, 942200 | an ordinary link or "1=1" in a note             |
-| `/rest/v1/rpc/` `publish_trip`, `create_report`, `create_ride_request`, `cancel_trip`, `send_message` | the same               | 932200, 942350, 942440 | ordinary punctuation and words such as "select" |
-| `/rest/v1/rpc/send_message`                                                                           | `p_body`               | 942390                 | the same                                        |
-| `/rest/v1/rpc/` `publish_trip`, `create_ride_request`                                                 | the place label        | 942200                 | accented names in quotes                        |
-| `/rest/v1/rpc/` `register_push_token`, `unregister_push_token`                                        | `p_token`              | 932240                 | every push token matches it                     |
-| `/rest/v1/` `live_sessions`, `campuses`, `disputes`                                                   | `select`               | 932236                 | PostgREST's column list                         |
-| `/rest/v1/disputes`                                                                                   | `status`               | 942150, 942410         | PostgREST's `in.(...)` filter                   |
+| Where (`api.*`)                                                                                                                | Argument               | CRS rules              | Why                                             |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ---------------------- | ----------------------------------------------- |
+| `/auth/v1/authorize`                                                                                                           | `redirect_to`          | 931130                 | the console's callback is on `console.*`        |
+| `/rest/v1/rpc/` `publish_trip`, `create_report`, `create_ride_request`, `cancel_trip`, `send_message`, `send_message_to_group` | the member's free text | 931130, 942130, 942200 | an ordinary link or "1=1" in a note             |
+| `/rest/v1/rpc/` `publish_trip`, `create_report`, `create_ride_request`, `cancel_trip`, `send_message`, `send_message_to_group` | the same               | 932200, 942350, 942440 | ordinary punctuation and words such as "select" |
+| `/rest/v1/rpc/` `send_message`, `send_message_to_group`                                                                        | `p_body`               | 942390                 | the same                                        |
+| `/rest/v1/rpc/` `publish_trip`, `create_ride_request`                                                                          | the place label        | 942200                 | accented names in quotes                        |
+| `/rest/v1/rpc/` `register_push_token`, `unregister_push_token`                                                                 | `p_token`              | 932240                 | every push token matches it                     |
+| `/rest/v1/` `live_sessions`, `campuses`, `disputes`                                                                            | `select`               | 932236                 | PostgREST's column list                         |
+| `/rest/v1/disputes`                                                                                                            | `status`               | 942150, 942410         | PostgREST's `in.(...)` filter                   |
 
 The rules of paranoia level 2 were counted to find these. A console read of a table view with filters would need its own exclusion; the console makes none today. Not excluded, and seen once: CRS 920420 refuses a `notify-dispatch` call sent as `text/plain` by one of our tests; the server's own call does not pass the WAF and the app never calls it. The console's browser tests answer the API calls inside the browser, so they prove nothing about a WAF; the console's calls through it are the lane's own examples only.
 

@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 122.
+Functions: 123.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ Functions: 122.
 | `get_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; no_row_yet: `ok`; account_deleting: `account_inactive` | — |
 | `get_passenger_request` | U-PIN | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | — | — |
 | `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | unknown_or_null_member: `not_found` | — |
+| `get_photo_path` | none on the fixtures | `42501`: anon, svc; `not_found`: U-SUS, U-NEW, U-BAN | `invalid_input` | — | — |
 | `get_pickup_code` | U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | seat_not_confirmed_or_boarded: `invalid_state`; used_or_locked: `ok` | — |
 | `get_privacy_summary` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `get_public_config` | anon, members | `42501`: svc | `42501` | — | — |
@@ -142,7 +143,7 @@ Functions: 122.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 52.
+Functions: 54.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -155,6 +156,7 @@ Functions: 52.
 | `admin_entity_audit` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; caller_is_a_party: `not_found`; unsupported_entity: `invalid_input`; contest_party: `not_found`; unknown_contest_or_member: `not_found`; role_and_deletion_rows: `admin only` | — |
 | `admin_escalate_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_in_review: `invalid_state` | `report.escalate` |
 | `admin_get_dispute` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_dispute: `not_found` | `dispute.view` |
+| `admin_get_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
 | `admin_get_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; caller_is_a_party: `not_found` | `report.view` |
 | `admin_get_report_conversation` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; caller_is_a_party: `not_found`; report_without_a_conversation: `conversation_not_attached`; more_than_20_calls_an_hour: `rate_limited` | `report.conversation_view` |
 | `admin_get_user` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_member: `not_found`; null_id: `invalid_input` | `user.view` |
@@ -178,6 +180,7 @@ Functions: 52.
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_preview_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_step_or_ban: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member: `not_found`; banned_or_deleting_member: `invalid_state`; a_moderator_previews_staff: `forbidden` | — |
 | `admin_publish_legal_document` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | — |
+| `admin_publish_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input`; written_from_an_old_version: `version_conflict` | `pricing.update` |
 | `admin_reject_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_row_already_decided: `invalid_state`; unknown_row: `not_found` | — |
 | `admin_remove_message` | none on the fixtures | `not_found`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report_or_message_outside_its_thread: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_in_review_or_escalated_or_message_already_removed: `invalid_state`; a_moderator_on_an_escalated_report_or_a_staff_target_or_author: `forbidden`; report_without_a_conversation: `conversation_not_attached`; system_message: `invalid_input` | `moderation.remove_message` |
 | `admin_reopen_report` | none on the fixtures | `42501`: anon, svc; `forbidden`: U-SUS, MOD, MOD_aal1; `invalid_state`: ADM; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_admin_is_the_target: `self_action_forbidden`; the_admin_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; report_not_actioned_or_dismissed: `invalid_state` | `report.reopen` |
