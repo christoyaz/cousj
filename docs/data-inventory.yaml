@@ -7933,6 +7933,50 @@ entries:
     on_account_deletion: delete
     tag: X1
   - table: public.vehicles
+    column: review_status
+    purpose: 'whether the car waits for a review or what was decided, for the price'
+    sensitivity: M
+    source: system
+    visible_to: ['moderators and admins (admin_list_vehicle_reviews, admin_decide_vehicle_review)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
+    column: review_reasons
+    purpose: 'why the car is reviewed'
+    sensitivity: M
+    source: system
+    visible_to: ['moderators and admins (admin_list_vehicle_reviews)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
+    column: reviewed_by
+    purpose: 'who decided the review'
+    sensitivity: M
+    source: system
+    visible_to: ['nobody through the API']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.vehicles
+    column: reviewed_at
+    purpose: 'when the review was decided'
+    sensitivity: M
+    source: system
+    visible_to: ['nobody through the API']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
     column: model_year
     purpose: 'the model year'
     sensitivity: M
