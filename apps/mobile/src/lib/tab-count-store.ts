@@ -5,7 +5,8 @@
 // "occurrences that need a decision" has no RPC), so it stays 0.
 import { useSyncExternalStore } from 'react';
 
-export type PublishedTab = 'requests' | 'chats';
+// The Chats badge adds two reads: the 1:1 threads and, apart, the trip groups (B92).
+export type PublishedTab = 'requests' | 'chats' | 'groupChats';
 export interface StoredTabCounts {
   trips: number;
   requests: number;
@@ -19,7 +20,8 @@ let counts: StoredTabCounts = ZERO;
 // who has since gone out cannot show their count to the next (reset raises the floor).
 let nextTicket = 0;
 let floor = 0;
-const applied: Record<PublishedTab, number> = { requests: 0, chats: 0 };
+const applied: Record<PublishedTab, number> = { requests: 0, chats: 0, groupChats: 0 };
+const parts: Record<PublishedTab, number> = { requests: 0, chats: 0, groupChats: 0 };
 const listeners = new Set<() => void>();
 
 function set(next: StoredTabCounts): void {
@@ -45,14 +47,20 @@ export function publishTabCount(tab: PublishedTab, count: number, ticket: number
   if (ticket <= floor || ticket < applied[tab]) return;
   applied[tab] = ticket;
   const value = Math.max(0, count);
-  if (counts[tab] !== value) set({ ...counts, [tab]: value });
+  parts[tab] = value;
+  const chats = parts.chats + parts.groupChats;
+  if (counts.requests !== parts.requests || counts.chats !== chats) {
+    set({ ...counts, requests: parts.requests, chats });
+  }
 }
 
 /** Forgets every count (the member went out), and every read still running. */
 export function resetTabCounts(): void {
   floor = beginTabRead();
-  applied.requests = 0;
-  applied.chats = 0;
+  for (const tab of Object.keys(applied) as PublishedTab[]) {
+    applied[tab] = 0;
+    parts[tab] = 0;
+  }
   if (counts !== ZERO) set(ZERO);
 }
 

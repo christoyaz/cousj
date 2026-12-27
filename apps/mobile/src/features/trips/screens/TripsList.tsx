@@ -94,6 +94,8 @@ export interface TripsListProps {
   /** The rides still open to rating (05 M48); one Rate under its past trip each. */
   toRate?: readonly { tripId: string; bookingId: string; name: string }[];
   onRate?: (bookingId: string) => void;
+  /** The locked cost share of a ride, as words, by trip id; none while cost sharing is off. */
+  costs?: ReadonlyMap<string, string>;
 }
 
 const FILTERS: { filter: TripsFilter; key: string }[] = [
@@ -185,6 +187,7 @@ export function TripsList({
   loading = false,
   toRate = [],
   onRate,
+  costs,
 }: TripsListProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -299,6 +302,7 @@ export function TripsList({
                 side="riding"
                 person={item.driver.name}
                 verified={item.driver.verified}
+                cost={costs?.get(item.id)}
               />
             ) : (
               <TripRow

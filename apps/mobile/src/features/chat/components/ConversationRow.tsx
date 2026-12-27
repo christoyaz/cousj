@@ -16,6 +16,7 @@ import { AppText, Avatar, CountBadge, VerifiedBadge } from '../../../ui';
 // The press feedback of src/ui's rows (07 §3.8: the ripple at 12 % of the content colour), shared, not copied.
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE, hiddenFromAccessibility } from '../../../ui/state';
+import { StackedAvatars } from './StackedAvatars';
 
 export interface ConversationRowProps {
   /** The other member's full name (05 §4.3 Names). */
@@ -32,6 +33,8 @@ export interface ConversationRowProps {
   unreadCount: number;
   /** The conversation's `state` is `read_only` (a Past row). */
   readOnly: boolean;
+  /** A trip group (B92): the others' names, drawn as stacked initials in the avatar's place. */
+  people?: readonly string[];
   onPress: () => void;
   testID?: string;
 }
@@ -44,6 +47,7 @@ export function ConversationRow({
   mine,
   unreadCount,
   readOnly,
+  people,
   onPress,
   testID = 'conversation-row',
 }: ConversationRowProps) {
@@ -94,7 +98,11 @@ export function ConversationRow({
           borderBottomColor: theme.colors.outlineVariant,
         }}
       >
-        <Avatar name={name} size="md" testID={`${testID}-avatar`} />
+        {people === undefined ? (
+          <Avatar name={name} size="md" testID={`${testID}-avatar`} />
+        ) : (
+          <StackedAvatars names={people} />
+        )}
         <View style={{ flex: 1, gap: theme.space['1'] }}>
           <View
             testID={`${testID}-line1`}

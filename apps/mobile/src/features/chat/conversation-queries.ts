@@ -107,6 +107,8 @@ interface Session<C extends ThreadHead> {
   /** The next try of the waiting sends. */
   retryTimer: ReturnType<typeof setTimeout> | null;
   controllers: Set<AbortController>;
+  /** Leaves the thread's topic. */
+  leave: () => void;
 }
 
 /** Runs one call under the time limit, aborted with the session; a call that throws reads as `unknown`. */
@@ -190,6 +192,22 @@ export function useConversation<C extends ThreadHead = Conversation>(
     setHeld({ id: session.id, query: { status: 'ready', ...session.thread } });
   }, []);
 
+  // A refusal that says the thread is no longer the caller's: nothing of it stays on screen, waits, or is heard.
+  const dropIfGone = useCallback(
+    (session: Session<C>, error: AppError): boolean => {
+      if (!session.alive || !source.gone?.(error)) return false;
+      session.alive = false;
+      session.thread = null;
+      if (session.retryTimer !== null) clearTimeout(session.retryTimer);
+      if (session.rereadTimer !== null) clearTimeout(session.rereadTimer);
+      session.leave();
+      for (const controller of session.controllers) controller.abort();
+      setHeld({ id: session.id, query: { status: 'notFound' } });
+      return true;
+    },
+    [source],
+  );
+
   // Sends the pending messages one at a time, oldest first; see the header for what happens on a failure.
   const pump = useCallback(
     async (session: Session<C>) => {
@@ -207,6 +225,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
             source.send(session.id, next.content, next.clientMsgId, signal),
           );
           if (!session.alive) return;
+          if (result.error !== null && dropIfGone(session, result.error)) return;
           if (result.error === null) {
             const stored: Message = {
               id: result.data.messageId,
@@ -247,7 +266,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
         session.sending = false;
       }
     },
-    [source, update],
+    [dropIfGone, source, update],
   );
 
   const readNewer = useCallback(
@@ -267,6 +286,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
               after === undefined ? { limit: NEWER_PAGE } : { after, limit: NEWER_PAGE };
             const result = await timed(session, (signal) => source.list(session.id, query, signal));
             if (result.error !== null) {
+              if (dropIfGone(session, result.error)) break;
               // The event that asked for this read is not replayed: a read that got no answer is made again, so the
               // message is not left unseen until the next one arrives (one timer, no polling while reads answer).
               if (READ_AGAIN.has(result.error.code) && session.rereadTimer === null) {
@@ -291,7 +311,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
         session.fetching = false;
       }
     },
-    [pump, source, update],
+    [dropIfGone, pump, source, update],
   );
 
   useEffect(() => {
@@ -311,6 +331,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
       sending: false,
       retryTimer: null,
       controllers: new Set(),
+      leave: () => undefined,
     };
     sessionRef.current = session;
     watchAccount();
@@ -339,6 +360,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
         if (anyWaiting(session)) void pump(session);
       },
     });
+    session.leave = () => topic?.unsubscribe();
     void timed(session, (signal) =>
       source.list(conversationId, { limit: FIRST_PAGE }, signal),
     ).then((result) => {
@@ -419,10 +441,11 @@ export function useConversation<C extends ThreadHead = Conversation>(
     const before = session.marked;
     session.marked = newest;
     void timed(session, (signal) => source.markRead(session.id, newest, signal)).then((result) => {
+      if (result.error !== null && dropIfGone(session, result.error)) return;
       // A mark that failed is tried again on the next render that sees the thread focused.
       if (result.error !== null && session.marked === newest) session.marked = before;
     });
-  }, [seen, messages, source]);
+  }, [seen, messages, source, dropIfGone]);
 
   const send = useCallback(
     (content: MessageContent) => {
@@ -473,6 +496,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
     void timed(session, (signal) =>
       source.list(session.id, { before, limit: FIRST_PAGE }, signal),
     ).then((result) => {
+      if (result.error !== null && dropIfGone(session, result.error)) return;
       update(session, (held) =>
         result.error === null
           ? {
@@ -483,7 +507,7 @@ export function useConversation<C extends ThreadHead = Conversation>(
           : { ...held, older: 'failed' },
       );
     });
-  }, [source, update]);
+  }, [dropIfGone, source, update]);
 
   const retry = useCallback(() => {
     setHeld((last) =>

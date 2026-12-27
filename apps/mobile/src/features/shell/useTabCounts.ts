@@ -17,6 +17,7 @@ import {
   useStoredTabCounts,
 } from '../../lib/tab-count-store';
 import { unreadChatCount } from '../chat/chat-rows';
+import { readGroupChats, unreadGroupCount } from '../chat/group-queries';
 import { toAnswerCount } from '../requests/requests-queries';
 import type { TabCounts } from '../../ui';
 
@@ -26,6 +27,13 @@ export const TAB_COUNTS_TIMEOUT_MS = 10_000;
 async function readCounts(signal: AbortSignal, live: () => boolean): Promise<void> {
   const client = getSupabase();
   const ticket = beginTabRead();
+  // The groups' count takes a flag read first, so it is published by itself and holds no other badge back.
+  const groups = readGroupChats(signal)
+    .then((next) => {
+      if (live() && next !== null) publishTabCount('groupChats', unreadGroupCount(next), ticket);
+    })
+    // Handled here: it is awaited only after the other two reads.
+    .catch(() => undefined);
   const [requests, chats] = await Promise.allSettled([
     listRideRequests(client, 'to_answer', signal),
     listConversations(client, signal),
@@ -37,6 +45,8 @@ async function readCounts(signal: AbortSignal, live: () => boolean): Promise<voi
   if (chats.status === 'fulfilled' && chats.value.error === null) {
     publishTabCount('chats', unreadChatCount(chats.value.data), ticket);
   }
+  // The time limit's timer is cleared only once this read is over too.
+  await groups;
 }
 
 export function useTabCounts({ active }: { active: boolean }): TabCounts {
