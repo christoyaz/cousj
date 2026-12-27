@@ -290,7 +290,7 @@ Local traffic stays on the PC and the LAN, carries fictitious data only, and use
 | `pnpm dev:up` / `pnpm dev:down` | `supabase start -x …` + the sidecar compose; waits for health |
 | `pnpm dev:doctor` | Checks tool versions, `.wslconfig`, ports, the LAN hostname and the issuer (§5.2.3) |
 | `pnpm db:reset` | `supabase db reset` + the fictitious seed |
-| `pnpm db:test` | `supabase test db` (pgTAP) |
+| `pnpm db:test` | `supabase test db` (pgTAP), with no scheduled job starting |
 | `pnpm osrm:build` / `pnpm tiles:build` | §9 builds (downloads, then preprocesses) |
 | `pnpm env:check` | §6.5 name-only checks |
 | `pnpm mobile:dev` | `APP_ENV=development expo start --dev-client` |
