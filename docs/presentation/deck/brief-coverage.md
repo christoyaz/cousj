@@ -25,15 +25,15 @@
 
 ## Constraints and level
 
-| Brief item                             | Slide  | Proof                                                              | Open                                                                                                  |
-| -------------------------------------- | ------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Working, demonstrable prototype        | 5, 15  | the tests above                                                    | No timed end-to-end demo on devices yet                                                               |
-| Architecture ready to scale and deploy | 10     | `docs/td/02-architecture.md`, `infra/compose/`                     | Only small read tests on staging (20 members); no production                                          |
-| Android and iOS                        | 10, 13 | `evidence/index.md` (B04d, 10 Nov 2026: an Android build starts)   | Emulator: 22 of 35 core flows passed at least once, never all in one run; no phone run; iOS never run |
-| USJ community only                     | 9      | `supabase/tests/hooks/05-hook-before-user-created.test.sql`        | Not tried with USJ's directory                                                                        |
-| Free or open-source parts              | 11     | `tools/checks/licences.ts` (in `pr-checks`), `LICENSE`             | none                                                                                                  |
-| Paid services avoided or justified     | 11     | `docs/adr/0014-push-notifications.md`, ADR 0017 (trial, $0 billed) | Production hosting is USJ's choice; iOS needs an Apple team                                           |
-| Full source code given to USJ          | 11     | `LICENSE` (Apache-2.0), this repository                            | none                                                                                                  |
+| Brief item                             | Slide  | Proof                                                              | Open                                                                                                           |
+| -------------------------------------- | ------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Working, demonstrable prototype        | 5, 15  | the tests above                                                    | No timed end-to-end demo on devices yet                                                                        |
+| Architecture ready to scale and deploy | 10     | `docs/td/02-architecture.md`, `infra/compose/`                     | Local load runs and small read tests on staging (20 members); capacity not proven; no production               |
+| Android and iOS                        | 10, 13 | `evidence/index.md` (B04d, 10 Nov 2026: an Android build starts)   | Emulator: at least 26 of 35 core flows passed at least once, never all in one run; no phone run; iOS never run |
+| USJ community only                     | 9      | `supabase/tests/hooks/05-hook-before-user-created.test.sql`        | Not tried with USJ's directory                                                                                 |
+| Free or open-source parts              | 11     | `tools/checks/licences.ts` (in `pr-checks`), `LICENSE`             | none                                                                                                           |
+| Paid services avoided or justified     | 11     | `docs/adr/0014-push-notifications.md`, ADR 0017 (trial, $0 billed) | Production hosting is USJ's choice; iOS needs an Apple team                                                    |
+| Full source code given to USJ          | 11     | `LICENSE` (Apache-2.0), this repository                            | none                                                                                                           |
 
 ## Security and data protection
 

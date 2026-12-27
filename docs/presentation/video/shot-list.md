@@ -97,8 +97,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
   test stack; every attempt is refused." The script is on `main` (B50); a local run of 26 Dec 2026 refused every attempt (`evidence/security/b50-2026-12-26.md`). Hide
   keys and tokens.
 - **DEP (30 s), terminal and graph:** cut from B108's recording: the rebuild on a fresh VM, then the k6 morning-peak
-  graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal yet (B108), no morning-peak
-  load test (B101); the deployment guide is not complete.
+  graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal yet (B108), no morning-peak load test on staging (B101); the deployment guide is not complete.
 
 ## Backup clips (Q&A; reset before each)
 

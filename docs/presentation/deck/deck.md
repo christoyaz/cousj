@@ -112,8 +112,9 @@ Proof: supabase/tests/database/19-publish-trip, 21-search-trips, 24-request-rpcs
 38-trip-day-start, 41-pickup-code, 40-arrival, 39-no-shows, 36-cancel, 38-trip-edits, 16-inbox .test.sql (who may call
 each function: supabase/tests/rpc/); screens under apps/mobile/src/features/ with __tests__;
 docs/td/17-limitations-and-roadmap.md. [TO FILL] push on a phone (B13c) and the whole loop on a phone. On an Android
-emulator, 22 of the 35 core flows had passed at least once by 26 Dec 2026 and one run on main passed 25 of 26 (run
-51832363317); the full set has never passed in one run (docs/gates/G-C.md).
+emulator, at least 26 of the 35 core flows had passed at least once by 26 Dec 2026, and the latest run on main then
+passed 31 of the 33 flows it ran (run 52000362322, 26 Dec 2026); the full set has never passed in one run
+(docs/gates/G-C.md has the older count of 22).
 Picture: a horizontal flow diagram of the eight steps.
 -->
 
@@ -195,7 +196,9 @@ Picture: small diagram: driver phone → private live channel → booked passeng
 
 <!--
 5:50, 50 s. Notes: Say what is not done as plainly. The full attack suite runs on the local stack; one rate-limit check has run on
-staging. A test firewall (WAF, OWASP rule set) runs on a developer machine and in a weekly CI lane, in detection mode:
+staging. A test firewall (WAF, OWASP rule set) runs on a developer machine and in a CI lane, in detection mode with separate
+blocking-mode tests; its one scheduled run on main (51986943698) failed and a run started by hand (52044077355)
+passed:
 nothing has run through a WAF on a host, and no WAF of USJ's has seen CoUSJ. USJ's own security validation comes before any production use. The OWASP Top 10 table is in
 docs/sd/02-standards-and-levels.md; several categories have named gaps.
 Proof: security/rls-matrix.yaml, security/rpc-matrix.yaml, supabase/tests/rls/00-structure.test.sql (RLS on) and
@@ -205,7 +208,8 @@ tools/pentest/ (run by pnpm int:test in pr-checks) with security/pt-coverage.yam
 .github/workflows/pr-checks.yml (gitleaks, Semgrep, osv-scanner, zizmor), docs/sd/annex-i-waf-integration-summary.md.
 HTTPS record: GitHub Actions uptime-probe run 51488011341 (24 Dec 2026, certificates of api and idp passed) and
 deploy-staging run 51973980493 (commit 3e77e3898, succeeded). Local run of 26 Dec 2026: 161 attack tests and 18 sign-in
-tests passed and security/demo-attacks.sh refused every attempt, its 2 wallet cases printed NOT BUILT
+tests passed and security/demo-attacks.sh refused every attempt, its 2 wallet cases printed NOT BUILT; Semgrep and osv-scanner
+ran in CI only, with 16 non-blocking Semgrep findings not yet read
 (evidence/security/b50-2026-12-26.md). Staging rate check: evidence/pentest/2026-12-26/pt-rate-05.md. [TO FILL] the SEC clip
 (demo-script §6) and a penetration test of a server (B99).
 Picture: layered diagram: app → TLS edge → server functions → row-level security → database.
@@ -227,8 +231,8 @@ Picture: layered diagram: app → TLS edge → server functions → row-level se
 only small read tests with 20 invented members have run on staging, so capacity is not proven. Production would run on USJ's hosting with USJ's Microsoft sign-in; that sign-in is designed to be a
 configuration change, and it has not been tried.
 Proof: docs/td/02-architecture.md, docs/td/15-dependencies-licences-costs.md, supabase/, infra/compose/;
-78-admin-upsert-campus.test.sql (open and close a campus). Load: evidence/load/2026-12-24-staging-reads.md (reads only;
-the search p95 target was missed on one run). [TO FILL] a capacity figure (B101). Entra switch: to prove (a test
+78-admin-upsert-campus.test.sql (open and close a campus). Load: evidence/load/2026-12-24-staging-reads.md (reads only; the 300 ms search p95 target was missed on all three
+runs of 24 Dec, 0.48 to 3.03 s, and two of them stopped early on failures). [TO FILL] a capacity figure (B101). Entra switch: to prove (a test
 registration). Android: evidence/index.md (B04d, 10 Nov 2026, start-up only) and docs/gates/G-C.md (emulator). iOS: to
 prove (no successful ios-sim run as of 26 Dec 2026; no video in evidence/index.md).
 Picture: [TO FILL] the architecture diagram, from docs/td/02-architecture.md (phone, console, edge, Supabase, OSRM, tiles).
@@ -299,7 +303,7 @@ Picture: none. Plain list.
 
 1. Finish version 1 and test it on phones
 2. Ask USJ for a sign-in registration, an Apple developer team, a security review and a place to host
-3. Test and switch on the extras already built: car, ratings, emergency screen, cost sharing
+3. Finish, test and switch on the extras already started: car, ratings, emergency screen, cost sharing
 4. Then: photo, a test-money wallet, traffic from our own trips; later French and Arabic, women-only rides, weekend trips
 
 **Proposal to USJ:** parking priority for carpools
@@ -311,7 +315,7 @@ switches, place search, offline trip card, console statistics, group chat (datab
 wallet, instant booking, live traffic. The parking idea is a proposal: USJ has not answered
 and we have not measured its effect. An extra is switched on only after its own gate.
 Proof: docs/concept/APP-CONCEPT.md §2 (Driver perks), §5; docs/td/11-extras.md, docs/td/17-limitations-and-roadmap.md;
-docs/notes/ (b57, b69, b70, b72, b92, b93, b94, b95, b96), which are newer than TD 11 where they differ.
+docs/notes/ (b57, b69, b70, b72, b92, b93, b94, b95, b96), which are newer than TD 11 and TD 17 where they differ.
 Picture: a three-step roadmap line.
 -->
 
@@ -323,16 +327,16 @@ A driver offers a trip → a member asks for a seat → they agree and chat →
 another campus → trip day and arrival → a report, and staff decide
 
 <!--
-9:40, 20 s, then the demo (5:00, scenes DS-02 to DS-08, docs/presentation/demo-script.md). With no extra built, use the
-"X6 off" timing (280 s, 20 s spare). The DS-01 sign-in clip and the SEC and DEP clips of the script are not recorded and
-the DEP clip still needs a rehearsal and a morning-peak load test that do not exist yet; this draft leaves no time for them in the 10:00: the student decides. Prices, ratings, car and
+9:40, 20 s, then the demo (5:00, scenes DS-02 to DS-08, docs/presentation/demo-script.md). With every extra switched off, use the
+script's core timing (280 s, 20 s spare). The DS-01 sign-in clip and the SEC and DEP clips of the script are not recorded and
+the DEP clip still needs a rehearsal and a morning-peak load test on staging that do not exist yet; this draft leaves no time for them in the 10:00: the student decides. Prices, ratings, car and
 Emergency beats of the script are skipped (switched off). DS-01 shows the Keycloak page: say so.
 Notes: Seeded, fictitious personas only. Have a recorded fallback video. The demo host needs the live-location notice published: without it the server refuses to publish a trip
 (live_consent_required). A migration publishes the demo texts the student approved where app.env is staging or local
 (20261223137000_b45_demo_legal_texts.sql, 20261224205000_b43_demo_privacy_v2.sql and
 20261225355100_b43_demo_privacy_v4.sql; docs/runbooks/demo-reset.md); check it after each reset.
-Proof: supabase/seed/demo.json, docs/runbooks/demo-reset.md. A chained emulator flow of DS-02 to DS-08 is written and
-has not run (docs/notes/b21-demo-chain-flow.md). [TO FILL] a timed full run on devices (B55, B112) and the fallback
+Proof: supabase/seed/demo.json, docs/runbooks/demo-reset.md. A chained emulator flow of DS-02 to DS-08 is written; its one run found (52040905749, 27 Dec 2026, on a
+branch) failed on both attempts. [TO FILL] a timed full run on devices (B55, B112) and the fallback
 video (B111).
 Picture: [TO FILL] split screen of the driver's and the passenger's phones.
 -->

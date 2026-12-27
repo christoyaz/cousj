@@ -64,7 +64,7 @@ Not proven: a TLS grade scan; no production exists.
 
 ### 9. Is it compatible with USJ's WAF?
 
-We cannot say. We ran a standard open-source WAF with the OWASP rule set on a developer machine and in a weekly CI lane, in detection mode, and prepared a configuration sheet for the university's IT service (STI). STI's own WAF has never seen CoUSJ.
+We cannot say. We ran a standard open-source WAF with the OWASP rule set on a developer machine and in a weekly CI lane, in detection mode with separate blocking-mode tests, on our own stack only, and prepared a configuration sheet for the university's IT service (STI). STI's own WAF has never seen CoUSJ.
 
 Proof: `tools/waf/lane.int.test.ts` (normal calls pass, an injection is blocked); `docs/sd/annex-i-waf-integration-summary.md` (checked 2026).
 Not proven: any run against staging or USJ's WAF.
@@ -156,8 +156,8 @@ Not proven: delivery to a real phone; no iOS push.
 
 The design assumes 15,000 accounts and 3,000 daily users and names the next steps for each part. These are estimates.
 
-Proof: `docs/td/14-scalability-operations-backups.md` (23 Dec 2026, which says so); `evidence/load/2026-12-24-staging-reads.md` (reads only, 20 invented members; the 300 ms search target was missed on one run).
-Not proven: capacity; no morning-peak load test.
+Proof: `docs/td/14-scalability-operations-backups.md` (23 Dec 2026, which says so); `evidence/load/2026-12-24-staging-reads.md` (reads only, 20 invented members; the 300 ms search p95 target was missed on all three runs of 24 Dec).
+Not proven: capacity; no morning-peak load test on staging; one on a local machine (`evidence/load/2026-12-23-local-run.md`) says nothing about the host's capacity.
 
 ### 22. What does it cost?
 
@@ -174,9 +174,9 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. An Android development build has started on a phone, and on an Android emulator 22 of the 35 core flows had passed at least once by 26 Dec 2026; they have never all passed in one run. iOS has never been run.
+One codebase targets both. An Android development build has started on a phone, and on an Android emulator at least 26 of the 35 core flows had passed at least once by 26 Dec 2026; they have never all passed in one run. iOS has never been run.
 
-Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `docs/gates/G-C.md` (26 Dec 2026, run 51832363317: 25 of 26 on `main`).
+Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `android-e2e.yml` run 52000362322 (26 Dec 2026, `main`: 31 of 33 flows); `docs/gates/G-C.md` has the older count.
 Not proven: the full flows on any phone; anything on iOS.
 
 ### 25. Are several campuses and repeating trips supported?
@@ -206,7 +206,7 @@ Not built: USJ sign-in, photo screens, wallet, instant booking, live traffic, an
 
 The app's 6 MB size target is also missed; it stays a warning.
 
-Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `docs/notes/` (b57, b69, b70, b72, b93 to b96); `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
+Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `docs/notes/` (b57, b69, b70, b72, b93 to b96), which are newer than those two drafts where they differ; `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
 
 ### 29. Is it in production?
 
