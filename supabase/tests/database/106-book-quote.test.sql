@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(17);
+select plan(26);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -154,6 +154,48 @@ select is((select row(q.mode, q.subject_request_id, q.requested_by = pg_temp.uid
 select is(pg_temp.run(format($q$select private.check_insert_quote(%L, 'a2800000-0000-4000-8000-000000000001',
   'a3100000-0000-4000-8000-000000000001')$q$, (select id from kept))),
   'PT400 invalid_input p_route_quote_id/quote_unknown', 'a driver''s accept cannot use it');
+
+-- 5. The trip's state, checked at each step. p_setup runs as the owner, then p_sql as p_code; both are undone.
+create function pg_temp.after(p_setup text, p_sql text, p_code text) returns text
+language plpgsql
+as $$
+declare
+  v_out text;
+begin
+  begin
+    execute p_setup;
+    v_out := pg_temp.run(p_sql, p_code);
+    raise exception using errcode = 'P0U01', message = v_out;
+  exception when sqlstate 'P0U01' then
+    v_out := sqlerrm;
+  end;
+  return v_out;
+end;
+$$;
+create temp table s as select
+  $q$update public.trips set seats_total = 1 where id = 'a2800000-0000-4000-8000-000000000001'$q$ as full_trip,
+  $q$update public.trips set status = 'cancelled', cancelled_at = now()
+    where id = 'a2800000-0000-4000-8000-000000000001'$q$ as cancelled,
+  $q$select public.begin_book_quote('a2800000-0000-4000-8000-000000000001')$q$ as begin_q,
+  $q$select svc.book_quote_context('a2800000-0000-4000-8000-000000000001', 33.9708, 35.6176, 'Jounieh')$q$ as read_q;
+grant select on s to authenticated, service_role;
+
+select is((select pg_temp.after(full_trip, begin_q, 'U-UNR') from s), 'PT409 trip_full', 'a full trip');
+select is((select pg_temp.after(cancelled, begin_q, 'U-UNR') from s), 'PT404 not_found', 'a cancelled trip');
+select is((select pg_temp.after(format('update public.profile_private set account_status = ''suspended'', suspended_until = now() + interval ''1 day'' where user_id = %L',
+  pg_temp.uid('U-DRV')), begin_q, 'U-UNR') from s), 'PT404 not_found', 'a suspended driver takes no booking');
+select is((select pg_temp.after($q$update public.app_settings set value = '100000' where key =
+  'request.expiry_before_departure'$q$, begin_q, 'U-UNR') from s), 'PT409 too_late', 'too close to the departure');
+select is((select pg_temp.after(format($q$update public.app_settings set value = '1' where key = 'limits.quotes_per_min';
+  select private.rl_hit('trip_quote', %L, 1, interval '1 minute')$q$, pg_temp.uid('U-UNR')::text),
+  begin_q, 'U-UNR') from s), 'PT429 rate_limited', 'the quote limit');
+select is((select pg_temp.after(full_trip, read_q, null) from s), 'PT409 trip_full', 'the read refuses a full trip');
+select is((select pg_temp.after(cancelled, read_q, null) from s), 'PT404 not_found', 'and a cancelled one');
+select is(pg_temp.run($q$select svc.book_quote_context('a2800000-0000-4000-8000-000000000001', 48.85, 2.35, 'Paris')$q$),
+  'PT400 pin_out_of_area pin/outside_lebanon', 'a pickup outside the area');
+select is((select pg_temp.after(cancelled, format('select svc.store_route_quote(%L::jsonb)',
+  pg_temp.bq('U-UNR')::text), null) from s), 'PT400 invalid_input subject_request_id/required',
+  'no quote is stored for a cancelled trip');
 
 select * from finish();
 rollback;

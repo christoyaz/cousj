@@ -31,6 +31,10 @@ begin
     raise exception using errcode = 'PT409', message = 'trip_full',
       detail = json_build_object('trip_id', v_trip.id)::text, hint = 'errors.trip_full';
   end if;
+  if v_trip.departure_at - make_interval(mins =>
+      (private.setting('request.expiry_before_departure') #>> '{}')::integer) <= now() then
+    raise exception using errcode = 'PT409', message = 'too_late', hint = 'errors.too_late';
+  end if;
   perform private.rl_hit('trip_quote', v_uid::text,
     (private.setting('limits.quotes_per_min') #>> '{}')::integer, interval '1 minute');
   return jsonb_build_object('requested_by', v_uid, 'trip_id', v_trip.id);
@@ -70,6 +74,10 @@ begin
   if v_trip.is_full then
     raise exception using errcode = 'PT409', message = 'trip_full',
       detail = json_build_object('trip_id', v_trip.id)::text, hint = 'errors.trip_full';
+  end if;
+  if not (v_lng between 35.10 and 36.63 and v_lat between 33.05 and 34.70) then
+    raise exception using errcode = 'PT400', message = 'pin_out_of_area',
+      detail = json_build_object('field', 'pin', 'rule', 'outside_lebanon')::text, hint = 'errors.pin_out_of_area';
   end if;
   return (svc.quote_context(v_trip.campus_id, v_lat, v_lng, v_trip.departure_at) - 'home_label') || jsonb_build_object(
     'trip_id', v_trip.id,
@@ -284,7 +292,8 @@ begin
     else
       if coalesce(jsonb_typeof(p_quote -> 'subject_request_id'), 'null') = 'null' then
         -- B90: a passenger's booking quote names no request yet; only an instant trip takes one, never the driver's.
-        if (private.feature('instant_booking') and v_trip.instant_booking
+        if (private.feature('instant_booking') and v_trip.instant_booking and v_trip.status = 'scheduled'
+          and not v_trip.is_full
           and lower(p_quote ->> 'requested_by') <> v_trip.driver_id::text) is not true then
           perform private.invalid_input('subject_request_id', 'required');
         end if;
