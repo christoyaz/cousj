@@ -56,7 +56,9 @@ begin
         'departure_at', t.departure_at,
         'direction', t.direction,
         'campus_code', c.code,
-        'driver_name', d.first_name || ' ' || d.last_name,
+        -- 02 DM-7, DM-8: no name across a block, or to a member who may not take part (the money stays theirs).
+        'driver_name', case when private.is_active_member(v_uid) and not private.is_blocked_between(v_uid, h.payee_id)
+          then d.first_name || ' ' || d.last_name end,
         'amount_minor', h.held_minor,
         'state', case when b.status = 'disputed' then 'disputed' else 'held' end
       ) order by t.departure_at, h.booking_id), '[]'::jsonb)

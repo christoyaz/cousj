@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(14);
+select plan(16);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -64,6 +64,16 @@ select is((select string_agg(concat_ws('|', h ->> 'booking_id' = pg_temp.b(1)::t
     h ->> 'state', h ->> 'driver_name' is not null, h ->> 'departure_at' is not null, h ->> 'campus_code' is not null), ',')
   from jsonb_array_elements(public.list_wallet_holds()) as h), 't|165|held|t|t|t', 'the held seat, with its ride');
 select is(pg_temp.lines(), 'topup_credit:2000', 'setting money aside is not a line of the history');
+create function pg_temp.name_shown() returns boolean
+language sql volatile as $$ select public.list_wallet_holds() -> 0 ->> 'driver_name' is not null $$;
+savepoint seen;
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'));
+select is(pg_temp.name_shown(), false, 'no name across a block');
+rollback to savepoint seen;
+update public.profile_private set account_status = 'suspended', suspended_until = now() + interval '1 day'
+where user_id = pg_temp.uid('U-ACC');
+select is(pg_temp.name_shown(), false, 'a suspended member sees their money, not the driver''s name');
+rollback to savepoint seen;
 select pg_temp.as_member('U-DRV');
 select is(public.list_wallet_holds(), '[]'::jsonb, 'the driver sees no hold of the passenger''s');
 
