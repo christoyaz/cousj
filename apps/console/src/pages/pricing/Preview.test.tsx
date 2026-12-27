@@ -56,7 +56,7 @@ const fill = (name: string, value: string) =>
 const sample = async () => {
   await screen.findByLabelText('Peak factor');
   fill('Distance, km', '20.3');
-  fill('Use per 100 km (L or kWh)', '6.8796');
+  fill('Fuel use, L per 100 km', '6.8796');
   fill('Departure, Beirut time', '07:30');
   fill('Paid passengers', '4');
 };
@@ -135,6 +135,26 @@ describe('the cost-share preview', () => {
     fill('Peak factor', '');
     expect(button.getAttribute('aria-disabled')).toBe('true');
     work();
+    expect(previews(calls)).toHaveLength(0);
+  });
+
+  it('clears the figure when the energy, and so its unit, changes', async () => {
+    setup();
+    await sample();
+    fill('Energy', 'ev');
+    expect(screen.getByLabelText('Electricity use, kWh per 100 km')).toHaveProperty('value', '');
+  });
+
+  it('asks for nothing when a value is outside its limits', async () => {
+    const { calls } = setup();
+    await sample();
+    fill('Distance, km', '600');
+    work();
+    expect(screen.getByRole('alert').textContent).toContain('outside its limits');
+    fill('Distance, km', '20');
+    fill('Peak factor', '2');
+    work();
+    expect(screen.getByRole('alert').textContent).toContain('outside its limits');
     expect(previews(calls)).toHaveLength(0);
   });
 
