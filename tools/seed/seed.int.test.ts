@@ -137,7 +137,7 @@ interface SeriesDay {
 
 /**
  * Seeds a reset at `now` and returns what is wrong with the series the job made, as a list (empty when all holds):
- * Karim's S1 only on Tuesday to Friday at 07:25 and his return at 17:30 (when the job made any: a reset inside the
+ * Karim's S1 only on Tuesday to Friday at 07:20 and his return at 17:30 (when the job made any: a reset inside the
  * break makes none), his Monday trips (today's on a Monday, none else), every candidate date accounted for, no trip
  * on a holiday, and on a horizon with no holiday more than ten trips made.
  */
@@ -151,7 +151,7 @@ function seriesProblems(now: Date): string[] {
                             and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
       's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
                       where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                        and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
+                        and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:20'),
       'r1_made', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
                   where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
       'return_time', (select json_agg(distinct (t.departure_at at time zone 'Asia/Beirut')::time::text)

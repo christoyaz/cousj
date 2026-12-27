@@ -99,7 +99,7 @@ tags:
     env:
       FIELD: 'publish-leave-at'
       HOUR: '07'
-      MINUTE: '25'
+      MINUTE: '20'
 - runFlow:
     file: ../common/set-time.yaml
     env:
@@ -133,7 +133,7 @@ tags:
     visible:
       id: 'publish-review-action'
     timeout: 30000
-- assertVisible: 'Leave 07:25 · at CST by 08:05'
+- assertVisible: 'Leave 07:20 · at CST by 08:05'
 - runFlow:
     when:
       true: ${DEMO_WEEKLY == 'yes'}
@@ -340,7 +340,7 @@ tags:
     visible:
       id: 'conversation-screen'
     timeout: 30000
-- assertVisible: '.*, to CST 07:25'
+- assertVisible: '.*, to CST 07:20'
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Hi Karim, I will be at the Kaslik exit, by the bus stop.'
