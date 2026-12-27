@@ -4,12 +4,16 @@
 // edit may move a pickup earlier (03 §3.8 step 4: update_trip promises every pickup again at its new time). OSRM
 // down or unset gives 04 §3.7's estimate from the stored legs (`estimated`, provider `fallback`). The result is the
 // shape svc.store_edit_quote takes: every live stop by its id, the first at the new departure and the campus time
-// the last stop's, to the instant. Only the departure is quoted here: a moved pin or promise needs its own snap
-// and is not offered. Pure apart from the OSRM client; it never logs.
+// the last stop's, to the instant. A moved pin (B36 pin edit, 03 §3.8, 04 §3.3.2 step 6) replaces the driver's end, the
+// start to a campus and the last stop from it: the pin is snapped like a publish pin (a road within max_snap_m, a route
+// to the campus, a distance of at least min_distance_m), the stops are routed through it, and the base route of the pin
+// and the campus is stored with the quote for update_trip to write on the trip (04 §3.3.3). A promise is not quoted.
+// Pure apart from the OSRM client; it never logs.
 import { planStopTimes, type StopKind } from '../_shared/eta-model.ts';
-import { encodePolyline, fallbackLeg, simplify, type LngLat } from '../_shared/geo.ts';
+import { encodePolyline, fallbackLeg, haversineM, simplify, type LngLat } from '../_shared/geo.ts';
 import { OsrmError, type Osrm } from '../_shared/osrm.ts';
 import { DATASET, readTripContext, sha256Hex, type InsertContext } from './insert.ts';
+import { QuoteError } from './quote.ts';
 
 /** svc.edit_quote_context's answer: the insert context without a request, and up to six stops. */
 export type EditContext = Omit<InsertContext, 'request'>;
@@ -55,11 +59,20 @@ export async function editQuote(
   requestedBy: string,
   /** `recompute` (recompute.ts) keeps every pickup's promise (DL-2); `edit` plans with none. */
   mode: 'edit' | 'recompute' = 'edit',
+  /** The driver's new pin (an edit only); one within a metre of the stop it replaces is no move. */
+  pin?: LngLat,
 ): Promise<EditQuote> {
   const s = ctx.settings;
   const toCampus = ctx.direction === 'to_campus';
   const stops = ctx.stops;
-  const points: LngLat[] = stops.map((x) => x.point);
+  if (pin !== undefined && mode !== 'edit')
+    throw new Error('edit: only an edit quote moves the pin');
+  // The driver's end: the start to a campus, the last stop from it (03 §3.8: the pin is the trip's own end).
+  const endAt = toCampus ? 0 : stops.length - 1;
+  const moved = pin !== undefined && haversineM(pin, stops[endAt]!.point) > 1;
+  const points: LngLat[] = stops.map((x, k) => (moved && k === endAt ? pin! : x.point));
+  const campus = stops[toCampus ? stops.length - 1 : 0]!.point;
+  const ends: [LngLat, LngLat] = toCampus ? [points[0]!, campus] : [campus, points[endAt]!];
 
   // 04 §3.3.2: one route through the stops. Any OSRM answer that is not a route (down, unset, no road) gives the
   // stored legs, with the straight line where one is missing or where a removed stop leaves a gap (below): the trip
@@ -67,12 +80,24 @@ export async function editQuote(
   let estimated = false;
   let legs: Leg[];
   let line: LngLat[];
+  /** The base route of the new pin and the campus, only for a moved pin. */
+  let base: Leg | null = null;
   try {
+    // A moved pin is snapped first, as a publish pin is (04 §3.3.2 step 2): a road within max_snap_m.
+    if (moved && (await osrm.nearest(pin!)) > s.max_snap_m)
+      throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
     const routed = await osrm.route(points);
     legs = routed.legs;
     line = routed.line;
     if (legs.length !== stops.length - 1) throw new OsrmError('unavailable');
+    if (moved) {
+      const driven = await osrm.route(ends);
+      base = { distanceM: driven.distanceM, durationS: driven.durationS };
+    }
   } catch (error) {
+    // No road from the new pin is a pin the driver has to move (an unmoved trip already runs: the estimate below).
+    if (moved && error instanceof OsrmError && error.kind === 'no_route')
+      throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
     if (!(error instanceof OsrmError)) throw error;
     estimated = true;
     line = points;
@@ -86,11 +111,17 @@ export async function editQuote(
       const measured =
         x.seq === before.seq + 1 &&
         (k === 0 || (before.leg_distance_m !== null && before.leg_duration_s !== null));
-      if (measured && x.leg_distance_m !== null && x.leg_duration_s !== null)
+      // The leg that touches a moved end was measured from the old point: the straight line from the new one.
+      const atPin = moved && (toCampus ? k === 0 : k === stops.length - 2);
+      if (measured && !atPin && x.leg_distance_m !== null && x.leg_duration_s !== null)
         return { distanceM: x.leg_distance_m, durationS: x.leg_duration_s };
       return fallbackLeg(points[k]!, points[k + 1]!);
     });
+    if (moved) base = fallbackLeg(ends[0], ends[1]);
   }
+  // 04 §3.3.2 step 4, as publish: a pin that leaves less than min_distance_m to the campus is no trip.
+  if (base !== null && base.distanceM < s.min_distance_m)
+    throw new QuoteError(400, 'route_too_short', { field: 'pin', min_m: s.min_distance_m });
 
   // 04 §3.4: the ETA chain from the departure. An edit has no promise to wait for; a recompute waits for each (DL-2).
   const holidays = new Set(ctx.holidays);
@@ -131,7 +162,7 @@ export async function editQuote(
       seq,
       kind: x.kind,
       stop_id: x.id,
-      point: x.point,
+      point: points[seq]!,
       label: x.label,
       eta_at: seq === 0 ? departureAt.toISOString() : arrivals[seq - 1]!.toISOString(),
       ...(leg === null ? {} : { leg_distance_m: leg.distanceM, leg_duration_s: leg.durationS }),
@@ -163,6 +194,7 @@ export async function editQuote(
         departureAt.toISOString(),
         version,
         requestedBy,
+        ...(moved ? [pin] : []),
       ]),
     ),
     stops: storedStops,
@@ -175,6 +207,7 @@ export async function editQuote(
     breaks_promise: breaksPromise,
     late_by_s: lateByS,
     provider: estimated ? 'fallback' : 'osrm',
+    ...(base === null ? {} : { base_distance_m: base.distanceM, base_duration_s: base.durationS }),
     osrm_dataset_version: version,
     estimated,
   };

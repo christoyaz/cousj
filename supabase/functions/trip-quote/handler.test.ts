@@ -1274,6 +1274,12 @@ Deno.test(
       [editBody({ departure_at: '2026-10-06T03:50:00' }), 'departure_at', 'timestamp'],
       [editBody({ departure_at: '2026-12-31T03:50:00Z' }), 'departure_at', 'range'],
       [editBody({ point: { lat: 33.9, lng: 35.5 } }), 'point', 'unknown_key'],
+      [editBody({ pin: null }), 'pin', 'lat_lng'],
+      [editBody({ pin: { lat: 33.9 } }), 'pin', 'lat_lng'],
+      [editBody({ pin: { lat: '33.9', lng: 35.5 } }), 'pin', 'lat_lng'],
+      [editBody({ pin: { lat: 91, lng: 35.5 } }), 'pin', 'lat_lng'],
+      [editBody({ pin: { lat: 33.9, lng: 181 } }), 'pin', 'lat_lng'],
+      [editBody({ pin: { lat: 33.9, lng: 35.5, accuracy: 5 } }), 'pin', 'lat_lng'],
       [editBody({ request_id: REQ }), 'request_id', 'unknown_key'],
       [editBody({ campus_id: '' }), 'campus_id', 'unknown_key'],
       [editBody({ requested_by: ME }), 'requested_by', 'unknown_key'],
@@ -1288,6 +1294,31 @@ Deno.test(
     }
   },
 );
+
+Deno.test(
+  'an edit quote with a pin: the stored quote moves the start and carries the base route',
+  async () => {
+    const { response, calls } = await runInsert(
+      editBody({ pin: { lat: 33.955004, lng: 35.605004 } }),
+    );
+    assert.equal(response.status, 200);
+    const store = calls.find((c) => c.path === '/rest/v1/rpc/store_edit_quote')!;
+    const quote = store.body.p_quote as {
+      stops: { point: [number, number] }[];
+      base_distance_m?: number;
+      base_duration_s?: number;
+    };
+    assert.deepEqual(quote.stops[0]!.point, [35.605, 33.955], 'five decimals');
+    assert.equal(typeof quote.base_distance_m, 'number');
+    assert.equal(typeof quote.base_duration_s, 'number');
+  },
+);
+
+Deno.test('an edit quote without a pin stores no base keys', async () => {
+  const { calls } = await runInsert(editBody());
+  const store = calls.find((c) => c.path === '/rest/v1/rpc/store_edit_quote')!;
+  assert.ok(!('base_distance_m' in (store.body.p_quote as object)));
+});
 
 Deno.test('the edit departure window: a day back to 31 days ahead, edges included', async () => {
   const at = (ms: number) => editBody({ departure_at: new Date(ms).toISOString() });

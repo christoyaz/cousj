@@ -86,7 +86,7 @@ const KEYS = new Set(['mode', 'campus_id', 'direction', 'point', 'departure_at']
 const INSERT_KEYS = new Set(['mode', 'request_id']);
 const INVITE_KEYS = new Set(['mode', 'trip_id', 'passenger_request_id']);
 const INVITE_REQUEST_KEYS = new Set(['mode', 'request_id']);
-const EDIT_KEYS = new Set(['mode', 'trip_id', 'departure_at']);
+const EDIT_KEYS = new Set(['mode', 'trip_id', 'departure_at', 'pin']);
 const DAY_MS = 86_400_000;
 /** The sweep's candidates per wake (svc.recompute_candidates caps them too) and its time budget (the rest wait). */
 const SWEEP_LIMIT = 20;
@@ -123,6 +123,24 @@ interface ParsedEdit {
   mode: 'edit';
   tripId: string;
   departureAt: Date;
+  /** The driver's new pin, [lng, lat] at five decimals, when the edit moves it (B36 pin edit). */
+  pin?: [number, number];
+}
+
+/** `{lat, lng}` and nothing else, in range; kept as [lng, lat] at five decimals like every pin the model reads. */
+function pinIn(value: unknown): [number, number] {
+  const point = value as Record<string, unknown> | null | undefined;
+  if (
+    typeof point !== 'object' ||
+    point === null ||
+    Object.keys(point).some((k) => k !== 'lat' && k !== 'lng') ||
+    typeof point.lat !== 'number' ||
+    typeof point.lng !== 'number' ||
+    !(Math.abs(point.lat) <= 90) ||
+    !(Math.abs(point.lng) <= 180)
+  )
+    throw invalid('pin', 'lat_lng');
+  return [round5(point.lng), round5(point.lat)];
 }
 
 /** A departure in a sane window for the model; update_trip checks the real lead and horizon (DL-16). */
@@ -167,10 +185,12 @@ function parse(
   if (body.mode === 'edit') {
     if (typeof body.trip_id !== 'string' || !UUID.test(body.trip_id))
       throw invalid('trip_id', 'uuid');
+    const departureAt = departureIn(body.departure_at, now);
     return {
       mode: 'edit',
       tripId: body.trip_id.toLowerCase(),
-      departureAt: departureIn(body.departure_at, now),
+      departureAt,
+      ...('pin' in body ? { pin: pinIn(body.pin) } : {}),
     };
   }
   if (body.mode === 'invite') {
@@ -495,7 +515,14 @@ export function tripQuoteHandler(
     }
     const ctx = readEditContext(raw);
     if (ctx.trip_id.toLowerCase() !== input.tripId) throw new Fault('context');
-    const quote = await editQuote(ctx, input.departureAt, osrm, ids.requested_by);
+    const quote = await editQuote(
+      ctx,
+      input.departureAt,
+      osrm,
+      ids.requested_by,
+      'edit',
+      input.pin,
+    );
     let stored: { quote_id: string; expires_at: string };
     try {
       stored = await svc<{ quote_id: string; expires_at: string }>('store_edit_quote', {
