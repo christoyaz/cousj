@@ -1,6 +1,6 @@
 // C12's Cost-share rules tab (design 06 §9.12): a form filled from the version in force, and every version. A publish
 // adds a version, sent with the number the form was filled from; the server checks every value and who may call. The
-// preview calculator is still owed.
+// preview calculator under the form tries it on a sample first.
 import {
   adminGetPricingSettings,
   adminListFuelPrices,
@@ -20,6 +20,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { day, lbp } from './format';
+import { Preview } from './Preview';
 
 const CALL_LIMIT_MS = 20_000;
 const MAX_WINDOWS = 6;
@@ -403,6 +404,7 @@ function Rules({ rules }: { rules: PricingRules }) {
           {t('console.pricing.rules.publish')}
         </Button>
       </form>
+      <Preview body={complete(form) ? bodyOf(form) : null} />
       {save.isSuccess ? (
         <p role="status">{t('console.pricing.rules.published', { version: save.data })}</p>
       ) : null}
