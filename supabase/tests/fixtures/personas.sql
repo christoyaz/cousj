@@ -607,6 +607,9 @@ select private.post_journal('admin_adjust', 'fixture:wallet', 'adjustment', 'b82
     jsonb_build_object('account', private.wallet_account(null, 'platform_writeoff'), 'amount', -1),
     jsonb_build_object('account', private.wallet_account(null, 'ext_withdraw_clearing'), 'amount', 1)),
   null, 'fixture row');
+-- A settled hold with no member on it, on the seat the driver cancelled.
+insert into wallet.wallet_holds (booking_id, held_minor, returned_minor, status, outcome, rule, settled_at)
+values ('a3300000-0000-4000-8000-000000000003', 1, 1, 'settled', 'returned', 'admin', now());
 
 -- B58: one photo waiting for its deletion, of no persona (the object name of a member already gone).
 insert into private.storage_deletions (bucket, path)

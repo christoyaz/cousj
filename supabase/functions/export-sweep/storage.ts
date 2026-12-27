@@ -1,5 +1,5 @@
-// The Storage REST API of the exports bucket, with the server's secret key (design 01 §11; B43 part 7). Plain fetch;
-// the same headers as export-my-data's. Only the bucket `exports` is named here.
+// The Storage REST API of one bucket, with the server's secret key (design 01 §11; B43 part 7; B58's media-sweep
+// removes from `avatars`). Plain fetch; the same headers as export-my-data's.
 import { projectFetch } from '../_shared/project-fetch.ts';
 import { gone } from '../_shared/storage-gone.ts';
 import type { StoredObject, SweepStorage } from './sweep.ts';
@@ -8,6 +8,8 @@ export interface StorageOptions {
   url: string;
   key: string;
   fetch?: typeof fetch;
+  /** The bucket; export-sweep's own by default. */
+  bucket?: string;
 }
 
 interface Entry {
@@ -22,6 +24,7 @@ const MAX_PAGES = 200;
 
 export function restStorage(options: StorageOptions): SweepStorage {
   const fetcher = projectFetch(options.url, options.fetch);
+  const bucket = options.bucket ?? 'exports';
   const base = `${options.url.replace(/\/+$/, '')}/storage/v1`;
   const headers: Record<string, string> = {
     apikey: options.key,
@@ -29,7 +32,7 @@ export function restStorage(options: StorageOptions): SweepStorage {
   };
 
   async function page(prefix: string, offset: number): Promise<Entry[]> {
-    const response = await fetcher(`${base}/object/list/exports`, {
+    const response = await fetcher(`${base}/object/list/${bucket}`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -76,7 +79,7 @@ export function restStorage(options: StorageOptions): SweepStorage {
       const encoded = path.split('/').map(encodeURIComponent).join('/');
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const response = await fetcher(`${base}/object/exports/${encoded}`, {
+          const response = await fetcher(`${base}/object/${bucket}/${encoded}`, {
             method: 'DELETE',
             headers,
             signal: AbortSignal.timeout(30_000),
