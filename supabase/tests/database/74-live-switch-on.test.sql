@@ -71,8 +71,9 @@ select is(private.feature('live_location'), true, 'private.feature reads it as o
 select is(
   (select array_agg(s.key order by s.key) from public.app_settings as s
    where s.key like 'features.%' and (s.value <> 'false'::jsonb or s.editable)),
-  array['features.live_location', 'features.ratings', 'features.urgence'],
-  'no other features.* row is on or editable (urgence is editable since B79, ratings since B77)');
+  array['features.admin_stats', 'features.live_location', 'features.notification_preferences', 'features.offline_card',
+    'features.place_search', 'features.ratings', 'features.saved_searches', 'features.urgence'],
+  'no other features.* row is on or editable (urgence since B79, ratings since B77, five X7 extras since B97)');
 select is((select s.version from public.app_settings as s where s.key = 'features.live_location'), 1,
   'the migration did not move the version (the first console save expects 1)');
 
