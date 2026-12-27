@@ -40,6 +40,7 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 | `auto-close`, `moderation-expiry`, `ratings-prompt`                    | every 5 minutes                |
 | `push-receipts`                                                        | every 15 minutes               |
 | `route-retry`, `complete-deletions`                                    | every 10 minutes               |
+| `media-sweep`                                                          | every 5 minutes                |
 | `materialise-series`, `export-sweep`, `fuel-price-fetch`               | hourly                         |
 | `privacy-retention`, `core-invariants`, `dst-reanchor`, `impact-steps` | daily                          |
 

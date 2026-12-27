@@ -143,7 +143,7 @@ const NOT_HERE = [
   'The unit tests cited by security/pt-coverage.yaml (apps, tools, Edge Functions): pnpm test and pnpm functions:test run them. The attack steps run its live tests, and pgtap its SQL tests.',
   'ZAP baseline and API scan, and testssl: they need the staging host.',
   'MobSF: it needs a built APK.',
-  'Trivy on the container images: not pinned in tools/ci/versions.json yet.',
+  'Trivy on the container images: run it apart (node tools/ci/trivy.ts); it needs the registries.',
   'security/demo-attacks.sh: run it apart; it adds demo-attacks.txt to the same day folder.',
   'native-guard: it builds the native projects; CI runs it on every pull request.',
   "zizmor's online audits (they ask GitHub): CI runs them on every pull request and nightly.",

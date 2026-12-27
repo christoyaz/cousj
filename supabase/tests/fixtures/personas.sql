@@ -311,6 +311,10 @@ from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
 insert into public.conversation_members (conversation_id, member_id, left_at)
 select 'a3500000-0000-4000-8000-000000000004', p.user_id, case when p.code = 'U-CXL' then now() end
 from tests.personas as p where p.code in ('U-DRV', 'U-ACC', 'U-BLK', 'U-CXL');
+-- B92 part 2: one line in G1, so the matrix has a group row to refuse.
+insert into public.messages (conversation_id, sender_id, kind, body)
+select 'a3500000-0000-4000-8000-000000000004', p.user_id, 'text', 'Fixture group line'
+from tests.personas as p where p.code = 'U-ACC';
 -- B36 part 3a (02 §6.3.5): TC1, U-DRV's edit of T2's note (edit_seq 1 to 2), after U-BLK's seat on T2 was
 -- cancelled, so nobody was told. One trip_changes row, as update_trip writes it.
 update public.trips set notes = 'Fixture note', edit_seq = 2 where id = 'a2800000-0000-4000-8000-000000000002';
@@ -603,6 +607,9 @@ select private.post_journal('admin_adjust', 'fixture:wallet', 'adjustment', 'b82
     jsonb_build_object('account', private.wallet_account(null, 'platform_writeoff'), 'amount', -1),
     jsonb_build_object('account', private.wallet_account(null, 'ext_withdraw_clearing'), 'amount', 1)),
   null, 'fixture row');
+-- A settled hold with no member on it, on the seat the driver cancelled.
+insert into wallet.wallet_holds (booking_id, held_minor, returned_minor, status, outcome, rule, settled_at)
+values ('a3300000-0000-4000-8000-000000000003', 1, 1, 'settled', 'returned', 'admin', now());
 
 -- B58: one photo waiting for its deletion, of no persona (the object name of a member already gone).
 insert into private.storage_deletions (bucket, path)

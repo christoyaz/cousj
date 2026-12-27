@@ -3059,8 +3059,10 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_electricity_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_fuel_prices: { Args: { p_before?: string; p_limit?: number }; Returns: Json };
+      admin_list_fx_rates: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
@@ -3138,6 +3140,20 @@ export type Database = {
         Returns: Json;
       };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_set_electricity_price: {
+        Args: {
+          p_period_month: string;
+          p_price_lbp_per_kwh: number;
+          p_reason: string;
+          p_source_url: string;
+          p_tier: Database['public']['Enums']['electricity_tier'];
+        };
+        Returns: Json;
+      };
+      admin_set_fx_rate: {
+        Args: { p_effective_on: string; p_rate: number; p_reason: string; p_source_url: string };
+        Returns: Json;
+      };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
         Returns: Json;
@@ -3327,6 +3343,11 @@ export type Database = {
       list_blocked_users: { Args: Record<PropertyKey, never>; Returns: Json };
       list_conversations: { Args: Record<PropertyKey, never>; Returns: Json };
       list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_group_conversations: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_group_messages: {
+        Args: { p_after?: number; p_before?: number; p_conversation_id: string; p_limit?: number };
+        Returns: Json;
+      };
       list_messages: {
         Args: { p_after?: number; p_before?: number; p_conversation_id: string; p_limit?: number };
         Returns: Json;
@@ -3348,6 +3369,10 @@ export type Database = {
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {
+        Args: { p_conversation_id: string; p_last_message_id: number };
+        Returns: Json;
+      };
+      mark_group_read: {
         Args: { p_conversation_id: string; p_last_message_id: number };
         Returns: Json;
       };
@@ -3478,6 +3503,15 @@ export type Database = {
       };
       search_vehicle_models: { Args: { p_q: string; p_year?: number }; Returns: Json };
       send_message: {
+        Args: {
+          p_body?: string;
+          p_client_msg_id?: string;
+          p_conversation_id: string;
+          p_quick_reply?: string;
+        };
+        Returns: Json;
+      };
+      send_message_to_group: {
         Args: {
           p_body?: string;
           p_client_msg_id?: string;
@@ -3643,6 +3677,9 @@ export type Database = {
       export_status: 'requested' | 'building' | 'ready' | 'expired' | 'failed';
       faculty_kind: 'faculty' | 'school' | 'institute' | 'service';
       fuel_grade: 'ron95' | 'ron98' | 'diesel';
+      hold_outcome: 'released' | 'split' | 'returned';
+      hold_rule: 'arrival' | 'no_show' | 'driver_no_show' | 'late_cancel' | 'admin';
+      hold_status: 'held' | 'scheduled' | 'disputed' | 'release_blocked' | 'settled';
       holiday_kind: 'public' | 'usj' | 'closure';
       late_status: 'on_time' | 'half' | 'full' | 'not_measured';
       legal_document_kind:
@@ -3915,6 +3952,9 @@ export const Constants = {
       export_status: ['requested', 'building', 'ready', 'expired', 'failed'],
       faculty_kind: ['faculty', 'school', 'institute', 'service'],
       fuel_grade: ['ron95', 'ron98', 'diesel'],
+      hold_outcome: ['released', 'split', 'returned'],
+      hold_rule: ['arrival', 'no_show', 'driver_no_show', 'late_cancel', 'admin'],
+      hold_status: ['held', 'scheduled', 'disputed', 'release_blocked', 'settled'],
       holiday_kind: ['public', 'usj', 'closure'],
       late_status: ['on_time', 'half', 'full', 'not_measured'],
       legal_document_kind: [

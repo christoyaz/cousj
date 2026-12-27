@@ -170,6 +170,19 @@ else
   fail 'app.env does not match APP_ENV'
 fi
 
+# 06 §4.5 (AC-3, RQ-7): staff MFA is on unless the database setting is exactly off; production alone may turn it
+# off, once STI confirms MFA at the identity provider. No answer fails.
+mfa="$(sql "select coalesce(current_setting('app.staff_mfa_required', true), 'on')")"
+if [[ -z "$mfa" ]]; then
+  fail 'staff MFA could not be checked'
+elif [[ "$mfa" != off ]]; then
+  pass 'staff MFA is required'
+elif [[ "$app_env" == production ]]; then
+  echo 'WARN staff MFA is off (app.staff_mfa_required): allowed only with MFA at the identity provider (06 §4.5)'
+else
+  fail 'staff MFA is off (app.staff_mfa_required)'
+fi
+
 # 02 §14.6: production holds no demo data and no demo setting. Anything but 'none' fails, a query error included.
 if [[ "$app_env" == production ]]; then
   demo="$(sql "select coalesce(string_agg(rule || ':' || found, ' '), 'none') from private.production_guard()")"
