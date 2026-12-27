@@ -18,7 +18,6 @@ export const ALLOW: Allow[] = [
     "the Expo development client's launcher and its first-run notice (common/start-dev-client.yaml)",
     'DEVELOPMENT SERVERS',
     'This is the developer menu.*',
-    'Continue|This is the developer menu.*|Sign in with your USJ account',
   ),
   ...because("Chrome's first-run screens", 'Use without an account', 'No thanks'),
   ...because(
