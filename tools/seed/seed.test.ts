@@ -194,7 +194,7 @@ describe('the trips (02 §14.4, demo script §8)', () => {
     expect(trip('T2').occurrenceDate).toBe('2026-12-04');
     const today = trip('TODAY');
     expect(Date.parse(today.departureAt) - WED.getTime()).toBe(480_000);
-    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(50);
+    expect(today.latestArrivalAt && minutes(today.departureAt, today.latestArrivalAt)).toBe(55);
     expect([today.campus, today.start.label, today.seats]).toEqual(['CST', 'Kaslik exit', 3]);
   });
 
@@ -607,10 +607,10 @@ describe("today's trip and the live demo (DS-07; the reset runs 10 to 15 minutes
     expect(departsAfterS + Math.max(300, 0.5 * durationS)).toBeGreaterThan(15 * 60 + 235);
   });
 
-  it('keeps its promise when started then on the slowest estimate, 37 min (demo script §8.1 (3))', () => {
+  it('keeps its promise when started then on the slowest estimate, 2,471 s (demo script §8.1 (3))', () => {
     const { departureAt, latestArrivalAt } = todayOf();
     const startedS = now.getTime() / 1000 + 15 * 60 + 185;
-    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 37 * 60);
+    expect(Date.parse(latestArrivalAt ?? departureAt) / 1000).toBeGreaterThan(startedS + 2471);
   });
 
   it('takes another departure for the phone flows, which run right after the reset', () => {

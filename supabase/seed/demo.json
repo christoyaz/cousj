@@ -249,7 +249,7 @@
       "direction": "to_campus",
       "day": "today",
       "offsetS": 480,
-      "promiseMin": 50,
+      "promiseMin": 55,
       "seats": 3,
       "start": "Kaslik exit",
       "via": [

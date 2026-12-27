@@ -507,7 +507,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     for (let day = first; day < first + 28 * 86_400_000; day += 86_400_000) {
       const date = new Date(day).toISOString().slice(0, 10);
       for (const hour of ['04:00', '19:00', '21:58']) {
-        // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
+        // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:20 commutes, and in the last
         // minutes of the day, when today's trip (480 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))
