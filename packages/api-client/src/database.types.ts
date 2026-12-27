@@ -3067,6 +3067,7 @@ export type Database = {
         Args: { p_reason: string; p_report_id: string };
         Returns: Json;
       };
+      admin_get_report_photo: { Args: { p_report_id: string }; Returns: string };
       admin_get_user: { Args: { p_user_id: string }; Returns: Json };
       admin_grant_role: {
         Args: {
