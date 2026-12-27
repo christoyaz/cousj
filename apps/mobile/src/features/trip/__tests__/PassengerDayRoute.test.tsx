@@ -413,6 +413,7 @@ describe('TripDayRoute for a booked passenger', () => {
       };
       await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('Includes traffic')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
       expect(screen.queryByText(ESTIMATE)).not.toBeOnTheScreen();
     });
 
@@ -1325,5 +1326,12 @@ describe('See live traffic for a booked passenger', () => {
       [`https://www.google.com/maps/@?api=1&map_action=map&center=${center}&zoom=12&layer=traffic`],
     ]);
     open.mockRestore();
+  });
+
+  it('is not offered once the trip is over', async () => {
+    mockTrip = page({ status: 'cancelled' });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Cancelled');
+    expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
   });
 });
