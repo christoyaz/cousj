@@ -14,6 +14,7 @@ import {
   probe,
   type Deps,
 } from './uptime-probe.ts';
+import { OUTBOX_LAG_MAX_S } from '../../supabase/functions/ops-health/health.ts';
 
 const repoFile = (path: string): string =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -281,6 +282,47 @@ describe('probe', () => {
     });
     expect(failed).toBe(true);
     expect(lines).toContain(`FAIL ops-health: ${text}`);
+  });
+
+  it('names the failed checks of a 503, the stale jobs with them, and never a value', async () => {
+    const checks = {
+      db: true,
+      outbox_lag_s: OUTBOX_LAG_MAX_S + 1,
+      outbox_failed_24h: 0,
+      cron_failed_24h: 2,
+      cron_stale: ['saved-search-match', 'Not A Job\n::error::x'],
+      backup_age_h: 30,
+      backup_fresh: false,
+      disk_used_pct: null,
+      disk_ok: null,
+      osrm: false,
+    };
+    const { failed, lines } = await run(all, {
+      fetch: (url) =>
+        Promise.resolve(
+          url.includes('ops-health')
+            ? new Response(JSON.stringify({ ok: false, checks }), { status: 503 })
+            : new Response('{}'),
+        ),
+    });
+    expect(failed).toBe(true);
+    expect(lines).toContain(
+      'FAIL ops-health: status 503, ops-health ok is false ' +
+        '(outbox_lag_s, cron_failed_24h, cron_stale: saved-search-match ?, backup_fresh, osrm)',
+    );
+  });
+
+  it.each([
+    ['no JSON', '<html>'],
+    ['not configured', '{"error":"not_configured"}'],
+  ])('a 503 with %s is just the status', async (_name, body) => {
+    const { lines } = await run(all, {
+      fetch: (url) =>
+        Promise.resolve(
+          url.includes('ops-health') ? new Response(body, { status: 503 }) : new Response('{}'),
+        ),
+    });
+    expect(lines).toContain('FAIL ops-health: status 503');
   });
 
   it('reads idle_margin on the first run of the day (00:00 and 01:00 UTC) and on a manual run only', async () => {
