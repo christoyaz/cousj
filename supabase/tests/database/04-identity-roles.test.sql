@@ -5,7 +5,7 @@
 -- reason, audited, last-admin guard); private.bootstrap_admin; PT-BFLA-01 (a member grants itself a role).
 -- Hand-written until B10 generates these rows from security/rls-matrix.yaml and rpc-matrix.yaml. Rolled back.
 begin;
-select plan(166);
+select plan(167);
 
 -- Fictitious members (02 §14.2): .test domains, the realm's fake tenant, fixed ids.
 create function pg_temp.member(
@@ -130,13 +130,10 @@ select fk_ok('public', 'profiles', 'faculty_code', 'public', 'faculties', 'code'
 select fk_ok('public', 'app_settings', 'updated_by', 'public', 'profiles', 'id', 'app_settings.updated_by references profiles (P1-DB-2)');
 select has_index('public', 'profile_private', 'profile_private_status_idx', 'profile_private: the not-active index');
 select has_index('private', 'session_sso', 'session_sso_user_idx', 'session_sso: the user index');
-select is(
-  (select pg_catalog.pg_get_expr(d.adbin, d.adrelid) from pg_catalog.pg_attrdef as d
-   join pg_catalog.pg_attribute as a on a.attrelid = d.adrelid and a.attnum = d.adnum
-   where d.adrelid = 'private.identity_links'::regclass and a.attname = 'email_domain'),
-  'lower(split_part(email, ''@''::text, 2))',
-  'identity_links.email_domain is generated from the e-mail'
-);
+-- 08 §20 collection limited to what is needed (RCM S-06): neither was ever read. The domain is derived from the
+-- e-mail when a rule needs it, and profiles.created_at holds the moment of the first sign-in.
+select hasnt_column('private', 'identity_links', 'email_domain', 'identity_links keeps no copy of the e-mail domain');
+select hasnt_column('private', 'identity_links', 'first_seen_at', 'identity_links keeps no second first sign-in time');
 
 -- Constraints: clean text, the locale list, the suspension rule, the provider list, the e-mail shape.
 select throws_ok($$insert into public.faculties (code, name, kind) values ('bad code', 'X', 'faculty')$$, '23514', null, 'a faculty code outside ^[A-Z0-9_]{2,16}$ is refused');

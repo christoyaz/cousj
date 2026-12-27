@@ -113,10 +113,10 @@ select is(
   'T-HOOK-CAT-01: the first token carries app_status active and an empty app_priv'
 );
 select is(
-  (select row(l.provider, l.issuer, l.tid::text, l.oid::text, l.email, l.email_domain, l.first_seen_at = now(), l.last_sso_at = now())::text
+  (select row(l.provider, l.issuer, l.tid::text, l.oid::text, l.email, l.last_sso_at = now())::text
    from private.identity_links as l where l.user_id = pg_temp.uid(1)),
   row('keycloak', 'http://idp.127.0.0.1.sslip.io:8080/realms/usj-dev', '11111111-1111-4111-8111-111111111111',
-      '0d000000-0000-4000-8000-000000000001', 'karim.haddad@net.demo.usj.test', 'net.demo.usj.test', true, true)::text,
+      '0d000000-0000-4000-8000-000000000001', 'karim.haddad@net.demo.usj.test', true)::text,
   'T-HOOK-CAT-01: the identity_links row, keyed on tid + oid, from the provider-written identity'
 );
 select is(
