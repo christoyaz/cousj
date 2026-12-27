@@ -13,7 +13,7 @@
     "@cousj/config": "workspace:*",
     "@cousj/push": "workspace:*",
     "@cousj/schemas": "workspace:*",
-    "@expo/plist": "0.10.1",
+    "@expo/plist": "0.10.2",
     "@maplibre/maplibre-gl-style-spec": "26.11.0",
     "@resvg/resvg-js": "2.6.2",
     "@types/node": "^24.19.5",

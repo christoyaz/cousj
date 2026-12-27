@@ -121,6 +121,9 @@ values ('FXTC', 'Fixture Campus', 'Fixture Campus', 'Fixture address', 'SRID=432
 insert into public.places (name, kind, location, locality, district, active) values
   ('Fixture corner, Kaslik', 'landmark', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik', 'Kesrouan', true),
   ('Fixture old meeting point', 'meeting_point', 'SRID=4326;POINT(35.5600 33.8700)', 'Mkalles', 'Metn', false);
+-- B94: one town name, for the place-name search.
+insert into private.place_names (name, location, locality, district) values
+  ('Fixture town', 'SRID=4326;POINT(35.6500 33.9500)', 'Kesrouan', 'Kesrouan');
 -- B23 part b1 (02 §6.2.3): a fixture day off for every campus and a closure of the fixture campus, on dates the
 -- reference seed does not use.
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
@@ -583,6 +586,10 @@ values ('b4300000-0000-4000-8000-0000000000de', 'age_18_plus', 'age_18_plus@v1')
 insert into public.consents (user_id, purpose, action, text_version)
 select 'b4300000-0000-4000-8000-0000000000de', c.purpose::public.consent_purpose, 'grant', c.version
 from (values ('charter', 'charter@v1'), ('privacy_notice', 'privacy@v1')) as c (purpose, version);
+
+-- B58: one photo waiting for its deletion, of no persona (the object name of a member already gone).
+insert into private.storage_deletions (bucket, path)
+values ('avatars', '00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000000.jpg');
 
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with

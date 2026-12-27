@@ -10,6 +10,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
   RESET_ARGS,
+  resetArgs,
   flowEnv,
   flowTimeoutMs,
   flowSql,
@@ -238,6 +239,52 @@ describe('what a flow is given', () => {
       CLEAR_CHROME: 'yes',
     });
     expect(flowTimeoutMs('tripday/absent.yaml')).toBe(900_000);
+  });
+
+  // find-weekly's "next week's booking" (BUILD-STEPS B37) needs the job to run with a later clock, which no flow can
+  // do: the lane gives Rana a weekly seat on Karim's series and runs the materialiser a week ahead.
+  it("makes next week's booking before the weekly-seat flow", () => {
+    const sql = flowSql('find/weekly-next-week.yaml') ?? '';
+    for (const part of [
+      'public.series_bookings',
+      'rana.nassar@net.demo.usj.test',
+      "private.job_materialise_series(now() + interval '7 days')",
+      'series_booking_id is not null',
+      "window_start_at > now() + interval '7 days'",
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+    const flow = readFileSync(join(repoRoot, 'e2e/maestro/find/weekly-next-week.yaml'), 'utf8');
+    expect(flow).toContain('  - core');
+    expect(flow).toContain("PERSONA_USERNAME: 'rana.nassar'");
+  });
+
+  // The chained demo run (demo script DS-02 to DS-08): the script's Monday and its Wednesday. A Monday that is a seeded
+  // holiday takes a one-day trip, since a weekly one skips it.
+  it('gives the chained demo flow its days, one-day on a holiday Monday', () => {
+    const env = (now: string) => flowEnv('demo/core-scenes.yaml', new Date(now));
+    expect(env('2026-12-27T08:00:00Z')).toEqual({
+      CLEAR_CHROME: 'yes',
+      DEMO_DAY: 'Tomorrow',
+      DEMO_WEEKLY: 'no',
+      DEMO_WED: 'Wed,? 30 Dec',
+    });
+    expect(env('2026-12-29T08:00:00Z')).toEqual({
+      CLEAR_CHROME: 'yes',
+      DEMO_DAY: 'Mon,? 4 Jan',
+      DEMO_WEEKLY: 'yes',
+      DEMO_WED: 'Tomorrow',
+    });
+    // Near the seed's own times it cannot tell which Monday or Wednesday the seed took: it refuses in the flow.
+    for (const late of ['2026-12-28T05:00:00Z', '2026-12-30T05:00:00Z', '2026-12-29T21:30:00Z'])
+      expect(env(late)['DEMO_DAY']).toBe('');
+    expect(env('2026-12-28T07:00:00Z')['DEMO_DAY']).toBe('Mon,? 4 Jan');
+    expect(flowTimeoutMs('demo/core-scenes.yaml')).toBe(2_400_000);
+    const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
+    expect(flow).toContain('  - demo-chain');
+    expect(flow).not.toContain('  - core\n');
+    // Not run yet: it must not count as any scene's coverage, nor be picked by a scene suite.
+    expect(flow).not.toContain('  - scene:');
   });
 
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
@@ -514,6 +561,13 @@ describe('the map of a run with no tile server', () => {
 describe('the reset before each flow', () => {
   it("dates today's trip 220 s ahead, as the flows' steps expect, whatever the demo uses", () => {
     expect(RESET_ARGS.slice(-4)).toEqual(['--target', 'local', '--today-in', '220']);
+    expect(resetArgs('tripday/absent.yaml')).toEqual(RESET_ARGS);
+  });
+
+  // The chained demo run reaches today's trip many minutes in: it must not have closed by then (planned arrival
+  // plus 5 min), and Arrived needs its departure to have passed.
+  it("dates today's trip 600 s ahead for the chained demo run", () => {
+    expect(resetArgs('demo/core-scenes.yaml')).toEqual([...RESET_ARGS.slice(0, -1), '600']);
   });
 });
 

@@ -72,7 +72,9 @@ The S13-Ops board: tabs Fuel, Electricity, Exchange rate, Cost-share rules.
 1. **A real IPT page is read** from a place that can reach it, saved, and replaces the synthetic fixture (the parser
    may refuse the real shape; that is the safe failure). This gives the first fuel table. Without it, the demo and the
    gate use an admin entry with its cited source (§7).
-2. Snapshot retention: the retention job deletes objects in `fuel-snapshots` over 13 months old.
+2. Snapshot retention: objects in `fuel-snapshots` over 13 months old are deleted. *As built:* `fuel-price-fetch`
+   does it after each of its runs (a SQL job cannot: the files go through the Storage API), so it runs while
+   `features.pricing` is on. Nothing new is stored while it is off; pages already stored then stay until it is on again.
 3. The User-Agent's contact address (the student's, already asked).
 4. The jump bound of §2.1 and its held rows.
 
@@ -264,6 +266,8 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 **Rate limits** (per member, `private.rl_hit`, 08 §14's pattern, numbers as settings): `get_trip_prices` 120 per
 10 min; the breakdown and the preview 60 per 10 min each; `admin_preview_seat_share` 60 per 10 min.
+
+*As built Sat 26 Dec 2026 (B71):* a seat holder reads `least(price_locked, price)`, so never more than they can be charged, and no lock reads as free. Before the divisor is frozen, the driver and a seat holder count the riders already set down or marked too (the settlement's own divisor). A finished trip's driver reads it from a settled seat's rows. The car is left out where `get_trip_vehicle` hides it, or when its figure changed after the trip stopped. The preview takes a departure from a day ago to a year ahead.
 
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
 

@@ -170,6 +170,19 @@ function readIds(ids: unknown): Partial<Record<IdName, string>> | null {
   return found;
 }
 
+/** The server writes a ctx time as UTC to the second (private.trip_notice_ctx). */
+const CTX_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/** A saved ride's alert also carries the matched trip's departure, so the search it opens is for that day. */
+function withDeparture<T extends { route: LinkRoute }>(destination: T, ctx: unknown): T {
+  const { route } = destination;
+  const at = (ctx as { departure_at?: unknown } | null)?.departure_at;
+  if (route.pathname !== '/find/results' || typeof at !== 'string' || !CTX_TIME.test(at)) {
+    return destination;
+  }
+  return { ...destination, route: { ...route, params: { ...route.params, at } } };
+}
+
 /** Never throws. `type` is the notification's type; `ids` holds its ids by name (`trip_id`, …). */
 export function notificationRoute(type: unknown, ids: unknown): LinkResult {
   if (typeof type !== 'string') return { kind: 'invalid' };
@@ -178,8 +191,9 @@ export function notificationRoute(type: unknown, ids: unknown): LinkResult {
   const target = TABLE.get(type);
   if (target === undefined) return { kind: 'route', route: { pathname: '/notifications' } };
 
-  const destination = target((name) => found[name] ?? null);
-  if (destination === null) return { kind: 'invalid' };
+  const built = target((name) => found[name] ?? null);
+  if (built === null) return { kind: 'invalid' };
+  const destination = withDeparture(built, ids);
   return destination.sheet === undefined
     ? { kind: 'route', route: destination.route }
     : { kind: 'route', route: destination.route, sheet: destination.sheet };

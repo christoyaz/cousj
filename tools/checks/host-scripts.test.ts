@@ -1640,7 +1640,9 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(first).toBeGreaterThan(stdin.indexOf('alter database postgres set app.env'));
     const second = stdin.indexOf('select private.publish_demo_privacy_v2();');
     expect(second).toBeGreaterThan(first);
-    expect(stdin.indexOf('select private.publish_demo_privacy_v3();')).toBeGreaterThan(second);
+    const third = stdin.indexOf('select private.publish_demo_privacy_v3();');
+    expect(third).toBeGreaterThan(second);
+    expect(stdin.indexOf('select private.publish_demo_privacy_v4();')).toBeGreaterThan(third);
   });
 
   // The app opens the provider this setting names (01 §6.2); it is seeded keycloak, which production refuses.

@@ -113,6 +113,20 @@ const table: [type: string, result: LinkResult][] = [
 ];
 
 describe('notificationRoute', () => {
+  it('a saved ride’s alert carries the matched trip’s time, when it is one', () => {
+    const open = (departure_at: unknown) =>
+      notificationRoute('saved_search.match', { ...IDS, departure_at });
+    expect(open('2026-12-28T05:00:00Z')).toStrictEqual(
+      ok({
+        pathname: '/find/results',
+        params: { saved: SAVED, at: '2026-12-28T05:00:00Z' },
+      }),
+    );
+    for (const bad of ['soon', 7, '2026-12-28T05:00:00Z&x=1']) {
+      expect(open(bad)).toStrictEqual(ok({ pathname: '/find/results', params: { saved: SAVED } }));
+    }
+  });
+
   it.each(table)('%s opens its screen', (type, result) => {
     expect(notificationRoute(type, IDS)).toStrictEqual(result);
   });

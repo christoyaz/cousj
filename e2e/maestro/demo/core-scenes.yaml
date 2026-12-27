@@ -1,0 +1,556 @@
+# The demo's live scenes DS-02 to DS-08 (docs/presentation/demo-script.md) in one run, on one reset, with the script's
+# own people, so that a fault between two scenes shows before the stage does. One device: the app is cleared and the
+# next persona signs in (CLEAR_CHROME=yes, an emulator only: it deletes all of Chrome's data).
+#
+# State it needs: `pnpm demo:reset --target local --today-in 600`, then at once, and DEMO_DAY, DEMO_WEEKLY, DEMO_WED,
+# which the Android lane gives (tools/ci/maestro-run.ts). Run by hand: the suite `demo-chain`, on no pull request.
+# DEMO_DAY is the next Monday; on a seeded holiday it is published as a one-day trip (DEMO_WEEKLY=no), since a weekly
+# one would skip it.
+# It must reach DS-07 between 10 and about 35 minutes after the reset: before, today's trip has not left and Arrived is
+# refused; after, the job closes it. The scenes are not tagged: a flow nobody has run must not count as their
+# coverage. A retry may not fit the lane's job limit after a full 40-minute attempt. DS-02 passes only with the seed's
+# own Kaslik point: the estimated drive is about 20 s inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
+# Not proven here: DS-04's "no late line". The lane has no route server, and on its estimated drive Maya's stop breaks
+# the 08:05 promise, so "Accept anyway?" is answered if it shows.
+#
+# Left to the hand run, because one device cannot do it: the lock-screen pushes (DS-04), the passenger watching the car
+# move (DS-07), both phones at once, the navigation app (DS-07), and DS-08's console half (e2e/console moderation.spec,
+# on its own data).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 27 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - demo-chain
+---
+- assertTrue:
+    condition: ${typeof DEMO_DAY !== 'undefined' && !!DEMO_DAY && !!DEMO_WEEKLY && !!DEMO_WED}
+    label: 'DEMO_DAY, DEMO_WEEKLY and DEMO_WED were given (none on a Monday or Wednesday before 08:05, or after 23:00)'
+
+# --- DS-02: Karim offers his Monday commute.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route'
+    timeout: 30000
+- tapOn: '(To|From) · campus|(To|From) .*\. Change the campus'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-campus'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'publish-campus.CST'
+- tapOn:
+    id: 'publish-campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-leave-at'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'publish-route-swap'
+# His Home point fills "From" (S0-124b). If it did not, the picker's recent point is taken.
+- runFlow:
+    when:
+      visible: 'Where do you start\? Choose the point'
+    commands:
+      - tapOn: 'Where do you start\? Choose the point'
+      - extendedWaitUntil:
+          visible: '.*Kaslik.*'
+          timeout: 30000
+      - tapOn: '.*Kaslik.*'
+      - retry:
+          maxRetries: 3
+          commands:
+            - tapOn:
+                id: 'pin.action'
+            - extendedWaitUntil:
+                visible:
+                  id: 'publish-route'
+                timeout: 5000
+- assertVisible: 'From .*Kaslik.*'
+- repeat:
+    times: 4
+    while:
+      notVisible: '${DEMO_DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'publish-day'
+          direction: LEFT
+- tapOn: '${DEMO_DAY}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-leave-at'
+      HOUR: '07'
+      MINUTE: '25'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-arrive-by'
+      HOUR: '08'
+      MINUTE: '05'
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'publish-repeat'
+      - tapOn:
+          id: 'publish-repeat'
+      - assertVisible: 'Every Monday · holidays are skipped'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: 'publish-route-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-seats-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-seats-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-review-action'
+    timeout: 30000
+- assertVisible: 'Leave 07:25 · at CST by 08:05'
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible: '.*, then every .*'
+- takeScreenshot: chain-ds02-review
+- tapOn:
+    id: 'publish-review-action'
+- extendedWaitUntil:
+    visible: 'Your trip is published'
+    timeout: 60000
+- evalScript: ${output.published = true}
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'notifications-prompt'
+    commands:
+      - tapOn:
+          id: 'notifications-prompt-cancel'
+- tapOn:
+    id: 'published-done'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+
+# --- DS-03: Maya finds Karim's trip and asks for a seat.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      TO_CAMPUS: 'yes'
+# The picker opens at her recent pickup, so the point is confirmed as it stands.
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+      text: '.*Kaslik.*'
+    timeout: 60000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${DEMO_DAY}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${DEMO_DAY}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '08'
+      MINUTE: '05'
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'find.weekly'
+      - tapOn:
+          id: 'find.weekly'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+# The trip Karim has just published is ranked first and he is verified; the driver with no completed drive is not.
+- assertVisible:
+    text: 'Karim Haddad, Verified.*'
+    childOf:
+      id: 'results.row.0'
+# His row is found before its missing mark means anything.
+- scrollUntilVisible:
+    element: 'Charbel Moussa, .*'
+- assertNotVisible: 'Charbel Moussa, Verified.*'
+- scrollUntilVisible:
+    element: 'Karim Haddad, Verified.*'
+    direction: UP
+- takeScreenshot: chain-ds03-results
+- tapOn: 'Karim Haddad.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- assertVisible: 'Signed in with a USJ account'
+- assertVisible: '.*Has completed a trip on CoUSJ.*'
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible: '.*Drives this trip every .*'
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet'
+    timeout: 30000
+- tapOn:
+    id: 'trip.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.request.sheet'
+    timeout: 30000
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible:
+          id: 'trip.request.weekly'
+          checked: true
+- tapOn:
+    id: 'trip.request.note'
+- inputText: 'I will be at the bus stop'
+- hideKeyboard
+- tapOn:
+    id: 'trip.request.submit'
+- runFlow: ../common/dismiss-notifications.yaml
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000
+- takeScreenshot: chain-ds03-pending
+
+# --- DS-04: Karim answers.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- tapOn: 'Requests.*'
+- extendedWaitUntil:
+    visible: 'Maya Khoury, Verified, Asks for a seat.*'
+    timeout: 30000
+- assertVisible: 'Léa Azar, Verified, Asks for a seat.*'
+- assertVisible: 'Jad Tannous, Asks for a seat.*'
+- takeScreenshot: chain-ds04-list
+- tapOn: 'Maya Khoury, Verified, Asks for a seat.*'
+- extendedWaitUntil:
+    visible: 'Adds \d+ min · at CST .*'
+    timeout: 60000
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible: 'Asks for every .*, not only this one'
+- takeScreenshot: chain-ds04-request
+- tapOn:
+    id: 'action-bar-primary'
+- extendedWaitUntil:
+    visible:
+      id: 'accept-anyway-confirm|trip.driver.sheet'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'accept-anyway-confirm'
+    commands:
+      - tapOn:
+          id: 'accept-anyway-confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 60000
+
+# --- DS-05: they talk. Maya writes, Karim answers.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+# The new booking's chat is the newest of hers with Karim.
+- tapOn:
+    text: '.*Karim Haddad.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- assertVisible: '.*, to CST 07:25'
+- tapOn:
+    id: 'chat-composer-field'
+- inputText: 'Hi Karim, I will be at the Kaslik exit, by the bus stop.'
+- tapOn:
+    id: 'chat-composer-send'
+- extendedWaitUntil:
+    visible: 'You, .*by the bus stop\., (Sent|Read)'
+    timeout: 30000
+- takeScreenshot: chain-ds05-sent
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible: 'Maya Khoury, Verified, .*by the bus stop\..*'
+    timeout: 30000
+- tapOn: 'Maya Khoury, Verified, .*by the bus stop\..*'
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- tapOn:
+    id: 'chat-composer-field'
+- inputText: 'Perfect, see you Monday!'
+- tapOn:
+    id: 'chat-composer-send'
+- extendedWaitUntil:
+    visible: 'You, .*: Perfect, see you Monday!, (Sent|Read)'
+    timeout: 30000
+
+# --- DS-06: another campus, on the Wednesday.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- runFlow:
+    file: ../common/open-pin-picker.yaml
+    env:
+      CAMPUS_CODE: 'CSH'
+      TO_CAMPUS: 'yes'
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+      text: '.*Kaslik.*'
+    timeout: 60000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: 'find.time'
+    timeout: 30000
+- repeat:
+    times: 4
+    while:
+      notVisible: '${DEMO_WED}'
+    commands:
+      - swipe:
+          from:
+            id: 'find.day'
+          direction: LEFT
+- tapOn: '${DEMO_WED}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '08'
+      MINUTE: '05'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- assertVisible: '.*going to .*CSH Humanities.*'
+- assertNotVisible: '.*CST Mar Roukoz.*'
+- takeScreenshot: chain-ds06-results
+
+# --- DS-07: trip day on the seed's trip of today. Maya shows her code, Karim drives, boards her and arrives.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- extendedWaitUntil:
+    visible:
+      id: 'home.nextRide.openDay'
+    timeout: 60000
+- tapOn:
+    id: 'home.nextRide.openDay'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.code'
+    timeout: 30000
+- assertVisible: "Ride hasn't started yet"
+- copyTextFrom:
+    id: 'tripday.code'
+- evalScript: ${output.code = maestro.copiedText.replace(/\D/g, '')}
+- assertTrue:
+    condition: ${output.code.length == 4}
+    label: 'the four digits of the pickup code were read'
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'karim.haddad'
+- runFlow: ../common/start-trip.yaml
+- takeScreenshot: chain-ds07-started
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.here'
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: 'tripday.here'
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.code.field'
+    timeout: 30000
+- tapOn:
+    id: 'tripday.code.field'
+- inputText: ${output.code}
+- tapOn:
+    id: 'tripday.code.submit'
+- extendedWaitUntil:
+    notVisible:
+      id: 'tripday.code.field'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'tripday.action-text'
+      enabled: true
+    timeout: 300000
+- tapOn:
+    id: 'tripday.action-text'
+- extendedWaitUntil:
+    visible: 'This is earlier than the trip could arrive.*'
+    timeout: 12000
+    optional: true
+- runFlow:
+    when:
+      visible: 'This is earlier than the trip could arrive.*'
+    commands:
+      - tapOn: 'This is earlier than the trip could arrive.*'
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 60000
+- assertVisible: 'Arrived at .*|Trip finished.*'
+- takeScreenshot: chain-ds07-driver-wrap-up
+- tapOn:
+    id: 'wrapup.done'
+
+# --- DS-07's end and DS-08: Maya's wrap-up, then her report about a past ride's driver, with the chat and a block.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+- openLink: 'cousj-dev://trip/d2300000-0000-4000-8000-000000000003/day'
+- extendedWaitUntil:
+    visible:
+      id: 'wrapup.sheet'
+    timeout: 60000
+- takeScreenshot: chain-ds07-passenger-wrap-up
+- tapOn:
+    id: 'wrapup.done'
+- extendedWaitUntil:
+    notVisible:
+      id: 'wrapup.sheet'
+    timeout: 30000
+- tapOn: 'Close'
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*Rami Kassab.*'
+- tapOn:
+    text: '.*Rami Kassab.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- tapOn:
+    id: 'chat-header-more'
+- extendedWaitUntil:
+    visible:
+      id: 'member-menu'
+    timeout: 30000
+- tapOn:
+    id: 'member-menu-report'
+- extendedWaitUntil:
+    visible:
+      id: 'report-sheet'
+    timeout: 30000
+- tapOn:
+    id: 'report-category-asked_for_cash_or_fare'
+- tapOn:
+    id: 'report-note'
+- inputText: 'He asked for cash on top of the share.'
+- tapOn:
+    id: 'report-also-block'
+- tapOn:
+    id: 'report-send'
+- extendedWaitUntil:
+    visible: 'Report sent\. .* is blocked\.'
+    timeout: 30000
+- takeScreenshot: chain-ds08-sent

@@ -1628,6 +1628,7 @@ export type Database = {
       };
       profiles: {
         Row: {
+          avatar_path: string | null;
           badge: Database['public']['Enums']['member_badge'] | null;
           created_at: string;
           faculty_code: string | null;
@@ -1641,6 +1642,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          avatar_path?: string | null;
           badge?: Database['public']['Enums']['member_badge'] | null;
           created_at?: string;
           faculty_code?: string | null;
@@ -1653,6 +1655,7 @@ export type Database = {
           verified_at?: string | null;
         };
         Update: {
+          avatar_path?: string | null;
           badge?: Database['public']['Enums']['member_badge'] | null;
           created_at?: string;
           faculty_code?: string | null;
@@ -3258,6 +3261,8 @@ export type Database = {
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_price_breakdown: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_prices: { Args: { p_trip_ids: string[] }; Returns: Json };
       get_trip_series: { Args: { p_series_id: string }; Returns: Json };
       get_trip_share_card: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
@@ -3317,6 +3322,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      preview_seat_share: {
+        Args: { p_departure_at: string; p_route_quote_id: string; p_vehicle_id: string };
+        Returns: Json;
+      };
       publish_trip: {
         Args: {
           p_campus_id: string;
@@ -3350,6 +3359,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      remove_avatar: { Args: Record<PropertyKey, never>; Returns: undefined };
       remove_passenger: {
         Args: {
           p_ack_late?: boolean;
@@ -3401,6 +3411,7 @@ export type Database = {
         Returns: Json;
       };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
+      search_places: { Args: { p_query: string }; Returns: Json };
       search_trips: {
         Args: {
           p_campus_id: string;

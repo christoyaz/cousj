@@ -1,6 +1,6 @@
 // infra/scripts/deploy.sh and the demo legal texts (B43). On a new host the migrations run before app.env is set, so the
-// three migrations that publish the texts find nowhere to run: deploy.sh publishes them again once the setting is made.
-// The functions themselves publish on staging and local only, once (supabase/tests/database/85, 86 and 92).
+// four migrations that publish the texts find nowhere to run: deploy.sh publishes them again once the setting is made.
+// The functions themselves publish on staging and local only, once (supabase/tests/database/85, 86, 92 and 93).
 import { describe, expect, it } from 'vitest';
 import { read } from './lib/repo.ts';
 
@@ -9,18 +9,22 @@ const CALLS = [
   'select private.publish_demo_legal_texts()',
   'select private.publish_demo_privacy_v2();',
   'select private.publish_demo_privacy_v3();',
+  'select private.publish_demo_privacy_v4();',
 ];
 
 describe('deploy.sh publishes the demo legal texts on a new host', () => {
   const setting = deploy.indexOf('alter database postgres set app.env');
-  const [first = -1, second = -1, third = -1] = CALLS.map((call) => deploy.indexOf(call));
+  const [first = -1, second = -1, third = -1, fourth = -1] = CALLS.map((call) =>
+    deploy.indexOf(call),
+  );
 
-  it('calls all three in the order of their versions, after app.env is set', () => {
+  it('calls all four in the order of their versions, after app.env is set', () => {
     expect(setting).toBeGreaterThan(0);
     expect(first).toBeGreaterThan(setting);
     expect(second).toBeGreaterThan(first);
     // the third publishes only where the second is the current notice
     expect(third).toBeGreaterThan(second);
+    expect(fourth).toBeGreaterThan(third);
   });
 
   // In one transaction both notices would get the same publication time, and either could be the current one.

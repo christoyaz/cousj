@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-58 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+60 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -110,6 +110,13 @@ erDiagram
     uuid last_client_event_id "nullable"
     timestamptz created_at
   }
+  private_place_names {
+    uuid id PK
+    text name
+    geography location
+    text locality
+    text district
+  }
   private_rate_limit_counters {
     text action PK
     text subject PK
@@ -164,6 +171,12 @@ erDiagram
     uuid session_id PK
     uuid user_id FK
     timestamptz sso_at
+  }
+  private_storage_deletions {
+    int8 id PK
+    text bucket UK
+    text path UK
+    timestamptz queued_at
   }
   public_app_settings {
     text key PK
@@ -557,6 +570,7 @@ erDiagram
     timestamptz updated_at
     uuid home_campus_id FK "nullable"
     timestamptz verified_at "nullable"
+    text avatar_path "nullable"
   }
   public_push_tokens {
     uuid id PK
