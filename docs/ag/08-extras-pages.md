@@ -2,11 +2,11 @@
 
 > Sources: 09 §9.2 (AG, chapter 08); 06 §9.12–§9.17; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, `components/Shell.tsx`.
 
-**Draft status.** Of the pages for extras, only the Stats page is built:
+**Draft status.** Of the pages for extras, the Pricing and Stats pages are built:
 
 | Extra page (design 06 §9.12–§9.17)       | State            |
 | ---------------------------------------- | ---------------- |
-| Cost sharing (pricing)                   | Not built yet    |
+| Cost sharing (pricing)                   | Built, admins    |
 | Vehicle review                           | Not built yet    |
 | Stats and Impact USJ                     | Stats built, off |
 | Wallet: overview, limits and kill switch | Not built yet    |
