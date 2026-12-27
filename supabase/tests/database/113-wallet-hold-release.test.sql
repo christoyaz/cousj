@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(21);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -93,7 +93,7 @@ select is(pg_temp.hold() || ' ' || pg_temp.money('U-REQ') || ' ' || pg_temp.mone
   '(settled,200,30) 1800/0 2200/0', 'the driver gets the final price, the passenger the rest');
 select is(pg_temp.due('61 minutes'), 0, 'once');
 
--- The hour is not enough without a driver's arrival, nor at all on a late trip, which the money rules decide (B85).
+-- The hour is not enough without a driver's arrival. A late trip's seats follow the money rules (test 114).
 rollback to savepoint off_;
 update public.app_settings set value = 'true'::jsonb where key = 'wallet.enabled';
 select pg_temp.book();
@@ -101,11 +101,6 @@ select pg_temp.arrive(230, 'cron');
 select is(pg_temp.due('23 hours'), 0, 'an automatic close waits a day');
 select is(pg_temp.due('25 hours'), 1, 'and is then paid');
 
-rollback to savepoint off_;
-update public.app_settings set value = 'true'::jsonb where key = 'wallet.enabled';
-select pg_temp.book();
-select pg_temp.arrive(230, 'driver_tap', 'half');
-select is(pg_temp.due('25 hours'), 0, 'a late arrival stays held');
 
 -- A balance too low refuses the booking itself.
 rollback to savepoint off_;
