@@ -9,6 +9,8 @@
 // edit says so. The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { KeyboardAvoidingView, Platform } from 'react-native';
+import { putPinResult, takePinResult } from '../../../lib/pin-result';
+import { takePinStart } from '../../pin/pin-start';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
@@ -94,6 +96,10 @@ jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({ push: mockPush, back: mockBack, canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
+  // The page is shown again when M17 goes back: the effect runs once its page is drawn.
+  useFocusEffect: (effect: () => void) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
 }));
 
 const TRIP = '6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f';
@@ -199,6 +205,7 @@ beforeEach(() => {
   mockCalls.length = 0;
   mockKeys = 0;
   mockBack.mockClear();
+  mockPush.mockClear();
   mockParams = { tripId: TRIP };
   mockFlag = 'off';
   mockTripCar = null;
@@ -230,8 +237,8 @@ describe('EditTripRoute (M30)', () => {
     // The departure and the promise are the Beirut times of the trip (05:30 and 06:10 UTC, +2 in winter).
     expect(leaveAt()).toHaveAccessibilityValue({ text: '07:30' });
     expect(arriveBy()).toHaveAccessibilityValue({ text: '08:10' });
-    // The start is shown, not edited.
-    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    // The start is a row that opens the map (B36 pin edit).
+    expect(screen.getByRole('button', { name: /^Start/u })).toBeOnTheScreen();
     expect(mockCalls.map((c) => c.name)).toEqual(['get_trip']);
   });
 
@@ -842,6 +849,205 @@ describe('EditTripRoute (M30)', () => {
       });
       await waitFor(() => expect(names().filter((name) => name === 'get_trip')).toHaveLength(2));
     });
+  });
+});
+
+describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () => {
+  const NEW = { lat: 33.97512, lng: 35.61234, label: 'Zouk Mosbeh, main road' };
+  const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`, 'u') });
+  const withPinQuote = () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'),
+      update_trip: () => saved,
+    });
+  };
+  /** A trip from the campus: the campus first, the driver's end last. */
+  const fromCampus = {
+    ...driverPage,
+    direction: 'from_campus',
+    latest_arrival_at: null,
+    stops: [
+      {
+        ...driverPage.stops[0],
+        kind: 'origin',
+        label: 'CST Mar Roukoz',
+        point: { lat: 33.8654, lng: 35.5635 },
+      },
+      {
+        ...driverPage.stops[0],
+        seq: 1,
+        kind: 'destination',
+        label: 'Jounieh, Kaslik',
+        point: { lat: 33.98, lng: 35.62 },
+      },
+    ],
+  };
+  afterEach(() => {
+    takePinResult('departure');
+    takePinResult('destination');
+    takePinStart('departure');
+    takePinStart('destination');
+  });
+
+  it('to a campus the Start row opens the map for the departure, starting at the stop', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    expect(row('Start')).toHaveAccessibilityState({ disabled: false });
+    await fireEvent.press(row('Start'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/pin',
+      params: { purpose: 'departure', direction: 'to_campus', campus: CAMPUS },
+    });
+    expect(takePinStart('departure')).toEqual({ lat: 33.98, lng: 35.62 });
+  });
+
+  it('from a campus the End row opens the map for the destination', async () => {
+    mockRespond = byName({ get_trip: () => ok(fromCampus), update_trip: () => saved });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.press(row('End'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/pin',
+      params: { purpose: 'destination', direction: 'from_campus', campus: CAMPUS },
+    });
+    expect(takePinStart('destination')).toEqual({ lat: 33.98, lng: 35.62 });
+  });
+
+  it('a point handed back shows its label, turns Save on, is quoted and then sent with its label', async () => {
+    withPinQuote();
+    putPinResult('departure', { ...NEW, lat: 33.975123, lng: 35.612344 });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    expect(row('Start')).toHaveTextContent('Zouk Mosbeh, main road');
+    expect(save()).toBeEnabled();
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names()).toEqual(['get_trip', 'trip-quote', 'update_trip']);
+    expect(mockCalls[1]?.args).toEqual({
+      mode: 'edit',
+      trip_id: TRIP,
+      departure_at: '2026-12-16T05:30:00.000Z',
+      pin: { lat: 33.97512, lng: 35.61234 },
+    });
+    expect(mockCalls[2]?.args).toMatchObject({
+      p_patch: { pin: NEW },
+      p_route_quote_id: QUOTE_ID,
+    });
+  });
+
+  it('from a campus the new end is quoted and sent the same way', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(fromCampus),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z', false),
+      update_trip: () => saved,
+    });
+    putPinResult('destination', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(mockCalls[1]?.args).toMatchObject({ pin: { lat: 33.97512, lng: 35.61234 } });
+    expect(mockCalls[2]?.args).toMatchObject({ p_patch: { pin: NEW } });
+  });
+
+  it('a point beside the time: one quote carries both, and the late check still runs', async () => {
+    withPinQuote();
+    putPinResult('departure', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await pickLeave('2026-12-16T05:45:00.000Z');
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(names().filter((n) => n === 'trip-quote')).toHaveLength(1);
+    expect(mockCalls[1]?.args).toMatchObject({
+      departure_at: '2026-12-16T05:45:00.000Z',
+      pin: { lat: 33.97512, lng: 35.61234 },
+    });
+  });
+
+  it('a refused pin shows its sentence, sends nothing more, and the next Save asks again', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => raised('pin_off_road', 400),
+      update_trip: () => saved,
+    });
+    putPinResult('departure', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(
+        "We can't find a road route from this point. Move the pin closer to a road.",
+      ),
+    ).toBeOnTheScreen();
+    expect(names()).toEqual(['get_trip', 'trip-quote']);
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(save()).toBeEnabled();
+  });
+
+  it('a point equal to the stop is no change', async () => {
+    putPinResult('departure', { lat: 33.98, lng: 35.62, label: 'Jounieh, Kaslik' });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    expect(save()).toBeDisabled();
+  });
+
+  it('a point handed back for the other direction is dropped', async () => {
+    putPinResult('destination', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    expect(save()).toBeDisabled();
+    expect(takePinResult('destination')).toBeNull();
+  });
+
+  it('is locked while the quote is out, as the time is', async () => {
+    let release: (a: Answer) => void = () => undefined;
+    mockRespond = (call) =>
+      call.name === 'trip-quote'
+        ? new Promise<Answer>((resolve) => {
+            release = resolve;
+          })
+        : byName({ get_trip: () => ok(driverPage) })(call);
+    putPinResult('departure', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.press(save());
+    await fireEvent.press(row('Start'));
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => {
+      release(editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'));
+    });
+  });
+
+  it('on every week the point is for this day alone, and the series gets none of it', async () => {
+    mockSeries = {
+      id: '8a2b4c6d-1e3f-4a5b-9c7d-0e1f2a3b4c5d',
+      weekdays: [3],
+      status: 'active',
+      edit_seq: 7,
+      local_departure_time: '07:30:00',
+      local_latest_arrival_time: '08:10:00',
+      seats_total: 3,
+      notes: 'Grey car.',
+    };
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'),
+      update_trip: () => saved,
+      update_trip_series: () => ok({ series_id: 'x', edit_seq: 8, made_trip_ids: [TRIP] }),
+    });
+    putPinResult('departure', NEW);
+    await renderWithI18n(<EditTripRoute />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Every Wednesday' }));
+    expect(screen.getByText('A new point is saved for this day only.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    const series = mockCalls.find((c) => c.name === 'update_trip_series');
+    expect(series?.args.p_patch).toEqual({ seats_total: 4 });
+    expect(JSON.stringify(series?.args)).not.toContain('pin');
+    mockSeries = null;
   });
 });
 
