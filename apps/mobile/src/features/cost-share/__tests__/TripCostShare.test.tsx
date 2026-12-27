@@ -46,6 +46,12 @@ describe('TripCostShare (M26)', () => {
     expect(await screen.findByText('US$1.65 · about 147,000 LBP')).toBeOnTheScreen();
   });
 
+  it('says a settled amount even when it can no longer be worked out', async () => {
+    answer([{ ...price, state: 'unavailable', finalMinor: 165 }]);
+    await renderWithI18n(<TripCostShare tripId="t1" />);
+    expect(await screen.findByText('US$1.65 · about 147,000 LBP')).toBeOnTheScreen();
+  });
+
   it.each([
     ['free', 'Free'],
     ['unavailable', 'Free (cost share not available)'],
