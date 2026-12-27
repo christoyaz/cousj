@@ -3436,6 +3436,17 @@ private:
     - private.publish_demo_privacy_v3()
     - private.publish_demo_privacy_v4()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
+    # B82 part 1, extra X6 (03 §3.19, 08 §10): the wallet's ledger. No client role runs any of them.
+    - private.wallet_account(uuid, wallet_account_kind)
+    - private.post_journal(wallet_journal_kind, text, text, uuid, jsonb, uuid, text)
+    - private.wallet_invariant_breaks()
+    - private.job_wallet_invariants(timestamp with time zone)
+    - wallet.guard_balance()
+    - wallet.ledger_canonical(wallet.wallet_ledger)
+    - wallet.chain_ledger_line()
+    - wallet.apply_ledger_leg()
+    - wallet.check_journal_balanced()
+    - wallet.forbid_change()
   # RLS helpers: authenticated, with no viewer parameter.
   authenticated:
     - private.rls_in_ride_context(uuid)
