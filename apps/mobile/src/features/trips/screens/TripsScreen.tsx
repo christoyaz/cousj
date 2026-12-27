@@ -12,15 +12,24 @@ import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ErrorState } from '../../../ui';
+import { lockedLine, useTripCosts } from '../../cost-share';
 import { BellButton, useHomeBell } from '../../home';
 import { usePendingRatings } from '../../ratings/usePendingRatings';
 import { TabShell } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
-import { TripsList, type TripsFilter } from './TripsList';
+import { TripsList, type TripsFilter, type TripsStatus } from './TripsList';
 import { OfflineNotice } from '../../connection';
 import { useConnection } from '../../../lib/connection';
 
 const REF = 'M12';
+const PAYS: ReadonlySet<TripsStatus> = new Set([
+  'confirmed',
+  'changed',
+  'on_board',
+  'completed',
+  'absent',
+  'under_review',
+]);
 
 export function TripsScreen() {
   const { t } = useTranslation();
@@ -42,6 +51,24 @@ export function TripsScreen() {
           name: other.name,
         }))
       : [];
+  // A seat that stands, or that was missed, has an amount to say; a cancelled one has none.
+  const rides =
+    query.status === 'ready'
+      ? [...query.upcoming, ...query.past].filter(
+          (item) => item.side === 'riding' && PAYS.has(item.status),
+        )
+      : [];
+  // Upcoming first: the read takes 50 trips at most.
+  const read = useTripCosts(
+    rides.map((item) => item.id),
+    query.status === 'ready' ? query.upcoming : null,
+  );
+  const costs = new Map<string, string>();
+  for (const item of rides) {
+    const price = read.get(item.id);
+    const line = price === undefined ? null : lockedLine(t, price);
+    if (line !== null) costs.set(item.id, line);
+  }
   const header = (
     <Stack.Screen
       options={{
@@ -111,6 +138,7 @@ export function TripsScreen() {
             past={query.status === 'ready' ? query.past : []}
             now={new Date()}
             toRate={toRate}
+            costs={costs}
             onRate={(bookingId) => router.push(`/rate/${bookingId}`)}
             loading={query.status === 'loading'}
             onFindRide={() => router.push('/find')}

@@ -36,3 +36,15 @@ export function costLine(
   }
   return parts.join(' · ');
 }
+
+/** The amount a rider is held to (Trips, x3 §4.2): the final one, else the lock, which is the most they can be
+ * charged even when today's quote is lower (another rider may leave). Null with no lock and an amount to pay. */
+export function lockedLine(t: TFunction, price: TripPrice): string | null {
+  if (price.finalMinor !== null) return costLine(t, price, { canDrop: false });
+  // Not worked out, and so locked at nothing: say why it is free.
+  if (price.state === 'unavailable' && !price.lockedMinor) return t('costShare.unavailable');
+  if (price.lockedMinor === 0 || price.state === 'free') return t('costShare.free');
+  return price.lockedMinor === null
+    ? null
+    : t('costShare.atMost', { amount: usd(price.lockedMinor) });
+}

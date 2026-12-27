@@ -1,5 +1,5 @@
-// A trip group's stacked initials (05 M14, M71): up to three of the others, overlapping, the first on top of
-// the next's start. Decorative, as Avatar is: the title beside it says what the group is.
+// A trip group's stacked initials (05 M14, M71): up to three of the others, overlapping, each next one on top
+// of the end of the one before, so the first is underneath. Decorative, as Avatar is: the title beside it says what the group is.
 import { View } from 'react-native';
 import { useAppTheme } from '../../../theme/theme';
 import { Avatar } from '../../../ui';
