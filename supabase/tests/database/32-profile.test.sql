@@ -95,7 +95,7 @@ select ok(not private.is_verified(pg_temp.uid('U-REQ')), 'is_verified: false for
 select ok(not private.is_verified('00000000-0000-4000-8000-0000000000ff'), 'is_verified: false for an unknown id');
 select ok(not private.is_verified(null), 'is_verified: false for no id');
 
--- 08 §20 "no phone": no column of ours holds a phone number (the B26 schema test).
+-- 08 §20 "no phone": no column of ours holds a phone number (the B26 schema test; PT-PHONE-01).
 select is((select array_agg(c.table_schema || '.' || c.table_name || '.' || c.column_name)
            from information_schema.columns as c
            where c.table_schema in ('public', 'private', 'svc', 'wallet')
