@@ -3,8 +3,8 @@
 // at four. After the server closed the code (five wrong tries) the field is gone and « Picked up without code »
 // stays: it boards the seat but never earns the passenger the mark. On a seat the passenger already boarded the
 // code is the only thing left, so « Not now » lets the driver move on. The server checks everything; this only types.
-// The field goes away after any answer, so each button closes the keyboard while the field is still there: as it
-// unmounts has to happen in a layout cleanup (AppTextField), so the press does it too.
+// The field goes away after any answer, so each button closes the keyboard at the press, while the field is still
+// there (AppTextField also closes it as a sheet's field is removed).
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
