@@ -4,7 +4,7 @@
 
 > Source: the local database's `information_schema` (the foreign keys from `pg_catalog.pg_constraint`, which also sees the ones into `auth`), after `pnpm db:reset`. Regenerate it with `node tools/docs/erd.ts`; the `db` job and `pnpm verify` run it with `--check` and fail on any difference (design 09 §9.3, §9.4).
 
-61 tables in the schemas `public`, `private`, `svc` and `wallet`, 112 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
+58 tables in the schemas `public`, `private`, `svc` and `wallet`, 107 foreign keys. A table outside them (`auth.users`) appears only as the end of a foreign key.
 
 ```mermaid
 erDiagram
@@ -646,6 +646,19 @@ erDiagram
     int2 weekly_weekday "nullable"
     int8 price_seen_minor "nullable"
   }
+  public_saved_searches {
+    uuid id PK
+    uuid member_id FK
+    uuid campus_id FK
+    trip_direction direction
+    geography pin
+    text point_label
+    int2 weekdays
+    time window_start
+    time window_end
+    timestamptz created_at
+    timestamptz last_match_at "nullable"
+  }
   public_series_bookings {
     uuid id PK
     uuid series_id FK
@@ -827,57 +840,6 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
-  wallet_wallet_accounts {
-    uuid id PK
-    uuid owner_id FK "nullable"
-    wallet_account_kind kind
-    bpchar currency
-    int8 balance_minor
-    int8 version
-    wallet_provider provider
-    timestamptz created_at
-    timestamptz updated_at
-    timestamptz closed_at "nullable"
-  }
-  wallet_wallet_holds {
-    uuid id PK
-    uuid booking_id FK, UK
-    uuid payer_id FK "nullable"
-    uuid payee_id FK "nullable"
-    bpchar currency
-    int8 held_minor
-    int8 released_minor
-    int8 returned_minor
-    hold_status status
-    hold_outcome outcome "nullable"
-    hold_rule rule "nullable"
-    text tier "nullable"
-    timestamptz release_at "nullable"
-    uuid dispute_id FK "nullable"
-    timestamptz settled_at "nullable"
-    timestamptz created_at
-    timestamptz updated_at
-  }
-  wallet_wallet_journals {
-    uuid id PK
-    wallet_journal_kind kind
-    text idempotency_key UK
-    text ref_type
-    uuid ref_id
-    uuid actor_id "nullable"
-    text reason "nullable"
-    timestamptz created_at
-  }
-  wallet_wallet_ledger {
-    int8 id PK
-    uuid journal_id FK
-    uuid account_id FK
-    int8 amount_minor
-    bpchar currency
-    bytea prev_hash
-    bytea row_hash
-    timestamptz created_at
-  }
   private_audit_checkpoints ||--o{ private_audit_bridges : "audit_bridges_checkpoint_id_fkey"
   public_profiles ||--o| private_home_points : "home_points_user_id_fkey"
   public_profiles ||--o| private_identity_links : "identity_links_user_id_fkey"
@@ -961,6 +923,8 @@ erDiagram
   public_profiles |o--o{ public_ride_requests : "ride_requests_passenger_id_fkey"
   public_passenger_requests |o--o{ public_ride_requests : "ride_requests_passenger_request_id_fkey"
   public_trips ||--o{ public_ride_requests : "ride_requests_trip_id_fkey"
+  public_campuses ||--o{ public_saved_searches : "saved_searches_campus_id_fkey"
+  public_profiles ||--o{ public_saved_searches : "saved_searches_member_id_fkey"
   public_ride_requests |o--o{ public_series_bookings : "series_bookings_created_from_request_id_fkey"
   public_profiles |o--o{ public_series_bookings : "series_bookings_driver_id_fkey"
   public_profiles |o--o{ public_series_bookings : "series_bookings_passenger_id_fkey"
@@ -983,11 +947,4 @@ erDiagram
   public_vehicle_models |o--o{ public_vehicle_models : "vehicle_models_alias_of_fkey"
   public_profiles ||--o{ public_vehicles : "vehicles_owner_id_fkey"
   public_vehicle_models ||--o{ public_vehicles : "vehicles_vehicle_model_id_fkey"
-  public_profiles |o--o{ wallet_wallet_accounts : "wallet_accounts_owner_id_fkey"
-  public_bookings ||--o| wallet_wallet_holds : "wallet_holds_booking_id_fkey"
-  public_disputes |o--o{ wallet_wallet_holds : "wallet_holds_dispute_id_fkey"
-  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payee_id_fkey"
-  public_profiles |o--o{ wallet_wallet_holds : "wallet_holds_payer_id_fkey"
-  wallet_wallet_accounts ||--o{ wallet_wallet_ledger : "wallet_ledger_account_id_fkey"
-  wallet_wallet_journals ||--o{ wallet_wallet_ledger : "wallet_ledger_journal_id_fkey"
 ```

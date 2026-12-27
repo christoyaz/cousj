@@ -11,7 +11,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(55);
+select plan(56);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -104,7 +104,14 @@ select pg_temp.flip($q$ update public.trips set status = 'in_progress', started_
 -- B26 (S0-124b): a home point goes the moment the deletion is asked.
 insert into private.home_points (user_id, location)
 values ((select inv from facts), extensions.st_setsrid(extensions.st_makepoint(35.62, 33.98), 4326)::extensions.geography);
+-- B91: so does a saved ride, which holds a place too.
+insert into public.saved_searches (member_id, campus_id, direction, pin, point_label, weekdays, window_start,
+  window_end)
+select (select inv from facts), t.campus_id, t.direction, t.home_pin, 'Antelias', 127, '07:00', '08:00'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select pg_temp.request('U-INV');
+select is((select count(*) from public.saved_searches as s where s.member_id = (select inv from facts)), 0::bigint,
+  'the saved rides are gone as soon as the deletion is asked');
 select is((select count(*) from private.home_points as h where h.user_id = (select inv from facts)), 0::bigint,
   'the home point is gone as soon as the deletion is asked');
 select pg_temp.request('U-DRV');

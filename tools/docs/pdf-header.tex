@@ -5,3 +5,17 @@
 \setmainfont{Latin Modern Roman}[RawFeature={fallback=cousj}]
 \setsansfont{Latin Modern Sans}[RawFeature={fallback=cousj}]
 \setmonofont{Latin Modern Mono}[RawFeature={fallback=cousj}]
+% Two signs no font of the image has: the subscript two of CO2 and the gear that marks generated parts.
+\catcode"2082=\active
+\protected\def^^^^2082{\textsubscript{2}}
+\catcode"2699=\active
+\protected\def^^^^2699{\ensuremath{\circledast}}
+% Code blocks in a smaller size, so that pdf-code.lua's wrapped lines fit the page.
+\usepackage{fancyvrb}
+\fvset{fontsize=\footnotesize}
+\makeatletter
+\def\verbatim@font{\ttfamily\footnotesize}
+\makeatother
+% A floating picture beside a long table pushed text off the sheet; each figure stays where it is written.
+\usepackage{float}
+\floatplacement{figure}{H}

@@ -121,6 +121,9 @@ from (values (date '2026-10-01', 'superseded'), ('2026-10-01', 'rejected'), ('20
 select is(pg_temp.golden(20300, 6.8796, null, true), '226472: 165 100 100 100',
   'no superseded, refused, waiting or future row is read, nor another grade');
 select is(pg_temp.golden(20300, null, 22.5, true), '220340: 160 100 100 100', 'nor such a tariff, nor another tier');
+-- Tomorrow's rate has had its test: after 23:00 in Beirut the "an hour from now" of test 35 is already tomorrow.
+-- (Tomorrow's fuel price is superseded in section 7.)
+update public.fx_rates set status = 'superseded' where status = 'approved' and rate_lbp_per_usd = 1000;
 
 -- 7. A new table reprices what is not locked (G8, G9); the old table is not read again, even for an earlier time.
 update public.fuel_prices set status = 'superseded' where status = 'approved' and price_lbp_per_20l = 9000000;

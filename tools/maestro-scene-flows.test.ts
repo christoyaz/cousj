@@ -63,3 +63,15 @@ describe.each([
     for (const step of steps) expect(text).toContain(step);
   });
 });
+
+// Emulator run 52000362322: the tap on "Delete my account" landed on the keyboard, which covered most of the button.
+describe('privacy/delete-settle-first', () => {
+  it('closes the keyboard before it taps the delete button', () => {
+    const text = flow('privacy/delete-settle-first');
+    const typed = text.indexOf('- inputText:');
+    const tap = text.search(/- tapOn:\n\s+id: 'privacy-delete-action'/);
+    expect(typed).toBeGreaterThan(-1);
+    expect(tap).toBeGreaterThan(typed);
+    expect(text.slice(typed, tap)).toContain('- hideKeyboard');
+  });
+});

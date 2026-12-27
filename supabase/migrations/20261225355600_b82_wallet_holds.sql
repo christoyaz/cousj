@@ -2,8 +2,8 @@
 -- a seat, its settlement, the kill switch, and closing a deleted member's wallet. Nothing places a hold on its own
 -- yet, so with or without the switch the app behaves as before. Demo members only (08 W-3).
 --
--- replaces: private.wallet_invariant_breaks 20261225354500
--- replaces: svc.delete_account 20261225303000
+-- replaces: private.wallet_invariant_breaks 20261225355500
+-- replaces: svc.delete_account 20261225353900
 create type public.hold_status as enum ('held', 'scheduled', 'disputed', 'release_blocked', 'settled');
 create type public.hold_outcome as enum ('released', 'split', 'returned');
 create type public.hold_rule as enum ('arrival', 'no_show', 'driver_no_show', 'late_cancel', 'admin');
@@ -267,7 +267,7 @@ as $$
 $$;
 revoke all on function private.wallet_invariant_breaks() from public, anon, authenticated, service_role;
 
--- svc.delete_account as 20261225303000 wrote it, with one call more: the wallet closes inside it (above). The trigger
+-- svc.delete_account as 20261225353900 wrote it, with one call more: the wallet closes inside it (above). The trigger
 -- on profiles stays for every other route that deletes one.
 create or replace function svc.delete_account(p_user_id uuid, p_now timestamptz) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -460,6 +460,11 @@ begin
   -- requests, which carry a pickup point, a label and a note, are deleted (a booking made from one only loses the link).
   update public.trips as t set home_pin = null, route_line = null
   where t.driver_id = p_user_id and t.status in ('arrived', 'completed', 'cancelled', 'lapsed');
+  -- A rider's pickup is a vertex of the driver's route: a trip that is over keeps no line once somebody who held a
+  -- seat on it goes (PT-PRIV-02). A trip still ahead keeps its line for the recompute sweep to draw again.
+  update public.trips as t set route_line = null
+  where t.status in ('arrived', 'completed', 'cancelled', 'lapsed') and t.route_line is not null
+    and exists (select 1 from public.bookings as b where b.trip_id = t.id and b.passenger_id = p_user_id);
   update public.trip_stops as s set point = null where s.owner_id = p_user_id;
   delete from public.ride_requests as r where r.passenger_id = p_user_id;
   -- Their weekly series first (the effects ended them): see part 5b.
@@ -482,3 +487,5 @@ end;
 $$;
 revoke all on function svc.delete_account(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function svc.delete_account(uuid, timestamptz) to service_role;
+comment on function svc.delete_account(uuid, timestamptz) is
+  'B43, 03 §3.18: completes a requested account deletion in one transaction (ends what is ahead, purges, withdraws consents, keeps a one-way code for a suspension or a report still open, deletes the profile and the sign-in account, audits).';

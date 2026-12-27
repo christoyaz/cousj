@@ -1,0 +1,11 @@
+{
+  "source": "ADEME - Car Labelling",
+  "url": "https://data.ademe.fr/data-fair/api/v1/datasets/ademe-car-labelling/raw",
+  "licence": "Licence Ouverte 2.0 (Etalab)",
+  "licenceUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence",
+  "dataUpdated": "2026-12-15",
+  "downloaded": "2026-12-26",
+  "rawRows": 3604,
+  "rawMd5": "6f7902273fec24728f2c58d3d69a5394",
+  "changes": "ademe-cars.csv keeps the listed models on petrol or electricity, ten columns and the raw line number; repeated lines are dropped."
+}
