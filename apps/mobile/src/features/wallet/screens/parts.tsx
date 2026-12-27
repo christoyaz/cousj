@@ -10,6 +10,7 @@ import { errorText } from '../../../lib/errors';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText, ErrorState, Skeleton, StatusStrip } from '../../../ui';
+import { OfflineNotice } from '../../connection';
 import { ListPageFrame } from '../../safety';
 import { kindKey, signedUsd, weekOf } from '../format';
 import type { WalletPage } from '../queries';
@@ -41,6 +42,7 @@ export function WalletFrame<T>({ title, testID, reference, page, children }: Wal
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       testID={testID}
     >
+      <OfflineNotice loaded={state.status === 'ready'} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: tokens.layout.gutter,
@@ -60,7 +62,17 @@ export function WalletFrame<T>({ title, testID, reference, page, children }: Wal
             testID={`${testID}-error`}
           />
         ) : (
-          children(state.data)
+          <>
+            {state.stale ? (
+              <ErrorState
+                loaded
+                onRetry={page.retry}
+                retrying={state.retrying}
+                testID={`${testID}-stale`}
+              />
+            ) : null}
+            {children(state.data)}
+          </>
         )}
       </ScrollView>
     </ListPageFrame>

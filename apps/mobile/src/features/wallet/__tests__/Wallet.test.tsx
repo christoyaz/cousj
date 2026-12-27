@@ -12,12 +12,22 @@ const mockRouter = {
   replace: jest.fn(),
   push: jest.fn(),
 };
+// The pages stay mounted: refocus() is the page coming into view again.
+const mockFocused = new Set<() => unknown>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof import('react')>('react');
   return {
     ...jest.requireActual<object>('expo-router'),
     useRouter: () => mockRouter,
-    useFocusEffect: (effect: () => (() => void) | undefined) => useEffect(effect, [effect]),
+    useFocusEffect: (effect: () => (() => void) | undefined) =>
+      useEffect(() => {
+        mockFocused.add(effect);
+        const end = effect();
+        return () => {
+          mockFocused.delete(effect);
+          end?.();
+        };
+      }, [effect]),
     Redirect: ({ href }: { href: string }) => {
       mockRouter.replace(href);
       return null;
@@ -60,6 +70,7 @@ const HOLD = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocused.clear();
   mockFlag.mockImplementation(() => ok(true));
   mockSummary.mockImplementation(() => ok(SUMMARY));
   mockHolds.mockImplementation(() => ok([HOLD]));
@@ -152,6 +163,49 @@ describe('M55 History', () => {
   });
 });
 
+const refocus = async () => {
+  await act(async () => {
+    for (const effect of [...mockFocused]) effect();
+    await Promise.resolve();
+  });
+};
+
+describe('coming back to a page', () => {
+  it('a failed read keeps what was shown, under Try again', async () => {
+    await show(<WalletRoute />);
+    mockSummary.mockImplementationOnce(failed);
+    await refocus();
+    expect(screen.getByLabelText('Balance, $20.00 (test)')).toBeVisible();
+    await fireEvent.press(screen.getByRole('button', { name: /Couldn't refresh/ }));
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: /Couldn't refresh/ })).toBeNull();
+  });
+
+  it('drops an older page that answers after the list was read again', async () => {
+    let late: (value: unknown) => void = () => {};
+    mockHistory.mockImplementation((_client: unknown, cursor: number | null) => {
+      if (cursor === null) return ok({ items: [entry(9, 'release', 900)], nextCursor: 9 });
+      if (cursor === 9) return ok({ items: [entry(8, 'release', 800)], nextCursor: 8 });
+      return new Promise((resolve) => {
+        late = resolve;
+      });
+    });
+    await show(<HistoryRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await act(async () => {});
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await refocus();
+    await act(async () => {
+      late({ data: { items: [entry(7, 'release', 700)], nextCursor: null }, error: null });
+      await Promise.resolve();
+    });
+    expect(screen.queryByLabelText(/\+\$7\.00/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await act(async () => {});
+    expect(screen.getByLabelText(/\+\$8\.00/)).toBeVisible();
+  });
+});
+
 describe("Profile's wallet row", () => {
   it('is nothing while the flag is off, and reads no wallet', async () => {
     mockFlag.mockImplementation(() => ok(false));
@@ -163,6 +217,16 @@ describe("Profile's wallet row", () => {
 
   it('carries the balance for a member with a wallet', async () => {
     const { result } = await renderHook(() => useWalletRow());
+    await act(async () => {});
+    expect(result.current).toEqual({ balanceMinor: 2000 });
+  });
+
+  it('reads the flag again on coming back when it could not be read', async () => {
+    mockFlag.mockImplementationOnce(failed);
+    const { result } = await renderHook(() => useWalletRow());
+    await act(async () => {});
+    expect(result.current).toBeNull();
+    await refocus();
     await act(async () => {});
     expect(result.current).toEqual({ balanceMinor: 2000 });
   });

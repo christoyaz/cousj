@@ -56,7 +56,9 @@ function Balance({ overview }: { overview: Overview }) {
           </Pressable>
         ) : null}
       </View>
-      {summary.paidRides ? null : <StatusStrip kind="neutral" text={t('wallet.paused')} />}
+      {summary.paidRides ? null : (
+        <StatusStrip kind="neutral" icon="status.info" text={t('wallet.paused')} />
+      )}
       <AppButton
         label={t('wallet.history')}
         variant="secondary"

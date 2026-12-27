@@ -10,13 +10,16 @@ import {
   type WalletSummary,
 } from '@cousj/api-client';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFeatureFlag } from '../../lib/feature-flags';
 import { getSupabase } from '../../lib/supabase';
 import { withinLimit } from '../../lib/within-limit';
 
 export type WalletState<T> =
-  { status: 'loading' } | { status: 'error'; retrying?: boolean } | { status: 'ready'; data: T };
+  | { status: 'loading' }
+  | { status: 'error'; retrying?: boolean }
+  /** stale: a later read failed, and this is what the last good one answered (05 §4.1 S-ERR). */
+  | { status: 'ready'; data: T; stale?: boolean; retrying?: boolean };
 
 type Read<T> = (signal: AbortSignal) => Promise<RpcResult<T>>;
 
@@ -49,6 +52,17 @@ function useWalletRead<T>(read: Read<T>): WalletPage<T> {
   const flag = useFeatureFlag('wallet');
   const [state, setState] = useState<WalletState<T>>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // The flag too, when it could not be read. A ref, so that it runs on coming into view and not on each failure.
+  const flagNow = useRef(flag.state);
+  useEffect(() => {
+    flagNow.current = flag.state;
+  }, [flag.state]);
+  const retryFlag = flag.retry;
+  useFocusEffect(
+    useCallback(() => {
+      if (flagNow.current === 'error') retryFlag();
+    }, [retryFlag]),
+  );
   useFocusEffect(
     useCallback(() => {
       if (flag.state !== 'on') return undefined;
@@ -56,9 +70,11 @@ function useWalletRead<T>(read: Read<T>): WalletPage<T> {
       let live = true;
       void withinLimit(read, controller).then((result) => {
         if (!live) return;
-        setState(
-          result.error === null ? { status: 'ready', data: result.data } : { status: 'error' },
-        );
+        setState((last) => {
+          if (result.error === null) return { status: 'ready', data: result.data };
+          if (last.status !== 'ready') return { status: 'error' };
+          return { status: 'ready', data: last.data, stale: true };
+        });
       });
       return () => {
         live = false;
@@ -71,7 +87,9 @@ function useWalletRead<T>(read: Read<T>): WalletPage<T> {
   const retry = () => {
     if (flag.state === 'error') flag.retry();
     else {
-      setState({ status: 'error', retrying: true });
+      setState((last) =>
+        last.status === 'ready' ? { ...last, retrying: true } : { status: 'error', retrying: true },
+      );
       setAttempt((count) => count + 1);
     }
   };
@@ -101,20 +119,38 @@ export function useWalletHistory(): HistoryPage {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const busy = useRef(false);
-  // The first page again drops the older ones, so that no movement shows twice.
-  const first = useCallback<Read<WalletEntry[]>>(async (signal) => {
-    const page = await readPage(null)(signal);
-    if (page.error !== null) return page;
-    setOlder({ items: [], next: page.data.nextCursor });
-    return { data: page.data.items, error: null };
+  // Which reading of the first page an older page belongs to: one asked for before it was read again is dropped,
+  // or the movements between the two would be skipped.
+  const reading = useRef(0);
+  const restart = useCallback(() => {
+    reading.current += 1;
+    busy.current = false;
+    setLoadingMore(false);
+    setMoreFailed(false);
   }, []);
+  // The first page again drops the older ones, so that no movement shows twice.
+  const first = useCallback<Read<WalletEntry[]>>(
+    async (signal) => {
+      restart();
+      const page = await readPage(null)(signal);
+      if (page.error !== null) return page;
+      if (!signal.aborted) {
+        restart();
+        setOlder({ items: [], next: page.data.nextCursor });
+      }
+      return { data: page.data.items, error: null };
+    },
+    [restart],
+  );
   const page = useWalletRead(first);
   const loadMore = () => {
     if (busy.current || older.next === null) return;
     busy.current = true;
     setLoadingMore(true);
     setMoreFailed(false);
+    const asked = reading.current;
     void withinLimit(readPage(older.next), new AbortController()).then((result) => {
+      if (asked !== reading.current) return;
       busy.current = false;
       setLoadingMore(false);
       if (result.error !== null) setMoreFailed(true);
@@ -128,7 +164,7 @@ export function useWalletHistory(): HistoryPage {
   };
   const state: WalletState<WalletEntry[]> =
     page.state.status === 'ready'
-      ? { status: 'ready', data: [...page.state.data, ...older.items] }
+      ? { ...page.state, data: [...page.state.data, ...older.items] }
       : page.state;
   return { ...page, state, more: older.next !== null, loadingMore, moreFailed, loadMore };
 }
