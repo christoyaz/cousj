@@ -3031,6 +3031,7 @@ export type Database = {
       admin_entity_audit: { Args: { p_entity: string; p_entity_id: string }; Returns: Json };
       admin_escalate_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_get_dispute: { Args: { p_dispute_id: string }; Returns: Json };
+      admin_get_pricing_settings: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_get_report: { Args: { p_report_id: string }; Returns: Json };
       admin_get_report_conversation: {
         Args: { p_reason: string; p_report_id: string };
@@ -3086,6 +3087,10 @@ export type Database = {
           p_title: string;
           p_version: string;
         };
+        Returns: Json;
+      };
+      admin_publish_pricing_settings: {
+        Args: { p_body: Json; p_expected_version: number; p_reason: string };
         Returns: Json;
       };
       admin_reject_fuel_price: {

@@ -62,9 +62,10 @@ select results_eq($$select n.peak_region is not distinct from o.peak_region,
     from public.pricing_settings n, public.pricing_settings o
     where n.version = pg_temp.version() and o.version = (select version from first)$$,
   $$values (true, true, true, true)$$, 'what the form does not hold carries over');
-select results_eq($$select diff ->> 'driver_weight' from private.audit_log
-    where action = 'pricing.update' and entity_id = pg_temp.version()::text$$,
-  $$values ('[0.50, 0.75]')$$, 'audited with what changed');
+select is((select diff from private.audit_log
+    where action = 'pricing.update' and entity_id = pg_temp.version()::text),
+  '{"driver_weight": true, "full_cost_usd_per_km": true, "full_cost_source": true, "peak_windows": true}'::jsonb,
+  'audited with the fields that changed');
 select is(pg_temp.why(pg_temp.publish('{}', (select version from first))), 'version_conflict:',
   'a version written from an old one is refused');
 select is(pg_temp.publish('{"full_cost_usd_per_km": 9}', (select version from first)) ->> 'message',
@@ -94,14 +95,17 @@ select is(pg_temp.why(pg_temp.publish(p_body => '[1]')), 'invalid_input:body', '
 select is(pg_temp.why(pg_temp.publish('{"frozen_fuel_price_id": 999999}')),
   'invalid_input:frozen_fuel_price_id', 'no such fuel price');
 
-insert into public.fuel_prices (grade, price_lbp_per_20l, effective_date, source, source_url, status)
-values ('ron95', 1400000, date '2025-06-02', 'manual', 'https://prices.example.test/f', 'rejected'),
-  ('ron95', 1500000, date '2025-06-09', 'manual', 'https://prices.example.test/f', 'approved');
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+values ('ron95', 1400000, date '2025-06-02', 'admin', 'https://prices.example.test/f', repeat('a', 64), 'rejected',
+    now(), 'An invented rejection'),
+  ('ron95', 1500000, date '2025-06-09', 'admin', 'https://prices.example.test/f', repeat('b', 64), 'approved',
+    now(), 'An invented approval');
 select is(pg_temp.why(pg_temp.publish(jsonb_build_object('frozen_fuel_price_id',
-    (select id from public.fuel_prices where price_lbp_per_20l = 1400000 and effective_date = date '2025-06-02')))),
+    (select id from public.fuel_prices where price_lbp_per_20l = 1400000 and effective_on = date '2025-06-02')))),
   'invalid_input:frozen_fuel_price_id', 'a rejected one cannot be frozen');
 select is(pg_temp.publish(jsonb_build_object('frozen_fuel_price_id',
-    (select id from public.fuel_prices where price_lbp_per_20l = 1500000 and effective_date = date '2025-06-09')))
+    (select id from public.fuel_prices where price_lbp_per_20l = 1500000 and effective_on = date '2025-06-09')))
   ? 'version', true, 'an approved one can');
 select is(pg_temp.why(pg_temp.publish(p_reason => 'short')), 'reason_required:', 'a reason');
 
