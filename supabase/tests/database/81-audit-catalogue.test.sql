@@ -15,6 +15,7 @@ create temp table codes (rpc text, code text);
 insert into codes values
   ('admin_grant_role', 'role.grant'), ('admin_revoke_role', 'role.revoke'), ('admin_whoami', 'console.access_denied'),
   ('admin_session_start', 'console.session_start'), ('admin_get_report', 'report.view'),
+  ('admin_get_report_photo', 'report.view'),
   ('admin_assign_report', 'report.assign'), ('admin_dismiss_report', 'report.dismiss'),
   ('admin_escalate_report', 'report.escalate'), ('admin_reopen_report', 'report.reopen'),
   ('admin_get_dispute', 'dispute.view'), ('admin_resolve_dispute', 'dispute.resolve'),

@@ -32,7 +32,7 @@ async function run(
       const request = new Request(input, requestInit);
       const { pathname } = new URL(request.url);
       calls.push({ path: pathname, headers: request.headers, body: await request.text() });
-      if (pathname === '/rest/v1/rpc/get_photo_path') return init.found ?? Response.json(PATH);
+      if (pathname.startsWith('/rest/v1/rpc/')) return init.found ?? Response.json(PATH);
       return init.signed ?? Response.json({ signedURL: `/object/sign/avatars/${PATH}?token=abc` });
     },
   });
@@ -198,4 +198,29 @@ Deno.test('a plain http public address signs nothing outside a local run', async
   const { status, paths } = await configured('http://api.test');
   assert.equal(status, 500);
   assert.equal(paths.length, 1);
+});
+
+Deno.test(
+  "a report photo: the staff read with the caller's token decides, then the same signing",
+  async () => {
+    const report = 'a3900000-0000-4000-8000-000000000001';
+    const { status, calls } = await run({ body: { kind: 'report_photo', report_id: report } });
+    assert.equal(status, 200);
+    assert.equal(calls[0]?.path, '/rest/v1/rpc/admin_get_report_photo');
+    assert.deepEqual(JSON.parse(calls[0]?.body ?? ''), { p_report_id: report });
+    assert.equal(calls[0]?.headers.get('authorization'), `Bearer ${TOKEN}`);
+  },
+);
+
+Deno.test('a report photo takes a report id and nothing else', async () => {
+  for (const body of [
+    { kind: 'report_photo' },
+    { kind: 'report_photo', report_id: 'x' },
+    { kind: 'report_photo', report_id: TRIP, member_id: MEMBER },
+    { kind: 'avatar', member_id: MEMBER, report_id: TRIP },
+  ]) {
+    const { status, calls } = await run({ body });
+    assert.equal(status, 400);
+    assert.equal(calls.length, 0);
+  }
 });

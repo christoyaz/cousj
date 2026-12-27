@@ -296,6 +296,9 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_admin_list_reports_p_filter jsonb, p_cursor text, p_limit integer
     reason: the report queue (06 §9.3, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns labels and chips only, never the note, the evidence or an e-mail, proved by supabase/tests/database/52-admin-report-reads.test.sql (B40)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_get_report_photo_p_report_id uuid
+    reason: the object name of the photo a report kept (06 §9.3); it begins with private.require_staff('moderator'), refuses a party to the report as admin_get_report does and writes one report.view audit row, proved by supabase/tests/database/97-report-photo.test.sql (B59)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_get_report_p_report_id uuid
     reason: one report with its frozen evidence snapshot (06 §9.3, §10); it begins with private.require_staff('moderator'), reads no live message and writes one report.view audit row per call, proved by the same pgTAP file (B40)
   - name: authenticated_security_definer_function_executable

@@ -590,7 +590,7 @@ Where provisioning should live (C3 in the hook, or a trigger on `auth.identities
 | `ride_requests` | public | the passenger and the trip's driver | — | kind `request` or `invite` |
 | `bookings`, `series_bookings` | public | the passenger and the driver | — | — |
 | `conversations`, `messages` | public | the two participants | moderators have no row access to these tables: they read `reports.evidence`, and the thread attached to a report through `admin_get_report_conversation` (reason, audit, 20 an hour; B40, Wed 23 Dec 2026) | read-only at trip + 24 h; purged at trip + 30 days unless held |
-| `reports.evidence` (a column of `reports`, 02 §6.7.2) | public table, column not granted | none | `admin_get_report(report_id)` (06 §10) for any moderator, every read audited as `report.view` *(Amended Thu 17 Dec 2026, the student's decision; decisions log: any moderator, not only the assigned one; a party to the report never reads it, 06 R-11)* | frozen copy made when the report is filed |
+| `reports.evidence` (a column of `reports`, 02 §6.7.2) | public table, column not granted | none | `admin_get_report(report_id)` (06 §10) for any moderator, every read audited as `report.view` *(Amended Thu 17 Dec 2026, the student's decision; decisions log: any moderator, not only the assigned one; a party to the report never reads it, 06 R-11)*; its `photo_path` also through `admin_get_report_photo` while the report is open *(as built Sun 27 Dec 2026, B59)* | frozen copy made when the report is filed |
 | `notifications` | public | recipient | — | — |
 | `notification_outbox` | private | none | the dispatcher (service) | — |
 | `push_tokens` | public | none (write-only via `register_push_token` / `unregister_push_token`) | the dispatcher | tokens are credentials: never readable by clients |
@@ -669,7 +669,7 @@ Realtime runs with **private channels only** ("allow public access" off) and RLS
 ### 6.9 Storage authorization (extra 1)
 - Bucket `avatars` (**private**; v1 has no car photos, so no `vehicle-photos` bucket, 01 §11 and 02 §7.3); no client `INSERT/UPDATE/DELETE` policy on `storage.objects`.
 - Uploads go through the Edge Function `media-upload` (JWT verified; a `multipart/form-data` body with one file part that has a filename, the only body form it accepts; JPEG only, the one format the app sends (05 M45), checked by magic bytes (amended Wed 7 Oct 2026, ADD-SEC-RECON: PNG dropped, one format everywhere, 01 §11); ≤ 2 MB; ≤ 1024 px a side (review-log X1-8), baseline only; re-encoded to drop EXIF, GPS and other metadata; written with the service key to `<bucket>/<uid>/<uuid>.jpg`; the previous object deleted). ASVS 14.2.8.
-- Reads: the Edge Function `get-media-url` (02 §7.3) returns a signed URL valid 10 minutes, only to the owner or a member in a ride context with the owner.
+- Reads: the Edge Function `get-media-url` (02 §7.3) returns a signed URL valid 10 minutes, only to the owner or a member in a ride context with the owner. *As built Sun 27 Dec 2026 (B59):* and to staff for the photo an open report kept (06 §9.3, audited).
 - Tests PT-STO-01..03: list the bucket, fetch another member's photo without a signed URL, upload a JPEG with GPS EXIF then download it and check that no GPS tag remains (exiftool).
 
 ### 6.10 Permission matrix (actions)
