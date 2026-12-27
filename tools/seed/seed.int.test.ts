@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { beirutClock, demoPlan, demoSql } from './seed.ts';
+import { beirutClock, demoPlan, demoSql, localities, localitiesSql } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -282,6 +282,29 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     expect(out.csh).toBeGreaterThan(5);
     expect(out.gates).toBe(0);
     expect(out.seeded).toBe(3);
+  });
+
+  it('loads each town name once, and none that a place already holds in that district (B94)', () => {
+    const out = seeded(
+      `select json_build_object('towns', (select count(*) from private.place_names),
+  'twice', (select count(*) from private.place_names n join public.places p using (name, district)))`,
+    ) as { towns: number; twice: number };
+    expect(out.twice).toBe(0);
+    expect(out.towns).toBeGreaterThan(1500);
+    expect(out.towns).toBeLessThanOrEqual(localities().length);
+  });
+
+  it('replaces older town rows with the file, and leaves every place (B94)', () => {
+    const out = seeded(
+      `insert into private.place_names (id, name, location, locality, district)
+values ('b9400000-0000-4000-8000-00000000aaaa', 'Gone town', 'SRID=4326;POINT(35.6 33.9)', 'Metn', 'Metn');
+update private.place_names set name = 'Old name' where id = (select id from private.place_names where name <> 'Gone town' order by id limit 1);
+create temp table spots as select count(*) as n from public.places;
+${localitiesSql()}
+select json_build_object('old', (select count(*) from private.place_names where name in ('Gone town', 'Old name')),
+  'spots', (select count(*) from public.places) - (select n from spots))`,
+    ) as { old: number; spots: number };
+    expect(out).toEqual({ old: 0, spots: 0 });
   });
 
   it('refuses a second load on a database that already holds accounts', () => {
