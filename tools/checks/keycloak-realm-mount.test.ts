@@ -71,6 +71,13 @@ describe('the Keycloak realm mount', () => {
     expect(h.realmFor('a'.repeat(40))).toBe(first);
   });
 
+  // A full disk must not stop the calls that start the services again after a failed deploy or restore.
+  it('still runs compose, with the default path, when the copy cannot be written', () => {
+    const h = host();
+    writeFileSync(join(h.root, 'mounts'), 'not a folder');
+    expect(h.realmFor('a'.repeat(40), '{"realm":"one"}')).toBe('');
+  });
+
   it('leaves the default for a release without the file', () => {
     expect(host().realmFor('c'.repeat(40))).toBe('');
   });

@@ -104,16 +104,19 @@ env_get() {
 
 # realm_mount RELEASE_DIR: prints where Keycloak's realm file of that release is mounted from: a copy outside the
 # releases, named by its content. The same content keeps the same path, so compose leaves the container running; a
-# changed file gets a new path, so compose recreates it. Old copies stay for a rollback. Nothing for a release
-# without the file.
+# changed file gets a new path, so compose recreates it. Old copies stay for a rollback. Prints nothing, and compose
+# takes the release's own file, for a release without it, or when the copy cannot be written (a full disk must not
+# stop the calls that start the services again). A copy cut short is written again by the next call, before compose.
 realm_mount() {
   local source="$1/infra/keycloak/realm-usj-dev.json" sum target
   [[ -f "$source" ]] || return 0
-  sum="$(sha256sum <"$source")" || die 'the Keycloak realm file could not be read'
+  sum="$(sha256sum <"$source")" || return 0
   target="$COUSJ_ROOT/mounts/realm-usj-dev.${sum%% *}.json"
   if ! cmp -s "$source" "$target"; then
-    { mkdir -p "$COUSJ_ROOT/mounts" && cp "$source" "$target.$$" && chmod 0644 "$target.$$" &&
-      mv -f "$target.$$" "$target"; } || die "the Keycloak realm file could not be copied to $COUSJ_ROOT/mounts"
+    if ! { mkdir -p "$COUSJ_ROOT/mounts" && install -m 0644 "$source" "$target"; }; then
+      log "the Keycloak realm file could not be copied to $COUSJ_ROOT/mounts: Keycloak may be recreated"
+      return 0
+    fi
   fi
   printf '%s' "$target"
 }
@@ -127,7 +130,7 @@ compose() {
   # a value in the environment file (preflight refuses a typed one): Caddy's template reads it, compose passes it.
   local scheme='' profiles realm
   [[ "$(env_get EDGE_TLS_MODE)" == http ]] && scheme='http://'
-  realm="$(realm_mount "$release")" || die 'no path for the Keycloak realm file'
+  realm="$(realm_mount "$release")"
   (
     # Routing runs once a graph is on the host (deploy.sh mapdata graph; B15): the profile and the functions'
     # OSRM_URL are set here, never typed in the environment file.
