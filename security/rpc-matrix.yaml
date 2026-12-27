@@ -404,6 +404,22 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_preview_seat_share: # 06 §9.12: a sample trip under unpublished rules; admin only, MFA, saves no rule
+    call: 'public.admin_preview_seat_share(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, ''{"km": 10, "energy": "fuel", "per_100km": 7, "weekday": 1, "time": "08:00", "passengers": 1}''::jsonb)'
+    audit: pricing.preview
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      a_value_outside_its_range: invalid_input
+      over_the_preview_limit: rate_limited
   admin_publish_pricing_settings: # 06 §9.12: a new version of the cost-share rules; MFA, a reason
     call: 'public.admin_publish_pricing_settings(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, 1, ''matrix check of the rules'')'
     audit: pricing.update
@@ -655,6 +671,26 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_remove_content: # B59, 06 §9.3: removes a member's photo; the success path is pgTAP 94 (no fixture has a photo)
+    call: "public.admin_remove_content('profile_photo', :U-DRV, 'matrix check of the photo removal')"
+    allow: []
+    deny:
+      MOD: invalid_state
+      ADM: invalid_state
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      kind_other_than_profile_photo_or_a_report_about_someone_else: invalid_input
+      the_moderator_is_the_target: self_action_forbidden
+      the_staff_member_is_a_party_to_a_report_or_rode_with_the_member: involved_party
+      no_photo_or_report_not_in_review_or_escalated: invalid_state
+      a_moderator_on_a_staff_target_or_escalated_report: forbidden
+    audit: moderation.remove_content
   admin_lift_departed_ban: # B43 part 5d: lifts a ban decided on a deleted member's report; the success path is pgTAP 88 (the fixture report is no departed one)
     call: "public.admin_lift_departed_ban('a3900000-0000-4000-8000-000000000001', 'matrix check of the lift')"
     allow: [] # no fixture ban of that kind: the admin is let in and refused on the state, not on the role
@@ -1016,6 +1052,33 @@ rpcs:
     deny:
       anon: '42501'
       svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  get_wallet_summary: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.get_wallet_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_holds: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_holds()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_history: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_history(null)'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
     others: '42501'
     rules:
       account_deleting: account_inactive
@@ -2364,6 +2427,21 @@ rpcs:
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
       same_key_other_arguments: idempotency_key_reused
+  begin_book_quote: # B90 (X7-1; drafted by Claude): a passenger's booking quote; the rules are 106-book-quote.test.sql's.
+    call: >-
+      public.begin_book_quote('a2800000-0000-4000-8000-000000000001')
+    allow: [] # features.instant_booking is off as shipped
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # own_trip
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      a_blocked_member: not_found
   set_instant_booking: # B90 (X7-1; drafted by Claude): the trip's own driver; the rules are 105-instant-booking-settings.test.sql's.
     call: >-
       public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')
@@ -2911,6 +2989,16 @@ rpcs:
       request_not_pending: invalid_state
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable
+  svc.book_quote_context: # B90 (X7-1): trip-quote's booking read with the service key
+    call: >-
+      svc.book_quote_context('a2800000-0000-4000-8000-000000000001', 33.9708, 35.6176, 'Jounieh')
+    allow: [] # the seeded trips are not instant
+    deny:
+      anon: '42501'
+      svc: not_found
+    others: '42501'
+    rules:
+      trip_not_instant: not_found
   svc.refine_context: # B30 part 1a; 04 §2.3: trip-quote's refine read with the service key
     call: >-
       svc.refine_context(:U-ACC, (svc.get_trip_for_quote('a2800000-0000-4000-8000-000000000001') ->> 'campus_id')::uuid,
@@ -3094,6 +3182,7 @@ private:
     - private.is_active_member(uuid)
     - private.vehicle_row(uuid)
     - private.assert_vehicles_on()
+    - private.assert_photos_on() # B58: the photo switch, apart from the cars'
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
@@ -3213,8 +3302,12 @@ private:
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
-    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    - private.full_cost_ceiling_minor(integer, pricing_settings) # B70, the legal ceiling, for the price and the admin preview
+    # B69, 06 §9.12: what a publish and its preview both check, so the two refuse the same drafts.
+    - private.check_pricing_draft(jsonb)
+    - private.pricing_draft_row(jsonb, pricing_settings)
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
     - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()
@@ -3444,6 +3537,7 @@ private:
     - private.bookings_sync_group()
     - private.conversation_group_member(uuid,uuid)
     - private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)
+    - private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)
     - private.group_read_only(public.conversations)
     - private.assert_group_member(uuid,uuid)
     - private.group_view(uuid,public.conversations)
@@ -3583,6 +3677,7 @@ private:
     # B82 part 2 (03 §3.19, DL-15; review log X6-7): holds, the kill switch and a leaving member's wallet.
     - private.wallet_seed(uuid)
     - private.wallet_hold(uuid)
+    - private.wallet_visible(uuid)
     - private.wallet_settle(uuid, bigint, hold_rule)
     - private.wallet_close_member(uuid)
     - private.bookings_wallet_hold()

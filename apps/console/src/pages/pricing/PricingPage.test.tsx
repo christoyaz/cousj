@@ -84,7 +84,7 @@ describe('PricingPage', () => {
   it('moves between tabs with the arrow keys', () => {
     setup();
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Fuel' }), { key: 'ArrowLeft' });
-    expect(screen.getByRole('tab', { name: 'Exchange rate', selected: true })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Cost-share rules', selected: true })).toBeTruthy();
   });
 
   it('records a month of electricity with its source and a reason', async () => {

@@ -5,10 +5,13 @@
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
+// Before each attempt it puts back any `adb reverse` forward the run started with (device-link.ts).
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
 // --reset: the step that keeps every campus findable at any hour runs after it).
-// Usage: node tools/ci/maestro-run.ts --suite <tag> [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
+// --suite <tag>+<name>[+<name>] runs the suite with features.<name> switched on before each flow (a gate's run with
+// its extra on, such as core+urgence); with --reset only, and an unknown name fails every flow.
+// Usage: node tools/ci/maestro-run.ts --suite <tag>[+<name>] [--retry 0|1] [--record] [--reset] [--minutes <n>] [--part <i>/<n>] [--map test] [--font-scale <x.y>] [--out <folder>]
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -34,8 +37,10 @@ import {
   sweepFlows,
 } from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
+import { baseline, forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
+import { API_CONTAINER, LINK_FLOWS, LINK_URL } from './link-cut.ts';
 
 const MAX_QUARANTINED = 2;
 /** The flows the run of 24 Dec never reached: each part starts with one of them. */
@@ -262,6 +267,8 @@ $$;
  */
 export function flowSql(file: string): string | undefined {
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  // Dated back (resetArgs), the trip is already due to be closed by the job, which would leave no late mark.
+  if (file === 'tripday/late-arrival.yaml') return "select cron.unschedule('auto-close');\n";
   if (file === 'find/weekly-next-week.yaml') return NEXT_WEEK_SQL;
   if (file === 'find/post-pin-invited.yaml')
     return cstPinSql('a2800000-0000-4000-8000-000000000001');
@@ -279,6 +286,17 @@ const FLOW_FLAGS: Record<string, string> = {
   'e5/emergency.yaml': 'features.urgence',
 };
 
+/** SQL that turns on the switches a run was asked for; a name with no switch divides by zero. */
+export function switchSql(names: readonly string[] | undefined): string {
+  return (names ?? [])
+    .map(
+      (name) =>
+        `update public.app_settings set value = 'true' where key = 'features.${name}';\n` +
+        `select 1 / count(*) from public.app_settings where key = 'features.${name}';\n`,
+    )
+    .join('');
+}
+
 /**
  * How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each; the gallery
  * flow swipes and shoots every screenful of three long pages.
@@ -287,6 +305,8 @@ export function flowTimeoutMs(file: string): number {
   if (file === 'gallery.yaml') return 1_500_000;
   // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
+  // The flow takes about 27 minutes: it waits past the server's early-arrival limit, then drives and dwells.
+  if (file === 'tripday/geofence-arrival.yaml') return 2_100_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
     'find/campus-separation.yaml',
@@ -318,6 +338,8 @@ export const RESET_ARGS = [
  * after its planned arrival) and past its departure by then.
  */
 export function resetArgs(file: string): string[] {
+  // A late arrival needs a trip that left 59 minutes ago and whose promise has passed (its header).
+  if (file === 'tripday/late-arrival.yaml') return [...RESET_ARGS.slice(0, -2), '--ago', '67'];
   return file === 'demo/core-scenes.yaml' ? [...RESET_ARGS.slice(0, -1), '600'] : RESET_ARGS;
 }
 
@@ -366,6 +388,8 @@ export interface Flow {
 
 export interface Options {
   suite: string;
+  /** The extras' switches (features.<name>) to turn on before every flow. */
+  on?: string[];
   retry: 0 | 1;
   record: boolean;
   out: string;
@@ -426,8 +450,11 @@ export function parseArgs(argv: string[]): Options {
       continue;
     }
     const value = argv[++i] ?? '';
-    if (name === '--suite' && /^[a-zA-Z0-9:-]+$/.test(value)) options.suite = value;
-    else if (name === '--retry' && (value === '0' || value === '1'))
+    if (name === '--suite' && /^[a-zA-Z0-9:-]+(\+[a-z_]+)*$/.test(value)) {
+      const [suite = '', ...on] = value.split('+');
+      options.suite = suite;
+      if (on.length > 0) options.on = on;
+    } else if (name === '--retry' && (value === '0' || value === '1'))
       options.retry = value === '1' ? 1 : 0;
     else if (name === '--out' && value !== '') options.out = value;
     else if (name === '--minutes' && /^[1-9][0-9]{0,2}$/.test(value))
@@ -441,6 +468,8 @@ export function parseArgs(argv: string[]): Options {
     else fail(`unknown argument or value: ${String(name)} ${value}`);
   }
   if (options.suite === '') fail('name the suite: --suite <tag>');
+  // Only a reset run writes to the database, so without it the switches would stay off.
+  if (options.on !== undefined && !options.reset) fail('switches need --reset');
   return options;
 }
 
@@ -498,6 +527,8 @@ export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
 
 /** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
 export function sceneVideos(flow: Flow, attempt: string): string[] {
+  // The chained demo run outlasts the recording (recordScript): its film is no scene's clip.
+  if (flow.tags.includes('demo-chain')) return [];
   return flow.tags.flatMap((tag) => {
     const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
     return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
@@ -587,6 +618,29 @@ async function main(): Promise<void> {
     mkdirSync(join(out, name), { recursive: true });
   const adb = (args: string[]): boolean =>
     spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
+  // With no adb, or a failing one, the output is empty and adb's own message goes to the log.
+  const adbText = (args: string[]): string => {
+    const { stdout } = spawnSync('adb', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      timeout: 120_000,
+    });
+    return typeof stdout === 'string' ? stdout : '';
+  };
+  const device: DeviceLink = {
+    list: () => adbText(['reverse', '--list']),
+    add: (remote, local) => adb(['reverse', remote, local]),
+    metro: () =>
+      spawnSync('curl', ['-sf', '--max-time', '10', 'http://127.0.0.1:8081/status'], {
+        stdio: 'ignore',
+      }).status === 0,
+    say: (line) => {
+      console.error(`maestro-run: ${line}`);
+    },
+  };
+  // What the run started with: a dropped device connection loses them.
+  const forwards = forwardsOf(adbText(['reverse', '--list']));
+  device.say(baseline(forwards));
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
@@ -606,8 +660,9 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;
     }
-    const sql = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
-    if (options.reset && sql !== undefined) {
+    const prepare = campus === undefined ? flowSql(path) : SWEEP_PREPARE_SQL;
+    const sql = switchSql(options.on) + (prepare ?? '');
+    if (options.reset && sql !== '') {
       try {
         psql(sql);
       } catch {
@@ -622,6 +677,9 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the map setting before ${name} failed`);
       return false;
     }
+    // A device that dropped needs a moment; then its forwards are put back. The flow still runs and judges itself.
+    if (!adb(['wait-for-device'])) device.say('no device answered adb wait-for-device');
+    healDevice(forwards, device);
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);
       return false;
@@ -643,6 +701,10 @@ async function main(): Promise<void> {
       console.error(`maestro-run: ${name}: ${String(error)}`);
       return false;
     }
+    const link = LINK_FLOWS.includes(path)
+      ? spawn(process.execPath, [join(repoRoot, 'tools/ci/link-cut.ts')], { stdio: 'inherit' })
+      : undefined;
+    if (link !== undefined) values = { ...values, LINK_URL };
     const given = Object.entries(values).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
@@ -672,6 +734,11 @@ async function main(): Promise<void> {
       },
     );
     if (large) fontScale(options.fontScale);
+    if (link !== undefined) {
+      link.kill();
+      // Whatever the flow did, the next one finds the gateway running (it fails, harmlessly, when it was not paused).
+      spawnSync('docker', ['unpause', API_CONTAINER], { stdio: 'ignore', timeout: 60_000 });
+    }
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([
@@ -699,7 +766,7 @@ async function main(): Promise<void> {
 
   const summary = (outcome: Outcome): string =>
     [
-      `Suite ${options.suite}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
+      `Suite ${[options.suite, ...(options.on ?? [])].join('+')}: ${String(outcome.passed.length)} passed, ${String(outcome.failed.length)} failed`,
       ...crashes,
       ...outcome.failed.map((f) => `FAILED ${f}`),
       ...outcome.notRun.map((f) => `NOT RUN ${f} (out of time)`),

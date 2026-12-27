@@ -130,6 +130,25 @@ const VISIBILITY_KEY = 'visibility.departure_pin_before_acceptance';
 const CONTEST_KEY = 'contest.response_window_minutes_after_report';
 const SETTING_KEYS = [VISIBILITY_KEY, 'wallet.max_paid_trips_per_driver_day', CONTEST_KEY];
 
+const RULES = {
+  version: 1,
+  effective_from: '2027-03-02T09:00:00+00:00',
+  driver_weight: 0.5,
+  min_seat_minor: 100,
+  rounding_step_minor: 5,
+  peak_factor: 1.14,
+  peak_windows: [{ days: [1, 2], start: '07:00', end: '09:00' }],
+  rw_factor_epa: 1,
+  rw_factor_wltp: 1.2,
+  rw_factor_nedc: 1.4,
+  full_cost_usd_per_km: 0.4,
+  full_cost_source: 'An invented cost table',
+  frozen_fuel_price_id: null,
+  created_by_name: 'Staff Tester',
+  reason: 'The rules were agreed',
+  created_at: '2027-03-02T09:00:00+00:00',
+};
+
 /** The audit trail and the settings registry, as an admin or a moderator reads them. */
 const registry = (page: Page, role = 'admin') =>
   serveRpc(page, (name) => {
@@ -157,6 +176,7 @@ const registry = (page: Page, role = 'admin') =>
     if (name === 'admin_list_fuel_prices') return ok(FUEL);
     if (name === 'admin_list_electricity_prices') return ok({ rows: [ELECTRICITY] });
     if (name === 'admin_list_fx_rates') return ok({ rows: [FX] });
+    if (name === 'admin_get_pricing_settings') return ok({ current: RULES, history: [RULES] });
     if (name === 'admin_list_settings') {
       const window = { start: '05:00', end: '22:59' };
       return ok(
@@ -389,15 +409,16 @@ for (const [name, path, serve, ready] of PAGES) {
   });
 }
 
-for (const [tab, caption] of [
-  ['console.pricing.tab.electricity', 'console.pricing.electricity.caption'],
-  ['console.pricing.tab.fx', 'console.pricing.fx.caption'],
+for (const [tab, caption, rows] of [
+  ['console.pricing.tab.electricity', 'console.pricing.electricity.caption', null],
+  ['console.pricing.tab.fx', 'console.pricing.fx.caption', null],
+  ['console.pricing.tab.rules', 'console.pricing.rules.caption', 'console.pricing.rules.versions'],
 ] as const) {
   test(`the ${caption} tab is accessible with a keyboard, also at 320 px`, async ({ page }) => {
     await registry(page);
     await openSignedIn(page, '/pricing');
     await page.getByRole('tab', { name: en(tab) }).click();
-    await check(page, table(caption, caption)(page));
+    await check(page, table(caption, rows ?? caption)(page));
   });
 }
 
