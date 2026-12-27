@@ -247,7 +247,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `notify.quiet_hours` | 22:00–07:00, low-priority events only | — | §3.20 |
 | `notify.max_attempts` | 6 | — | §3.20 |
 
-*As built Sun 27 Dec 2026 (B97; 20261225362300):* `features.admin_stats`, `notification_preferences`, `offline_card` and `place_search` are editable from the console and still `false`. `group_chat`, `instant_booking` and `saved_searches` stay read-only until what they owe is done.
+*As built Sun 27 Dec 2026 (B97; 20261225363200):* `features.admin_stats`, `notification_preferences`, `offline_card` and `place_search` are editable from the console and still `false`. `group_chat`, `instant_booking` and `saved_searches` stay read-only until what they owe is done.
 
 ### 1.7 Events: outbox, in-app inbox, audit, realtime
 Every state change calls, inside its own transaction:
