@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(33);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -132,9 +132,13 @@ select is(pg_temp.roster(), 'U-ACC,U-DRV,U-INV,U-PIN,U-REQ', 'boarded and comple
 update public.bookings set status_before_dispute = status, status = 'disputed'
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN');
 select is(pg_temp.roster(), 'U-ACC,U-DRV,U-INV,U-PIN,U-REQ', 'a contest of a completed seat keeps the member');
-update public.bookings set status = 'no_show'
+update public.bookings set status = 'no_show', status_before_dispute = null
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-PIN');
 select is(pg_temp.roster(), 'U-ACC,U-DRV,U-INV,U-REQ', 'a no-show leaves');
+update public.bookings set status = 'boarded'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-INV');
+update public.bookings set status = 'completed'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-INV');
 update public.bookings set passenger_id = null
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-INV');
 select is(pg_temp.roster(), 'U-ACC,U-DRV,U-REQ', 'an anonymised booking (account deletion) leaves');
@@ -145,8 +149,8 @@ select isnt(pg_temp.topic(), (select k from before_delete), 'a roster row delete
 -- 9. The flag turned off again: the roster is still kept true.
 update public.app_settings set value = 'false' where key = 'features.group_chat';
 update public.bookings set status = 'cancelled_by_system', cancelled_at = now()
-where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-ACC');
-select is(pg_temp.roster(), 'U-DRV', 'flag off: losses still apply to an existing group');
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-ACC') and status = 'confirmed';
+select is(pg_temp.roster(), 'U-DRV,U-REQ', 'flag off: losses still apply to an existing group');
 
 -- 10. The 1:1 RPCs do not know a group: never listed, never an error, nothing written.
 select is(pg_temp.read_as('U-DRV', format(
@@ -162,6 +166,9 @@ insert into public.messages (conversation_id, sender_id, kind, body)
 values (pg_temp.grp(), pg_temp.uid('U-DRV'), 'text', 'Written by the owner, for the policy.');
 select is(pg_temp.read_as('U-DRV', format('select count(*)::text from public.messages where conversation_id = %L',
   pg_temp.grp())), '0', 'no group message is readable until part 2 filters it');
+
+select is(jsonb_array_length(private.export_data(pg_temp.uid('U-DRV')) -> 'group_chats'), 2,
+  'the export holds the member''s groups (G1 of the fixtures and this one)');
 
 -- 11. The trip's window moves the group with it, and the chat job purges it with its roster.
 update public.trips set window_end_at = window_end_at + interval '1 hour'

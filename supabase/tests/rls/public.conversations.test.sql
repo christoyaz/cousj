@@ -3,11 +3,29 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(133);
+select plan(151);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.conversations'::regclass), 'RLS is enabled on public.conversations');
 select tests.check_select('anon', 'public.conversations', 'true', false, 'anon reads no row of public.conversations');
 select tests.check_select('svc', 'public.conversations', 'true', false, 'svc reads no row of public.conversations');
+select tests.selector_has_rows('public.conversations', array['id = ''a3500000-0000-4000-8000-000000000004'''], 'g1 of public.conversations matches a fixture row for at least one persona (F3)');
+select tests.persona_has_rows('public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-DRV owns a fixture row of g1 of public.conversations, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-DRV', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-DRV reads g1 of public.conversations');
+select tests.persona_has_rows('public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-ACC owns a fixture row of g1 of public.conversations, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-ACC', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-ACC reads g1 of public.conversations');
+select tests.check_select('U-REQ', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-REQ reads nothing of g1 of public.conversations');
+select tests.check_select('U-INV', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-INV reads nothing of g1 of public.conversations');
+select tests.check_select('U-PIN', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-PIN reads nothing of g1 of public.conversations');
+select tests.check_select('U-UNR', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-UNR reads nothing of g1 of public.conversations');
+select tests.persona_has_rows('public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-BLK owns a fixture row of g1 of public.conversations, so its read is not "0 of 0" (pass 2)');
+select tests.check_select('U-BLK', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', true, 'U-BLK reads g1 of public.conversations');
+select tests.check_select('U-SUS', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-SUS reads nothing of g1 of public.conversations');
+select tests.check_select('U-PAST', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-PAST reads nothing of g1 of public.conversations');
+select tests.check_select('U-CXL', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-CXL reads nothing of g1 of public.conversations');
+select tests.check_select('U-NEW', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-NEW reads nothing of g1 of public.conversations');
+select tests.check_select('U-BAN', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'U-BAN reads nothing of g1 of public.conversations');
+select tests.check_select('MOD', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'MOD reads nothing of g1 of public.conversations');
+select tests.check_select('ADM', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000004''', false, 'ADM reads nothing of g1 of public.conversations');
 select tests.selector_has_rows('public.conversations', array['id = ''a3500000-0000-4000-8000-000000000001'''], 'c1 of public.conversations matches a fixture row for at least one persona (F3)');
 select tests.persona_has_rows('public.conversations', 'id = ''a3500000-0000-4000-8000-000000000001''', true, 'U-DRV owns a fixture row of c1 of public.conversations, so its read is not "0 of 0" (pass 2)');
 select tests.check_select('U-DRV', 'public.conversations', 'id = ''a3500000-0000-4000-8000-000000000001''', true, 'U-DRV reads c1 of public.conversations');
