@@ -104,7 +104,7 @@ select is((select coalesce(x ->> 'actor', x ->> 'reason') from listed), null, 'n
 -- With no report listed, another admin reads who decided it: the row is matched to its decision, not merely hidden.
 update public.profiles set avatar_path = id::text || '/0a000000-0000-4000-8000-000000000002.jpg'
 where id = pg_temp.uid('U-REQ');
-select pg_temp.remove('MOD', 'U-REQ');
+select pg_temp.remove('MOD', 'U-REQ') as ignored \gset
 select is((select (x ->> 'withheld') || ' ' || (x -> 'actor' ->> 'user_id')
   from jsonb_array_elements(pg_temp.seen('U-REQ') -> 'rows') as x
   where x ->> 'action' = 'moderation.remove_content'), 'false ' || pg_temp.uid('MOD')::text, 'another admin reads it whole');
