@@ -892,7 +892,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 **Kill switch** (`wallet.enabled`, 03 §3.19, DL-15):
 - Card: state ON/OFF, since when, by whom, reason.
 - **Turn off:** `ReasonDialog` with the preview from `admin_wallet_overview()` ("N active holds totalling $X will be returned; bookings continue as free rides; withdrawals stay open") and typed confirmation `PAID RIDES OFF` → `admin_set_wallet_enabled(false, reason, confirm_text)`. Effects (domain/wallet sections): every open hold returned through the state machine; no new hold, no top-up; withdrawals still possible.
-- **Turn on:** typed confirmation `PAID RIDES ON`; refused while invariants are red (`invariants_red`) or while `features.pricing` is off (`invalid_input`, `rule: pricing_off`).
+- **Turn on:** typed confirmation `PAID RIDES ON`; refused while invariants are red (`invalid_input`, `rule: invariants_red`), while `features.pricing` is off (`rule: pricing_off`) or while `features.wallet` is off (`rule: wallet_off`). *(As built, B87, Sun 27 Dec 2026.)*
 - The generic settings RPC refuses `wallet.enabled` (`setting_not_editable`): it can change only through this RPC.
 - `features.wallet` (03 §1.6: the code path exists) is set by the X6 step's migration and is read-only in the console; `wallet.enabled` is the operational kill switch on top of it.
 
@@ -912,7 +912,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - The effective limit is the lowest of the three layers (research 10 §4.7); the page shows it per row.
 - A note: "BDL Intermediate Circular 777 (21 Sep 2026) amends BD 13790; re-check the legal values before go-live" [U, research 12 §2.4].
 
-**Acceptance:** [ ] turning the switch off with 3 seeded active holds returns all 3, the journals balance, the invariants stay green, and a member can still withdraw; [ ] setting the product balance to US$3,500 returns `invalid_input` `legal_max`; [ ] turning on with a forced red invariant returns `invariants_red`.
+**Acceptance:** [ ] turning the switch off with 3 seeded active holds returns all 3, the journals balance, the invariants stay green, and a member can still withdraw; [ ] setting the product balance to US$3,500 returns `invalid_input` `legal_max`; [ ] turning on with a forced red invariant returns `invalid_input`, `rule: invariants_red`.
 
 ### 9.16 Wallet: disputes and blocked releases (X6, admin)
 **Tab "Payment disputes":** `disputes` with subject `payment` (02), and every other contest of §9.4 with money held (the same detail view, with money actions).
@@ -1017,7 +1017,6 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `non_production_only` | 409 | Demo timing profile in production |
 | `required_112` | 400 | §9.10 |
 | `stale_price` | 409 | §9.12 |
-| `invariants_red` | 409 | §9.15 |
 
 Reused from 03: `invalid_input` (with `detail.rule` ∈ `min_length`, `max`, `min`, `legal_max`, `rounding_step`, `key_missing`, `full_cost_missing`, `pricing_off`, …), `forbidden`, `not_found`, `invalid_state`, `rate_limited`, `account_inactive`, `idempotency_key_reused`. Reused from 04: `fuel_price_invalid` (a hard check failed).
 

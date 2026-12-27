@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(21);
+select plan(22);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -67,7 +67,8 @@ update public.profiles set is_demo = true where id in (pg_temp.uid('U-DRV'), pg_
 update public.bookings set price_locked_minor = 165 where id = 'a3300000-0000-4000-8000-000000000001';
 select isnt(private.wallet_hold('a3300000-0000-4000-8000-000000000001'), null, 'a seat price is set aside');
 
--- Turning it off.
+-- Turning it off. The passenger had blocked the admin: they are told all the same (03 §3.19 step 5).
+insert into public.blocks (blocker_id, blocked_id) values (pg_temp.uid('U-ACC'), pg_temp.uid('ADM'));
 select is(pg_temp.refusal(pg_temp.switch(false, 'PAID RIDES ON')), 'invalid_input:mismatch',
   'turning off asks its own words');
 select is(pg_temp.switch(false, 'PAID RIDES OFF') - 'version', '{"enabled": false, "holds_returned": 1}'::jsonb,
@@ -78,6 +79,8 @@ select is((select b.status::text from public.bookings as b where b.id = 'a330000
   'confirmed', 'and the seat stays booked');
 select is((select a.diff ->> 'holds_returned' from private.audit_log as a where a.action = 'wallet.kill_switch_off'),
   '1', 'the audit row says how many');
+select is((select count(*)::integer from public.notifications as n
+  where n.type = 'wallet.disabled' and n.user_id = pg_temp.uid('U-ACC')), 1, 'and the passenger is told');
 select is(pg_temp.switch(false, 'PAID RIDES OFF') ->> 'holds_returned', '0', 'off again is never refused');
 
 -- Books that do not add up keep it off.
