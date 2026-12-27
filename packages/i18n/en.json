@@ -120,6 +120,7 @@
   "console.audit.action.fx_rate.set": "Exchange rate entered",
   "console.audit.action.moderation.ban": "Member banned",
   "console.audit.action.moderation.lift": "Sanction lifted",
+  "console.audit.action.moderation.remove_content": "Profile photo removed",
   "console.audit.action.moderation.suspend": "Member suspended",
   "console.audit.action.moderation.warn": "Member warned",
   "console.audit.action.place.activate": "Place turned on",
