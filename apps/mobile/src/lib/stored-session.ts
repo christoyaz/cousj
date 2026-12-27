@@ -3,7 +3,7 @@ import type { SupportedStorage } from '@cousj/api-client';
 
 /**
  * The key of the stored session, named here so Sign out can remove it itself when supabase-js could not
- * (08 §5.7; features/auth/sign-in.ts). supabase-js keeps the PKCE verifier and the user beside it.
+ * (08 §5.7). supabase-js keeps the PKCE verifier and the user beside it.
  */
 export const SESSION_STORAGE_KEY = 'sb-cousj-auth-token';
 
