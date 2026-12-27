@@ -13,6 +13,7 @@ const body = {
   reliability: { late_cancel: 0, no_show: 0, late_arrival: 0 },
   reports: { opened: 0, closed: 0, median_first_action_h: null },
   sanctions: { warn: 0, suspend: 0, ban: 0 },
+  impact: null,
   by_campus: [],
 };
 

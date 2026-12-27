@@ -1,8 +1,9 @@
 // C14 Stats (design 06 §9.14, B95): the operational numbers for a period, in tables, for every campus or one. The
 // numbers come from admin_stats(), which hides the small ones itself: this page only spells out "<5" and "hidden".
-// The campus and the period live in this component's state, never in the address (R-5). The Impact USJ block is
-// X3's and joins this page with it. The router's guard decides who may open the page, and the server decides again.
-import { adminStats, type AdminStats, type StatsCell } from '@cousj/api-client';
+// The campus and the period live in this component's state, never in the address (R-5). The Impact USJ block (X3) is
+// USJ's published totals of this semester, which neither one changes. The router's guard decides who may open the page, and the server decides again.
+import { adminStats, type AdminStats, type StatsCell, type StatsImpact } from '@cousj/api-client';
+import { tk } from '@cousj/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { unwrap } from '../../api/read-failure';
 import { CampusFilter, type CampusOption } from '../../components/CampusFilter';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { formatDay } from '../users/dates';
+import { co2Amount, groupedCount, kmAmount, usdAmount } from './impact-format';
 
 const PRESETS = ['week', 'month', 'year', 'custom'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -232,6 +234,11 @@ function Figures({ name, rows }: { name: string; rows: [string, ReactNode][] }) 
   );
 }
 
+const CO2 = {
+  kg: tk('console.stats.impact.kg'),
+  t: tk('console.stats.impact.tonnes'),
+} as const;
+
 const CAMPUS_COLUMNS = [
   'active_members',
   'active_drivers',
@@ -244,6 +251,63 @@ const CAMPUS_COLUMNS = [
   'requests_created',
   'reports_opened',
 ] as const;
+
+/** USJ's published Impact totals of this semester: every campus, whatever is picked above. */
+function Impact({ impact: { since, through, totals } }: { impact: StatsImpact }) {
+  const { t } = useTranslation();
+  const headingId = useId();
+  const unavailable = t('console.stats.impact.unavailable');
+  const co2 = totals === null ? null : co2Amount(totals.co2_g);
+  const rows: [string, string][] = [
+    [t('console.stats.impact.rides'), totals === null ? unavailable : groupedCount(totals.rides)],
+    [
+      t('console.stats.impact.distance'),
+      totals === null
+        ? unavailable
+        : t('console.stats.impact.km', { value: kmAmount(totals.on_board_m) }),
+    ],
+    [
+      t('console.stats.impact.co2'),
+      co2 === null ? unavailable : t(CO2[co2.unit], { value: co2.value }),
+    ],
+    [
+      t('console.stats.impact.money'),
+      totals === null || totals.money_minor === null
+        ? unavailable
+        : t('console.stats.impact.usd', { value: usdAmount(totals.money_minor) }),
+    ],
+  ];
+  return (
+    <section aria-labelledby={headingId} className="grid max-w-xl gap-2">
+      <h2 id={headingId} className="text-lg font-semibold">
+        {t('console.stats.impact.title', { since: formatDay(since) })}
+      </h2>
+      {through === null ? null : (
+        <p>{t('console.stats.impact.through', { day: formatDay(through) })}</p>
+      )}
+      <table className="w-full border-collapse text-start">
+        <tbody>
+          {rows.map(([label, figure]) => (
+            <tr key={label} className="border-b border-border">
+              <th scope="row" className="p-2 text-start font-normal">
+                {label}
+              </th>
+              <td className="p-2 text-end">{figure}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-sm">{t('console.stats.impact.filters')}</p>
+      <details className="text-sm">
+        <summary>{t('console.stats.impact.how')}</summary>
+        <p>{t('console.stats.impact.how.steps')}</p>
+        <p>{t('console.stats.impact.how.fuel')}</p>
+        <p>{t('console.stats.impact.how.co2')}</p>
+        <p>{t('console.stats.impact.how.money')}</p>
+      </details>
+    </section>
+  );
+}
 
 function Numbers({ stats }: { stats: AdminStats }) {
   const { t } = useTranslation();
@@ -258,6 +322,7 @@ function Numbers({ stats }: { stats: AdminStats }) {
 
   return (
     <>
+      {stats.impact === null ? null : <Impact impact={stats.impact} />}
       <p>{t('console.stats.shown', { from: formatDay(stats.from), to: formatDay(stats.to) })}</p>
       <Figures name={t('console.stats.members.title')} rows={figures('members', counts)} />
       {byRole === null ? (
