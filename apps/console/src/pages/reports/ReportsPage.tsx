@@ -152,7 +152,7 @@ export function ReportsPage() {
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold">{t('console.reports.title')}</h1>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-3 rounded-lg bg-card p-4 shadow-card"
         aria-label={t('console.reports.filters')}
         onSubmit={(event) => {
           event.preventDefault();
