@@ -283,8 +283,8 @@ describe('what a flow is given', () => {
     const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
     expect(flow).toContain('  - demo-chain');
     expect(flow).not.toContain('  - core\n');
-    for (const scene of [2, 3, 4, 5, 6, 7, 8])
-      expect(flow).toContain(`  - scene:DS-0${String(scene)}`);
+    // Not run yet: it must not count as any scene's coverage, nor be picked by a scene suite.
+    expect(flow).not.toContain('  - scene:');
   });
 
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
@@ -572,12 +572,6 @@ describe('the reset before each flow', () => {
 });
 
 describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
-  it('keeps no scene copy of the chained run, which outlasts what is filmed', () => {
-    expect(sceneVideos(flow('demo/core-scenes.yaml', 'demo-chain', 'scene:DS-02'), 'x-1')).toEqual(
-      [],
-    );
-  });
-
   it('names a folder for each scene the passing flow is tagged with', () => {
     const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
     expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([
