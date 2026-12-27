@@ -42,20 +42,23 @@ import {
 
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
-// The local stack's own gateway, for what the edge changes on the way (the WAF lane points API at the edge).
-const DIRECT = 'http://127.0.0.1:54321';
 const REDIRECT = 'cousj-dev://auth/callback';
 
-/** The local stack's publishable key, from the CLI (a local default, never printed). */
-function publishableKey(): string {
-  const fromEnv = process.env['SUPABASE_PUBLISHABLE_KEY'];
-  if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
+/** What the CLI reports about the local stack. */
+function stackStatus(): { PUBLISHABLE_KEY?: string; API_URL?: string } {
   const out = execFileSync(
     process.execPath,
     [joinPath(repoRoot, 'node_modules/supabase/dist/supabase.js'), 'status', '-o', 'json'],
     { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
   );
-  const key = (JSON.parse(out) as { PUBLISHABLE_KEY?: string }).PUBLISHABLE_KEY;
+  return JSON.parse(out) as { PUBLISHABLE_KEY?: string; API_URL?: string };
+}
+
+/** The local stack's publishable key, from the CLI (a local default, never printed). */
+function publishableKey(): string {
+  const fromEnv = process.env['SUPABASE_PUBLISHABLE_KEY'];
+  if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
+  const key = stackStatus().PUBLISHABLE_KEY;
   if (key === undefined) throw new Error('supabase status: no publishable key (is the stack up?)');
   return key;
 }
@@ -1111,9 +1114,12 @@ describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
     // PostgREST cannot write this function's answer as GeoJSON: it would fail after the call and roll the hit back.
     // The function refuses that type itself. Called directly: the edge replaces the header (Caddyfile.tmpl).
     const session = (await maya.auth.getSession()).data.session;
+    // The stack's own gateway, whatever API points at (the WAF lane points it at the edge).
+    const direct = stackStatus().API_URL;
+    if (direct === undefined) throw new Error('supabase status: no API URL (is the stack up?)');
     const geo = await Promise.all(
       ['a zzslur line', 'an ordinary line'].map(async (body) => {
-        const response = await fetch(`${DIRECT}/rest/v1/rpc/send_message`, {
+        const response = await fetch(`${direct}/rest/v1/rpc/send_message`, {
           method: 'POST',
           headers: {
             apikey: KEY,
