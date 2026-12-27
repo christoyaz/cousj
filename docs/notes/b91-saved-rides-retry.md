@@ -4,7 +4,8 @@ B91: a saved ride's alert whose reads do not get through offers Try again instea
 and the matching job makes at most 1000 searches a run, in a new order each run.
 
 Measured on the local stack (27 Dec, throwaway script, rolled back): about 17 ms per `search_trips` call with 100
-trips a day near the pin and a full page of results, so a full run is some 17 s of the 5 minute interval. A ride
+trips a day near the pin and a full page of results, so the searches of a full run take some 17 s of the 5
+minute interval; picking the candidate trips adds about 0.5 ms per saved ride. A ride
 left out is reached by a later run; with more rides than one budget covers, an alert can come later than 5 minutes.
 
 ## CHANGELOG
