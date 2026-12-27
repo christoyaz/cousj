@@ -79,7 +79,7 @@ describe('OverviewPage: Needs you', () => {
     setup();
     const list = await screen.findByRole('list', { name: 'Needs you' });
     const tile = (name: string) => within(list).getByRole('link', { name }).className;
-    expect(tile('1 report is overdue')).toContain('bg-error-container');
+    expect(tile('1 report is overdue')).toContain('border-destructive');
     expect(tile('4 open contests')).toContain('bg-card');
     expect(tile('4 open contests')).toContain('shadow-card');
     const region = screen.getByRole('region', { name: 'Campuses this week' });

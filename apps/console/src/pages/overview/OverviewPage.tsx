@@ -130,7 +130,7 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
               <li key={row.key}>
                 <Link
                   to={row.to}
-                  className={`${TILE} ${row.overdue ? 'bg-error-container text-on-error-container' : 'bg-card text-primary'}`}
+                  className={`${TILE} ${row.overdue ? 'border border-destructive bg-card text-destructive' : 'bg-card text-primary'}`}
                 >
                   <span
                     aria-hidden="true"
