@@ -3,7 +3,7 @@
 The Android phone run's build was refused (HTTP 429) three tries in a row in run 52118850962, so the retry of PR 1322 is
 not enough. The app's generated Gradle settings name no plugin repository, so they ask the plugin portal, which redirects
 to Maven Central. A second init script, for this workflow only, asks Google's mirror of Maven Central first. Reproduced
-and checked on a small Gradle 8.14.9 build in a cloud VM: without the script it sends requests to the portal for
+and checked on a small Gradle 8.14.9 build in a cloud VM (and again on Gradle 9.3.1 by the reviewer): without the script it sends requests to the portal for
 `kotlin-stdlib`, with it none. Not yet seen on a run.
 
 ## CHANGELOG

@@ -199,7 +199,7 @@ describe('a failed run', () => {
     );
   });
 
-  // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which no mirror covers.
+  // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which the first mirror script does not cover.
   it('builds again after a wait when the build fails, and fails when the third try does', () => {
     const build =
       step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
