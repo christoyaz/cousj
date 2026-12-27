@@ -5,6 +5,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B82-END@@';
 const M = 'b82a0000-0000-4000-8000-000000000001';
@@ -95,6 +96,8 @@ values ('${M}', 'race-0001@race.demo.usj.test', '{"provider": "keycloak"}');
 insert into public.profiles (id, first_name, last_name, badge) values ('${M}', 'Race', 'Member', 'student');
 select private.wallet_account('${M}', 'user_available');`;
 
+withoutScheduledJobs();
+
 describe('B82 closing a wallet while the ledger is busy', () => {
   const sessions: Session[] = [];
   const open = (name: string): Session => {
@@ -110,6 +113,11 @@ describe('B82 closing a wallet while the ledger is busy', () => {
   afterAll(async () => {
     await Promise.all(sessions.map((s) => s.close()));
     cleanUp();
+  });
+
+  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case in b33-races (see scheduled-jobs.ts).
+  it("runs with the database's scheduled jobs paused, so none acts in the middle of a race", () => {
+    expect(psql('select count(*) from cron.job where active;').trim()).toBe('0');
   });
 
   it('refuses at once, and closes once the ledger is free', async () => {

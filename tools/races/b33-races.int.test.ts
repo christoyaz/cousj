@@ -19,6 +19,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B33-END@@';
 const id = (n: number): string => `b33a0000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
@@ -335,6 +336,8 @@ extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33
 20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
 from public.campuses as c where c.code = 'CST';`;
 
+withoutScheduledJobs();
+
 describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   const sessions: Session[] = [];
   const open = (name: string): Session => {
@@ -353,6 +356,11 @@ describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   });
   afterAll(() => {
     cleanUp();
+  });
+
+  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case here, which then waited on the audit chain.
+  it("runs with the database's scheduled jobs paused, so none acts in the middle of a race", () => {
+    expect(psql('select count(*) from cron.job where active;').trim()).toBe('0');
   });
 
   // Two calls on one request: the first holds the trip's lock (03 §1.8 level 3) until it commits; the second waits,
