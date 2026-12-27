@@ -592,6 +592,10 @@ select private.post_journal('admin_adjust', 'fixture:wallet', 'adjustment', 'b82
     jsonb_build_object('account', private.wallet_account(null, 'ext_withdraw_clearing'), 'amount', 1)),
   null, 'fixture row');
 
+-- B58: one photo waiting for its deletion, of no persona (the object name of a member already gone).
+insert into private.storage_deletions (bucket, path)
+values ('avatars', '00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000000.jpg');
+
 -- The canary (08 §7.5): the harness's own table, with RLS on and no policy and no grant, as the matrix
 -- says. In the canary run the test-only supabase/canary/canary-wrong-policy.sql has created it first, with
 -- a wrong policy, and this keeps that one.

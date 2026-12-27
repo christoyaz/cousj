@@ -1553,7 +1553,7 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 ### 20.9 Privacy centre (in the app, Phase 2 core)
 - What we hold (a summary per category of §20.4) and who can see it.
-- Consents with switches: location for pins, notifications (links to OS settings), live location (required to offer rides since S0-58: switching it off blocks publishing, a published trip not yet started asks again at Start trip, and it never stops a trip under way), photo (X1).
+- Consents with switches: location for pins, notifications (links to OS settings), live location (required to offer rides since S0-58: switching it off blocks publishing, a published trip not yet started asks again at Start trip, and it never stops a trip under way). *Amended Thu 24 Dec 2026 (the student): no photo switch and no photo consent record; the photo is optional, one line explains it before it is added, and Remove photo takes it away.*
 - Download my data (§20.10).
 - Delete my account (§20.11), showing blockers first. *(Superseded by S0-143, Fri 16 Oct 2026: deletion can always be started; what is still open schedules it.)*
 - Blocked members list (unblock).

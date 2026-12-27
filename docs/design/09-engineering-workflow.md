@@ -2052,6 +2052,7 @@ The core is the brief plus the matching concept (APP-CONCEPT §5 Phase 2). Each 
 - **Goal:** a standing weekly seat renews each week until either side stops it.
 - **Contents:** `series_bookings`; renewal inside materialisation (DL-8); one weekday per standing booking (DL-14); stopping by either side; the notifications.
 - **Done when:** (1) the renewal, stop, holiday-skip and full-seat cases pass (pgTAP); (2) a Maestro path requests "every Monday" and sees next week's booking after a scripted materialisation; (3) 03 T-CAMP-10's series part passes (`update_trip_series` with a campus or direction in the patch → `invalid_input`).
+  - *As built (Sun 27 Dec 2026): two flows, not one path. `find/weekly-request` requests and accepts (not in `core`, never run); `find/weekly-next-week` inserts the weekly seat as a row, runs the job a week ahead and reads next week's ride. pgTAP proves each half apart (84: the accept makes the seat; 87: an inserted seat renews); no test joins them. Neither flow has run on a device or an emulator yet.*
 - **Amended Thu 15 Oct 2026 (S0-106; 05 M12):** weekly seats are not listed apart on M12; their next occurrence carries the "Every {{weekday}}" line, and M34 opens from the trip page.
 - **Amended Thu 15 Oct 2026 (S0-111; 05 M33, M34):** the M33 and M34 screens are not built; `end_series_booking` and `skip_series_date` are reached from M31's scope choice; the series RPCs are unchanged.
 
