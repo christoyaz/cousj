@@ -2,8 +2,9 @@
 -- The run completes up to 200 members in ONE transaction, and each deletion writes its audit row last (20261225355800), so from the
 -- first completed member on the run holds the audit chain's lock until it commits. A call that holds a row the next member needs and
 -- then wants the chain (block_user on a shared trip, the report calls) and the run wait for each other: a deadlock (proved with two
--- sessions, tools/races/b33-races.int.test.ts). From the first completed member on, a wait for a lock now lasts at most 300 ms (less
--- than deadlock_timeout), the member is skipped for this run (SQLSTATE 55P03 is not counted as a failure) and comes back in ten
+-- sessions, tools/races/b33-races.int.test.ts). A wait for a lock in a member's block now lasts at most 300 ms (less than
+-- deadlock_timeout), so the job is never the deadlock victim (the other call rarely is: only when its wait began 0.7 s or more before the job's),
+-- the member is skipped for this run (SQLSTATE 55P03 is not counted as a failure) and comes back in ten
 -- minutes; a member that stays blocked shows as overdue as before. The clean-up of the expired codes runs before the members, while
 -- no audit row has been written (it waits on a code a staff call holds, and that call audits).
 -- replaces: private.job_complete_deletions 20261224105000
@@ -39,12 +40,11 @@ begin
   loop
     begin
       -- From the first completed member on, this transaction holds the audit chain's lock (03 §1.8: the chain is the last lock, and a
-      -- member's audit row is written at its end) until the whole run commits. A call that holds a row this member needs and then
-      -- wants the chain (block_user, the report calls) would wait for us while we wait for it: a deadlock, one of the two fails. So
-      -- from then on a wait for a lock is short, shorter than deadlock_timeout: the member is skipped and comes back in ten minutes.
-      if v_done > 0 then
-        perform pg_catalog.set_config('lock_timeout', '300ms', true);
-      end if;
+      -- member's audit row is written at its end) until the whole run commits, and from the code clean-up on it holds the codes it
+      -- touched. A call that holds a row this member needs and then wants the chain or a code (block_user, the report calls) would
+      -- wait for us while we wait for it: a deadlock. So every wait for a lock is short, shorter than deadlock_timeout: the job is
+      -- never the victim, the member is skipped and comes back in ten minutes.
+      perform pg_catalog.set_config('lock_timeout', '300ms', true);
       if private.deletion_ready(v_uid, p_now) then
         perform svc.delete_account(v_uid, p_now);
         v_done := v_done + 1;
@@ -77,7 +77,7 @@ end;
 $$;
 revoke all on function private.job_complete_deletions(timestamptz) from public, anon, authenticated, service_role;
 comment on function private.job_complete_deletions(timestamptz) is
-  'B43 part 6, 03 §3.18 and §6: the job (every ten minutes) that completes the ready account deletions with svc.delete_account, each in its own block, waiting at most 300 ms for a lock once a member is done (the run then holds the audit chain); one job_runs row (counts and SQLSTATEs only).';
+  'B43 part 6, 03 §3.18 and §6: the job (every ten minutes) that completes the ready account deletions with svc.delete_account, each in its own block, waiting at most 300 ms for a lock in each member''s block (the run holds the audit chain once a member is done); one job_runs row (counts and SQLSTATEs only).';
 
 -- The rule for the next author of a function that writes an audit row (03 §1.8, the audit chain is the last lock): the chain's one lock is
 -- taken here and held to the end of the transaction, so every row lock the call needs, and every private.emit to a member (it takes a key

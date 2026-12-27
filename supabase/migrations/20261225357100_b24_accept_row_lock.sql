@@ -1,7 +1,8 @@
--- B24 (27 Dec 2026; 03 §1.8): public.accept_legal_document, as created in 20261128090000_b24a_first_run.sql, with one line added: the
--- caller's profile_private row is locked before the consent.grant audit row. It used to write the audit row first and lock the row
--- later (private.complete_onboarding), while a sanction on the same member (admin_apply_sanction -> suspend_effects) updates the row and
--- then audits: each waited for the other (proved with two sessions, tools/races/b33-races.int.test.ts).
+-- B24 (27 Dec 2026; 03 §1.8): public.accept_legal_document, as created in 20261128090000_b24a_first_run.sql, but it locks the caller's
+-- profile_private row instead of the caller's user advisory lock, before the consent.grant audit row. It took the user lock, wrote the
+-- audit row and locked the row later (private.complete_onboarding), while a sanction on the same member locks the row, then takes the
+-- user lock (suspend_effects) and audits: each waited for the other, first on the two locks and then on the audit chain (proved with
+-- two sessions, tools/races/b33-races.int.test.ts). The row lock serialises two acceptances by one member as the user lock did.
 -- replaces: public.accept_legal_document 20261128090000
 create or replace function public.accept_legal_document(p_kind text, p_version text) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -21,9 +22,10 @@ begin
     raise exception using errcode = 'PT400', message = 'invalid_input',
       detail = json_build_object('field', 'version', 'rule', 'stale_version')::text, hint = 'errors.invalid_input';
   end if;
-  perform pg_catalog.pg_advisory_xact_lock(private.lock_key('user', v_uid));
-  -- The member's private row before the audit row (03 §1.8: the audit chain is the last lock): private.complete_onboarding below locks it, and
-  -- a sanction on this member (admin_apply_sanction) updates it and then audits, so audit-then-row here could deadlock with it.
+  -- The member's private row, and no user lock: the row serialises two acceptances by one member as the user lock did, and a call that
+  -- takes the row first and the user lock later (admin_apply_sanction: sanction_target, then suspend_effects) or the deletion (user
+  -- locks, then the row) cannot meet this call in the other order. It comes before the audit row (03 §1.8: the audit chain is last);
+  -- private.complete_onboarding below locks the same row.
   perform 1 from public.profile_private as pp where pp.user_id = v_uid for update;
   if (
     select c.action = 'grant' and c.text_version = p_version from public.consents as c
