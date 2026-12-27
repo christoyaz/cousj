@@ -102,7 +102,7 @@ function Sections() {
             <NavLink
               to={section.to}
               end={section.to === '/'}
-              className="flex min-h-12 items-center gap-3 rounded-md px-3 hover:underline focus-visible:outline-2 focus-visible:outline-card aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+              className="flex min-h-12 items-center gap-3 rounded-md px-3 hover:underline scroll-my-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             >
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span className="flex-1">{t(section.label)}</span>
