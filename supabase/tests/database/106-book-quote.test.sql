@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -196,6 +196,12 @@ select is(pg_temp.run($q$select svc.book_quote_context('a2800000-0000-4000-8000-
 select is((select pg_temp.after(cancelled, format('select svc.store_route_quote(%L::jsonb)',
   pg_temp.bq('U-UNR')::text), null) from s), 'PT400 invalid_input subject_request_id/required',
   'no quote is stored for a cancelled trip');
+
+select is((select pg_temp.after(full_trip, format('select svc.store_route_quote(%L::jsonb)',
+  pg_temp.bq('U-UNR')::text), null) from s), 'PT400 invalid_input subject_request_id/required',
+  'nor for a full one');
+select is(pg_temp.store(pg_temp.bq('U-UNR', jsonb_build_object('requested_by', upper(pg_temp.uid('U-DRV')::text)))),
+  'PT400 invalid_input subject_request_id/required', 'the driver''s id in capitals is still the driver''s');
 
 select * from finish();
 rollback;
