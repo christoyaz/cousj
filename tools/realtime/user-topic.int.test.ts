@@ -42,6 +42,8 @@ import {
 
 const API = process.env['SUPABASE_API_URL'] ?? 'http://127.0.0.1:54321';
 const AUTH = `${API}/auth/v1`;
+// The local stack's own gateway, for what the edge changes on the way (the WAF lane points API at the edge).
+const DIRECT = 'http://127.0.0.1:54321';
 const REDIRECT = 'cousj-dev://auth/callback';
 
 /** The local stack's publishable key, from the CLI (a local default, never printed). */
@@ -1107,10 +1109,11 @@ describe('the word filter over PostgREST (B39; 08 §9.4)', () => {
     expect(typed).toMatchObject({ error: { code: 'invalid_input' } });
 
     // PostgREST cannot write this function's answer as GeoJSON: it would fail after the call and roll the hit back.
+    // The function refuses that type itself. Called directly: the edge replaces the header (Caddyfile.tmpl).
     const session = (await maya.auth.getSession()).data.session;
     const geo = await Promise.all(
       ['a zzslur line', 'an ordinary line'].map(async (body) => {
-        const response = await fetch(`${API}/rest/v1/rpc/send_message`, {
+        const response = await fetch(`${DIRECT}/rest/v1/rpc/send_message`, {
           method: 'POST',
           headers: {
             apikey: KEY,
