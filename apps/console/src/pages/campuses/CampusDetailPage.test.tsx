@@ -85,6 +85,17 @@ function setup({
 
 afterEach(cleanup);
 
+describe('the campus page in the new look', () => {
+  it('sets the form on a card and says whether the campus is open', async () => {
+    setup();
+    const name = await field('Name');
+    expect(name.closest('.shadow-card')).not.toBeNull();
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe('CST Mar Roukoz');
+    expect(within(heading.parentElement as HTMLElement).getByText('Open')).toBeTruthy();
+  });
+});
+
 const field = (name: string | RegExp) => screen.findByRole('textbox', { name });
 const type = async (name: string | RegExp, value: string) =>
   fireEvent.change(await field(name), { target: { value } });
