@@ -261,7 +261,7 @@ Root `package.json` scripts (cross-platform Node; names shared with 01 §5.2.5, 
 | `demo:reset --target <name>` | the demo generator (§4.6); `<name>` is `local` or `staging` (staging goes through `infra/scripts/demo-reset.sh` on the host); any other target is refused |
 | `lint` / `format` / `format:check` / `typecheck` | ESLint, Prettier, `tsc -b` |
 | `test` | unit tests of every workspace (Vitest and Jest) |
-| `db:test` | `supabase test db` |
+| `db:test` | `supabase test db`, with no scheduled job launching (`tools/ci/db-test.ts`) |
 | `functions:test` | `deno test` on `supabase/functions` |
 | `int:test` | Vitest integration suites against the running local stack |
 | `e2e:android -- --suite <name>` / `e2e:console` | Maestro on the running emulator or phone / Playwright |
