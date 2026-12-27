@@ -1,11 +1,31 @@
 -- B92 part 2b (docs/design/review-log.md X7-3; 03 §3.15, §3.17; 06 §9.3; 08 §9.4): reporting a line of a trip group,
--- database only. create_report takes a group line its caller reads now; the snapshot holds it and, with the reporter's
--- yes, at most 10 lines before and 10 after that the reporter reads. Staff reach that snapshot and nothing else of the
+-- database only. create_report takes a group line its caller could read when it was sent (a report is a safety act, 02
+-- §5.3: a later block or a lost seat never stops it); the snapshot holds it and, with the reporter's yes, at most 10
+-- lines before and 10 after that pass the same rule. Staff reach that snapshot and nothing else of the
 -- group: no conversation is attached to a group's report, and only a snapshot line can be removed. The retention job
 -- already holds a reported group (20261225359000); the 1:1 thread is unchanged.
 -- replaces: public.create_report 20261220031500
 -- replaces: private.report_thread_attached 20261224110000
 -- replaces: public.admin_remove_message 20261224110000
+-- replaces: private.sync_trip_group 20261225359000
+
+-- The reading rule (private.group_message_shown) is about now: a block or a removal would let an abusive sender take
+-- the line out of reach. Reporting asks about the moment of sending: the caller's seat held then, and no block of the
+-- pair stood then. A new join overwrites joined_at, so the lines of an earlier stay are out.
+create function private.group_line_reportable(p_viewer uuid, p_conv uuid, p_sender uuid, p_at timestamptz)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.conversation_members as m
+      where m.conversation_id = p_conv and m.member_id = p_viewer and m.joined_at <= p_at
+        and (m.left_at is null or m.left_at >= p_at))
+    and (p_sender is null or not exists (select 1 from public.blocks as k
+      where ((k.blocker_id = p_viewer and k.blocked_id = p_sender)
+          or (k.blocker_id = p_sender and k.blocked_id = p_viewer))
+        and k.created_at <= p_at))
+$$;
+revoke all on function private.group_line_reportable(uuid, uuid, uuid, timestamptz)
+  from public, anon, authenticated, service_role;
 
 -- A report's thread is attached when the reporter said yes. A member or trip report names a thread only then; a
 -- message report always names one, and its frozen snapshot holds neighbouring messages only with the yes (create_report).
@@ -128,15 +148,15 @@ begin
       order by c.opened_at desc, c.id limit 1;
     end if;
   else
-    -- A message the caller can read in its own thread (02 §5.4) or in a trip group (B92, X7-3: by the group reads' own
-    -- rule, with the flag on), written by another member, not removed.
+    -- A message the caller can read in its own thread (02 §5.4), or could read in a trip group when it was sent (B92,
+    -- X7-3: private.group_line_reportable, with the flag on), written by another member, not removed.
     select * into v_message from public.messages as m where m.id = p_target_id::bigint;
     select c.kind = 'trip_group' into v_group from public.conversations as c where c.id = v_message.conversation_id;
     if v_message.id is null or v_message.sender_id is null or v_message.sender_id = v_uid
       or v_message.hidden_at is not null
       or not (case when v_group
         then private.can_report(v_uid) and private.feature('group_chat')
-          and private.group_message_shown(v_uid, v_message.conversation_id, v_message.sender_id, v_message.created_at)
+          and private.group_line_reportable(v_uid, v_message.conversation_id, v_message.sender_id, v_message.created_at)
         else private.report_conversation_member(v_uid, v_message.conversation_id) end)
       -- Round 2 (L2): the member path's subject rule (02 §5.3): a banned or deleting sender is out of every context.
       or exists (select 1 from public.profile_private as pp
@@ -173,7 +193,7 @@ begin
       or not exists (select 1 from public.messages as x
                      where x.conversation_id = v_conv and x.hidden_at is null and x.id <> v_message.id
                        and (v_group is not true
-                         or private.group_message_shown(v_uid, v_conv, x.sender_id, x.created_at))))
+                         or private.group_line_reportable(v_uid, v_conv, x.sender_id, x.created_at))))
   order by r.created_at, r.id limit 1;
   if v_id is not null then
     return private.idem_finish(v_uid, p_client_request_id, jsonb_build_object('report_id', v_id));
@@ -181,7 +201,7 @@ begin
 
   -- 7. The snapshot (06 §9.3 v1). A message: it, and with the reporter's yes the 10 before and the 10 after; a member
   -- or a trip with the reporter's yes: the thread's last 50. Removed messages are left out (the reporter no longer
-  -- saw them). In a trip group the neighbours are the ones the reporter reads: from their join, none across a block.
+  -- saw them). In a trip group the neighbours pass the same rule as the line.
   if v_conv is not null then
     select coalesce(jsonb_agg(jsonb_build_object('id', m.id,
         'sender', case when m.sender_id = v_target then 'target' when m.sender_id = v_uid then 'reporter' else 'other' end,
@@ -194,13 +214,13 @@ begin
       (select x.* from public.messages as x
        where p_target_kind = 'message' and v_include and x.conversation_id = v_conv and x.hidden_at is null
          and x.id < v_message.id
-         and (v_group is not true or private.group_message_shown(v_uid, v_conv, x.sender_id, x.created_at))
+         and (v_group is not true or private.group_line_reportable(v_uid, v_conv, x.sender_id, x.created_at))
        order by x.id desc limit 10)
       union all
       (select x.* from public.messages as x
        where p_target_kind = 'message' and v_include and x.conversation_id = v_conv and x.hidden_at is null
          and x.id > v_message.id
-         and (v_group is not true or private.group_message_shown(v_uid, v_conv, x.sender_id, x.created_at))
+         and (v_group is not true or private.group_line_reportable(v_uid, v_conv, x.sender_id, x.created_at))
        order by x.id limit 10)
       union all
       (select x.* from public.messages as x
@@ -331,3 +351,50 @@ revoke all on function public.admin_remove_message(uuid, bigint, text, uuid) fro
 grant execute on function public.admin_remove_message(uuid, bigint, text, uuid) to authenticated;
 comment on function public.admin_remove_message(uuid, bigint, text, uuid) is
   'Removes a message of a report''s conversation (06 §9.3): moderator or admin with MFA, a reason, never a party to the report; hidden from both members, kept for staff; audited moderation.remove_message.';
+
+-- Part 2's text (20261225359000); the one change is left_at.
+create or replace function private.sync_trip_group(p_trip uuid, p_may_open boolean) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_conv uuid;
+  v_members uuid[];
+begin
+  if p_may_open and (private.setting('features.group_chat') #>> '{}')::boolean then
+    insert into public.conversations (trip_id, kind, topic_key, read_only_at, purge_after)
+    select t.id, 'trip_group', gen_random_uuid(), least(d.read_only, d.purge), d.purge
+    from public.trips as t
+    cross join lateral (select
+      t.window_end_at + make_interval(hours => (private.setting('chat.read_only_after_trip') #>> '{}')::int) as read_only,
+      t.window_end_at + make_interval(days => (private.setting('chat.purge_after_trip') #>> '{}')::int) as purge) as d
+    where t.id = p_trip
+    on conflict (trip_id) where kind = 'trip_group' do nothing;
+  end if;
+  select c.id into v_conv from public.conversations as c
+  where c.trip_id = p_trip and c.kind = 'trip_group' for update;
+  if v_conv is null then
+    return;
+  end if;
+
+  select coalesce(array_agg(x.id), '{}') into v_members from (
+    select t.driver_id as id from public.trips as t where t.id = p_trip and t.driver_id is not null
+    union
+    select b.passenger_id from public.bookings as b
+    where b.trip_id = p_trip and b.passenger_id is not null
+      and case when b.status = 'disputed' then b.status_before_dispute else b.status end
+        in ('confirmed', 'boarded', 'completed')) as x;
+
+  -- The clock, read under the group's lock, as a line's time is: a line sent before the seat was lost is never dated
+  -- after it, so it stays reportable.
+  update public.conversation_members as m set left_at = clock_timestamp()
+  where m.conversation_id = v_conv and m.left_at is null and m.member_id <> all (v_members);
+  if found then
+    update public.conversations as c set topic_key = gen_random_uuid() where c.id = v_conv;
+  end if;
+  insert into public.conversation_members as m (conversation_id, member_id, joined_at)
+  select v_conv, u.id, clock_timestamp() from unnest(v_members) as u (id)
+  on conflict (conversation_id, member_id) do update set joined_at = clock_timestamp(), left_at = null, read_at = null
+  where m.left_at is not null;
+end;
+$$;
+revoke all on function private.sync_trip_group(uuid, boolean) from public, anon, authenticated, service_role;
