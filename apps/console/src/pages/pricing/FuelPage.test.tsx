@@ -272,7 +272,7 @@ describe('FuelPage', () => {
     type('Grade', 'diesel');
     type('Per 20 L (L.L.)', amount);
     type('Effective date', '2027-03-16');
-    type('Source address (https)', 'https://prices.example.test/b');
+    type('Fuel price page (https)', 'https://prices.example.test/b');
     return form;
   };
   const record = async (form: HTMLElement) => {
@@ -302,7 +302,7 @@ describe('FuelPage', () => {
       p_reason: 'The hourly read is down',
     });
     // The entry cannot be sent twice.
-    expect((within(form).getByLabelText('Per 20 L (L.L.)') as HTMLInputElement).value).toBe('');
+    expect(within(form).getByLabelText<HTMLInputElement>('Per 20 L (L.L.)').value).toBe('');
     await waitFor(() =>
       expect(calls.filter((call) => call.name === 'admin_list_fuel_prices')).toHaveLength(2),
     );
@@ -322,8 +322,6 @@ describe('FuelPage', () => {
     const form = await fill('1850000');
     const dialog = await record(form);
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    expect((within(form).getByLabelText('Per 20 L (L.L.)') as HTMLInputElement).value).toBe(
-      '1850000',
-    );
+    expect(within(form).getByLabelText<HTMLInputElement>('Per 20 L (L.L.)').value).toBe('1850000');
   });
 });
