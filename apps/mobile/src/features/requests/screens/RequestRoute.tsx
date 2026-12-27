@@ -27,6 +27,7 @@ import { useRideRequest } from '../request-query';
 import { useAnswerRequest } from '../request-mutations';
 import type { InviteToQuote, RequestToQuote } from '../types';
 import type { InviteQuoter } from '../insert-quote';
+import { LockedShare } from '../../cost-share';
 import { InviteAnswer } from './InviteAnswer';
 import { RequestAnswer, type AcceptWithQuote } from './RequestAnswer';
 
@@ -299,6 +300,7 @@ export function RequestRoute() {
         declineError={declineError}
         quoter={inviteQuoter}
         onOpenPerson={onOpenPerson}
+        cost={<LockedShare tripId={query.request.trip.id} />}
       />
     );
   }
