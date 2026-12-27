@@ -546,6 +546,16 @@ describe('RequestRoute (M29)', () => {
       expect(answered('get_trip_prices')[0]?.args).toEqual({ p_trip_ids: [TRIP_ID] });
     });
 
+    it('shows no cost share line when the server has none (cost sharing off)', async () => {
+      const answers = reads(INVITE);
+      mockRespond = (call) => (call.name === 'get_trip_prices' ? ok([]) : answers(call));
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      await screen.findByRole('button', { name: 'Maya Khoury invites you' });
+      await waitFor(() => expect(answered('get_trip_prices')).toHaveLength(1));
+      expect(screen.queryByTestId('request.cost_share')).toBeNull();
+    });
+
     it("asks the passenger's invite quote, accepts with its id and never the late-risk answer, then opens the trip", async () => {
       mockRespond = reads(INVITE, () => ok({ outcome: 'accepted', booking_id: BOOKING_ID }));
       const rendered = renderRequest();
