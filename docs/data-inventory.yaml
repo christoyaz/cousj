@@ -5232,7 +5232,7 @@ entries:
     purpose: 'the average over revealed ratings'
     sensitivity: S
     source: system
-    visible_to: [staff through console reads, the export]
+    visible_to: [staff through console reads]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -5254,7 +5254,8 @@ entries:
     purpose: 'the average other members see, over revealed ratings in groups of at least three'
     sensitivity: S
     source: system
-    visible_to: [members in a ride context through get_person_card]
+    visible_to:
+      [members in a ride context through get_person_card, the member's own summary and export]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -5265,7 +5266,8 @@ entries:
     purpose: 'how many revealed ratings that average covers'
     sensitivity: S
     source: system
-    visible_to: [members in a ride context through get_person_card]
+    visible_to:
+      [members in a ride context through get_person_card, the member's own summary and export]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
