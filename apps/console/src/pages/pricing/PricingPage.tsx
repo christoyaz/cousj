@@ -1,15 +1,15 @@
-// C12 (design 06 §9.12, x3-pricing-impact §2.2): the Fuel, Electricity and Exchange rate tabs. A tab is read on its
-// first visit and stays mounted, so what was typed is kept. Arrow keys move between tabs. The cost-share rules tab is
-// still owed.
+// C12 (design 06 §9.12, x3-pricing-impact §2.2): the Fuel, Electricity, Exchange rate and Cost-share rules tabs. A
+// tab is read on its first visit and stays mounted, so what was typed is kept. Arrow keys move between tabs.
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/Button';
 import { ElectricityTab, FxTab } from './RateTabs';
 import { FuelPage } from './FuelPage';
+import { RulesTab } from './RulesTab';
 
-const TABS = ['fuel', 'electricity', 'fx'] as const;
+const TABS = ['fuel', 'electricity', 'fx', 'rules'] as const;
 type Tab = (typeof TABS)[number];
-const PANELS = { fuel: FuelPage, electricity: ElectricityTab, fx: FxTab };
+const PANELS = { fuel: FuelPage, electricity: ElectricityTab, fx: FxTab, rules: RulesTab };
 
 export function PricingPage() {
   const { t } = useTranslation();
