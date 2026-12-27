@@ -161,7 +161,13 @@ begin
   if not exists (select 1 from wallet.wallet_accounts as a where a.owner_id = p_user) then
     return;
   end if;
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('wallet.wallet_ledger'));
+  -- Never waits: the deletion job takes many members in one transaction and holds the audit chain's lock after the
+  -- first, while the order everywhere else is ledger, then audit. A busy ledger refuses this member; the job takes
+  -- them again on its next run.
+  if not pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtext('wallet.wallet_ledger')) then
+    raise exception using errcode = 'PT409', message = 'invalid_state',
+      detail = json_build_object('reason', 'wallet_busy')::text, hint = 'errors.invalid_state';
+  end if;
   for v_hold in select h.id, b.status,
       least(coalesce(b.price_final_minor, h.held_minor), h.held_minor)::bigint as due
     from wallet.wallet_holds as h join public.bookings as b on b.id = h.booking_id
