@@ -15,9 +15,9 @@ describe('StatusBadge (design 06 §8.2)', () => {
   it.each([
     ['neutral', ['bg-muted', 'text-muted-foreground']],
     ['info', ['bg-secondary', 'text-secondary-foreground']],
-    ['success', ['border-success', 'text-success']],
-    ['warning', ['border-warning', 'text-warning']],
-    ['error', ['border-destructive', 'text-destructive']],
+    ['success', ['bg-success-container', 'text-on-success-container']],
+    ['warning', ['bg-warning-container', 'text-on-warning-container']],
+    ['error', ['bg-error-container', 'text-on-error-container']],
   ] as const)('gives the %s tone its token classes and keeps the text', (tone, classes) => {
     render(<StatusBadge tone={tone} label={LABEL} />);
     const badge = screen.getByText(LABEL);
@@ -32,6 +32,17 @@ describe('StatusBadge (design 06 §8.2)', () => {
       return screen.getByText(tone).className;
     });
     expect(new Set(seen).size).toBe(tones.length);
+  });
+
+  it('draws an icon of its own for each tone, hidden from screen readers', () => {
+    const tones: StatusTone[] = ['neutral', 'info', 'success', 'warning', 'error'];
+    const icons = tones.map((tone) => {
+      render(<StatusBadge tone={tone} label={tone} />);
+      const icon = screen.getByText(tone).querySelector('svg');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      return icon?.innerHTML;
+    });
+    expect(new Set(icons).size).toBe(tones.length);
   });
 
   it('writes no colour of its own and no physical class (07 §10, R-2)', () => {
