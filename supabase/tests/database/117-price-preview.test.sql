@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(26);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -69,6 +69,11 @@ select ok((select (r ->> 'ceiling_minor')::bigint >= 165 and (r ->> 'divisor')::
   'with the legal ceiling, the divisor and the amount in LBP');
 select is((select string_agg(pg_temp.preview(jsonb_build_object('passengers', n)) ->> 'per_seat_minor', ' '
   order by n) from generate_series(1, 4) as n), '165 100 100 100', 'G1 for 1 to 4 passengers');
+select is((select concat_ws(' ', r -> 'breakdown' ->> 'raw_minor', r ->> 'rounded_minor', r ->> 'floored_minor') from g1),
+  '167 165 165', 'the share before the step, after it and after the minimum');
+select is((select concat_ws(' ', r -> 'breakdown' ->> 'raw_minor', r ->> 'rounded_minor', r ->> 'floored_minor',
+  r ->> 'per_seat_minor') from (select pg_temp.preview('{"passengers": 4}') as r) as p),
+  '55 55 100 100', 'the minimum lifts a small share');
 select is(pg_temp.preview('{"passengers": 2}') ->> 'trip_total_minor', '200', 'the total is the share times the seats');
 select is(pg_temp.preview('{"time": "12:00"}') ->> 'per_seat_minor', '145', 'G3: outside the rush hour');
 select is(pg_temp.preview('{}', '{"peak_windows": []}') ->> 'per_seat_minor', '145',

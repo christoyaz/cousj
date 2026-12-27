@@ -137,6 +137,7 @@ declare
   v_distance_m integer;
   v_peak boolean;
   v_q record;
+  v_rounded bigint;
 begin
   perform private.rl_hit('admin_preview_seat_share', v_actor::text,
     (private.setting('limits.price_previews_per_10min') #>> '{}')::integer, interval '10 minutes');
@@ -183,7 +184,11 @@ begin
   if v_q.breakdown ? 'unavailable' then
     return pg_catalog.jsonb_build_object('breakdown', v_q.breakdown);
   end if;
+  -- The formula's two steps before the ceiling (04 §7.1), from the share it gave.
+  v_rounded := (v_q.breakdown ->> 'raw_minor')::bigint / v_rules.rounding_step_minor * v_rules.rounding_step_minor;
   return pg_catalog.jsonb_build_object(
+    'rounded_minor', v_rounded,
+    'floored_minor', greatest(v_rounded, v_rules.min_seat_minor),
     'per_seat_minor', v_q.amount_minor,
     'per_seat_lbp', private.lbp_of(v_q.amount_minor, v_q.fx_rate_id),
     'currency', v_q.currency,

@@ -47,12 +47,12 @@ select is_empty($$
     and strpos(src, 'private.audit(') = 0
 $$, 'every admin RPC that may write is audited');
 
--- The reads left out above are volatile for a lock or a rate counter only: none writes a row of its own.
+-- The reads left out above are volatile for a lock or a rate counter only. Their own bodies hold no write; a helper's write is not seen here.
 select is_empty($$
   select name from fn
   where schema = 'public' and name in ('admin_list_staff', 'admin_preview_sanction', 'admin_preview_seat_share')
-    and src ~* '\m(insert\s+into|delete\s+from|update\s+(public|private)\.)'
-$$, 'and the reads left out write no table');
+    and src ~* '\m(insert\s+into|delete\s+from|merge\s+into|truncate|update\s+(only\s+)?[a-z_"]+\.)'
+$$, 'and no read left out writes a table in its own body');
 
 -- The catalogue has no action without a writer. Built at run time or written outside a function: consent.* (first
 -- run), the three sanction codes ('moderation.' || action) and the deployment's role.bootstrap.
