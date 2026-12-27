@@ -437,6 +437,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.freeze_impact(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.freeze_impact(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.freeze_impact(uuid, timestamp with time zone)', false);
