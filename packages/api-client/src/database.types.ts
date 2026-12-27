@@ -484,14 +484,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      conversation_members: {
+        Row: {
+          conversation_id: string;
+          joined_at: string;
+          left_at: string | null;
+          member_id: string;
+          read_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          conversation_id: string;
+          joined_at?: string;
+          left_at?: string | null;
+          member_id: string;
+          read_at?: string | null;
+        };
+        Update: {
+          conversation_id?: string;
+          joined_at?: string;
+          left_at?: string | null;
+          member_id?: string;
+          read_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'conversation_members_conversation_id_fkey';
+            columns: ['conversation_id'];
+            isOneToOne: false;
+            referencedRelation: 'conversations';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'conversation_members_member_id_fkey';
+            columns: ['member_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       conversations: {
         Row: {
-          booking_id: string;
+          booking_id: string | null;
           closed_reason: string | null;
           created_at: string;
           driver_id: string | null;
           driver_read_at: string | null;
           id: string;
+          kind: string;
           last_message_at: string | null;
           legal_hold: boolean;
           opened_at: string;
@@ -499,17 +540,19 @@ export type Database = {
           passenger_read_at: string | null;
           purge_after: string;
           read_only_at: string;
+          topic_key: string | null;
           trip_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
-          booking_id: string;
+          booking_id?: string | null;
           closed_reason?: string | null;
           created_at?: string;
           driver_id?: string | null;
           driver_read_at?: string | null;
           id?: string;
+          kind?: string;
           last_message_at?: string | null;
           legal_hold?: boolean;
           opened_at?: string;
@@ -517,16 +560,18 @@ export type Database = {
           passenger_read_at?: string | null;
           purge_after: string;
           read_only_at: string;
+          topic_key?: string | null;
           trip_id: string;
           updated_at?: string;
         };
         Update: {
-          booking_id?: string;
+          booking_id?: string | null;
           closed_reason?: string | null;
           created_at?: string;
           driver_id?: string | null;
           driver_read_at?: string | null;
           id?: string;
+          kind?: string;
           last_message_at?: string | null;
           legal_hold?: boolean;
           opened_at?: string;
@@ -534,6 +579,7 @@ export type Database = {
           passenger_read_at?: string | null;
           purge_after?: string;
           read_only_at?: string;
+          topic_key?: string | null;
           trip_id?: string;
           updated_at?: string;
         };
@@ -3261,6 +3307,8 @@ export type Database = {
       get_search_time_window: { Args: Record<PropertyKey, never>; Returns: number };
       get_series_booking: { Args: { p_series_booking_id: string }; Returns: Json };
       get_trip: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_price_breakdown: { Args: { p_trip_id: string }; Returns: Json };
+      get_trip_prices: { Args: { p_trip_ids: string[] }; Returns: Json };
       get_trip_series: { Args: { p_series_id: string }; Returns: Json };
       get_trip_share_card: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
@@ -3318,6 +3366,10 @@ export type Database = {
           p_series_id: string;
           p_until?: string;
         };
+        Returns: Json;
+      };
+      preview_seat_share: {
+        Args: { p_departure_at: string; p_route_quote_id: string; p_vehicle_id: string };
         Returns: Json;
       };
       publish_trip: {
@@ -3405,6 +3457,7 @@ export type Database = {
         Returns: Json;
       };
       search_passenger_requests: { Args: { p_trip_id: string }; Returns: Json };
+      search_places: { Args: { p_query: string }; Returns: Json };
       search_trips: {
         Args: {
           p_campus_id: string;

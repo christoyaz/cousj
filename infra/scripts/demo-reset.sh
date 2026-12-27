@@ -32,6 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 DEMO_GENERATE_SECONDS="${COUSJ_DEMO_GENERATE_SECONDS:-120}"
 DEMO_MAX_SQL_BYTES=33554432
+DEMO_ROUTE_SECONDS="${COUSJ_DEMO_ROUTE_SECONDS:-300}"
 # The node image's own non-root user (uid and gid 1000 in the official image).
 DEMO_USER=1000:1000
 
@@ -114,7 +115,7 @@ flock -n 9 || die 'a deploy is running: nothing was changed'
 release="$(readlink -f "$COUSJ_ROOT/current")"
 [[ -d "$release" ]] || die 'the current release folder is missing: nothing was changed'
 for f in tools/seed/seed.ts tools/seed/demo-wipe.sql infra/compose/images.lock infra/compose/docker-compose.yml \
-  infra/scripts/preflight.sh infra/keycloak/set-staff-password.sh; do
+  infra/scripts/preflight.sh infra/keycloak/set-staff-password.sh tools/seed/demo-routes.ts tools/seed/demo-routes.sql; do
   [[ -f "$release/$f" && ! -L "$release/$f" ]] || die "the current release has no $f (a release from before the demo reset): nothing was changed"
 done
 
@@ -123,29 +124,61 @@ done
 "$release/infra/scripts/preflight.sh" staff-password ||
   die 'STAFF_PERSONA_PASSWORD is not set to a private value (docs/runbooks/demo-reset.md): nothing was changed'
 
-# staff_accounts disable|set|check: the release's script is written into the Keycloak container and run there. The
-# password goes on its standard input only (env_get and echo are the shell's own, so it is on no command line).
+# staff_run disable|set|check: the release's script is written into the Keycloak container and run there. The
+# password goes on its standard input only (env_get and echo are the shell's own, so it is on no command line). What
+# the run printed stays on the host; STAFF_SAID keeps why it failed, with no account name, for the script's own lines.
 KEYCLOAK_SECONDS="${COUSJ_DEMO_KEYCLOAK_SECONDS:-180}"
+KEYCLOAK_RETRY_SECONDS="${COUSJ_DEMO_KEYCLOAK_RETRY_SECONDS:-5}"
 KEYCLOAK_SCRIPT=/tmp/set-staff-password.sh
-failed='the staff accounts of Keycloak could not be prepared (the lines above say why): the database was not changed; run it again'
-staff_accounts() {
+STAFF_SAID=''
+staff_run() {
+  local said='' status=0 why
   compose "$release" exec -T keycloak tee "$KEYCLOAK_SCRIPT" <"$release/infra/keycloak/set-staff-password.sh" >/dev/null ||
-    die "$failed"
-  if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
-    compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" ||
-    die "$failed"
+    status=$?
+  # A Ctrl-C or a TERM that the child handled itself leaves bash running: never try again, or go on, after one.
+  ((status != 130 && status != 143)) || staff_fail 'the step was interrupted'
+  if ((status != 0)); then
+    STAFF_SAID='the script could not be copied into the Keycloak container'
+    return 1
+  fi
+  said="$(if [[ "$1" == set ]]; then env_get STAFF_PERSONA_PASSWORD && echo; fi |
+    compose "$release" exec -T keycloak timeout --kill-after=10 "$KEYCLOAK_SECONDS" bash "$KEYCLOAK_SCRIPT" "$1" 2>&1)" ||
+    status=$?
+  ((status != 130 && status != 143)) || staff_fail 'the step was interrupted'
+  [[ -z "$said" ]] || printf '%s\n' "$said" >&2
+  ((status != 0)) || return 0
+  why="$(sed -n 's/^staff-password: //p' <<<"$said" | tail -n 1 | sed -E 's/[a-z]+\.[a-z]+/a staff account/g')"
+  STAFF_SAID="$why"
+  [[ -n "$STAFF_SAID" ]] || STAFF_SAID="it gave no reason, status $status"
+  return 1
+}
+staff_fail() {
+  die "the staff accounts of Keycloak could not be prepared: $1; the database was not changed. A closed staff account stays closed until a reset or staff-password run succeeds"
 }
 
 # The private password on both staff accounts, with no way left in from before: they are closed, Keycloak restarts
 # (a password-change form opened with the public password lives in its memory and would overwrite the new one), then
 # the password is set and they are opened. A step that fails leaves them closed.
 prepare_staff() {
+  local started
   log 'demo-reset: the two staff accounts stay closed until this step ends: if it is interrupted, run it again'
-  staff_accounts disable
+  staff_run disable || staff_fail "they could not be closed: $STAFF_SAID"
   log 'demo-reset: restarting Keycloak'
-  compose "$release" restart keycloak || die "$failed"
-  compose "$release" up -d --wait --wait-timeout "$KEYCLOAK_SECONDS" --no-recreate keycloak || die "$failed"
-  staff_accounts set
+  compose "$release" restart keycloak || staff_fail 'Keycloak did not restart'
+  compose "$release" up -d --wait --wait-timeout "$KEYCLOAK_SECONDS" --no-recreate keycloak ||
+    staff_fail 'Keycloak was not healthy after its restart'
+  # Healthy is not yet proof that the admin answers: a read-only sign-in and lookup, until it works.
+  started=$SECONDS
+  until staff_run check; do
+    ((SECONDS - started < KEYCLOAK_SECONDS)) ||
+      staff_fail "Keycloak was restarted but its admin did not answer after $((SECONDS - started)) s: $STAFF_SAID"
+    sleep "$KEYCLOAK_RETRY_SECONDS"
+  done
+  if ! staff_run set; then
+    log "demo-reset: the passwords could not be set ($STAFF_SAID): trying once more"
+    sleep "$KEYCLOAK_RETRY_SECONDS"
+    staff_run set || staff_fail "the passwords could not be set: $STAFF_SAID"
+  fi
 }
 
 if [[ "$mode" == staff-password ]]; then
@@ -173,6 +206,15 @@ DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
 # (a closed pipe, a dropped ssh) cannot abort it; the file is printed afterwards.
 export ENV_FILE
 export -f env_get compose log die
+start_api() {
+  if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
+    "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
+    api_stopped=0
+    return 0
+  fi
+  cat "$work/start.log" >&2
+  return 1
+}
 cleanup() {
   local status=${1:-$?}
   # A clean-up that must finish: no signal that ends it half way (first), no early exit on an error.
@@ -183,11 +225,7 @@ cleanup() {
     log 'demo-reset: interrupted: the outcome of a reset is unknown (psql may have committed): run it again, it is safe to repeat'
   fi
   if ((api_stopped)); then
-    if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
-      "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then
-      api_stopped=0
-    else
-      cat "$work/start.log" >&2
+    if ! start_api; then
       log "demo-reset: ${api_services[*]} did not come back: start them (command in docs/runbooks/demo-reset.md) or run a deploy NOW"
       ((status != 0)) || status=1
     fi
@@ -227,7 +265,7 @@ fi
 ((wipe_ok)) || die 'tools/seed/demo-wipe.sql is not the whole staging wipe (its header, its guard, its last line): nothing was changed'
 
 # Before anything is stopped or wiped: the roles the seed grants go to accounts that only the private password opens.
-if [[ "$mode" == reset ]]; then prepare_staff; else staff_accounts check; fi
+if [[ "$mode" == reset ]]; then prepare_staff; else staff_run check || staff_fail "they could not be looked up: $STAFF_SAID"; fi
 
 # One transaction for the wipe and the load, ended by a commit (reset) or a rollback (check). psql stops at the first
 # error, and a connection that ends without the commit rolls everything back. The SQL reaches psql on its standard
@@ -299,6 +337,23 @@ console.log(`exports bucket emptied (${all.length} files)`);
 EXPORTSJS
 }
 
+# The demo's saved routes (design 04 §3.3.5): every public place to every campus and back, so those quotes do not
+# wait for the route server. The pairs come from the database just loaded, the routes from the route server, asked by a
+# container that holds no key and reads nothing but the pairs on its input.
+save_routes() {
+  compose "$release" exec -T db psql -X -q -At -v ON_ERROR_STOP=1 -v cousj=demo-routes-read -U supabase_admin \
+    -d postgres <"$release/tools/seed/demo-routes.sql" >"$work/pairs.json" || return 1
+  timeout --kill-after=10 "$DEMO_ROUTE_SECONDS" docker run --rm --init -i --network=cousj_default --read-only \
+    --user "$DEMO_USER" --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=256 --memory=512m --memory-swap=512m \
+    '--tmpfs=/tmp:rw,size=16m,mode=1777' -e HOME=/tmp -v "$release:/work:ro" -w /work "$image" \
+    node tools/seed/demo-routes.ts http://osrm:5000 <"$work/pairs.json" >"$work/routes.sql" || return 1
+  local first=''
+  IFS= read -r first <"$work/routes.sql" || true
+  [[ "$first" == '-- CoUSJ saved demo routes'* ]] || return 1
+  compose "$release" exec -T db psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -v cousj=demo-routes-write \
+    -U supabase_admin -d postgres <"$work/routes.sql" || return 1
+}
+
 if [[ "$mode" == reset ]]; then
   log 'demo-reset: the demo data is loaded'
   # The data exports of the deleted members: files in the private exports bucket, which the database wipe cannot reach.
@@ -307,6 +362,22 @@ if [[ "$mode" == reset ]]; then
   log 'demo-reset: emptying the exports bucket'
   empty_exports ||
     die 'the demo data is loaded, but the exports bucket could not be emptied (the log above says why): run the reset again, or empty it by hand'
+  # The same test lib/common.sh's compose() turns routing on by.
+  if [[ -f "$(env_get COUSJ_DATA_DIR)/osrm/current/dataset.txt" ]]; then
+    # Sign-in and the API come back first: nobody waits for the routes.
+    start_api || die 'the demo data is loaded, but its saved routes could not be made: the API services did not start'
+    log 'demo-reset: saving the demo routes'
+    save_routes ||
+      die 'the demo data is loaded, but its saved routes could not be made (the log above says why): the route server still answers; run the reset again'
+    IFS= read -r first <"$work/routes.sql" || true
+    if [[ "$first" == '-- CoUSJ saved demo routes: none'* ]]; then
+      log 'demo-reset: no routing dataset is recorded: no saved routes (send the graph again)'
+    else
+      log "demo-reset: the demo's saved routes are in place"
+    fi
+  else
+    log 'demo-reset: no routing graph on this host: no saved routes'
+  fi
 else
   log 'demo-reset check: the wipe and the load went through and were rolled back; nothing changed'
 fi

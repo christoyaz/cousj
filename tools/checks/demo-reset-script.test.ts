@@ -39,6 +39,13 @@ const STAFF_PASSWORD = 'fictitious-staff-value-0123456789';
 // arguments the script gave it; `compose ... exec` plays psql by saving what it reads on standard input.
 const DOCKER = [
   'echo "docker $*" >> "$STUB_LOG"',
+  // The second container run makes the demo's saved routes: it reads the pairs and prints SQL.
+  'if [[ "$1" == run && " $* " == *" tools/seed/demo-routes.ts "* ]]; then',
+  '  cat > "$STUB_ROUTES_INPUT"',
+  '  [[ -z "${STUB_ROUTES_FAIL:-}" ]] || exit 1',
+  '  echo "${STUB_ROUTES_SQL:--- CoUSJ saved demo routes}"',
+  '  exit 0',
+  'fi',
   'if [[ "$1" == run ]]; then',
   '  [[ -z "${STUB_RUN_FAIL:-}" ]] || exit 3',
   '  [[ -z "${STUB_RUN_EMPTY:-}" ]] || exit 0',
@@ -53,11 +60,24 @@ const DOCKER = [
   '  cat > "$STUB_STORAGE_INPUT"',
   '  exit "${STUB_STORAGE_STATUS:-0}"',
   'fi',
+  // The saved routes' two psql calls are marked, so they do not overwrite the reset's own input.
+  'if [[ "$1" == compose && " $* " == *" cousj=demo-routes-read "* ]]; then cat >/dev/null; echo "{\\"version\\":\\"20261226\\"}"; exit 0; fi',
+  'if [[ "$1" == compose && " $* " == *" cousj=demo-routes-write "* ]]; then cat > "$STUB_ROUTES_WRITTEN"; exit "${STUB_ROUTES_WRITE_STATUS:-0}"; fi',
   // First the script is written into the Keycloak container (tee), then run there with `set` or `check`.
-  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then cat >/dev/null; exit 0; fi',
+  // STUB_KEYCLOAK_COPY_INTERRUPTED=n: the n-th copy ends the way `docker compose` does after a Ctrl-C.
+  'if [[ "$1" == compose && " $* " == *" exec -T keycloak tee "* ]]; then',
+  '  cat >/dev/null; echo "docker KEYCLOAK-COPY" >> "$STUB_LOG"',
+  '  [[ "$(grep -c "KEYCLOAK-COPY$" "$STUB_LOG")" != "${STUB_KEYCLOAK_COPY_INTERRUPTED:-0}" ]] || exit 130',
+  '  exit 0',
+  'fi',
   'if [[ "$1" == compose && " $* " == *" exec -T keycloak "* ]]; then',
   '  cat > "$STUB_KEYCLOAK_INPUT"',
   '  echo "docker KEYCLOAK-DONE ${*: -1}" >> "$STUB_LOG"',
+  // STUB_KEYCLOAK_<MODE>_FAILS=n: the first n runs of that mode fail, saying what the script inside would say.
+  '  mode="${*: -1}"; fails="STUB_KEYCLOAK_${mode^^}_FAILS"',
+  '  if (( $(grep -c "KEYCLOAK-DONE $mode\\$" "$STUB_LOG") <= ${!fails:-0} )); then',
+  '    echo "staff-password: ${STUB_KEYCLOAK_SAYS:-the Keycloak admin sign-in failed}" >&2; exit 1',
+  '  fi',
   '  exit "${STUB_KEYCLOAK_STATUS:-0}"',
   'fi',
   'if [[ "$1" == compose && " $* " == *" exec "* ]]; then',
@@ -153,6 +173,8 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
       'infra/scripts/preflight.sh',
       'infra/scripts/lib/common.sh',
       'infra/keycloak/set-staff-password.sh',
+      'tools/seed/demo-routes.ts',
+      'tools/seed/demo-routes.sql',
     ]) {
       copyFileSync(join(repoRoot, file), join(release, file));
       chmodSync(join(release, file), 0o755);
@@ -181,6 +203,9 @@ function host(values: Record<string, string> = {}, options: { release?: boolean 
           STUB_PSQL_INPUT: psql,
           STUB_STORAGE_INPUT: storage,
           STUB_KEYCLOAK_INPUT: keycloak,
+          COUSJ_DEMO_KEYCLOAK_RETRY_SECONDS: '0',
+          STUB_ROUTES_INPUT: join(root, 'routes-input.json'),
+          STUB_ROUTES_WRITTEN: join(root, 'routes-written.sql'),
           STUB_NODE: process.execPath,
           STUB_SEED: join(repoRoot, 'tools/seed/seed.ts'),
           ...extra,
@@ -331,6 +356,8 @@ describe('demo-reset.sh refuses what is not the staging host', () => {
       'infra/compose/docker-compose.yml',
       'infra/scripts/preflight.sh',
       'infra/keycloak/set-staff-password.sh',
+      'tools/seed/demo-routes.ts',
+      'tools/seed/demo-routes.sql',
     ]) {
       const gone = host();
       spawnSync('rm', [join(gone.release, file)]);
@@ -928,6 +955,74 @@ describe('demo-reset.sh gives no staff role while the staff password is public',
     }
   });
 
+  // A healthy Keycloak is not yet one whose admin answers: the first nightly reset stopped at this step (27 Dec).
+  it('waits for the admin to answer after the restart, then sets the password', () => {
+    const h = host();
+    const run = h.run([], { STUB_KEYCLOAK_CHECK_FAILS: '2' });
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls().match(/KEYCLOAK-DONE \w+/g)).toEqual(
+      ['disable', 'check', 'check', 'check', 'set'].map((mode) => `KEYCLOAK-DONE ${mode}`),
+    );
+    expect(h.keycloakInput()).toBe(`${STAFF_PASSWORD}\n`);
+  });
+
+  it('tries a failed `set` once more before it gives up', () => {
+    const h = host();
+    const run = h.run([], { STUB_KEYCLOAK_SET_FAILS: '1' });
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls().match(/KEYCLOAK-DONE set/g)).toHaveLength(2);
+  });
+
+  /** The lines the nightly's public log keeps: the script's own, which start with the time. */
+  const published = (out: string): string =>
+    out
+      .split('\n')
+      .filter((line) => /^\d{4}-\d{2}-\d{2}T[\d:]{8}Z /.test(line))
+      .join('\n');
+
+  it('says in its own lines which step failed and why, with no account name', () => {
+    for (const [env, said] of [
+      [
+        { STUB_KEYCLOAK_DISABLE_FAILS: '1' },
+        /could not be closed: the Keycloak admin sign-in failed/,
+      ],
+      [{ STUB_RESTART_STATUS: '1' }, /Keycloak did not restart/],
+      [{ STUB_KEYCLOAK_UP_STATUS: '1' }, /Keycloak was not healthy after its restart/],
+      [
+        { STUB_KEYCLOAK_CHECK_FAILS: '999', COUSJ_DEMO_KEYCLOAK_SECONDS: '1' },
+        /its admin did not answer after \d+ s: the Keycloak admin sign-in failed/,
+      ],
+      [
+        {
+          STUB_KEYCLOAK_SET_FAILS: '9',
+          STUB_KEYCLOAK_SAYS: 'the password of lina.fares could not be set',
+        },
+        /the passwords could not be set: the password of a staff account could not be set/,
+      ],
+    ] as const) {
+      const h = host();
+      const run = h.run([], env);
+      expect(run.status, JSON.stringify(env)).not.toBe(0);
+      expect(published(run.out), run.out).toMatch(said);
+      expect(published(run.out)).toMatch(/the database was not changed/);
+      expect(published(run.out)).not.toMatch(/lina|joseph/);
+      expect(run.out).not.toContain(STAFF_PASSWORD);
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
+  // Bash goes on after a Ctrl-C that its child handled itself: a retry would then run on to the wipe.
+  it('an interrupted copy of the script stops the run, and is not tried again', () => {
+    for (const nth of ['2', '3']) {
+      const h = host();
+      const run = h.run([], { STUB_KEYCLOAK_COPY_INTERRUPTED: nth });
+      expect(run.status, run.out).not.toBe(0);
+      expect(run.out).toMatch(/interrupted/);
+      expect(h.calls().match(/KEYCLOAK-COPY/g)).toHaveLength(Number(nth));
+      expect(h.psqlInput()).toBe('');
+    }
+  });
+
   it('check: asks Keycloak to look only, and sends it no password', () => {
     const h = host();
     const run = h.run(['check']);
@@ -1175,5 +1270,100 @@ describe('demo-reset.sh reset from the nightly key', () => {
     });
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(seen, 'utf8')).toBe('');
+  });
+});
+
+describe('demo-reset.sh fills the demo saved routes from the route server (04 §3.3.5; B15)', () => {
+  // A host with a routing graph: lib/common.sh turns routing on for it.
+  const routed = (): Host => {
+    const h = host({ COUSJ_DATA_DIR: mkdtempSync(join(tmpdir(), 'cousj-demo-data-')) });
+    const data =
+      /^COUSJ_DATA_DIR=(.+)$/m.exec(readFileSync(join(h.root, '.env'), 'utf8'))?.[1] ?? '';
+    mkdirSync(join(data, 'osrm/current'), { recursive: true });
+    writeFileSync(join(data, 'osrm/current/dataset.txt'), '20261226\n');
+    return h;
+  };
+  const written = (h: Host): string =>
+    existsSync(join(h.root, 'routes-written.sql'))
+      ? readFileSync(join(h.root, 'routes-written.sql'), 'utf8')
+      : '';
+
+  it('after the reset: asks the database for the pairs, the route server for the routes, and saves them', () => {
+    const h = routed();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    expect(readFileSync(join(h.root, 'routes-input.json'), 'utf8')).toContain('20261226');
+    expect(written(h)).toContain('-- CoUSJ saved demo routes');
+    expect(run.out).toMatch(/the demo's saved routes are in place/);
+    const calls = h.calls().split('\n');
+    const generate = calls.find((c) => c.includes('tools/seed/demo-routes.ts')) ?? '';
+    expect(generate).toContain('--network=cousj_default');
+    for (const flag of [
+      '--rm',
+      '--read-only',
+      '--user 1000:1000',
+      '--cap-drop=ALL',
+      'no-new-privileges',
+      '--memory=512m',
+    ])
+      expect(generate).toContain(flag);
+    expect(generate).toContain(`-v ${h.release}:/work:ro`);
+    expect(generate).toContain('node tools/seed/demo-routes.ts http://osrm:5000');
+    expect(calls.findIndex((c) => c.includes('demo-routes-read'))).toBeGreaterThan(
+      calls.findIndex((c) => c.includes('exec -T storage node -')),
+    );
+    expect(run.out).not.toContain(SECRET);
+  });
+
+  it('starts the API and sign-in again before it saves them: nobody waits for the routes', () => {
+    const h = routed();
+    expect(h.run().status).toBe(0);
+    const calls = h.calls().split('\n');
+    const start = calls.findIndex((c) =>
+      c.includes(' up -d --wait --no-recreate auth rest functions'),
+    );
+    expect(start).toBeGreaterThan(-1);
+    expect(calls.findIndex((c) => c.includes('demo-routes-read'))).toBeGreaterThan(start);
+    // and they are not started a second time on the way out
+    expect(calls.filter((c) => c.includes(' up -d --wait --no-recreate auth'))).toHaveLength(1);
+  });
+
+  it('a check asks for nothing and saves nothing', () => {
+    const h = routed();
+    expect(h.run(['check']).status).toBe(0);
+    expect(h.calls()).not.toContain('demo-routes');
+  });
+
+  it('a host with no routing graph says so and goes on', () => {
+    const h = host();
+    const run = h.run();
+    expect(run.status, run.out).toBe(0);
+    expect(h.calls()).not.toContain('demo-routes');
+    expect(run.out).toMatch(/no routing graph on this host: no saved routes/);
+  });
+
+  it('says that none were saved when the database records no routing dataset', () => {
+    const h = routed();
+    const run = h.run([], {
+      STUB_ROUTES_SQL: '-- CoUSJ saved demo routes: none, no routing dataset is recorded',
+    });
+    expect(run.status, run.out).toBe(0);
+    expect(run.out).toMatch(/no routing dataset is recorded: no saved routes/);
+    expect(run.out).not.toMatch(/saved routes are in place/);
+  });
+
+  it('a failure says the demo data is loaded and the routes are not, and starts the services again', () => {
+    for (const env of [
+      { STUB_ROUTES_FAIL: '1' },
+      { STUB_ROUTES_SQL: 'select 1;' },
+      { STUB_ROUTES_WRITE_STATUS: '1' },
+    ]) {
+      const h = routed();
+      const run = h.run([], env);
+      expect(run.status, JSON.stringify(env)).not.toBe(0);
+      expect(run.out).toMatch(/the demo data is loaded, but its saved routes could not be made/);
+      expect(h.calls()).toContain(' up -d --wait --no-recreate auth rest functions');
+      if (!('STUB_ROUTES_WRITE_STATUS' in env)) expect(written(h)).toBe('');
+    }
   });
 });

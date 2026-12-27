@@ -235,6 +235,9 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
 | `limits.uploads_per_day` | 10 | — | `svc.avatar_upload_begin`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B58; X1) |
 | `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
+| `limits.price_reads_per_10min` | 120 | — | `get_trip_prices`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
+| `limits.price_breakdowns_per_10min` | 60 | — | `get_trip_price_breakdown`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
+| `limits.price_previews_per_10min` | 60 | — | `preview_seat_share`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
 | `wallet.max_balance_minor` / `wallet.max_inflow_month_minor` | = legal | — | limits |
@@ -270,6 +273,7 @@ Every state change calls, inside its own transaction:
   8. `wallet_accounts` (ascending `id`), then `wallet_holds`;
   9. `disputes`, `reliability_events`;
   10. `profiles`, only to record the Verified milestone (`private.mark_verified`, DL-19; S0-38): last in the transaction, ascending `id` (a job or a trip-level arrival collects the members it marks and marks them at the end).
+  *As built Sun 27 Dec 2026 (B43):* the audit chain's one transaction lock (`private.audit`, held to the end of the transaction) comes after every level above and after the rows a call's own deletes and updates lock: a call that writes audit rows does so after its own row locks (a deletion writes its audit rows after its last delete). A call that holds the chain and then tells a member (`private.emit` takes a key share on the recipient's row) can still meet a call that holds that row and wants the chain.
   *As built Wed 23 Dec 2026 (B39):* the word filter's per-member advisory lock, `private.lock_key('filter', uid)`, comes after every level a call holds (`send_message`: its conversation; the request and invite calls: the trip and the user lock), and its holder waits for none of those levels.
 - A function that discovers it needs a lock of an earlier level after a later one (for example a job that starts from bookings) first collects the ids without locking, then locks from level 1 down and re-checks every state it read.
 - Jobs use `FOR UPDATE SKIP LOCKED` on their work rows (Postgres: suitable "with multiple consumers accessing a queue-like table" [V]) and re-check the state after the lock.

@@ -25,6 +25,10 @@
   the console), the faculties, the published legal texts, the places, the job log and the route cache.
   A setting's "changed by" pointer at a deleted member is cleared; its value stays.
   One exception among the places: a Zouk Mosbeh row still at its OpenStreetMap node moves back to the demo's point.
+- **Saved routes (a `reset` on a host with a routing graph):** after the load, every public place to every campus and
+  back is asked from the route server and pinned in the route cache, replacing the last reset's. If that fails the
+  script says `the demo data is loaded, but its saved routes could not be made` and ends non-zero: quotes still work,
+  from the route server; run the reset again. A `check` makes none.
 - **Set by the seed, overwriting what was there:** `profile` (to `demo`) and the demo time windows:
   `trip.publish_min_lead`, `trip.min_lead`, `trip.auto_close_after`, `trip.arrival_reminder_after`,
   `request.expiry_before_departure`, `noshow.absent_after_pickup`, `noshow.driver_report_after_pickup`,
@@ -62,9 +66,10 @@ is empty, and refuses a value that is public or short.
 
 What the script does with it, on the realm that already exists (the import at start skips it): it disables the two
 accounts, restarts Keycloak (a sign-in in progress on staging has to start again; a password-change form opened with
-the public password ends), sets the password, removes any other sign-in method in the realm, ends their Keycloak
-sessions and enables them. If a step fails, the two accounts stay disabled: run it again. The member personas keep the
-public password.
+the public password ends), waits until the Keycloak admin answers, sets the password (a second try if the first
+fails), removes any other sign-in method in the realm, ends their Keycloak sessions and enables them. If a step fails,
+a disabled account stays disabled: the script's last line names the step and why; run it again. The member personas
+keep the public password.
 
 - **After the value is first set, run a full `reset`.** `staff-password` changes Keycloak only: a console session
   opened earlier, and an authenticator enrolled for the console (both are the app's, not the realm's), stay until a
@@ -170,7 +175,7 @@ series make trips by the same job as production, and the holiday break of 24 Dec
 - `STAFF_PERSONA_PASSWORD is ...`: see "The staff password". Nothing was changed.
 - A staff account refuses the right password: wrong tries, two in quick succession included, lock an account for a minute or
   more, and anyone can try. Wait a few minutes.
-- `the staff accounts of Keycloak could not be prepared`: the line above says why. The database was not changed; run
+- `the staff accounts of Keycloak could not be prepared`: the same line says why. The database was not changed; run
   it again. `the Keycloak admin sign-in failed` means the host's `KC_BOOTSTRAP_ADMIN_PASSWORD` is not the one the
   admin account was made with, or that account is gone: tell the builder, and give no staff role meanwhile.
 - `the demo SQL could not be built`: the Node image is missing or cannot be pulled, or the release has no seed. Nothing

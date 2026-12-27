@@ -2,7 +2,16 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { read, repoRoot } from '../checks/lib/repo.ts';
-import { DOCUMENTS, missingCharacters, outputPath, pandocArgs, type PdfDocument } from './pdf.ts';
+import {
+  collectArgs,
+  DOCUMENTS,
+  MERMAID_IMAGE,
+  mermaidArgs,
+  missingCharacters,
+  outputPath,
+  pandocArgs,
+  type PdfDocument,
+} from './pdf.ts';
 
 const index = DOCUMENTS[0] as PdfDocument;
 const build = { version: '0.1.0', date: '2026-10-17', sha: '01adc6f1a2b3' };
@@ -170,5 +179,44 @@ describe('docs:pdf', () => {
       return (prose.match(/(?<!\\)<\/?[A-Za-z][\w-]*>/g) ?? []).map((tag) => `${source} ${tag}`);
     });
     expect(bare).toEqual([]);
+  });
+
+  // 09 §9.4: a diagram is a picture in the PDF, not its source.
+  describe('Mermaid diagrams', () => {
+    const doc = { ...index, sources: ['docs/td/01-a.md', 'docs/td/02-b.md'] };
+
+    it('replaces them before long code lines are wrapped', () => {
+      const args = pandocArgs(doc, build);
+      const at = args.indexOf('--lua-filter=tools/docs/pdf-diagrams.lua');
+      expect(at).toBeGreaterThan(-1);
+      expect(at).toBeLessThan(args.indexOf('--lua-filter=tools/docs/pdf-code.lua'));
+    });
+
+    it('collects them with the reader the build uses, so both see the same text', () => {
+      const args = collectArgs(doc);
+      expect(args.slice(0, 2)).toEqual(doc.sources);
+      expect(args).toContain(pandocArgs(doc, build).find((arg) => arg.startsWith('--from=')));
+      expect(args).toContain('--lua-filter=tools/docs/pdf-diagrams.lua');
+      expect(args).toContain('--to=native');
+    });
+
+    it('draws them in a pinned container with no network that sees only the diagrams', () => {
+      expect(MERMAID_IMAGE).toMatch(/^minlag\/mermaid-cli@sha256:[0-9a-f]{64}$/);
+      const args = mermaidArgs('/repo/dist/docs/diagrams', ['--user', '1:1']);
+      expect(args).toContain('--network=none');
+      expect(args.filter((arg) => arg.startsWith('--volume='))).toEqual([
+        '--volume=/repo/dist/docs/diagrams:/data',
+      ]);
+      expect(args.slice(args.indexOf('--user'), args.indexOf('--user') + 2)).toEqual([
+        '--user',
+        '1:1',
+      ]);
+      expect(args).toContain(MERMAID_IMAGE);
+    });
+
+    // A diagram that was not drawn must stop the build, never print as source.
+    it('fails the build on a diagram with no picture', () => {
+      expect(read('tools/docs/pdf-diagrams.lua')).toContain('error(');
+    });
   });
 });

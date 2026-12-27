@@ -4,6 +4,7 @@
 // same: an Expo app is edge-to-edge there, so the window no longer resizes for the keyboard (Expo's keyboard
 // guide, docs.expo.dev/guides/keyboard-handling).
 import { fireEvent, screen } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { Keyboard, Platform } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { AppTextField } from './AppTextField';
@@ -93,6 +94,30 @@ describe('a focused field that goes away (the pickup code, once used)', () => {
     await focus();
     await screen.unmount();
     expect(dismiss).toHaveBeenCalledTimes(times);
+  });
+
+  // As React removes the field it first runs every layout cleanup, then every passive one. By the passive phase
+  // React Native has forgotten the input and the native view's removal is queued, so a dismiss there does nothing.
+  it('closes it while the field is still there, not in a later passive cleanup', async () => {
+    mockInSheet = true;
+    const calls: string[] = [];
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {
+      calls.push('dismiss');
+    });
+    function Earlier() {
+      useEffect(() => () => void calls.push('passive cleanup'), []);
+      return null;
+    }
+    await renderWithI18n(
+      <>
+        <Earlier />
+        <AppTextField label={LABEL} value="" onChangeText={() => undefined} />
+      </>,
+    );
+    await fireEvent(screen.getByLabelText(LABEL), 'focus');
+    await screen.unmount();
+    expect(calls).toEqual(['dismiss', 'passive cleanup']);
+    dismiss.mockRestore();
   });
 
   it('leaves the keyboard alone once the field has lost focus', async () => {

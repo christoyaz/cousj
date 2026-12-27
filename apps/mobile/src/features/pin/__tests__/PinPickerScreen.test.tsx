@@ -7,7 +7,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, Platform, StyleSheet } from 'react-native';
+import { type ImageStyle, Keyboard, Platform, StyleSheet } from 'react-native';
 import type { PinPurpose } from '../../../lib/pin-result';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -275,6 +275,62 @@ describe('the map', () => {
     await renderWithI18n(<PinPickerScreen {...props({ onBack })} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the search bar beside the map controls (B94)', () => {
+  const search: PinPickerScreenProps['search'] = () => Promise.resolve({ data: [], error: null });
+  const box = () => screen.queryByLabelText('Search for a place');
+  const back = () => screen.queryByRole('button', { name: 'Back' });
+  const sheetTo = async (index: number) => {
+    const sheet = draw.mock.contexts.at(-1) as { props: { onChange: (index: number) => void } };
+    await act(() => sheet.props.onChange(index));
+  };
+
+  it("takes the back button's room while in use, and gives it back", async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ search })} />);
+    expect(back()).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Search for a place'), 'zeb');
+    expect(back()).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
+    expect(back()).toBeOnTheScreen();
+  });
+
+  it('is hidden with the sheet at full, where the back button stays; the words are kept', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ search })} />);
+    await fireEvent.changeText(screen.getByLabelText('Search for a place'), 'zeb');
+    await sheetTo(2);
+    expect(box()).toBeNull();
+    expect(back()).toBeOnTheScreen();
+    await sheetTo(1);
+    expect(screen.getByLabelText('Search for a place').props.value).toBe('zeb');
+  });
+
+  it('closes the keyboard when the full sheet hides it', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    await renderWithI18n(<PinPickerScreen {...props({ search })} />);
+    await fireEvent.changeText(screen.getByLabelText('Search for a place'), 'zeb');
+    expect(dismiss).not.toHaveBeenCalled();
+    await sheetTo(2);
+    expect(dismiss).toHaveBeenCalled();
+    dismiss.mockRestore();
+  });
+
+  it('is there with no map, the sheet at full', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ search })} />);
+    await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFailLoadingMap');
+    expect(box()).toBeOnTheScreen();
+  });
+
+  it('starts clear of the back button', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ search })} />);
+    const start = () =>
+      StyleSheet.flatten(screen.getByTestId('pin-search').props.style as object) as {
+        start: number;
+      };
+    expect(start().start).toBe(72);
+    await fireEvent.changeText(screen.getByLabelText('Search for a place'), 'zeb');
+    expect(start().start).toBe(16);
   });
 });
 

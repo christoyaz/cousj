@@ -2,6 +2,7 @@
 // moderator line and Send. It takes typed props and calls no server; the modal sheet around it is the host's.
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { Keyboard } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import { ContestSheet } from '../screens/ContestSheet';
@@ -156,5 +157,24 @@ describe('offline (05 §4.1, S-OFF)', () => {
     await fireEvent.press(screen.getAllByRole('radio')[0] as ReturnType<typeof screen.getByRole>);
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     expect(screen.getByText('This needs an internet connection.')).toBeOnTheScreen();
+  });
+});
+
+describe('the keyboard', () => {
+  // The note's field goes away once the contest is sent: closing the keyboard then is too late on Android.
+  it('is put away on « Send », before the contest is sent', async () => {
+    const calls: string[] = [];
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {
+      calls.push('dismiss');
+    });
+    const { onSubmit } = await render();
+    onSubmit.mockImplementation(() => {
+      calls.push('send');
+      return undefined;
+    });
+    await fireEvent.press(await screen.findByRole('radio', { name: 'I was there' }));
+    await fireEvent.press(screen.getByTestId('contest.send'));
+    expect(calls).toEqual(['dismiss', 'send']);
+    dismiss.mockRestore();
   });
 });

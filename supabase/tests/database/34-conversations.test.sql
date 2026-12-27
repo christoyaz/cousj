@@ -8,6 +8,8 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
+-- B92: the fixtures' group (G1) is 104-group-chat's; this file counts 1:1 threads.
+delete from public.conversations where kind = 'trip_group';
 select plan(79);
 set local search_path = "$user", public, extensions;
 
@@ -115,7 +117,7 @@ select has_table('public', 'messages', 'public.messages exists');
 select enum_has_labels('public', 'message_kind', array['text', 'quick_reply', 'system'], 'message_kind (02 §4)');
 select columns_are('public', 'conversations', array['id', 'trip_id', 'booking_id', 'driver_id', 'passenger_id', 'opened_at',
   'read_only_at', 'purge_after', 'closed_reason', 'legal_hold', 'last_message_at', 'driver_read_at', 'passenger_read_at',
-  'created_at', 'updated_at'], 'the conversation columns of 02 §6.5.1, with updated_at');
+  'created_at', 'updated_at', 'kind', 'topic_key'], 'the conversation columns of 02 §6.5.1, with updated_at');
 select columns_are('public', 'messages', array['id', 'conversation_id', 'sender_id', 'kind', 'body', 'quick_reply_code',
   'client_msg_id', 'hidden_at', 'created_at'], 'the message columns of 02 §6.5.2');
 select ok((select bool_and(c.relrowsecurity) from pg_class as c
@@ -125,7 +127,7 @@ select policies_are('public', 'messages', array['messages_select'], 'messages: o
 select is((select string_agg(a.attname, ',' order by a.attnum) from pg_attribute as a
   where a.attrelid = 'public.conversations'::regclass and a.attnum > 0 and not a.attisdropped
     and has_column_privilege('authenticated', 'public.conversations', a.attname, 'select')),
-  'id,trip_id,booking_id,driver_id,passenger_id,opened_at,read_only_at,purge_after,last_message_at,driver_read_at,passenger_read_at,created_at,updated_at',
+  'id,trip_id,booking_id,driver_id,passenger_id,opened_at,read_only_at,purge_after,last_message_at,driver_read_at,passenger_read_at,created_at,updated_at,kind,topic_key',
   'authenticated may select every conversations column but closed_reason and legal_hold (02 :1103; 08 AZ-9, :587)');
 select ok(not has_table_privilege('authenticated', 'public.conversations', 'select')
   and has_table_privilege('authenticated', 'public.messages', 'select'), 'a column grant there, the table grant on messages (02 :1128)');

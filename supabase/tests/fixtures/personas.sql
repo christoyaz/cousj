@@ -121,6 +121,9 @@ values ('FXTC', 'Fixture Campus', 'Fixture Campus', 'Fixture address', 'SRID=432
 insert into public.places (name, kind, location, locality, district, active) values
   ('Fixture corner, Kaslik', 'landmark', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik', 'Kesrouan', true),
   ('Fixture old meeting point', 'meeting_point', 'SRID=4326;POINT(35.5600 33.8700)', 'Mkalles', 'Metn', false);
+-- B94: one town name, for the place-name search.
+insert into private.place_names (name, location, locality, district) values
+  ('Fixture town', 'SRID=4326;POINT(35.6500 33.9500)', 'Kesrouan', 'Kesrouan');
 -- B23 part b1 (02 §6.2.3): a fixture day off for every campus and a closure of the fixture campus, on dates the
 -- reference seed does not use.
 insert into public.holidays (local_date, campus_id, name, kind) values ('2027-06-30', null, 'Fixture day off', 'usj');
@@ -299,6 +302,15 @@ order by now() - v.ago::interval;
 update public.conversations as c set last_message_at = m.last
 from (select conversation_id, max(created_at) as last from public.messages group by conversation_id) as m
 where m.conversation_id = c.id;
+-- B92 part 1: G1, the group of T2 (the flag is off, so it is written as the owner, not by the booking trigger): U-DRV,
+-- U-ACC and U-BLK (blocked by U-DRV: the block hides their rows from each other, X7-3) current, U-CXL gone.
+insert into public.conversations (id, trip_id, kind, topic_key, read_only_at, purge_after)
+select 'a3500000-0000-4000-8000-000000000004', t.id, 'trip_group', 'a3510000-0000-4000-8000-000000000004',
+  t.window_end_at + interval '7 days', t.window_end_at + interval '30 days'
+from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000002';
+insert into public.conversation_members (conversation_id, member_id, left_at)
+select 'a3500000-0000-4000-8000-000000000004', p.user_id, case when p.code = 'U-CXL' then now() end
+from tests.personas as p where p.code in ('U-DRV', 'U-ACC', 'U-BLK', 'U-CXL');
 -- B36 part 3a (02 §6.3.5): TC1, U-DRV's edit of T2's note (edit_seq 1 to 2), after U-BLK's seat on T2 was
 -- cancelled, so nobody was told. One trip_changes row, as update_trip writes it.
 update public.trips set notes = 'Fixture note', edit_seq = 2 where id = 'a2800000-0000-4000-8000-000000000002';

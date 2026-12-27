@@ -759,3 +759,17 @@ export {
   type SaveNotificationPreferencesClient,
 } from './src/notification-preferences.ts';
 export type { NotificationPreferences } from '@cousj/schemas';
+// B91: the saved rides.
+export type { SavedSearch } from '@cousj/schemas';
+export {
+  deleteSavedSearch,
+  listSavedSearches,
+  saveSearch,
+  type DeleteSavedSearchClient,
+  type ListSavedSearchesClient,
+  type SaveSearchClient,
+  type SaveSearchInput,
+} from './src/saved-searches.ts';
+// B94: place-name search.
+export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
+export * from './src/prices.ts';
