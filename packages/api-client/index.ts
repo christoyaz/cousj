@@ -770,3 +770,6 @@ export {
   type SaveSearchClient,
   type SaveSearchInput,
 } from './src/saved-searches.ts';
+// B94: place-name search.
+export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
+export * from './src/prices.ts';

@@ -32,16 +32,22 @@ export interface Prospect {
   weekly?: boolean;
 }
 
-let current: FindSearch | null = null;
-let direction: SearchTripsQuery['direction'] | null = null;
-const shown = new Map<string, Prospect>();
-/** Rows the member has a request on: not offered, and put back when the request is withdrawn. */
-const held = new Map<string, Prospect>();
-
-function clearRows(): void {
-  shown.clear();
-  held.clear();
+/** One search and the rows its page showed. */
+interface Layer {
+  search: FindSearch;
+  shown: Map<string, Prospect>;
+  /** Rows the member has a request on: not offered, and put back when the request is withdrawn. */
+  held: Map<string, Prospect>;
 }
+
+const layer = (search: FindSearch): Layer => ({ search, shown: new Map(), held: new Map() });
+
+/** M22's search, when one was asked; `layers` may hold only alerts' searches. */
+let asked: FindSearch | null = null;
+// The first is M22's search; above it, one for each saved ride's alert page still open, so closing it gives the
+// page under it its own rows and points back.
+let layers: Layer[] = [];
+let direction: SearchTripsQuery['direction'] | null = null;
 let listening = false;
 
 /** From the first search on, a sign-out or a new sign-in drops the session. */
@@ -56,60 +62,86 @@ function forgetOnAccountChange(): void {
 /** M22's Search: this search replaces the last one, and the last one's rows. */
 export function startSearch(search: FindSearch): void {
   forgetOnAccountChange();
-  current = { ...search, place: { ...search.place } };
-  clearRows();
+  asked = { ...search, place: { ...search.place } };
+  layers = [layer(asked)];
+}
+
+/** A saved ride's alert page, over whatever is open; the returned function closes it. */
+export function startSavedSearch(search: FindSearch): () => void {
+  forgetOnAccountChange();
+  const opened = layer(search);
+  layers = [...layers, opened];
+  return () => {
+    layers = layers.filter((other) => other !== opened);
+  };
 }
 
 export function currentSearch(): FindSearch | null {
-  return current;
+  return asked;
 }
 
-/** M23's rows for `search`, kept by trip id until the next search. */
+/** The rows of `search`'s page, kept by trip id until that page's next read. */
 export function rememberResults(search: FindSearch, trips: readonly SearchTrip[]): void {
-  if (search !== current) return;
-  clearRows();
-  for (const trip of trips) {
-    shown.set(trip.tripId.toLowerCase(), {
-      trip,
-      campus: search.campus,
-      place: search.place,
-      weekly: search.weekly === true,
-    });
-  }
+  const kept = layers.find((other) => other.search === search);
+  if (kept === undefined) return;
+  kept.held.clear();
+  kept.shown = new Map(
+    trips.map((trip) => [
+      trip.tripId.toLowerCase(),
+      { trip, campus: search.campus, place: search.place, weekly: search.weekly === true },
+    ]),
+  );
 }
 
-/** A trip of the last results, or null. */
+/** The row under `key` in `rows`, the page opened last first, with the layer that holds it. */
+function find(rows: 'shown' | 'held', key: string): { at: Layer; row: Prospect } | null {
+  for (let n = layers.length - 1; n >= 0; n -= 1) {
+    const at = layers[n];
+    const row = at?.[rows].get(key);
+    if (at !== undefined && row !== undefined) return { at, row };
+  }
+  return null;
+}
+
+/** A trip of the results, the page opened last first, or null. */
 export function prospectTrip(tripId: string): Prospect | null {
-  return shown.get(tripId.toLowerCase()) ?? null;
+  return find('shown', tripId.toLowerCase())?.row ?? null;
 }
 
 /** Drops one row: a trip the member holds a seat on, or one the server refused, is not offered again. */
 export function forgetProspect(tripId: string): void {
-  shown.delete(tripId.toLowerCase());
-  held.delete(tripId.toLowerCase());
+  const key = tripId.toLowerCase();
+  for (const at of layers) {
+    at.shown.delete(key);
+    at.held.delete(key);
+  }
 }
 
 /** A request stands on this trip: the row is set aside, so no page offers it while the request's fate is unknown. */
 export function holdProspect(tripId: string): void {
   const key = tripId.toLowerCase();
-  const row = shown.get(key);
-  if (row === undefined) return;
-  held.set(key, row);
-  shown.delete(key);
+  for (const at of layers) {
+    const row = at.shown.get(key);
+    if (row === undefined) continue;
+    at.held.set(key, row);
+    at.shown.delete(key);
+  }
 }
 
 /** The member withdrew: the row is offered again. */
 export function releaseProspect(tripId: string): void {
   const key = tripId.toLowerCase();
-  const row = held.get(key);
-  if (row === undefined) return;
-  shown.set(key, row);
-  held.delete(key);
+  for (const at of layers) {
+    const row = at.held.get(key);
+    if (row === undefined) continue;
+    at.shown.set(key, row);
+    at.held.delete(key);
+  }
 }
 
 /** The row set aside for a request: the page that sent it still draws from it until a read answers. */
 export function heldProspect(tripId: string): Prospect | null {
-  return held.get(tripId.toLowerCase()) ?? null;
+  return find('held', tripId.toLowerCase())?.row ?? null;
 }
 
 /** The direction the member chose on M22 (the swap button), for the next time M22 opens in this session. */
@@ -125,7 +157,7 @@ export function rememberedDirection(): SearchTripsQuery['direction'] | null {
 
 /** Drops the search, its rows and the remembered direction. */
 export function forgetFind(): void {
-  current = null;
+  asked = null;
+  layers = [];
   direction = null;
-  clearRows();
 }

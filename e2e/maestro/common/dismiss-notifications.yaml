@@ -1,0 +1,15 @@
+# The notifications sheet may open after a first publish or request on a fresh app: "Not now" closes it.
+appId: app.cousj.dev
+---
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'notifications-prompt'
+    commands:
+      - tapOn:
+          id: 'notifications-prompt-cancel'
