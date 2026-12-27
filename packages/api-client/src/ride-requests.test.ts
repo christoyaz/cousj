@@ -130,6 +130,22 @@ describe('createRideRequest', () => {
     expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty('p_scope');
   });
 
+  it('sends the amount the rider was shown, and none when none was', async () => {
+    const answer = ok({
+      request_id: REQUEST,
+      expires_at: '2026-12-16T05:05:00+00:00',
+      price_seen_minor: 165,
+    });
+    const { client, sent } = rpcClient(answer);
+    const signal = new AbortController().signal;
+    await createRideRequest(client, { ...input, expectedPriceMinor: 0 }, signal);
+    await createRideRequest(client, input, signal);
+    expect((sent[0] as { args: Record<string, unknown> }).args['p_expected_price_minor']).toBe(0);
+    expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty(
+      'p_expected_price_minor',
+    );
+  });
+
   it('sends the pin, its label, the note and the key, and nothing else', async () => {
     const { client, sent } = rpcClient(
       ok({ request_id: REQUEST, expires_at: '2026-12-16T05:05:00+00:00', price_seen_minor: null }),
