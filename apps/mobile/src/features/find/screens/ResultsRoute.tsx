@@ -7,21 +7,26 @@
 // create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { formatTime } from '../../../lib/time';
 import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
 import { beirutInstant } from '../../publish';
+import { savedRideDays } from '../saved-ride-text';
+import { rideFromSearch } from '../saved-search';
 import { useSearchTrips, useSearchWindowMin } from '../search-queries';
+import { useAlertMe, type AlertOutcome } from '../useAlertMe';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
 import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
+import { SavedResults } from './SavedResults';
 import { FIND_HORIZON_DAYS } from '../search-window';
 import {
   SearchResultsScreen,
@@ -35,6 +40,18 @@ const REF_POST = 'M24';
 const DEFAULT_FIT_MIN = 30;
 
 export function ResultsRoute() {
+  const { saved, at } = useLocalSearchParams<{ saved?: string; at?: string }>();
+  if (typeof saved === 'string') {
+    return (
+      <SavedResults key={`${saved}:${at}`} id={saved} at={at}>
+        {(search) => <Results search={search} />}
+      </SavedResults>
+    );
+  }
+  return <AskedResults />;
+}
+
+function AskedResults() {
   // The search this page shows: the one asked when it opened, kept while it is open.
   const [search] = useState(currentSearch);
   if (search === null) return <Redirect href="/find" />;
@@ -53,6 +70,12 @@ function Results({ search }: { search: FindSearch }) {
   const [posted, setPosted] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
   const postRequest = usePostRequest(search);
+  const alert = useAlertMe();
+  // Each outcome is a new snackbar, so a second save is announced too; null when none is shown.
+  const [alerted, setAlerted] = useState<{ n: number; outcome: AlertOutcome | null }>({
+    n: 0,
+    outcome: null,
+  });
 
   useEffect(() => {
     if (query.status === 'ready') rememberResults(search, query.trips);
@@ -135,6 +158,17 @@ function Results({ search }: { search: FindSearch }) {
         }}
         onHelp={() => router.push('/help')}
         onSheetHeight={setSheetHeight}
+        onAlertMe={
+          alert.offered
+            ? () => {
+                setAlerted((last) => ({ n: last.n, outcome: null }));
+                void alert.save(rideFromSearch(search)).then((outcome) => {
+                  if (outcome !== null) setAlerted((last) => ({ n: last.n + 1, outcome }));
+                });
+              }
+            : undefined
+        }
+        alerting={alert.saving}
         onPostRequest={() => {
           setPostError(null);
           setPosting(true);
@@ -175,9 +209,27 @@ function Results({ search }: { search: FindSearch }) {
           onDismiss={() => setPosted(false)}
           testID="find.post.posted"
         />
+        <AppSnackbar
+          key={alerted.n}
+          visible={alerted.outcome !== null}
+          message={alerted.outcome === null ? '' : alertText(t, alerted.outcome, search)}
+          onDismiss={() => setAlerted((last) => ({ n: last.n, outcome: null }))}
+          testID="find.alert.outcome"
+        />
       </View>
     </View>
   );
+}
+
+/** How "Alert me" ended; saved, it says which rides it will tell about (narrower than the page to a campus). */
+function alertText(t: TFunction, outcome: AlertOutcome, search: FindSearch): string {
+  if (outcome === 'limit') return t(tk('find.alert.limit'));
+  if (outcome === 'failed') return t(tk('find.alert.failed'));
+  const { direction, windowStart, windowEnd } = rideFromSearch(search);
+  const days = savedRideDays(rideFromSearch(search).weekdays, t);
+  return direction === 'to_campus'
+    ? t(tk('find.alert.saved.to'), { time: windowEnd, days })
+    : t(tk('find.alert.saved.from'), { from: windowStart, to: windowEnd, days });
 }
 
 /** M24's refusal as words: the two pin caps (03 §3.3) have their own texts, not "too many actions in a minute". The
