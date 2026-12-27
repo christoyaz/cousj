@@ -1,6 +1,8 @@
 // The Trivy image scan (design 08 §18.1; 09 §5.4; ADR 0034): every image of infra/compose/images.lock, by its
 // digest and for linux/amd64, for a Critical vulnerability that has a fix (B100: none may be left). An image that
-// could not be scanned, or in which Trivy reads no package, fails the run too. Trivy runs in an empty folder and
+// could not be scanned, or in which Trivy reads no package, fails the run too. Trivy sees only what a package
+// manager or a language's manifest records: a program built or copied into an image (PostgreSQL in the Postgres
+// image, Envoy) is not checked, so a pass is not a statement about it (ADR 0034). Trivy runs in an empty folder and
 // without the caller's TRIVY_* settings, so no ignore file or setting hides a finding. It is run apart from
 // `pnpm security:all`: it needs the registries and the vulnerability database. The compose files are not scanned.
 // Usage, on Linux (the only pinned platform): node tools/ci/fetch-tool.ts trivy && node tools/ci/trivy.ts
@@ -46,6 +48,9 @@ export const trivyArgs = (ref: string, report: string): string[] => [
   'json',
   '--output',
   report,
+  '--list-all-pkgs',
+  '--timeout',
+  '15m',
   '--skip-version-check',
   '--no-progress',
   ref,
@@ -55,7 +60,7 @@ export const trivyArgs = (ref: string, report: string): string[] => [
 export const trivyEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !/^trivy_/i.test(name)));
 
-/** An image in which Trivy finds no packages at all also exits 0: its report has no result. */
+/** An image in which Trivy finds no package also exits 0, with or without a result naming its system. */
 export function scanVerdict(
   ref: string,
   status: number | null,
@@ -63,8 +68,12 @@ export function scanVerdict(
 ): string | undefined {
   if (status === FOUND) return `${ref}: Critical with a fix`;
   if (status !== 0) return `${ref}: not scanned`;
-  const { Results } = JSON.parse(report || '{}') as { Results?: unknown[] };
-  return (Results?.length ?? 0) > 0 ? undefined : `${ref}: nothing in it that Trivy can read`;
+  const { Results = [] } = JSON.parse(report || '{}') as {
+    Results?: { Packages?: unknown[] }[];
+  };
+  return Results.some((result) => (result.Packages?.length ?? 0) > 0)
+    ? undefined
+    : `${ref}: nothing in it that Trivy can read`;
 }
 
 /** One line for each finding of a report, for the person who runs the scan. */
@@ -118,7 +127,9 @@ function main(): void {
     for (const finding of findings) console.error(`  - ${finding}`);
     process.exit(1);
   }
-  console.log('trivy: OK (no Critical with a fix in any pinned image)');
+  console.log(
+    'trivy: OK (no Critical with a fix in the packages Trivy can read in the pinned images)',
+  );
 }
 
 /* v8 ignore next -- @preserve */
