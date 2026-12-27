@@ -101,7 +101,7 @@ describe('M48 Rate', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Friendly' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await screen.findByText(
-      'Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days, it is never shown.',
+      'Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days of the ride, it is never shown.',
     );
     expect(sent()).toHaveLength(1);
     expect(sent()[0]?.[1]).toMatchObject({
@@ -150,7 +150,7 @@ describe('M48 Rate', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     await screen.findByRole('button', { name: 'Tell a moderator' });
     expect(said()).toEqual([
-      'Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days, it is never shown.',
+      'Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days of the ride, it is never shown.',
       'Want to tell a moderator privately?',
     ]);
   });
