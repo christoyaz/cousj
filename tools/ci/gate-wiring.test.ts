@@ -69,6 +69,8 @@ const PINNED: [path: string, name: string, body: string][] = [
   // B01b flaky lane (#100): the worker count lives in apps/mobile/jest.config.js (50% of the cores in CI, 2 on a PC
   // plus a memory limit) and is pinned by tools/checks/jest-config.test.ts, so the script carries no --maxWorkers.
   ['apps/mobile/package.json', 'test', 'jest --ci --coverage'],
+  // B110: release.yml runs the reviewer kit on the tagged commit.
+  ['package.json', 'security:all', 'node tools/security/all.ts'],
   // B01b review round 2: every other script that a workflow runs, directly or through another script.
   // ESLint ran out of Node's default 4 GB heap on the runners (25 Dec), so the script raises the limit.
   [
@@ -113,7 +115,7 @@ const PINNED: [path: string, name: string, body: string][] = [
   [
     'package.json',
     'db:lint',
-    'supabase db lint --schema public,private,svc --level warning --fail-on error',
+    'supabase db lint --schema public,private,svc,wallet --level warning --fail-on error',
   ],
   ['package.json', 'db:advisors', 'node tools/checks/advisors.ts'],
   // B10: the db job and verify run `pnpm rls:gen --check`.
@@ -149,7 +151,18 @@ const PINNED: [path: string, name: string, body: string][] = [
 function pnpmScripts(
   run: string,
 ): { name: string; filter?: string; dir?: string; recursive?: true }[] {
-  const own = new Set(['audit', 'exec', 'dlx', 'install', 'i', 'store', 'add', 'update', 'why']);
+  const own = new Set([
+    'audit',
+    'exec',
+    'dlx',
+    'install',
+    'i',
+    'store',
+    'add',
+    'update',
+    'why',
+    'sbom',
+  ]);
   const found: { name: string; filter?: string; dir?: string; recursive?: true }[] = [];
   for (const segment of run.split(/&&|\|\||[;|\n]/)) {
     const words = segment.trim().split(/\s+/);
@@ -1113,7 +1126,7 @@ describe('the B03a db job, its static checks and the local stack', () => {
     expect(scripts['db:test']).toBe('supabase test db');
     // Our schemas only: PostGIS's own functions in extensions are third-party code (B03a, recorded).
     expect(scripts['db:lint']).toBe(
-      'supabase db lint --schema public,private,svc --level warning --fail-on error',
+      'supabase db lint --schema public,private,svc,wallet --level warning --fail-on error',
     );
     expect(scripts['db:advisors']).toBe('node tools/checks/advisors.ts');
   });

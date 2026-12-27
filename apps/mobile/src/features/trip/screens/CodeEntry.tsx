@@ -3,8 +3,10 @@
 // at four. After the server closed the code (five wrong tries) the field is gone and « Picked up without code »
 // stays: it boards the seat but never earns the passenger the mark. On a seat the passenger already boarded the
 // code is the only thing left, so « Not now » lets the driver move on. The server checks everything; this only types.
+// The field goes away after any answer, so each button closes the keyboard at the press, while the field is still
+// there (AppTextField also closes it as a sheet's field is removed).
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppTextField } from '../../../ui';
@@ -24,13 +26,17 @@ export function CodeEntry({ locked, busy, onSubmit, onWithoutCode, onSkip }: Cod
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [digits, setDigits] = useState('');
+  const closing = (action: () => void) => () => {
+    Keyboard.dismiss();
+    action();
+  };
   if (locked) {
     return (
       <AppButton
         label={t('tripday.code.without')}
         variant="secondary"
         disabled={busy}
-        onPress={onWithoutCode}
+        onPress={closing(onWithoutCode)}
         testID="tripday.code.without"
       />
     );
@@ -48,7 +54,7 @@ export function CodeEntry({ locked, busy, onSubmit, onWithoutCode, onSkip }: Cod
         label={t('tripday.code.submit')}
         variant="primary"
         disabled={busy || digits.length !== DIGITS}
-        onPress={() => onSubmit(digits)}
+        onPress={closing(() => onSubmit(digits))}
         testID="tripday.code.submit"
       />
       {onSkip === undefined ? null : (
@@ -56,7 +62,7 @@ export function CodeEntry({ locked, busy, onSubmit, onWithoutCode, onSkip }: Cod
           label={t('tripday.code.skip')}
           variant="tertiary"
           disabled={busy}
-          onPress={onSkip}
+          onPress={closing(onSkip)}
           testID="tripday.code.skip"
         />
       )}

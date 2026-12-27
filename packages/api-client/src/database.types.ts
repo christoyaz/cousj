@@ -3703,6 +3703,29 @@ export type Database = {
         | 'hybrid'
         | 'electric';
       vehicle_powertrain: 'ice' | 'hev' | 'phev' | 'bev';
+      wallet_account_kind:
+        | 'user_available'
+        | 'user_held'
+        | 'user_withdraw_pending'
+        | 'user_receivable'
+        | 'ext_topup_clearing'
+        | 'ext_withdraw_clearing'
+        | 'platform_suspense'
+        | 'platform_writeoff';
+      wallet_journal_kind:
+        | 'topup_credit'
+        | 'hold'
+        | 'hold_return'
+        | 'release'
+        | 'late_cancel_split'
+        | 'no_show_capture'
+        | 'late_arrival_refund'
+        | 'withdrawal_request'
+        | 'withdrawal_complete'
+        | 'withdrawal_fail'
+        | 'admin_adjust'
+        | 'reversal';
+      wallet_provider: 'mock';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -3972,6 +3995,31 @@ export const Constants = {
         'electric',
       ],
       vehicle_powertrain: ['ice', 'hev', 'phev', 'bev'],
+      wallet_account_kind: [
+        'user_available',
+        'user_held',
+        'user_withdraw_pending',
+        'user_receivable',
+        'ext_topup_clearing',
+        'ext_withdraw_clearing',
+        'platform_suspense',
+        'platform_writeoff',
+      ],
+      wallet_journal_kind: [
+        'topup_credit',
+        'hold',
+        'hold_return',
+        'release',
+        'late_cancel_split',
+        'no_show_capture',
+        'late_arrival_refund',
+        'withdrawal_request',
+        'withdrawal_complete',
+        'withdrawal_fail',
+        'admin_adjust',
+        'reversal',
+      ],
+      wallet_provider: ['mock'],
     },
   },
 } as const;
