@@ -6,7 +6,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(38);
+select plan(45);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -201,7 +201,7 @@ select is(pg_temp.ids(pg_temp.list('U-BLK', now(), now() + interval '7 days')), 
 select is(pg_temp.ids(pg_temp.list('U-UNR', now() - interval '31 days', now())), '-', 'a stranger sees none of it');
 
 -- S0-106: the driver's row of a weekly trip says so, while its series is active and the trip is still part of it
--- (private.series_weekdays). A seat on it is one day's seat until B37, so the passenger's row says no.
+-- (private.series_weekdays). A one-day seat on it is not a weekly seat, so that passenger's row says no.
 create function pg_temp.weekly(p_status text default 'active', p_detached boolean default false) returns text
 language sql as $$
   select format($x$insert into public.trip_series (id, driver_id, campus_id, direction, home_pin, home_label,
@@ -222,6 +222,39 @@ select is(pg_temp.says('U-DRV', pg_temp.weekly()), 'true', 'the driver''s weekly
 select is(pg_temp.says('U-DRV', pg_temp.weekly('paused')), 'false', 'not once the series is paused');
 select is(pg_temp.says('U-DRV', pg_temp.weekly('active', true)), 'false', 'nor a day edited on its own');
 select is(pg_temp.says('U-ACC', pg_temp.weekly()), 'false', 'a one-day seat on it is not a weekly seat');
+
+-- B37: the same line for the passenger whose seat on that day comes from a standing weekly seat that is still active.
+create function pg_temp.standing(p_status text default 'active', p_series text default 'active',
+  p_detached boolean default false) returns text
+language sql as $$
+  select pg_temp.weekly(p_series, p_detached) || format($x$
+    insert into public.series_bookings (id, series_id, passenger_id, driver_id, weekday, pickup_label,
+      pickup_offset_s, status, ended_at)
+    select 'a3700000-0000-4000-8000-000000000052', 'a3700000-0000-4000-8000-000000000051', b.passenger_id,
+      b.driver_id,
+      (select extract(isodow from t.departure_at at time zone 'Asia/Beirut') from public.trips as t where t.id = b.trip_id),
+      'Zouk Mosbeh roundabout', 600, %1$L::public.series_booking_status,
+      case when %1$L = 'ended' then now() end
+    from public.bookings as b, tests.personas as p
+    where b.trip_id = 'a2800000-0000-4000-8000-000000000001' and p.code = 'U-ACC' and b.passenger_id = p.user_id
+      and b.status = 'confirmed';
+    update public.bookings set series_booking_id = 'a3700000-0000-4000-8000-000000000052'
+    where trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'confirmed'
+      and passenger_id = (select user_id from tests.personas where code = 'U-ACC');$x$, p_status)
+$$;
+select is(pg_temp.says('U-ACC', pg_temp.standing()), 'true', 'the passenger''s weekly seat');
+select is(pg_temp.says('U-ACC', pg_temp.standing('paused')), 'false', 'not once the weekly seat is paused');
+select is(pg_temp.says('U-ACC', pg_temp.standing('ended')), 'false', 'nor once it has ended');
+select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'paused')), 'false', 'nor once the driver''s series is paused');
+select is(pg_temp.says('U-ACC', pg_temp.standing('active', 'active', true)), 'false',
+  'nor on a trip detached from the series');
+select is(pg_temp.says('U-ACC', pg_temp.standing() || $x$
+    update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+    where series_booking_id = 'a3700000-0000-4000-8000-000000000052';$x$), 'false', 'nor on a day that was cancelled');
+select is(pg_temp.says('U-ACC', pg_temp.standing() || $x$
+    update public.bookings set series_booking_id = null
+    where series_booking_id = 'a3700000-0000-4000-8000-000000000052';$x$), 'false',
+  'nor a one-day seat held beside an active weekly seat on the same series');
 
 -- 05 M12: a drive says who rode, not the seats still taken: seats_booked falls back to 0 as each passenger is
 -- dropped off. The finished trip a1 holds one completed seat and no taken seat.
