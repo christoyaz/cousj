@@ -373,6 +373,59 @@ describe('M19 wired', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
     expect(mockPush).toHaveBeenCalledWith('/publish/review');
   });
+
+  // x3-pricing-impact §4.2: the cost share row, drawn from preview_seat_share.
+  const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+  const cars = (list: object[]) => ({ status: 'ready', cars: list });
+  const mine = cars([{ ...car, colour: 'grey', isDefault: true }]);
+
+  it('says the cost share per seat, and that it drops as more join', async () => {
+    mockCars = mine;
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    expect(await screen.findByText('US$1.65 per seat')).toBeOnTheScreen();
+    expect(screen.getByText('Drops as more join')).toBeOnTheScreen();
+    expect(screen.getByText('Indicative amount: no payment in the app yet')).toBeOnTheScreen();
+    expect(mockPreviews.at(-1)).toEqual({
+      p_route_quote_id: QUOTE_ID,
+      p_vehicle_id: 'car-1',
+      p_departure_at: DEPARTURE,
+    });
+  });
+
+  it('promises no fall with one seat', async () => {
+    mockCars = mine;
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: null };
+    await renderIn(<PublishSeatsRoute />, filled({ seats: 1 }));
+    expect(await screen.findByText('US$1.65 per seat')).toBeOnTheScreen();
+    expect(screen.queryByText('Drops as more join')).toBeNull();
+  });
+
+  it('asks a driver with no car to add one, and says Free', async () => {
+    mockCars = cars([]);
+    mockPreview = { state: 'unavailable', per_seat_minor: 0, per_seat_lbp: 0 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    expect(await screen.findByText('Add a car to share the cost')).toBeOnTheScreen();
+    expect(screen.getByText('Free')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['free', 'Free'],
+    ['unavailable', 'Free (cost share not available)'],
+  ])('says a %s seat of a driver with a car', async (state, line) => {
+    mockCars = mine;
+    mockPreview = { state, per_seat_minor: 0, per_seat_lbp: 0 };
+    await renderIn(<PublishSeatsRoute />, filled());
+    expect(await screen.findByText(line)).toBeOnTheScreen();
+    expect(screen.queryByText('Add a car to share the cost')).toBeNull();
+  });
+
+  it('draws no row while cost sharing is off', async () => {
+    mockCars = mine;
+    await renderIn(<PublishSeatsRoute />, filled());
+    await waitFor(() => expect(mockPreviews.length).toBeGreaterThan(0));
+    expect(screen.queryByText('Indicative amount: no payment in the app yet')).toBeNull();
+  });
 });
 
 describe('M20 wired', () => {
