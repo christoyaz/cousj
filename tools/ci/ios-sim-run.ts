@@ -436,19 +436,38 @@ export interface Deps {
 /** macOS writes a crash report some seconds after the app has stopped: how long one is waited for. */
 const REPORT_WAIT = { tries: 20, ms: 1000 };
 
-const isReport = (file: string): boolean => /\.(ips|crash)$/.test(file);
+/** Every simulator writes its crash reports into this one folder of the Mac. */
+const reportNames = (deps: Deps): string[] =>
+  deps.crashReports !== undefined && deps.exists(deps.crashReports)
+    ? deps.list(deps.crashReports).filter((file) => /\.(ips|crash)$/.test(file))
+    : [];
 
-/** Copies the app's crash reports into the artefacts; the names it found. */
-function copyReports(app: string, out: string, deps: Deps): string[] {
+/**
+ * Why a flow failed, when the app itself stopped (issue #74): the app's crash reports that were not there
+ * before it ran, waited for, into the artefacts.
+ */
+async function keepReports(
+  app: string,
+  before: ReadonlySet<string>,
+  out: string,
+  deps: Deps,
+): Promise<void> {
   const reports = deps.crashReports;
-  if (reports === undefined || !deps.exists(reports)) return [];
+  if (reports === undefined) return;
   const name = basename(app, '.app');
-  const ours = deps
-    .list(reports)
-    .filter(
-      (file) => isReport(file) && (file.startsWith(`${name}-`) || file.startsWith(`${name}_`)),
+  let fresh: string[] = [];
+  for (let tries = 1; fresh.length === 0 && tries <= REPORT_WAIT.tries; tries += 1) {
+    if (tries > 1) await deps.sleep?.(REPORT_WAIT.ms);
+    fresh = reportNames(deps).filter(
+      (file) => !before.has(file) && (file.startsWith(`${name}-`) || file.startsWith(`${name}_`)),
     );
-  for (const file of ours) {
+  }
+  if (fresh.length === 0) {
+    deps.log(
+      `ios-sim-run: no new crash report for ${name}; reports there: ${reportNames(deps).join(', ') || 'none'}`,
+    );
+  }
+  for (const file of fresh) {
     // One that cannot be copied does not cost the others.
     try {
       deps.copy?.(join(reports, file), join(out, file));
@@ -456,54 +475,29 @@ function copyReports(app: string, out: string, deps: Deps): string[] {
       deps.log(`ios-sim-run: ${file} was not kept: ${(error as Error).message}`);
     }
   }
-  return ours;
 }
 
 /**
- * Why a suite failed, when the app itself stopped (issue #74): its crash reports, and on the signed-out
- * About run the simulator's lines about it. A signed-in run keeps no log: it may hold what a member saw.
+ * The simulator's lines about the app, on the signed-out About run only: a signed-in run keeps no log, as
+ * it may hold what a member saw.
  */
-async function keepEvidence(
-  udid: string,
-  app: string,
-  log: string | undefined,
-  out: string,
-  deps: Deps,
-): Promise<void> {
+function keepLog(udid: string, app: string, log: string, deps: Deps): void {
   const name = basename(app, '.app');
-  if (log !== undefined) {
-    try {
-      const shown = deps.run('xcrun', [
-        'simctl',
-        'spawn',
-        udid,
-        'log',
-        'show',
-        '--style',
-        'compact',
-        '--info',
-        '--last',
-        '10m',
-        '--predicate',
-        `process == "${name}" OR eventMessage CONTAINS "${name}" OR eventMessage CONTAINS "app.cousj.dev"`,
-      ]);
-      deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
-    } catch (error) {
-      deps.log(`ios-sim-run: no simulator log kept: ${(error as Error).message}`);
-    }
-  }
-  if (deps.crashReports === undefined) return;
-  for (let tries = 1; ; tries += 1) {
-    if (copyReports(app, out, deps).length > 0) return;
-    if (tries === REPORT_WAIT.tries) break;
-    await deps.sleep?.(REPORT_WAIT.ms);
-  }
-  const others = deps.exists(deps.crashReports)
-    ? deps.list(deps.crashReports).filter(isReport)
-    : [];
-  deps.log(
-    `ios-sim-run: no crash report for ${name}; reports there: ${others.join(', ') || 'none'}`,
-  );
+  const shown = deps.run('xcrun', [
+    'simctl',
+    'spawn',
+    udid,
+    'log',
+    'show',
+    '--style',
+    'compact',
+    '--info',
+    '--last',
+    '10m',
+    '--predicate',
+    `process == "${name}" OR eventMessage CONTAINS "${name}" OR eventMessage CONTAINS "app.cousj.dev"`,
+  ]);
+  deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
 }
 
 interface DeviceResult {
@@ -568,18 +562,24 @@ async function runDevice(
               return debug(stepArgs(udid, flows, told, junit, sha), name);
             });
       // Every flow runs, whatever the one before it did.
-      const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
+      const failed: string[][] = [];
+      for (const args of calls) {
+        const before = new Set(reportNames(deps));
+        if (deps.run(deps.maestro ?? 'maestro', args).status === 0) continue;
+        failed.push(args);
+        try {
+          await keepReports(app, before, options.out, deps);
+        } catch (error) {
+          deps.log(`ios-sim-run: no crash report kept: ${(error as Error).message}`);
+        }
+      }
       result.maestro = failed.length === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
-      if (failed.length > 0) {
-        const log =
-          options.variant === undefined ? files.screenshot.replace(/png$/, 'log') : undefined;
+      if (failed.length > 0 && options.variant === undefined) {
         try {
-          await keepEvidence(udid, app, log, options.out, deps);
+          keepLog(udid, app, files.screenshot.replace(/png$/, 'log'), deps);
         } catch (error) {
-          deps.log(
-            `ios-sim-run: ${plan.label}: no crash evidence kept: ${(error as Error).message}`,
-          );
+          deps.log(`ios-sim-run: no simulator log kept: ${(error as Error).message}`);
         }
       }
       simctl(['io', udid, 'screenshot', files.screenshot]);
@@ -700,6 +700,8 @@ async function main(): Promise<void> {
         encoding: 'utf8',
         env,
         maxBuffer: 64 * 1024 * 1024,
+        // A `log show` that hangs would use up the build's minutes.
+        ...(args.includes('spawn') ? { timeout: 120_000 } : {}),
         // Maestro's own output goes straight to the build log.
         stdio: command === bin ? 'inherit' : 'pipe',
       });

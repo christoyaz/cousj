@@ -96,6 +96,7 @@ workflows:
       - out/ios/*.ips
       - out/ios/*.crash
       - out/ios/*.log
+      # maestro.log only, never the folder: its commands.json may hold the values given to the flows.
       - out/ios/debug/**/maestro.log
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
   # The signed-in suite (DS-12): sign in, map, search and a trip page against staging, so it takes the secure group

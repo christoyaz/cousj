@@ -584,18 +584,21 @@ describe('the ios-evidence suite exists', () => {
 describe('what a failed simulator keeps to say why (issue #74)', () => {
   const REPORTS = '/Users/builder/Library/Logs/DiagnosticReports';
   const run = { ...RUN, devices: ['iPhone 17'] };
+  // The reports appear when a flow has run, as they do on the Mac: none are there before.
   const withReports = (maestroStatus: number, names: string[]) => {
     const fake = fakeDeps({ maestroStatus });
     const copies: string[] = [];
+    let ran = 0;
     const inner = fake.deps.run.bind(fake.deps);
-    fake.deps.run = (command, args) =>
-      args.includes('spawn')
-        ? (inner(command, args), { status: 0, stdout: 'the app log\n', stderr: '' })
-        : inner(command, args);
+    fake.deps.run = (command, args) => {
+      if (command === 'maestro') ran += 1;
+      const result = inner(command, args);
+      return args.includes('spawn') ? { status: 0, stdout: 'the app log\n', stderr: '' } : result;
+    };
     fake.deps.crashReports = REPORTS;
-    fake.deps.list = (dir) => (dir === REPORTS ? names : ['CoUSJE2E.app']);
+    fake.deps.list = (dir) => (dir === REPORTS ? (ran > 0 ? names : []) : ['CoUSJE2E.app']);
     fake.deps.copy = (from, to) => copies.push(`${from} > ${to}`);
-    return { ...fake, copies };
+    return { ...fake, copies, ran: () => ran };
   };
 
   it('copies the crash reports of the app, and no other process, into the artefacts', async () => {
@@ -658,22 +661,39 @@ describe('what a failed simulator keeps to say why (issue #74)', () => {
 
   // macOS writes the report some seconds after the app stops (M1 of the review).
   it('waits for a report that is written late', async () => {
-    const { deps, copies } = withReports(1, []);
+    const { deps, copies, ran } = withReports(1, []);
     let looks = 0;
     deps.list = (dir) => {
       if (dir !== REPORTS) return ['CoUSJE2E.app'];
-      looks += 1;
+      if (ran() > 0) looks += 1;
       return looks > 3 ? ['CoUSJE2E-late.ips'] : [];
     };
     await runLane(run, 'abc1234', deps);
     expect(copies).toContain(`${REPORTS}/CoUSJE2E-late.ips > out/ios/CoUSJE2E-late.ips`);
   });
 
+  // Every simulator writes into the one folder of the Mac (round 2 of the review).
+  it("waits for the second simulator's own report, not satisfied by the first's", async () => {
+    const { deps, copies, ran } = withReports(1, []);
+    let looks = 0;
+    deps.list = (dir) => {
+      if (dir !== REPORTS) return ['CoUSJE2E.app'];
+      if (ran() < 2) return ran() === 1 ? ['CoUSJE2E-first.ips'] : [];
+      looks += 1;
+      return ['CoUSJE2E-first.ips', ...(looks > 4 ? ['CoUSJE2E-second.ips'] : [])];
+    };
+    await runLane(RUN, 'abc1234', deps);
+    expect(copies).toEqual([
+      `${REPORTS}/CoUSJE2E-first.ips > out/ios/CoUSJE2E-first.ips`,
+      `${REPORTS}/CoUSJE2E-second.ips > out/ios/CoUSJE2E-second.ips`,
+    ]);
+  });
+
   it('says that there is no report, and which others there are, so a miss is not silent', async () => {
     const { deps, logs } = withReports(1, ['SpringBoard-1.ips']);
     await runLane(run, 'abc1234', deps);
     expect(logs).toContain(
-      'ios-sim-run: no crash report for CoUSJE2E; reports there: SpringBoard-1.ips',
+      'ios-sim-run: no new crash report for CoUSJE2E; reports there: SpringBoard-1.ips',
     );
   });
 
