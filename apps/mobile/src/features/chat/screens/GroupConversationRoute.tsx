@@ -4,7 +4,7 @@
 // the others' bubbles. The header opens the trip (M26). No ⋯ and no report of a line: create_report takes no
 // group yet. With features.group_chat off it is M68 and calls nothing of the group.
 import { useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReadOnNotification } from '../../../lib/app-active';
 import { errorText } from '../../../lib/errors';
@@ -53,8 +53,15 @@ function GroupThread({ conversationId }: { conversationId: string }) {
     focused,
     source,
   );
-  // As the Chats list does: a new notification may mean someone joined.
+  // As the Chats list does, read again on a new notification. The server announces no join, so a new rider
+  // shows with the next message, notification, rejoin or return.
   useReadOnNotification(useCallback(() => source.reread(), [source]));
+  // Back in front, read again: a rider who cancelled on the trip screen gets no signal of it.
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    if (focused && !wasFocused.current) source.reread();
+    wasFocused.current = focused;
+  }, [focused, source]);
   const now = useNow();
   const [draft, setDraft] = useState('');
 

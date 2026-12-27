@@ -34,7 +34,7 @@ export interface ThreadSource<C extends ThreadHead = Conversation> {
   markRead(id: string, messageId: number, signal: AbortSignal): Promise<RpcResult<unknown>>;
   subscribe(id: string, handlers: ConversationTopicHandlers): { unsubscribe(): void } | null;
   /**
-   * Whether a later read's error says the thread is no longer the caller's to see: it is then dropped, and its
+   * Whether the error of a later read, a send or the read marker says the thread is no longer the caller's to see: it is then dropped, and its
    * waiting messages are given up. A trip group only (B92).
    */
   gone?(error: AppError): boolean;

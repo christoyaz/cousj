@@ -1,7 +1,7 @@
 # b92-group-screen
 
 B92 part 3: the trip group chat in the app (M71). The step's status is set by `b92-group-chat.md` and unchanged
-here.
+here. Riders already in a group see a join only on the next message, notification, rejoin or return, because the server announces no join.
 
 ## CHANGELOG
 

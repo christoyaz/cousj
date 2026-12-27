@@ -28,9 +28,12 @@ async function readCounts(signal: AbortSignal, live: () => boolean): Promise<voi
   const client = getSupabase();
   const ticket = beginTabRead();
   // The groups' count takes a flag read first, so it is published by itself and holds no other badge back.
-  const groups = readGroupChats(signal).then((next) => {
-    if (live() && next !== null) publishTabCount('groupChats', unreadGroupCount(next), ticket);
-  });
+  const groups = readGroupChats(signal)
+    .then((next) => {
+      if (live() && next !== null) publishTabCount('groupChats', unreadGroupCount(next), ticket);
+    })
+    // Handled here: it is awaited only after the other two reads.
+    .catch(() => undefined);
   const [requests, chats] = await Promise.allSettled([
     listRideRequests(client, 'to_answer', signal),
     listConversations(client, signal),

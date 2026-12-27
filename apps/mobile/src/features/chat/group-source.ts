@@ -14,7 +14,7 @@ import { getSupabase } from '../../lib/supabase';
 import type { ThreadSource } from './thread-source';
 
 export interface GroupSource extends ThreadSource<GroupConversation> {
-  /** Reads what is newer and the header again (on a new notification: someone may have joined). */
+  /** Reads what is newer and the header again (on a new notification or a return to the screen). */
   reread(): void;
 }
 
@@ -44,11 +44,12 @@ export function groupSource(): GroupSource {
       }
       return result;
     },
-    // Removed from the group (not_found), or features.group_chat went off (not_available).
+    // Removed from the group (not_found), or features.group_chat went off (not_available). mark_group_read's
+    // not_found of last_message_id is about the message only.
     gone: (error) => {
       const params = error.params as Record<string, unknown>;
       return (
-        error.code === 'not_found' ||
+        (error.code === 'not_found' && params['field'] !== 'last_message_id') ||
         (error.code === 'invalid_input' &&
           params['field'] === 'conversation_id' &&
           params['rule'] === 'not_available')
