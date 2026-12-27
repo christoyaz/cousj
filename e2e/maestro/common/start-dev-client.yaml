@@ -19,7 +19,7 @@ appId: app.cousj.dev
     commands:
       - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
       - extendedWaitUntil:
-          visible: 'Continue|Sign in with your USJ account'
+          visible: 'Continue|This is the developer menu.*|Sign in with your USJ account'
           timeout: 120000
 # Expo's first-run developer-menu notice, over the first screen of a development build.
 - runFlow:
@@ -27,6 +27,12 @@ appId: app.cousj.dev
       visible: 'Continue'
     commands:
       - tapOn: 'Continue'
+      - back
+# At large text the notice's « Continue » is below the screen (run 51802868294, font 2.0): back closes the sheet.
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
       - back
 - extendedWaitUntil:
     visible:

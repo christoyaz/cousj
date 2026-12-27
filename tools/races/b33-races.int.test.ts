@@ -1078,6 +1078,92 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     expect(answers).toEqual(['ok', 'ok']);
   });
 
+  // accept_legal_document (the real call): the member's private row first (and no user lock), then the consent row, the audit row and
+  // complete_onboarding. A sanction on the member (admin_apply_sanction) locks that row first, then takes the member's user lock
+  // (suspend_effects), then audits: the acceptance must not take the user lock or the audit row before the row.
+
+  it("an acceptance of the charter and a staff call that holds the member's private row and then audits never deadlock", async () => {
+    const [who, staff] = [member(55), member(43)];
+    const sanction = open('p3-sanction');
+    await sanction.beginOwner();
+    await sanction.run(`select 1 from public.profile_private where user_id = '${who}' for update;`);
+    const accept = open('p3-accept');
+    await accept.beginOwner();
+    // A published charter, inside this transaction only (rolled back with it), so the call has a current version to accept.
+    await accept.run(`insert into public.legal_documents (kind, version, title, body_md, published_at)
+      values ('charter', 'charter@v90', 'Community charter', 'The race suite charter.', now() - interval '1 minute');
+      select set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true);
+      set local role authenticated;`);
+    const accepted = accept.run(`select public.accept_legal_document('charter', 'charter@v90');`);
+    accepted.catch(() => undefined);
+    await waitingOnLock('p3-accept', accepted);
+    // admin_apply_sanction: the member's private row (held above), then suspend_effects' user lock, then the audit row.
+    const held = sanction.run(
+      `select pg_catalog.pg_advisory_xact_lock(private.lock_key('user', '${who}'));\n${auditRow(staff, who)}`,
+    );
+    held.catch(() => undefined);
+    const answers = [await settleText(held)];
+    await sanction.run('rollback;').catch(() => undefined);
+    answers.push(await settleText(accepted));
+    await accept.run('rollback;').catch(() => undefined);
+    expect(answers).toEqual(['ok', 'ok']);
+  });
+
+  it("the deletion job with two members ready and a block on the second one's trip skips the second, never deadlocks", async () => {
+    const [first, second, driver, other] = [member(35), member(36), member(37), member(38)];
+    psql(
+      ownerSql.trip(72, driver, 'to_campus', 5, '07:30') +
+        `insert into public.bookings (trip_id, passenger_id, driver_id, status, pickup_label, window_start_at, window_end_at,
+  confirmed_at, edit_seq_seen)
+select t.id, p.id, t.driver_id, 'confirmed', 'Jounieh highway exit', t.departure_at, t.window_end_at, now(), t.edit_seq
+from public.trips as t, unnest(array['${second}'::uuid, '${other}'::uuid]) as p (id) where t.id = '${trip(72)}';
+update public.trips set seats_booked = 2 where id = '${trip(72)}';
+select private.end_booking(b.id, 'cancelled_by_passenger', 'member_choice', null, false, now())
+from public.bookings as b where b.trip_id = '${trip(72)}' and b.passenger_id = '${second}';
+-- Only these two are ready: earlier cases left requests on other members of the suite.
+update public.profile_private set deletion_requested_at = null where user_id::text like 'b33a0000-%';
+update public.profile_private set deletion_requested_at = now() - interval '9 days' where user_id = '${first}';
+update public.profile_private set deletion_requested_at = now() - interval '8 days' where user_id = '${second}';`,
+    );
+    const holder = open('d43-job-hold');
+    await holder.beginOwner();
+    await holder.run(`select 1 from public.trips where id = '${trip(72)}' for update;`);
+    const job = open('d43-job');
+    await job.beginOwner();
+    const done = job.run('select private.job_complete_deletions(now());');
+    done.catch(() => undefined);
+    // The job now waits only 300 ms for the trip, so a slow probe may find it already settled (not committed: it still holds the chain).
+    expect(await waitingOnLock('d43-job', done)).toMatch(/^(Lock\/(transactionid|tuple)|settled)$/);
+    const held = holder.run(
+      `select private.audit('${driver}', 'account.deleted', 'user', '${other}', '{"trips_cancelled": 0}'::jsonb);`,
+    );
+    held.catch(() => undefined);
+    const settle = (p: Promise<string>): Promise<string> =>
+      p.then(
+        (text) => `ok:${text}`,
+        (error: unknown) => (error instanceof Error ? error.message : String(error)),
+      );
+    // The job's answer first: it holds the audit chain from the first member on, so its wait for the second member's trip (held by a
+    // call that wants the chain) is cut short: one member done, the other skipped for ten minutes; never a deadlock.
+    const doneAnswer = await settle(done);
+    // Read inside the job's transaction, which is then rolled back: the suite's clean-up expects no deletion row after its own audit rows.
+    const state = await settle(
+      job.run(`select (select count(*) from public.profiles where id = '${second}')::text || ' / ' ||
+        coalesce((select r.error from private.job_runs as r where r.job = 'complete-deletions' order by r.id desc limit 1), 'none');`),
+    );
+    await job.run('rollback;').catch(() => undefined);
+    const heldAnswer = await settle(held);
+    await holder.run('rollback;').catch(() => undefined);
+    expect(heldAnswer).toMatch(/^ok:/);
+    expect(doneAnswer).toBe('ok:1');
+    // The second member is still there and the run records no failure (a deadlock victim is recorded as deletions_failed: 1 (40P01)).
+    expect(state).toBe('ok:1 / none');
+    // The next run, with the holder gone, completes both (rolled back as well).
+    expect(psql(`begin;\nselect private.job_complete_deletions(now());\nrollback;`).trim()).toBe(
+      '2',
+    );
+  });
+
   it('a completed deletion and a staff call on a report the deleted member filed never deadlock', async () => {
     // admin_dismiss_report and its kin: the report's row (the reporter's key is set null by the deletion), then the audit row.
     const { wait, held, deleted } = await deletionCycle(
