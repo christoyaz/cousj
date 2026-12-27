@@ -1082,6 +1082,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_hold(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_hold(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_hold(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_visible(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_visible(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_visible(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.wallet_settle(uuid, bigint, hold_rule)', false);
