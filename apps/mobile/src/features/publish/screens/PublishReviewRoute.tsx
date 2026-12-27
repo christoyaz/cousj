@@ -152,7 +152,8 @@ export function PublishReviewRoute() {
     setHeldQuote(quote.quote.quoteId);
   }
   const share = useSeatPreview(
-    heldQuote,
+    // Nothing asked while the default car may still be coming: with no car it reads as not available.
+    carComing ? null : heldQuote,
     form.vehicleId ?? null,
     form.leaveAt === null ? null : beirutInstant(firstDay, form.leaveAt).toISOString(),
   );

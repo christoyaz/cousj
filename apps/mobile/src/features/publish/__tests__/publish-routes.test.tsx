@@ -504,6 +504,44 @@ describe('M20 wired', () => {
     expect(await screen.findByText(line)).toBeOnTheScreen();
   });
 
+  it('asks no cost share while the default car may still be coming', async () => {
+    mockCars = { status: 'loading' };
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockPreviews).toEqual([]);
+  });
+
+  it("asks for the chosen car's cost share", async () => {
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-2' }));
+    await waitFor(() =>
+      expect(mockPreviews).toEqual([
+        { p_route_quote_id: QUOTE_ID, p_vehicle_id: 'car-2', p_departure_at: DEPARTURE },
+      ]),
+    );
+  });
+
+  it("asks a weekly trip's cost share for its first departure, not the day picked", async () => {
+    // A day already past: the series starts on its next weekday.
+    const past = new Date(`${DAY}T12:00:00Z`);
+    past.setUTCDate(past.getUTCDate() - 7);
+    await renderIn(
+      <PublishReviewRoute />,
+      filled({ repeat: true, day: past.toISOString().slice(0, 10) as PublishForm['day'] }),
+    );
+    await waitFor(() => expect(mockPreviews).toHaveLength(1));
+    const [{ p_departure_at: asked }] = mockPreviews as [{ p_departure_at: string }];
+    expect(Date.parse(asked)).toBeGreaterThan(Date.now());
+  });
+
+  it('promises no fall in price with one seat', async () => {
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: null };
+    await renderIn(<PublishReviewRoute />, filled({ seats: 1 }));
+    expect(await screen.findByText('US$1.65')).toBeOnTheScreen();
+  });
+
   it('says nothing of a cost share while it is off', async () => {
     await renderIn(<PublishReviewRoute />, filled());
     await waitFor(() => expect(mockPreviews).toHaveLength(1));
