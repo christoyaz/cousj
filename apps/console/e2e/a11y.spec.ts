@@ -130,7 +130,6 @@ const VISIBILITY_KEY = 'visibility.departure_pin_before_acceptance';
 const CONTEST_KEY = 'contest.response_window_minutes_after_report';
 const SETTING_KEYS = [VISIBILITY_KEY, 'wallet.max_paid_trips_per_driver_day', CONTEST_KEY];
 
-/** The audit trail and the settings registry, as an admin or a moderator reads them. */
 const RULES = {
   version: 1,
   effective_from: '2027-03-02T09:00:00+00:00',
@@ -150,6 +149,7 @@ const RULES = {
   created_at: '2027-03-02T09:00:00+00:00',
 };
 
+/** The audit trail and the settings registry, as an admin or a moderator reads them. */
 const registry = (page: Page, role = 'admin') =>
   serveRpc(page, (name) => {
     const boot = bootAnswer(name, { ...ADMIN, roles: [role] });

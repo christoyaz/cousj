@@ -13,6 +13,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useConsoleClient } from '../../api/client-context';
 import { unwrap } from '../../api/read-failure';
+import { DateTime } from '../../components/DateTime';
 import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog } from '../../components/ReasonDialog';
@@ -22,6 +23,8 @@ import { day, lbp } from './format';
 
 const CALL_LIMIT_MS = 20_000;
 const MAX_WINDOWS = 6;
+/** The grade a held table must have: `pricing_settings.fuel_grade_default`, which this form does not change. */
+const GRADE = 'ron95';
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 /** 1 January 2024 was a Monday. */
 const dayName = (n: number) =>
@@ -72,10 +75,21 @@ const bodyOf = (form: Form): PricingRulesBody => ({
   peak_windows: form.windows.map(({ days, start, end }) => ({ days, start, end })),
 });
 
+const overlap = (form: Form) =>
+  form.windows.some((a, i) =>
+    form.windows.some(
+      (b, j) =>
+        i < j && a.start < b.end && b.start < a.end && a.days.some((n) => b.days.includes(n)),
+    ),
+  );
+
 const complete = (form: Form) =>
   NUMBERS.every(({ key }) => form.numbers[key] !== '') &&
   form.source.trim() !== '' &&
-  form.windows.every((w) => w.days.length > 0 && w.start !== '' && w.end !== '' && w.start < w.end);
+  form.windows.every(
+    (w) => w.days.length > 0 && w.start !== '' && w.end !== '' && w.start < w.end,
+  ) &&
+  !overlap(form);
 
 class CallFailed extends Error {}
 
@@ -111,14 +125,17 @@ function Rules({ rules }: { rules: PricingRules }) {
   const queryClient = useQueryClient();
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   // Filled once: a newer version never replaces what is typed without being asked for.
-  const [{ form, base }, setState] = useState(() => ({
+  const [{ form, from, base }, setState] = useState(() => ({
     form: formOf(rules.current),
+    from: formOf(rules.current),
     base: rules.current.version,
   }));
+  const addButton = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
   const inFlight = useRef(false);
   const fuel = useQuery({
-    queryKey: ['fuel-choices'],
+    // Under the Fuel tab's key, so a decision made there is read here too.
+    queryKey: ['fuel', 'choices'],
     queryFn: async ({ signal }) => unwrap(await adminListFuelPrices(client, {}, signal)),
   });
   const save = useMutation({
@@ -136,7 +153,7 @@ function Rules({ rules }: { rules: PricingRules }) {
     onSuccess: (version) => {
       inFlight.current = false;
       setAsking(false);
-      setState((now) => ({ ...now, base: version }));
+      setState((now) => ({ ...now, from: now.form, base: version }));
       void queryClient.invalidateQueries({ queryKey: ['pricing-rules'] });
     },
     onError: (error) => {
@@ -152,7 +169,10 @@ function Rules({ rules }: { rules: PricingRules }) {
   };
   const editWindow = (id: number, change: Partial<Window>) =>
     edit({ windows: form.windows.map((w) => (w.id === id ? { ...w, ...change } : w)) });
-  const ready = complete(form);
+  const changed = (Object.keys(bodyOf(form)) as (keyof PricingRulesBody)[]).filter(
+    (key) => JSON.stringify(bodyOf(form)[key]) !== JSON.stringify(bodyOf(from)[key]),
+  );
+  const ready = complete(form) && changed.length > 0;
   const ask = (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
@@ -162,8 +182,13 @@ function Rules({ rules }: { rules: PricingRules }) {
   const newer = rules.current.version > base;
 
   // The rows an admin may hold: the approved ones listed, and the one held now.
+  const keep = [form.frozen, from.frozen];
   const held = (fuel.data?.rows ?? []).filter(
-    (row) => row.status === 'approved' || String(row.id) === form.frozen,
+    (row) => (row.status === 'approved' && row.grade === GRADE) || keep.includes(String(row.id)),
+  );
+  // The table held in the version the form was filled from stays selectable after being deselected.
+  const unlisted = [...new Set(keep)].filter(
+    (id) => id !== '' && !held.some((row) => String(row.id) === id),
   );
   const gradeText = (grade: string) => {
     if (grade === 'ron95') return t('console.fuel.grade.ron95');
@@ -182,6 +207,32 @@ function Rules({ rules }: { rules: PricingRules }) {
     rw_factor_nedc: t('console.pricing.rules.nedc'),
     full_cost_usd_per_km: t('console.pricing.rules.fullCost'),
   };
+  const windowText = (w: Window) => `${w.days.map(dayName).join(', ')} ${w.start} to ${w.end}`;
+  const frozenText = (id: string) => {
+    if (id === '') return t('console.pricing.rules.notFrozen');
+    const row = held.find((r) => String(r.id) === id);
+    return row ? choice(row) : t('console.pricing.rules.frozenNow');
+  };
+  const names: Record<keyof PricingRulesBody, string> = {
+    ...labels,
+    rounding_step_minor: t('console.pricing.rules.rounding'),
+    full_cost_source: t('console.pricing.rules.source'),
+    frozen_fuel_price_id: t('console.pricing.rules.frozen'),
+    peak_windows: t('console.pricing.rules.windows'),
+  };
+  const shown = (of: Form, key: keyof PricingRulesBody) => {
+    if (key === 'peak_windows') {
+      return of.windows.length === 0
+        ? t('console.pricing.rules.noWindows')
+        : of.windows.map(windowText).join('; ');
+    }
+    if (key === 'frozen_fuel_price_id') return frozenText(of.frozen);
+    return String(bodyOf(of)[key]);
+  };
+  const changes = changed.map((key) => ({
+    key,
+    text: `${names[key]}: ${shown(from, key)} → ${shown(form, key)}`,
+  }));
   const columns = [
     t('console.pricing.rules.version'),
     t('console.pricing.rules.from'),
@@ -191,13 +242,15 @@ function Rules({ rules }: { rules: PricingRules }) {
   return (
     <>
       {newer ? (
-        <p className="flex flex-wrap items-center gap-2">
+        <p role="status" className="flex flex-wrap items-center gap-2">
           {t('console.pricing.rules.newer')}
           <Button
             variant="outline"
             onClick={() => {
               save.reset();
-              setState({ form: formOf(rules.current), base: rules.current.version });
+              const next = formOf(rules.current);
+              setState({ form: next, from: next, base: rules.current.version });
+              document.getElementById(`${ids}-driver_weight`)?.focus();
             }}
           >
             {t('console.pricing.rules.load', { version: rules.current.version })}
@@ -252,9 +305,11 @@ function Rules({ rules }: { rules: PricingRules }) {
             onChange={(event) => edit({ frozen: event.target.value })}
           >
             <option value="">{t('console.pricing.rules.notFrozen')}</option>
-            {form.frozen !== '' && !held.some((row) => String(row.id) === form.frozen) ? (
-              <option value={form.frozen}>{t('console.pricing.rules.frozenNow')}</option>
-            ) : null}
+            {unlisted.map((id) => (
+              <option key={id} value={id}>
+                {t('console.pricing.rules.frozenNow')}
+              </option>
+            ))}
             {held.map((row) => (
               <option key={row.id} value={String(row.id)}>
                 {choice(row)}
@@ -262,6 +317,8 @@ function Rules({ rules }: { rules: PricingRules }) {
             ))}
           </select>
         </label>
+        {fuel.isError ? <ErrorMessage code={codeOf(fuel.error)} reference={reference} /> : null}
+        {fuel.isPending ? <p role="status">{t('console.fuel.loading')}</p> : null}
         {form.windows.map((window, index) => (
           <fieldset
             key={window.id}
@@ -301,33 +358,29 @@ function Rules({ rules }: { rules: PricingRules }) {
             <Button
               variant="outline"
               className="justify-self-start"
-              onClick={() => edit({ windows: form.windows.filter((w) => w.id !== window.id) })}
+              onClick={() => {
+                edit({ windows: form.windows.filter((w) => w.id !== window.id) });
+                addButton.current?.focus();
+              }}
             >
               {t('console.pricing.rules.remove', { number: index + 1 })}
             </Button>
           </fieldset>
         ))}
-        {form.windows.length < MAX_WINDOWS ? (
-          <Button
-            variant="outline"
-            className="justify-self-start"
-            onClick={() =>
-              edit({
-                windows: [
-                  ...form.windows,
-                  {
-                    id: Math.max(-1, ...form.windows.map((w) => w.id)) + 1,
-                    days: [],
-                    start: '',
-                    end: '',
-                  },
-                ],
-              })
-            }
-          >
-            {t('console.pricing.rules.add')}
-          </Button>
-        ) : null}
+        {overlap(form) ? <p role="status">{t('console.pricing.rules.overlap')}</p> : null}
+        <Button
+          ref={addButton}
+          variant="outline"
+          className="justify-self-start aria-disabled:opacity-50"
+          aria-disabled={form.windows.length >= MAX_WINDOWS}
+          onClick={() => {
+            if (form.windows.length >= MAX_WINDOWS) return;
+            const id = Math.max(-1, ...form.windows.map((w) => w.id)) + 1;
+            edit({ windows: [...form.windows, { id, days: [], start: '', end: '' }] });
+          }}
+        >
+          {t('console.pricing.rules.add')}
+        </Button>
         {/* Never natively disabled: the dialog gives the focus back to it. */}
         <Button
           type="submit"
@@ -361,7 +414,9 @@ function Rules({ rules }: { rules: PricingRules }) {
             {rules.history.map((row) => (
               <tr key={row.version} className="border-b border-border align-top">
                 <td className="p-2">{row.version}</td>
-                <td className="p-2">{day(row.effective_from.slice(0, 10))}</td>
+                <td className="p-2">
+                  <DateTime at={row.effective_from} />
+                </td>
                 <td className="p-2">
                   {row.created_by_name}
                   <span className="block text-sm text-muted-foreground">{row.reason}</span>
@@ -379,6 +434,9 @@ function Rules({ rules }: { rules: PricingRules }) {
         pending={save.isPending}
         consequence={
           <div className="grid gap-1">
+            <ul className="grid gap-1 font-medium">
+              {asking ? changes.map((change) => <li key={change.key}>{change.text}</li>) : null}
+            </ul>
             <p>{t('console.pricing.rules.summary')}</p>
             {save.error === null ? null : (
               <DialogRefusal

@@ -140,13 +140,16 @@ describe('RulesTab', () => {
     grade,
     price_lbp_per_20l: 1_234_000 + id,
     effective_on: '2027-03-01',
-    status: 'approved',
+    decision_no: null,
     source: 'ipt_scrape',
-    hold_reason: null,
-    fetched_at: null,
-    decided_at: null,
+    source_url: 'https://example.test/table',
+    notes: [],
+    status: 'approved',
     decided_by_name: null,
-    note: null,
+    decided_at: null,
+    reason: null,
+    fetched_at: '2027-03-01T06:00:00+00:00',
+    change_pct: null,
   });
   const fuelsOf = (...rows: ReturnType<typeof fuelRow>[]) =>
     ok({
