@@ -61,7 +61,11 @@ const formOf = (rules: PricingRules['current']): Form => ({
   rounding: String(rules.rounding_step_minor),
   source: rules.full_cost_source,
   frozen: rules.frozen_fuel_price_id === null ? '' : String(rules.frozen_fuel_price_id),
-  windows: rules.peak_windows.map((window, id) => ({ ...window, id })),
+  windows: rules.peak_windows.map((window, id) => ({
+    ...window,
+    days: [...window.days].sort((a, b) => a - b),
+    id,
+  })),
 });
 
 const bodyOf = (form: Form): PricingRulesBody => ({
@@ -83,12 +87,13 @@ const overlap = (form: Form) =>
     ),
   );
 
+const wholeWindow = (w: Window) =>
+  w.days.length > 0 && w.start !== '' && w.end !== '' && w.start < w.end;
+
 const complete = (form: Form) =>
   NUMBERS.every(({ key }) => form.numbers[key] !== '') &&
   form.source.trim() !== '' &&
-  form.windows.every(
-    (w) => w.days.length > 0 && w.start !== '' && w.end !== '' && w.start < w.end,
-  ) &&
+  form.windows.every(wholeWindow) &&
   !overlap(form);
 
 class CallFailed extends Error {}
@@ -207,7 +212,12 @@ function Rules({ rules }: { rules: PricingRules }) {
     rw_factor_nedc: t('console.pricing.rules.nedc'),
     full_cost_usd_per_km: t('console.pricing.rules.fullCost'),
   };
-  const windowText = (w: Window) => `${w.days.map(dayName).join(', ')} ${w.start} to ${w.end}`;
+  const windowText = (w: Window) =>
+    t('console.pricing.rules.windowText', {
+      days: w.days.map(dayName).join(', '),
+      start: w.start,
+      end: w.end,
+    });
   const frozenText = (id: string) => {
     if (id === '') return t('console.pricing.rules.notFrozen');
     const row = held.find((r) => String(r.id) === id);
@@ -367,6 +377,9 @@ function Rules({ rules }: { rules: PricingRules }) {
             </Button>
           </fieldset>
         ))}
+        {form.windows.every(wholeWindow) ? null : (
+          <p role="status">{t('console.pricing.rules.incomplete')}</p>
+        )}
         {overlap(form) ? <p role="status">{t('console.pricing.rules.overlap')}</p> : null}
         <Button
           ref={addButton}
@@ -438,7 +451,9 @@ function Rules({ rules }: { rules: PricingRules }) {
               {asking ? changes.map((change) => <li key={change.key}>{change.text}</li>) : null}
             </ul>
             <p>{t('console.pricing.rules.summary')}</p>
-            {save.error === null ? null : (
+            {save.error?.message === 'version_conflict' ? (
+              <p role="alert">{t('console.pricing.rules.conflict')}</p>
+            ) : save.error === null ? null : (
               <DialogRefusal
                 code={save.error instanceof CallFailed ? save.error.message : 'unknown'}
                 reference={reference}
