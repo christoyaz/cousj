@@ -520,6 +520,32 @@ describe('reporting a line of the group (M71)', () => {
     expect(mockRouter.dismissTo.mock.calls).toEqual([['/chats']]);
   });
 
+  it('keeps the blocked name, and the next report, while another line is reported', async () => {
+    const second: Message = {
+      ...line,
+      id: 2,
+      body: 'On my way',
+      createdAt: '2026-12-27T08:01:00Z',
+      sender: karim,
+    };
+    mockPage.mockImplementation(() =>
+      ok({ conversation: { ...group, role: 'driver' }, messages: [line, second], hasMore: false }),
+    );
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    await fill();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Also block Maya Khoury' }));
+    await send();
+    await fireEvent(
+      screen.getByRole('text', { name: /^Karim Haddad, 10:01: On my way/ }),
+      'longPress',
+    );
+    expect(screen.getByText('Report sent. Maya Khoury is blocked.')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTimeAsync(60_000));
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: 'Report Karim Haddad' })).toBeOnTheScreen();
+  });
+
   it('says a refused report could not be sent, and keeps the sheet', async () => {
     mockReport.mockImplementation(notFound);
     await open();
