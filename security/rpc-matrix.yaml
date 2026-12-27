@@ -1064,6 +1064,33 @@ rpcs:
     others: '42501'
     rules:
       account_deleting: account_inactive
+  get_wallet_summary: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.get_wallet_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_holds: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_holds()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_history: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_history(null)'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
   # The behaviour: supabase/tests/database/84-privacy-summary.test.sql.
   get_privacy_summary: # 05 M58: the retention times, open and closed as list_my_consents is
     call: 'public.get_privacy_summary()'
@@ -3516,6 +3543,7 @@ private:
     - private.bookings_sync_group()
     - private.conversation_group_member(uuid,uuid)
     - private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)
+    - private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)
     - private.group_read_only(public.conversations)
     - private.assert_group_member(uuid,uuid)
     - private.group_view(uuid,public.conversations)
@@ -3655,6 +3683,7 @@ private:
     # B82 part 2 (03 §3.19, DL-15; review log X6-7): holds, the kill switch and a leaving member's wallet.
     - private.wallet_seed(uuid)
     - private.wallet_hold(uuid)
+    - private.wallet_visible(uuid)
     - private.wallet_settle(uuid, bigint, hold_rule)
     - private.wallet_close_member(uuid)
     - private.bookings_wallet_hold()

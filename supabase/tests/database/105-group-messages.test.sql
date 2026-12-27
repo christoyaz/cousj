@@ -176,11 +176,11 @@ select t.id, pg_temp.uid('U-REQ'), t.driver_id, 'confirmed', 'Fixture corner', t
   t.edit_seq from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.reads('U-REQ') || '|' || pg_temp.table_reads('U-REQ'), '|', 'a line just before a join is not read');
 
--- 5. Reports on a group line are part 2b: refused.
-select is(pg_temp.run('U-DRV', format($q$select public.create_report('message', %L, 'inappropriate_message', 'chat',
+-- 5. A group line is reported by who reads it (106-group-reports): refused to anyone else.
+select is(pg_temp.run('U-UNR', format($q$select public.create_report('message', %L, 'inappropriate_message', 'chat',
   p_client_request_id => 'c9200000-0000-4000-8000-0000000000aa')::text$q$,
   (select max(id)::text from public.messages where conversation_id = pg_temp.grp()))), 'not_found',
-  'create_report refuses a group line');
+  'create_report refuses a group line to a non-member');
 
 -- 6. The rate limit, the suspended member, the flag.
 update public.app_settings set value = '1' where key = 'chat.max_per_minute';
