@@ -57,7 +57,7 @@ export function CampusForm({
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <div className="grid max-w-2xl flex-1 basis-96 gap-4">
+      <div className="grid max-w-2xl flex-1 basis-96 gap-4 rounded-lg bg-card p-4 shadow-card">
         {LINE_FIELDS.map((name) => (
           <div key={name} className="grid gap-1">
             <label className="grid gap-1 text-sm font-medium">

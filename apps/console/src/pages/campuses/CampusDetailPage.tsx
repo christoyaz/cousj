@@ -21,6 +21,7 @@ import { ReadFailure, unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { StatusBadge } from '../../components/StatusBadge';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CampusForm } from './CampusForm';
@@ -95,11 +96,19 @@ export function CampusDetailPage() {
   }
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">
-        {create
-          ? t('console.campuses.newTitle')
-          : (campus?.short_name ?? t('console.campuses.title'))}
-      </h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">
+          {create
+            ? t('console.campuses.newTitle')
+            : (campus?.short_name ?? t('console.campuses.title'))}
+        </h1>
+        {create || campus === null || campus === undefined ? null : (
+          <StatusBadge
+            tone={campus.active ? 'success' : 'neutral'}
+            label={campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
+          />
+        )}
+      </div>
       {notice === 'saved' ? <p role="status">{t('console.campuses.saved')}</p> : null}
       {notice === 'conflict' ? <p role="alert">{t('console.campuses.conflict')}</p> : null}
       {query.data !== undefined && query.error !== null ? (
