@@ -257,6 +257,8 @@ export function subscribeGroupRoster(
       const changed = parseGroupRosterChanged(payload);
       if (changed !== null) handlers.onRoster(changed.conversationId);
     },
-    onJoined: handlers.onJoined,
+    onJoined: () => {
+      handlers.onJoined();
+    },
   });
 }
