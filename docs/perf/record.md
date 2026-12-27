@@ -6,11 +6,11 @@ for a phone, for staging or under load, and no row is marked met on the strength
 
 ## Missed
 
-| Target                                              | Figure                                                                                                       | Where it comes from                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Search p95 < 300 ms under load (01 §15.3, 09 §4.13) | staging: 476 ms (run 2 of 24 Dec, the database call, network included), **before that day's connection fix** | [staging reads](../../evidence/load/2026-12-24-staging-reads.md)         |
-| App JavaScript ≤ 6 MB (05 §16)                      | 8,217,598 B (27 Dec, main 864ea893c), over by 2,217,598 B; the student keeps it as missed                    | [baseline.md](baseline.md); growth over the CI baseline is checked in CI |
-| OSRM `/table`, 61 points, p95 ≤ 100 ms (04 §2.8)    | 130 ms **on the graph's build machine**, not on the staging host                                             | [routing chapter](../td/09-matching-maps-routing.md), graph of 26 Dec    |
+| Target                                              | Figure                                                                                                       | Where it comes from                                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Search p95 < 300 ms under load (01 §15.3, 09 §4.13) | staging: 476 ms (run 2 of 24 Dec, the database call, network included), **before that day's connection fix** | [staging reads](../../evidence/load/2026-12-24-staging-reads.md)                                                                       |
+| App JavaScript ≤ 6 MB (05 §16)                      | 8,217,598 B (27 Dec, main 864ea893c), over by 2,217,598 B; the student keeps it as missed                    | [bundle run](../../evidence/perf/2026-12-27/bundle-size.txt), [baseline.md](baseline.md); growth over the CI baseline is checked in CI |
+| OSRM `/table`, 61 points, p95 ≤ 100 ms (04 §2.8)    | 130 ms **on the graph's build machine**, not on the staging host                                             | [routing chapter](../td/09-matching-maps-routing.md), graph of 26 Dec                                                                  |
 
 A likely reason for the search figure, reproduced here on 27 Dec and not proven on staging: a new database connection
 pays for its first search (55 to 74 ms against 8 to 13 ms on an open one, one at a time), and 20 new ones at once on 4
@@ -18,7 +18,8 @@ CPUs took 175 to 859 ms each, without HTTP or PostgREST, whose pool holds at mos
 ([first-call run](../../evidence/perf/2026-12-27/search-first-call.txt)). Staging then closed idle connections after
 30 s; since later on 24 Dec it keeps them 30 minutes (`PGRST_DB_POOL_MAX_IDLETIME`, `infra/compose`). Its p95 under load
 has not been re-measured since (the [26 Dec run](../../evidence/load/2026-12-26-staging-stepped-search.md) gives a mean
-of 78 ms over 55 `search_trips` calls, no p95), so the row stays missed; no further change is proposed before that run.
+of 78 ms over 55 `search_trips` calls, all returning no trips, no p95; through the `search-trips` function, with the
+fix live, 20 first searches still took p95 2.84 s on 24 Dec), so the row stays missed; no further change is proposed before that run.
 
 Locally under load the search p95 was 20, 32 and 85 ms (1,200 to 12,000 trips, ramp to 100 requests/s); the search
 limit refused many of those searches, so the percentiles cover only the first 17.6 s of the burst
