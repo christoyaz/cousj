@@ -262,6 +262,8 @@ $$;
  */
 export function flowSql(file: string): string | undefined {
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
+  // Dated back (resetArgs), the trip is already due to be closed by the job, which would leave no late mark.
+  if (file === 'tripday/late-arrival.yaml') return "select cron.unschedule('auto-close');\n";
   if (file === 'find/weekly-next-week.yaml') return NEXT_WEEK_SQL;
   if (file === 'find/post-pin-invited.yaml')
     return cstPinSql('a2800000-0000-4000-8000-000000000001');
@@ -287,6 +289,8 @@ export function flowTimeoutMs(file: string): number {
   if (file === 'gallery.yaml') return 1_500_000;
   // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
+  // The server takes a geofence arrival only after half the trip's leg, about 27 minutes after the reset.
+  if (file === 'tripday/geofence-arrival.yaml') return 2_100_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
     'find/campus-separation.yaml',
@@ -318,6 +322,8 @@ export const RESET_ARGS = [
  * after its planned arrival) and past its departure by then.
  */
 export function resetArgs(file: string): string[] {
+  // A late arrival needs a trip that left 59 minutes ago and whose promise has passed (its header).
+  if (file === 'tripday/late-arrival.yaml') return [...RESET_ARGS.slice(0, -2), '--ago', '67'];
   return file === 'demo/core-scenes.yaml' ? [...RESET_ARGS.slice(0, -1), '600'] : RESET_ARGS;
 }
 
