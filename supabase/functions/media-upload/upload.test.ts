@@ -57,12 +57,14 @@ async function run(
   } = {},
 ) {
   const calls: Call[] = [];
+  const redirects: (RequestRedirect | undefined)[] = [];
   const lines: string[] = [];
   const handler = uploadHandler({
     config: { supabaseUrl: 'http://kong.test:8000', publicKey: 'pub', serverKey: 'sb_secret_test' },
     newId: () => ID,
     log: (line) => lines.push(line),
     fetch: async (input, requestInit) => {
+      redirects.push((requestInit as RequestInit | undefined)?.redirect);
       const request = new Request(input, requestInit);
       const { pathname } = new URL(request.url);
       const body = new Uint8Array(await request.arrayBuffer());
@@ -95,7 +97,7 @@ async function run(
     }),
   );
   const answer = (await response.json()) as { code?: string; detail?: unknown };
-  return { status: response.status, answer, calls, lines };
+  return { redirects, status: response.status, answer, calls, lines };
 }
 
 const paths = (calls: Call[]) => calls.map((c) => `${c.method} ${c.path}`);
@@ -252,3 +254,10 @@ Deno.test(
     assert.equal((await run({ photo })).status, 200);
   },
 );
+
+Deno.test('no call of the upload follows a redirect (08 §15.5)', async () => {
+  const { status, calls, redirects } = await run();
+  assert.equal(status, 200);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(redirects, ['error', 'error', 'error']);
+});

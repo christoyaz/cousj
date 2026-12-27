@@ -3,6 +3,7 @@
 // and the day's limit), then the picture is cleaned (./jpeg.ts), stored in the member's own folder of the avatars
 // bucket with the server key, and named by svc.set_avatar. The replaced object is queued by the database. No name,
 // id or byte of the picture is logged.
+import { projectFetch } from '../_shared/project-fetch.ts';
 import { svcRpc } from '../_shared/svc.ts';
 import { clean } from './jpeg.ts';
 
@@ -74,7 +75,8 @@ async function refusal(response: Response): Promise<{ status: number; body: unkn
 }
 
 export function uploadHandler(options: UploadOptions): (request: Request) => Promise<Response> {
-  const doFetch = options.fetch ?? fetch;
+  // 08 §15.5: the project's own API only, and no redirect is followed with the server key.
+  const doFetch = projectFetch(options.config.supabaseUrl, options.fetch);
   const log = options.log ?? ((line: string) => console.log(line));
   const newId = options.newId ?? (() => crypto.randomUUID());
 
