@@ -113,6 +113,7 @@ const row = (tripId: string): SearchTrip => ({
   stops: [],
 });
 const ok = <T,>(data: T): RpcResult<T> => ({ data, error: null });
+const NOT_THROUGH: RpcResult<never> = { data: null, error: { code: 'unknown', params: {} } };
 const refused = (code: 'invalid_input' | 'limit_reached'): RpcResult<never> => ({
   data: null,
   error: { code, params: {}, hint: `errors.${code}` },
@@ -294,8 +295,8 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     async (read) => {
       mockParams = { saved: 's1' };
       mockList.mockResolvedValue(ok([RIDE]));
-      if (read === 'campuses') mockCampuses.mockResolvedValueOnce(refused('network'));
-      else mockList.mockResolvedValueOnce(refused('network'));
+      if (read === 'campuses') mockCampuses.mockResolvedValueOnce(NOT_THROUGH);
+      else mockList.mockResolvedValueOnce(NOT_THROUGH);
       const before = mockAsked.length;
       await open();
       expect(mockRedirect).toBeNull();

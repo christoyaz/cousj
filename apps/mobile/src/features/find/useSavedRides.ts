@@ -2,7 +2,8 @@
 // drops the row once it went through, or when it is already gone (not_found). A refusal or a thrown call keeps the
 // row and says `failed`; a second tap on a row being deleted sends nothing. retry() reads again, and a read that
 // does not get through then keeps the list already shown. The pins and places
-// are personal data: state only, never logged.
+// are personal data: state only, never logged. `refused` says the server turned the
+// read down (saved rides off), which trying again cannot change.
 import { deleteSavedSearch, listSavedSearches, type SavedSearch } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
@@ -21,7 +22,9 @@ export function useSavedRides(): {
   deletingIds: readonly string[];
   remove: (id: string) => Promise<'deleted' | 'failed' | null>;
   retry: () => void;
+  refused: boolean;
 } {
+  const [refused, setRefused] = useState(false);
   const [state, setState] = useState<SavedRidesState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [deletingIds, setDeletingIds] = useState<readonly string[]>([]);
@@ -48,6 +51,7 @@ export function useSavedRides(): {
       )
       .catch(() => failed)
       .then(({ next, keeps }) => {
+        if (live) setRefused(next.status === 'error' && !keeps);
         if (live) setState((last) => (keeps && last.status === 'ready' ? last : next));
       })
       .finally(() => clearTimeout(timer));
@@ -89,5 +93,5 @@ export function useSavedRides(): {
     return 'deleted' as const;
   }, []);
 
-  return { state, deletingIds, remove, retry };
+  return { state, deletingIds, remove, retry, refused };
 }
