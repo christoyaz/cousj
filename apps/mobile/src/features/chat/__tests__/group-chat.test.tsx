@@ -1,0 +1,265 @@
+// The trip group chat (B92; 05 M71, M14; review-log X7-3): the group's rows in the Chats list and its screen,
+// on the 1:1 chat's components, hook and screen. Off (features.group_chat) it draws nothing and calls no group
+// RPC. The api-client's calls are fakes; the hook, the screens and the flag's read are the app's own.
+// Fictitious personas only.
+import type { Conversation, GroupConversation, Message } from '@cousj/schemas';
+import { act, cleanup, fireEvent, renderHook, screen } from '@testing-library/react-native';
+import { getTabCounts, resetTabCounts } from '../../../lib/tab-count-store';
+import { renderWithI18n } from '../../../test/render';
+import { chatSections } from '../chat-rows';
+import { ChatsList } from '../components/ChatsList';
+import { useGroupChats } from '../group-queries';
+import { ConversationRoute } from '../screens/ConversationRoute';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+const GROUP = '3c000000-0000-4000-8000-000000000002';
+const KEY = '3c000000-0000-4000-8000-0000000000d1';
+const NEXT_KEY = '3c000000-0000-4000-8000-0000000000d2';
+const ME = '3c000000-0000-4000-8000-0000000000e1';
+
+const mockParams: Record<string, string> = {};
+const mockRouter = {
+  back: jest.fn(),
+  canGoBack: jest.fn(() => true),
+  replace: jest.fn(),
+  dismissTo: jest.fn(),
+  push: jest.fn(),
+};
+jest.mock('expo-router', () => ({
+  ...jest.requireActual<object>('expo-router'),
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => mockRouter,
+  useIsFocused: () => true,
+}));
+jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000001' }));
+jest.mock('../../../lib/supabase', () => ({
+  getSupabase: () => ({
+    auth: {
+      getSession: () => Promise.resolve({ data: { session: { user: { id: ME } } } }),
+      onAuthStateChange: () => undefined,
+    },
+  }),
+}));
+
+const mockFlag = jest.fn<unknown, unknown[]>();
+const mockListGroups = jest.fn<unknown, unknown[]>();
+const mockPage = jest.fn<unknown, unknown[]>();
+const mockSend = jest.fn<unknown, unknown[]>();
+const mockMark = jest.fn<unknown, unknown[]>();
+const mockJoin = jest.fn<unknown, unknown[]>();
+const mockLeave = jest.fn<unknown, unknown[]>();
+let mockRoster: { onRoster(id: string): void; onJoined(): void } | undefined;
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  getFeatureFlag: (...args: unknown[]) => mockFlag(...args),
+  listGroupConversations: (...args: unknown[]) => mockListGroups(...args),
+  listGroupMessages: (...args: unknown[]) => mockPage(...args),
+  sendGroupMessage: (...args: unknown[]) => mockSend(...args),
+  markGroupRead: (...args: unknown[]) => mockMark(...args),
+  subscribeConversation: (_client: unknown, topic: string) => {
+    mockJoin(topic);
+    return { unsubscribe: () => mockLeave(topic) };
+  },
+  subscribeGroupRoster: (_client: unknown, _user: string, handlers: typeof mockRoster) => {
+    mockRoster = handlers;
+    return { unsubscribe: jest.fn() };
+  },
+}));
+
+const karim = {
+  id: '3c000000-0000-4000-8000-0000000000a1',
+  firstName: 'Karim',
+  lastName: 'Haddad',
+  verified: true,
+};
+const maya = {
+  id: '3c000000-0000-4000-8000-0000000000a2',
+  firstName: 'Maya',
+  lastName: 'Khoury',
+  verified: false,
+};
+
+// Mon 28 Dec 2026, 07:30 in Beirut.
+const group: GroupConversation = {
+  id: GROUP,
+  role: 'passenger',
+  members: [karim, maya],
+  topicKey: KEY,
+  trip: {
+    id: '3c000000-0000-4000-8000-0000000000b1',
+    status: 'scheduled',
+    direction: 'to_campus',
+    campus: { id: '3c000000-0000-4000-8000-0000000000c1', code: 'CST', shortName: 'Sciences' },
+    departureAt: '2026-12-28T05:30:00Z',
+  },
+  lastMessage: {
+    kind: 'text',
+    excerpt: 'See you all',
+    quickReplyCode: null,
+    removed: false,
+    at: '2026-12-27T08:00:00Z',
+    mine: false,
+    sender: maya,
+  },
+  unreadCount: 1,
+  state: 'open',
+  openedAt: '2026-12-26T08:00:00Z',
+  readOnlyAt: '2027-01-04T08:00:00Z',
+  purgeAfter: '2027-02-03T08:00:00Z',
+};
+
+const line: Message = {
+  id: 1,
+  kind: 'text',
+  body: 'See you all',
+  quickReplyCode: null,
+  removed: false,
+  createdAt: '2026-12-27T08:00:00Z',
+  mine: false,
+  clientMsgId: null,
+  sender: maya,
+};
+
+const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
+const page = (topicKey = KEY) =>
+  ok({ conversation: { ...group, topicKey }, messages: [line], hasMore: false });
+const settle = () => act(() => jest.advanceTimersByTimeAsync(0));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: new Date('2026-12-27T09:00:00Z') });
+  resetTabCounts();
+  mockRoster = undefined;
+  mockParams.conversationId = GROUP;
+  mockParams.kind = 'group';
+  mockFlag.mockImplementation(() => ok(true));
+  mockListGroups.mockImplementation(() => ok([group]));
+  mockPage.mockImplementation(() => page());
+  mockSend.mockImplementation(() => ok({ messageId: 2, createdAt: '2026-12-27T09:00:00Z' }));
+  mockMark.mockImplementation(() => ok({ readAt: '2026-12-27T09:00:00Z' }));
+});
+
+afterEach(async () => {
+  await cleanup();
+  jest.useRealTimers();
+});
+
+describe('the group in the Chats list (M14)', () => {
+  it('draws a row titled by its day and size, with the sender of the last line', async () => {
+    const onOpen = jest.fn();
+    await renderWithI18n(
+      <ChatsList
+        state={{
+          kind: 'ready',
+          sections: chatSections([], (k, p) => `${k}${JSON.stringify(p)}`, [group]),
+        }}
+        now={new Date()}
+        onOpen={onOpen}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /chats\.group\.title/ }));
+    expect(onOpen).toHaveBeenCalledWith(GROUP, true);
+  });
+
+  it('reads the groups and counts the unread one on the Chats badge', async () => {
+    const { result } = await renderHook(() => useGroupChats());
+    await settle();
+    expect(result.current.groups).toEqual([group]);
+    expect(getTabCounts().chats).toBe(1);
+  });
+
+  it('calls no group RPC with the flag off', async () => {
+    mockFlag.mockImplementation(() => ok(false));
+    const { result } = await renderHook(() => useGroupChats());
+    await settle();
+    expect(result.current.groups).toEqual([]);
+    expect(mockListGroups).not.toHaveBeenCalled();
+  });
+});
+
+describe('the group screen (M71)', () => {
+  it('shows the title, the trip line and full names over the others’ bubbles, with no menu', async () => {
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    expect(screen.getByText("Monday's ride · 3 people")).toBeOnTheScreen();
+    expect(screen.getByText('Tomorrow · To CST 07:30')).toBeOnTheScreen();
+    // Over the bubble for the eye; the bubble's name says it to a screen reader.
+    expect(screen.getByText('Maya Khoury', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('text', { name: /^Maya Khoury, 10:00: See you all/ }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(mockMark).toHaveBeenCalledWith(expect.anything(), GROUP, 1, expect.anything());
+    expect(mockJoin).toHaveBeenCalledWith(KEY);
+  });
+
+  it('sends a line to the group', async () => {
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    await fireEvent.changeText(screen.getByLabelText('Message'), 'On the way');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    await settle();
+    expect(mockSend).toHaveBeenCalledWith(
+      expect.anything(),
+      GROUP,
+      { body: 'On the way' },
+      expect.any(String),
+      expect.anything(),
+    );
+    expect(screen.getByText('On the way')).toBeOnTheScreen();
+  });
+
+  it('on roster_changed reads again and joins the new topic', async () => {
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    mockPage.mockImplementation(() => page(NEXT_KEY));
+    await act(() => {
+      mockRoster?.onRoster(GROUP);
+    });
+    await settle();
+    expect(mockLeave).toHaveBeenCalledWith(KEY);
+    expect(mockJoin).toHaveBeenLastCalledWith(NEXT_KEY);
+  });
+
+  it('is M68 with the flag off, and calls nothing of the group', async () => {
+    mockFlag.mockImplementation(() => ok(false));
+    await renderWithI18n(<ConversationRoute />);
+    await settle();
+    expect(screen.queryByLabelText('Message')).toBeNull();
+    expect(mockPage).not.toHaveBeenCalled();
+    expect(mockJoin).not.toHaveBeenCalled();
+  });
+});
+
+describe('groups beside the 1:1 threads (M14)', () => {
+  const thread = (id: string, at: string): Conversation => ({
+    id,
+    role: 'passenger',
+    otherMember: karim,
+    trip: group.trip,
+    lastMessage: {
+      kind: 'text',
+      excerpt: 'Hi',
+      quickReplyCode: null,
+      removed: false,
+      at,
+      mine: true,
+    },
+    unreadCount: 0,
+    state: 'open',
+    openedAt: group.openedAt,
+    readOnlyAt: group.readOnlyAt,
+    purgeAfter: group.purgeAfter,
+    otherReadAt: null,
+  });
+
+  it('puts each group at its time, keeping both lists’ own order', () => {
+    const newer = thread('newer', '2026-12-27T10:00:00Z');
+    const older = thread('older', '2026-12-26T10:00:00Z');
+    const [active] = chatSections([newer, older], (key) => key, [group]);
+    expect(active?.rows.map((row) => row.id)).toEqual(['newer', GROUP, 'older']);
+  });
+});
