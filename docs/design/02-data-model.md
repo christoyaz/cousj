@@ -1772,6 +1772,7 @@ In production the licensed partner's books are authoritative and these tables **
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 
 - **Indexes:** `(status, release_at) where status = 'scheduled'` (release job); `(payer_id, status)`, `(payee_id, status)`.
+- *As built Sun 27 Dec 2026 (B84):* a trigger on a new booking with a request holds the locked price (a weekly renewal pays nothing yet); a short balance refuses the booking with `insufficient_funds`. `private.job_release_due` reads how each seat ended: cancelled returns everything, completed pays the final price after 03 §3.9's tier, a late trip stays held. No `release_at` is stored and no `scheduled` status is used yet.
 - *As built Sat 26 Dec 2026 (B82 part 2):* `private.wallet_hold`, `wallet_settle` and `wallet_close_member`; a hold exists only when both members are demo members (08 W-3), each given US$20.00 the first time a ride needs their wallet. The kill switch is a trigger on `wallet.enabled`, so it runs however the setting is changed; it writes the setting's own audit row, not one of its own, and leaves `payment_mode` as it is. `svc.delete_account` closes a deleted member's wallet (a ride already completed or marked no-show is paid its final price first; it never waits for the ledger's lock, so a busy ledger refuses that deletion until the job's next run), and a `before delete` trigger on `profiles` does the same for any other route; its record is the write-off journal (reason `account_deleted`), with no `audit_log` row.
 
 #### 6.12.5 `wallet.wallet_topups` (new)
