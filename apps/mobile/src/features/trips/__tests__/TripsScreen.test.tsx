@@ -32,6 +32,7 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 let mockUnread = 0;
 let mockRatings: unknown[] = [];
+let mockPrices: unknown[] = [];
 
 import { resetConnection, setConnection } from '../../../lib/connection';
 const mockKeep = jest.fn<Promise<void>, [readonly { tripId: string }[], string, Date]>();
@@ -46,6 +47,7 @@ jest.mock('../../../lib/supabase', () => ({
         // The bell's own read, beside the list's.
         if (name === 'get_unread_counts') return ok({ notifications: mockUnread });
         if (name === 'list_pending_ratings') return ok(mockRatings);
+        if (name === 'get_trip_prices') return ok(mockPrices);
         const call = { name, args, signal };
         mockCalls.push(call);
         return mockRespond(call);
@@ -93,6 +95,7 @@ beforeEach(() => {
   mockUnread = 0;
   mockKeep.mockReset().mockResolvedValue(undefined);
   mockRatings = [];
+  mockPrices = [];
 });
 
 /** The router's render promise, with expo-router's helpers attached: keep it, and await it (SDK 57). */
@@ -185,6 +188,95 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
     );
     await fireEvent.press(row);
     expect(rendered.getPathname()).toBe(`/trip/${TRIP}`);
+  });
+
+  it("says the locked amount on a ride's row, and nothing on a drive's (x3 §4.2)", async () => {
+    mockRespond = answerUpcoming([
+      {
+        ...drive,
+        side: 'riding',
+        booking_id: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+        status: 'confirmed',
+        driver: {
+          id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
+          first_name: 'Maya',
+          last_name: 'Khoury',
+          verified: false,
+        },
+      },
+    ]);
+    mockPrices = [
+      {
+        trip_id: TRIP,
+        state: 'priced',
+        per_seat_minor: 165,
+        per_seat_lbp: 147000,
+        my_locked_minor: 180,
+        my_final_minor: null,
+      },
+    ];
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByText('at most US$1.80')).toBeOnTheScreen();
+    expect(screen.getByText('Indicative amount: no payment in the app yet')).toBeOnTheScreen();
+    // The row is a button with one name, so the amount and the note are in it.
+    expect(
+      screen.getByRole('button', { name: /at most US\$1\.80, Indicative amount/u }),
+    ).toBeOnTheScreen();
+  });
+
+  const ride = (status: string) => ({
+    ...drive,
+    side: 'riding',
+    booking_id: '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+    status,
+    driver: {
+      id: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f',
+      first_name: 'Maya',
+      last_name: 'Khoury',
+      verified: false,
+    },
+  });
+  const cost = (over: Record<string, unknown>) => ({
+    trip_id: TRIP,
+    state: 'priced',
+    per_seat_minor: 165,
+    per_seat_lbp: null,
+    my_locked_minor: null,
+    my_final_minor: null,
+    ...over,
+  });
+
+  it.each([
+    ['a free seat with no lock', 'confirmed', { state: 'free', per_seat_minor: 0 }, 'Free'],
+    [
+      'a seat that could not be worked out',
+      'confirmed',
+      { state: 'unavailable', per_seat_minor: 0, my_locked_minor: 0 },
+      'Free (cost share not available)',
+    ],
+    ['a missed seat, settled', 'no_show', { my_final_minor: 165 }, 'US$1.65'],
+  ])('says the amount of %s', async (_name, status, over, line) => {
+    mockRespond = answerUpcoming([ride(status)]);
+    mockPrices = [cost(over)];
+    await Promise.resolve(renderTrips());
+    expect(await screen.findByText(line)).toBeOnTheScreen();
+  });
+
+  it('reads the amounts again when the list is read again', async () => {
+    mockRespond = answerUpcoming([ride('confirmed')]);
+    mockPrices = [cost({ my_locked_minor: 180 })];
+    await Promise.resolve(renderTrips());
+    await screen.findByText('at most US$1.80');
+    mockPrices = [cost({ my_locked_minor: 120 })];
+    await act(() => {
+      setConnection({ offline: true });
+      return Promise.resolve();
+    });
+    await act(() => {
+      setConnection({ offline: false });
+      return Promise.resolve();
+    });
+    expect(await screen.findByText('at most US$1.20')).toBeOnTheScreen();
   });
 
   it('hands what it read to the offline cards, and nothing when a read failed (B96)', async () => {
