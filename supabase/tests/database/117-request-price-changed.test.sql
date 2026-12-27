@@ -1,4 +1,4 @@
--- B71, extra X3 (docs/design/03-domain-logic.md §3.4 step 10, T-RQ-7; x3-pricing-impact §3.3): a seat request names
+-- B71, extra X3 (docs/design/03-domain-logic.md §4.5 step 10, T-RQ-7; x3-pricing-impact §3.3): a seat request names
 -- the amount the app showed; a dearer one is refused as price_changed, so a passenger never asks at an amount they
 -- did not see. Golden G2's figures (04 §7.8: 380 for one paid seat). Fictitious people.
 begin;

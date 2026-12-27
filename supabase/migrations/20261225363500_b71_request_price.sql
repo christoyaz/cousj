@@ -1,4 +1,4 @@
--- B71, extra X3 (docs/design/03-domain-logic.md §3.4 step 10; x3-pricing-impact §3.3): create_ride_request takes the
+-- B71, extra X3 (docs/design/03-domain-logic.md §4.5 step 10; x3-pricing-impact §3.3): create_ride_request takes the
 -- amount the app showed and refuses a dearer one as price_changed, and answers the amount kept. Nothing changes while
 -- features.pricing is off. Only public.create_ride_request is re-created.
 -- replaces: public.create_ride_request 20261225346400
@@ -249,7 +249,7 @@ begin
       -- only the field and the rule go out, as in publish_trip (round 1).
       perform private.invalid_input('request', 'check');
   end;
-  -- X3 (03 §3.4 step 10, T-RQ-7): the insert's trigger kept the amount. Dearer than the one the app showed: nothing
+  -- X3 (03 §4.5 step 10, T-RQ-7): the insert's trigger kept the amount. Dearer than the one the app showed: nothing
   -- is kept, the idempotency record included, and the app asks again with the new amount. A cheaper one is used.
   if v_seen > p_expected_price_minor then
     raise exception using errcode = 'PT409', message = 'price_changed',
