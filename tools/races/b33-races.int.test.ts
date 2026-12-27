@@ -355,6 +355,11 @@ describe('B33 races (03 §1.8, §5; T-RACE)', () => {
     cleanUp();
   });
 
+  // 27 Dec: pg_cron's complete-deletions ran at 06:20:00 in the middle of a case here, which then waited on the audit chain.
+  it("runs with the database's scheduled jobs paused, so none acts in the middle of a race", () => {
+    expect(psql('select count(*) from cron.job where active;').trim()).toBe('0');
+  });
+
   // Two calls on one request: the first holds the trip's lock (03 §1.8 level 3) until it commits; the second waits,
   // then finds the request no longer pending.
   async function race(
