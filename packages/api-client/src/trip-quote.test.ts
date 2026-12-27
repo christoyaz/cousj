@@ -563,6 +563,54 @@ describe('quoteEdit', () => {
     });
   });
 
+  it('a moved pin goes in the body as lat and lng, and nothing else of it', async () => {
+    const { client, calls } = fake(() => ({ data: editAnswer, error: null }));
+    await quoteEdit(
+      client,
+      {
+        tripId,
+        departureAt: new Date('2026-12-23T07:20:00+02:00'),
+        pin: { lat: 33.95512, lng: 35.60501 },
+      },
+      new AbortController().signal,
+    );
+    expect(calls[0]?.body).toStrictEqual({
+      mode: 'edit',
+      trip_id: tripId,
+      departure_at: '2026-12-23T05:20:00.000Z',
+      pin: { lat: 33.95512, lng: 35.60501 },
+    });
+  });
+
+  it('a pin with extra fields (an accuracy, a label) is cut to lat and lng', async () => {
+    const { client, calls } = fake(() => ({ data: editAnswer, error: null }));
+    const pin = { lat: 33.9, lng: 35.6, label: 'Home', accuracy: 12 };
+    await quoteEdit(client, { tripId, departureAt: new Date(), pin }, new AbortController().signal);
+    expect((calls[0]?.body as { pin: unknown }).pin).toStrictEqual({ lat: 33.9, lng: 35.6 });
+  });
+
+  it.each([
+    [400, 'pin_off_road', '{"field":"pin"}', { field: 'pin' }],
+    [400, 'pin_out_of_area', '{"field":"pin"}', { field: 'pin' }],
+    [400, 'route_too_short', '{"field":"pin","min_m":1000}', { field: 'pin', min_m: 1000 }],
+    [400, 'invalid_input', '{"field":"pin","rule":"lat_lng"}', { field: 'pin', rule: 'lat_lng' }],
+  ] as const)('reads a %i %s refusal of the pin', async (status, code, details, params) => {
+    const body = JSON.stringify({
+      code: `PT${String(status)}`,
+      message: code,
+      details,
+      hint: `errors.${code}`,
+    });
+    const { client } = fake(failure(status, body));
+    expect(
+      await quoteEdit(
+        client,
+        { tripId, departureAt: new Date(), pin: { lat: 33.9, lng: 35.6 } },
+        new AbortController().signal,
+      ),
+    ).toStrictEqual({ data: null, error: { code, params, hint: `errors.${code}` } });
+  });
+
   it('a malformed answer is an error, not a quote', async () => {
     const { client } = fake(() => ({ data: { ...editAnswer, quote_id: 'x' }, error: null }));
     const result = await quoteEdit(

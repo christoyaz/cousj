@@ -1,6 +1,6 @@
 // quotePublish (B15; 04): one call to the trip-quote Edge Function in mode `publish`, under the caller's abort
 // signal; quoteInsert (B15 part 5b, for B33's M29): the same call in mode `insert`, the driver's quote for one
-// pending request on their trip; quoteEdit (B36 part 3c, for M30): mode `edit`, the driver's quote for a trip's new departure; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
+// pending request on their trip; quoteEdit (B36 part 3c, for M30): mode `edit`, the driver's quote for a trip's new departure and, when moved, its new point; quoteInvite (B32 part 4): mode `invite`, the quote of an invite for a pin; quotePin (B27, for 05 M17): mode `pin`, the pin picker's check of one point. The answer is parsed with @cousj/schemas. functions-js resolves and never rejects: a non-2xx comes
 // back as an error with the unread Response, a network fault or an abort as an error without one (status 0:
 // `network`, or `timeout` when the signal aborted). The function's error body has a PostgREST RPC error's
 // shape, so it goes through the same parser (new codes pin_off_road and route_too_short).
@@ -96,6 +96,13 @@ export interface EditQuoteInput {
   tripId: string;
   /** The new departure; the server reads the trip, its stops and its promise itself. */
   departureAt: Date;
+  /**
+   * The trip's new point, when the driver moves it (B36 pin edit): only `lat` and `lng` are sent, so a picker's label
+   * or accuracy never reaches the function. The server snaps it, routes through it and refuses a pin off the roads
+   * (`pin_off_road`), outside Lebanon (`pin_out_of_area`) or too near the campus (`route_too_short`), all with
+   * `field: pin`.
+   */
+  pin?: { lat: number; lng: number };
 }
 
 /**
@@ -112,7 +119,12 @@ export async function quoteEdit(
 ): Promise<RpcResult<EditQuote>> {
   return invokeQuote(
     client,
-    { mode: 'edit', trip_id: input.tripId, departure_at: input.departureAt.toISOString() },
+    {
+      mode: 'edit',
+      trip_id: input.tripId,
+      departure_at: input.departureAt.toISOString(),
+      ...(input.pin === undefined ? {} : { pin: { lat: input.pin.lat, lng: input.pin.lng } }),
+    },
     signal,
     parseEditQuote,
   );
