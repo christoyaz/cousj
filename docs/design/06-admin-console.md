@@ -814,7 +814,7 @@ Admin only. `VersionedSettingsForm` groups, plus read-only system facts.
 ### 9.12 Cost sharing: pricing (X3, admin)
 - **Amended (S0-139, Fri 16 Oct 2026)** no **Fuel price queue**: a fetched row that passes the hard checks becomes `approved` automatically (actor "system", audited `pricing.fuel_auto_approved`); a row failing them stays `rejected` and every admin gets `staff.fuel_price_failed`; the last approved price stays in force. Tabs: Fuel (the price in use with its date, then the past weeks, read-only), Electricity, Exchange rate, Cost-share rules. `admin_approve_fuel_price` remains only as the manual override when the automatic fetch is down.
 - *Amended Thu 24 Dec 2026 (B68, `x3-pricing-impact.md`):* `admin_approve_fuel_price` and `admin_reject_fuel_price` decide a table held past the jump bound; a manual entry is exempt from the date checks; a settings save may keep a frozen row that has since been superseded.
-- *As built Sat 26 Dec 2026 (B69, the console's `/pricing`):* the page is the fuel tab alone, read only except Approve and Reject on a held table, with no snapshot download. An approval runs the value checks again against the prices then in force and may answer `fuel_price_invalid`. The manual fuel entry form is still owed (the Cost-share rules preview calculator was added Sun 27 Dec 2026); the Cost-share rules tab is built (it lists old → new values in the reason dialog and publishes only a changed form); Electricity and Exchange rate are built (Sun 27 Dec 2026): the in-force month and the 45-day note are shown for each altitude, and the month is typed as YYYY-MM.
+- *As built Sat 26 Dec 2026 (B69, the console's `/pricing`):* the page is the fuel tab alone, read only except Approve and Reject on a held table, with no snapshot download. An approval runs the value checks again against the prices then in force and may answer `fuel_price_invalid`. The manual fuel entry form (one grade, approved on entry, shown under the weeks rather than behind an "Enter a price" button) and the Cost-share rules preview calculator were added Sun 27 Dec 2026; the Cost-share rules tab is built (it lists old → new values in the reason dialog and publishes only a changed form); Electricity and Exchange rate are built (Sun 27 Dec 2026): the in-force month and the 45-day note are shown for each altitude, and the month is typed as YYYY-MM.
 Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**, **Cost-share rules**. The pricing section (04) owns the formula and section 02 the table shapes (`fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`); this page is the editor.
 
 *Amended Sat 26 Dec 2026 (B68, the PC manager for the student):* C12 has no « Download snapshot » button, and C14's Impact block is per semester only, with no period or campus filter.
@@ -895,7 +895,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 **Kill switch** (`wallet.enabled`, 03 §3.19, DL-15):
 - Card: state ON/OFF, since when, by whom, reason.
 - **Turn off:** `ReasonDialog` with the preview from `admin_wallet_overview()` ("N active holds totalling $X will be returned; bookings continue as free rides; withdrawals stay open") and typed confirmation `PAID RIDES OFF` → `admin_set_wallet_enabled(false, reason, confirm_text)`. Effects (domain/wallet sections): every open hold returned through the state machine; no new hold, no top-up; withdrawals still possible.
-- **Turn on:** typed confirmation `PAID RIDES ON`; refused while invariants are red (`invariants_red`) or while `features.pricing` is off (`invalid_input`, `rule: pricing_off`).
+- **Turn on:** typed confirmation `PAID RIDES ON`; refused while invariants are red (`invalid_input`, `rule: invariants_red`), while `features.pricing` is off (`rule: pricing_off`) or while `features.wallet` is off (`rule: wallet_off`). *(As built, B87, Sun 27 Dec 2026.)*
 - The generic settings RPC refuses `wallet.enabled` (`setting_not_editable`): it can change only through this RPC.
 - `features.wallet` (03 §1.6: the code path exists) is set by the X6 step's migration and is read-only in the console; `wallet.enabled` is the operational kill switch on top of it.
 
@@ -915,7 +915,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - The effective limit is the lowest of the three layers (research 10 §4.7); the page shows it per row.
 - A note: "BDL Intermediate Circular 777 (21 Sep 2026) amends BD 13790; re-check the legal values before go-live" [U, research 12 §2.4].
 
-**Acceptance:** [ ] turning the switch off with 3 seeded active holds returns all 3, the journals balance, the invariants stay green, and a member can still withdraw; [ ] setting the product balance to US$3,500 returns `invalid_input` `legal_max`; [ ] turning on with a forced red invariant returns `invariants_red`.
+**Acceptance:** [ ] turning the switch off with 3 seeded active holds returns all 3, the journals balance, the invariants stay green, and a member can still withdraw; [ ] setting the product balance to US$3,500 returns `invalid_input` `legal_max`; [ ] turning on with a forced red invariant returns `invalid_input`, `rule: invariants_red`.
 
 ### 9.16 Wallet: disputes and blocked releases (X6, admin)
 **Tab "Payment disputes":** `disputes` with subject `payment` (02), and every other contest of §9.4 with money held (the same detail view, with money actions).
@@ -1020,7 +1020,6 @@ All in `public`, POST only, `security definer`, `set search_path = ''`, `revoke 
 | `non_production_only` | 409 | Demo timing profile in production |
 | `required_112` | 400 | §9.10 |
 | `stale_price` | 409 | §9.12 |
-| `invariants_red` | 409 | §9.15 |
 
 Reused from 03: `invalid_input` (with `detail.rule` ∈ `min_length`, `max`, `min`, `legal_max`, `rounding_step`, `key_missing`, `full_cost_missing`, `pricing_off`, …), `forbidden`, `not_found`, `invalid_state`, `rate_limited`, `account_inactive`, `idempotency_key_reused`. Reused from 04: `fuel_price_invalid` (a hard check failed).
 
