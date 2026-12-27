@@ -719,6 +719,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.group_read_only(public.conversations)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.group_read_only(public.conversations)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.group_read_only(public.conversations)', false);
