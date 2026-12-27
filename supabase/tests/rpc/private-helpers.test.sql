@@ -14,6 +14,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_row(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_row(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_row(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicle_review_on_model()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicle_review_on_model()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicle_review_on_model()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_vehicles_on()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_vehicles_on()', false);

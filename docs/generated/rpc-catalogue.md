@@ -147,13 +147,14 @@ Functions: 127.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 56.
+Functions: 58.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
 | `admin_apply_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_step_ban_or_long_message: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member_or_report: `not_found`; banned_or_deleting_member_or_report_not_in_review: `invalid_state`; a_moderator_sanctions_staff_or_closes_an_escalated_report: `forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; same_key_other_arguments: `idempotency_key_reused` | `moderation.warn` |
 | `admin_approve_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_row_already_decided: `invalid_state`; unknown_row: `not_found`; a_newer_price_in_use: `stale_price`; a_table_that_no_longer_passes: `fuel_price_invalid` | — |
 | `admin_assign_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_assigns_someone_else_or_releases_another_moderators_report: `forbidden`; a_moderator_takes_a_report_about_a_staff_member: `forbidden`; assignee_is_not_an_active_staff_member: `invalid_input`; take_of_a_report_that_is_not_open_or_release_of_one_that_is_not_in_review: `invalid_state` | `report.assign` |
+| `admin_decide_vehicle_review` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `vehicle_review.decide` |
 | `admin_delete_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_day_before_today_in_beirut: `past_date`; an_unknown_row: `not_found` | — |
 | `admin_dismiss_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_dismisses_an_escalated_report: `forbidden`; a_moderator_dismisses_a_report_about_a_staff_member: `forbidden`; report_not_in_review_or_escalated: `invalid_state` | `report.dismiss` |
 | `admin_enter_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_that_fails_a_check: `fuel_price_invalid` | — |
@@ -181,6 +182,7 @@ Functions: 56.
 | `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | caller_listed: `left out`; day_in_future_or_more_than_2_days_back: `invalid_input` | `search_flag.view` |
 | `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_staff` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
+| `admin_list_vehicle_reviews` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_preview_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_step_or_ban: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member: `not_found`; banned_or_deleting_member: `invalid_state`; a_moderator_previews_staff: `forbidden` | — |
 | `admin_preview_seat_share` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | a_value_outside_its_range: `invalid_input`; over_the_preview_limit: `rate_limited` | `pricing.preview` |
