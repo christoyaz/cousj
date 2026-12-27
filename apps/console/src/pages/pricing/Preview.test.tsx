@@ -69,7 +69,7 @@ describe('the cost-share preview', () => {
   it('sends the form as typed, unsaved, with the sample', async () => {
     const { calls } = setup();
     await sample();
-    fill('Minimum per seat, US cents', '150');
+    fill('Minimum per seat (US cents)', '150');
     work();
     await screen.findByText('Each passenger pays');
     expect(previews(calls)[0]?.args).toMatchObject({
@@ -139,7 +139,7 @@ describe('the cost-share preview', () => {
   });
 
   it('shows a refusal', async () => {
-    setup(refused('rate_limited'));
+    setup(refused('rate_limited', 429));
     await sample();
     work();
     expect(await screen.findByRole('alert')).toBeTruthy();
