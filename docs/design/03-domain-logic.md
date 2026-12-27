@@ -233,7 +233,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `moderation.denylist` (staff, editable; *as built, B35 part 2c*) | [] | — | 08 §9.4, send_message |
 | `limits.trips_per_day` / `limits.reports_per_day` / `limits.exports_per_day` | 10 / 10 / 1 | — | rate limits |
 | `limits.quotes_per_min` | 30 | — | `trip-quote` (§4.3; added Tue 15 Dec 2026, B15 part 3c) |
-| `limits.uploads_per_day` | 10 | — | `svc.avatar_upload_begin`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B58; X1) |
+| `limits.uploads_per_day` | 10 | — | `begin_photo_upload`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B58; X1) |
 | `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `limits.price_reads_per_10min` | 120 | — | `get_trip_prices`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
 | `limits.price_breakdowns_per_10min` | 60 | — | `get_trip_price_breakdown`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
