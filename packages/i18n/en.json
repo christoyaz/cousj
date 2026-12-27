@@ -1220,7 +1220,7 @@
   "costShare.how.kwh": "{{amount}} kWh/100 km",
   "costShare.how.litres": "{{amount}} L/100 km",
   "costShare.how.loading": "Loading the figures…",
-  "costShare.how.lowered": "The driver lowered the amount.",
+  "costShare.how.lowered": "The driver set a lower maximum for this trip.",
   "costShare.how.minimum": "The minimum amount applies.",
   "costShare.how.official": "Official fuel price, {{date}}",
   "costShare.how.peak": "Peak-hour traffic",

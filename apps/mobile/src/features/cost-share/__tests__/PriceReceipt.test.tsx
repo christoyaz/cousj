@@ -97,15 +97,25 @@ describe('PriceReceipt (M57)', () => {
 
   it('says no minimum beside an amount it did not set (a free lock, a lowered seat)', async () => {
     const minimum = { ...worked, minimumApplied: true };
-    await show({ working: minimum, lockedMinor: 0 });
+    await show({ working: minimum, perSeatMinor: 0, lockedMinor: 0 });
+    expect(screen.queryByText('The minimum amount applies.')).toBeNull();
+    // A seat locked below today's quote: the server folds the lock into the amount (golden G5).
+    await show({ working: minimum, perSeatMinor: 65, lockedMinor: 65 });
+    expect(screen.queryByText('The minimum amount applies.')).toBeNull();
+    await show({ working: minimum, perSeatMinor: 100, finalMinor: 100 });
     expect(screen.queryByText('The minimum amount applies.')).toBeNull();
     await show({ working: minimum, driverMode: 'lowered', perSeatMinor: 120 });
     expect(screen.queryByText('The minimum amount applies.')).toBeNull();
   });
 
-  it('says the driver lowered the amount, and the settled amount wins', async () => {
-    await show({ driverMode: 'lowered', perSeatMinor: 120, finalMinor: 110, lockedMinor: 120 });
-    expect(screen.getByText('The driver lowered the amount.')).toBeOnTheScreen();
+  it('says a driver set a lower maximum, and the settled amount wins', async () => {
+    await show({ driverMode: 'lowered', perSeatMinor: 110, finalMinor: 110, lockedMinor: 120 });
+    expect(screen.getByText('The driver set a lower maximum for this trip.')).toBeOnTheScreen();
     expect(screen.getByText('US$1.10')).toBeOnTheScreen();
+  });
+
+  it('says no driver maximum where there is no amount', async () => {
+    await show({ driverMode: 'lowered', state: 'unavailable', perSeatMinor: 0, working: null });
+    expect(screen.queryByText('The driver set a lower maximum for this trip.')).toBeNull();
   });
 });

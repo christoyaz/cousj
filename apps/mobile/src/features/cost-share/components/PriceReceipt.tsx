@@ -20,7 +20,7 @@ function Line({ label, value, under }: { label: string; value: string; under?: s
           </AppText>
         )}
       </View>
-      <AppText role="body" style={{ flexShrink: 1 }}>
+      <AppText role="body" style={{ flexShrink: 1, maxWidth: '60%' }}>
         {value}
       </AppText>
     </View>
@@ -106,14 +106,16 @@ export function PriceReceipt({ price }: { price: TripPriceBreakdown }) {
       >
         <Line label={t('costShare.perSeat')} value={perSeat} />
       </View>
-      {price.driverMode === 'lowered' ? (
+      {/* A maximum only: the server does not say whether it or the formula set the amount. */}
+      {price.driverMode === 'lowered' && working !== null && shown > 0 ? (
         <AppText role="secondary">{t('costShare.how.lowered')}</AppText>
       ) : null}
-      {/* Only beside the amount the minimum set: the server sends no minimum, and a lock or a driver may be lower. */}
+      {/* Only beside the quote itself: the server folds a lower lock or final amount into it and sends no minimum. */}
       {working?.minimumApplied === true &&
       price.driverMode !== 'lowered' &&
-      shown > 0 &&
-      shown === price.perSeatMinor ? (
+      price.finalMinor === null &&
+      (price.lockedMinor === null || price.lockedMinor > shown) &&
+      shown > 0 ? (
         <AppText role="secondary">{t('costShare.how.minimum')}</AppText>
       ) : null}
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
