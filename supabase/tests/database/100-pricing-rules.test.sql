@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(34);
+select plan(41);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.run_as(p_code text, p_sql text, p_aal2 boolean default true) returns jsonb
@@ -46,6 +46,12 @@ language sql immutable as $$
   select (p ->> 'message') || ':' || coalesce(nullif(p ->> 'detail', '')::jsonb ->> 'field', '')
 $$;
 
+-- A base version with no column at its default, so what the form does not hold is seen to carry over.
+insert into public.pricing_settings (full_cost_usd_per_km, full_cost_source, review_default_l_per_100km,
+  fuel_grade_default, electricity_tier_default, counterfactual_l_per_100km, co2_kg_per_l_petrol, co2_kg_per_l_diesel,
+  reason)
+values (0.4616, 'An invented cost table', 9.1, 'ron95', 'rural_above_700m', 9.2, 2.1, 2.5, 'An invented base');
+
 create temp table first as select pg_temp.version() as version;
 
 create temp table published as select (pg_temp.publish('{"driver_weight": 0.75}') ->> 'version')::int as version;
@@ -60,10 +66,12 @@ select results_eq($$select driver_weight, full_cost_usd_per_km, reason,
   'in force at once, under the admin''s name');
 select results_eq($$select n.peak_region is not distinct from o.peak_region,
       n.electricity_tier_default = o.electricity_tier_default, n.co2_kg_per_l_petrol = o.co2_kg_per_l_petrol,
-      n.review_default_l_per_100km = o.review_default_l_per_100km
+      n.review_default_l_per_100km = o.review_default_l_per_100km, n.fuel_grade_default = o.fuel_grade_default,
+      n.counterfactual_l_per_100km = o.counterfactual_l_per_100km, n.co2_kg_per_l_diesel = o.co2_kg_per_l_diesel,
+      n.electricity_tier_default = 'rural_above_700m', n.review_default_l_per_100km = 9.1
     from public.pricing_settings n, public.pricing_settings o
     where n.version = pg_temp.version() and o.version = (select version from first)$$,
-  $$values (true, true, true, true)$$, 'what the form does not hold carries over');
+  $$values (true, true, true, true, true, true, true, true, true)$$, 'what the form does not hold carries over');
 select is((select diff from private.audit_log
     where action = 'pricing.update' and entity_id = pg_temp.version()::text),
   '{"driver_weight": true, "full_cost_usd_per_km": true, "full_cost_source": true, "peak_windows": true}'::jsonb,
@@ -86,6 +94,14 @@ select is(pg_temp.why(pg_temp.publish('{"full_cost_usd_per_km": 0.01}')), 'inval
   'ceiling too low');
 select is(pg_temp.why(pg_temp.publish('{"full_cost_source": "  "}')), 'invalid_input:full_cost_source',
   'no source');
+select is(pg_temp.why(pg_temp.publish(jsonb_build_object('full_cost_source', E'\n' || U&'\00A0'))),
+  'invalid_input:full_cost_source', 'nor one of new lines and hard spaces');
+select is(pg_temp.why(pg_temp.publish('{"min_seat_minor": 501}')), 'invalid_input:min_seat_minor', 'floor too high');
+select is(pg_temp.why(pg_temp.publish('{"peak_factor": 0.999}')), 'invalid_input:peak_factor', 'peak below 1');
+select is(pg_temp.why(pg_temp.publish('{"rw_factor_epa": 2.001}')), 'invalid_input:rw_factor_epa', 'EPA too high');
+select is(pg_temp.why(pg_temp.publish('{"rw_factor_wltp": 2.001}')), 'invalid_input:rw_factor_wltp', 'WLTP');
+select is(pg_temp.why(pg_temp.publish('{"full_cost_usd_per_km": 0.40001}')),
+  'invalid_input:full_cost_usd_per_km', 'five decimals');
 select is(pg_temp.why(pg_temp.publish(
     '{"peak_windows": [{"days": [1], "start": "09:00", "end": "07:00"}]}')), 'invalid_input:peak_windows',
   'a window that ends before it starts');
@@ -123,6 +139,13 @@ insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, 
 values ('diesel', 1600000, date '2025-06-09', 'admin', 'https://prices.example.test/f', repeat('c', 64), 'approved',
   now(), 'An invented approval');
 select is(pg_temp.why(pg_temp.freeze(1600000)), 'invalid_input:frozen_fuel_price_id', 'another grade prices nothing');
+update public.fuel_prices set status = 'superseded' where price_lbp_per_20l = 1600000;
+insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
+  decided_at, reason)
+values ('ron95', 1700000, date '2025-05-05', 'admin', 'https://prices.example.test/f', repeat('d', 64), 'superseded',
+  now(), 'An invented old table');
+select is(pg_temp.why(pg_temp.freeze(1700000)), 'invalid_input:frozen_fuel_price_id',
+  'no other superseded row can be frozen');
 select is(pg_temp.publish('{"min_seat_minor": 100.0, "rounding_step_minor": 5.0}') ? 'version', true,
   'a whole number written with a point is that number');
 select is(pg_temp.why(pg_temp.publish(p_reason => 'short')), 'reason_required:', 'a reason');
