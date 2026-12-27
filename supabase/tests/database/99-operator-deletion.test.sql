@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(35);
+select plan(38);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -94,6 +94,11 @@ select throws_ok($$select pg_temp.op('U-ACC', 'record', 'asked by x@y.test')$$, 
 select throws_ok($$select pg_temp.op('U-ACC', 'record', 'r', '')$$, 'PT400', 'invalid_input', 'a ticket is required');
 select throws_ok($$select pg_temp.op('U-ACC', 'record', 'r', 'a b@c')$$, 'PT400', 'invalid_input', 'in the ticket form');
 select throws_ok($$select pg_temp.op('U-ACC', 'yes')$$, 'PT400', 'invalid_input', 'any other confirm value is refused');
+select throws_ok($$select pg_temp.op('U-ACC', 'record', repeat('a ', 101))$$, 'PT400', 'invalid_input', 'a reason has 200 characters at most');
+select throws_ok($$select pg_temp.op('U-ACC', 'record', 'r', 'DEL-2026-0012')$$, 'PT400', 'invalid_input', 'a ticket may not read as a phone number');
+-- An account that the completion job removed while the call waited for its locks: nothing is recorded for it.
+select throws_ok($$select private.record_deletion_request('00000000-0000-4000-8000-00000000dead', now())$$,
+  'PT404', 'not_found', 'the shared helper records nothing for an account that is gone');
 select is(pg_temp.audits(), 0::bigint, 'no refusal wrote anything');
 
 -- ---- the default only says what it would do -------------------------------------------------------------------------

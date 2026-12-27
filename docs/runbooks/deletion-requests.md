@@ -24,9 +24,9 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
      "select private.operator_request_deletion('<member-id>', '<reason, no names>', '<ticket>')"
    ```
 
-5. Read the report (trips, seats and requests that will be cancelled; anything that holds the deletion back). Then run the same call with `'record'` as the fourth value. This cannot be undone: the member's upcoming trips and seats are cancelled and the other people told, and the member is signed out.
+5. Read the report (trips, seats and requests that will be cancelled; a running trip or an open dispute; a running suspension or an open report also holds the completion until the tenth day, and is not listed). Then run the same call with `'record'` as the fourth value. This cannot be undone: the member's upcoming trips and seats are cancelled and the other people told, and the member is signed out.
 
-The ticket is up to 40 letters, digits, dots, dashes or underscores; a run of eight or more digits (such as a date) is read as a phone number and refused, as is a reason with an e-mail or a number in it. Put no name in the reason: the call cannot detect one.
+The ticket is up to 40 letters, digits, dots, dashes or underscores, such as `DEL-12`. Eight or more digits, even split by dashes (`DEL-2026-0012`), are read as a phone number and refused. A reason holding an e-mail address, a phone number or a coordinate is refused too. Put no name in the reason: the call cannot detect one.
 
 The call refuses an unknown id and any staff account (remove the role first). A second call changes nothing in the date or the record. The audit log holds the reason and the ticket, and says an operator made it. There is no console button, by decision.
 

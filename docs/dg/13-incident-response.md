@@ -66,7 +66,7 @@ Evidence first, then change.
 ## Specific cases (short)
 
 - **A lost authenticator** of a staff member: [RB-MFA-RESET](../runbooks/mfa-reset.md): STI deletes the factor and the person's sessions with database access and writes the audit row by hand, with the ticket number as the reason. Never run on staging.
-- **A deletion request** during an incident: handled by the administrator's tool after an identity check. **NOT BUILT** (B43).
+- **A deletion request** during an incident: the member deletes the account in the app; a member who cannot sign in has it recorded by an operator after proving who they are ([runbook](../runbooks/deletion-requests.md)).
 - **A leaked secret in a commit:** the repository's secret scanner refuses most such pushes; if one reached the public repository, treat the secret as public (rotate it) and do not try to hide it by rewriting the history of `main` (the repository's rules forbid that); record the incident.
 - **The host is down:** chapter 10 (what the watchdog tells you), then chapter 09 for a rebuild.
 - **A report of a danger to a person:** this is a safety matter, not a technical one. Follow the moderators' procedure of the administration guide (AG chapter 03, a stub at this draft's date) and USJ's escalation path (OQ-EB-21).
