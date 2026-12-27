@@ -318,6 +318,13 @@ describe('probe', () => {
     );
   });
 
+  it('does not name a queue wait at the limit', () => {
+    const checks = { db: true, outbox_lag_s: OUTBOX_LAG_MAX_S, osrm: false };
+    expect(evaluateOpsHealth({ ok: false, checks }, false)).toEqual([
+      'ops-health ok is false (osrm)',
+    ]);
+  });
+
   it.each([
     ['no JSON', '<html>'],
     ['not configured', '{"error":"not_configured"}'],
