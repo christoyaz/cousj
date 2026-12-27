@@ -156,7 +156,10 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     const before = ports.sql;
     ports.sql = (text) => {
       const answered = before(text);
-      if (text.startsWith('select value') && text.includes('features.ratings')) return 'true';
+      if (text.startsWith('select value') && text.includes('features.ratings'))
+        return sql.some((sent) => sent.startsWith("update public.app_settings set value = 'false'"))
+          ? 'false'
+          : 'true';
       if (text.startsWith('select count(*) from public.trips')) return '1';
       return answered;
     };

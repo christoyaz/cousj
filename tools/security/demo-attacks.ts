@@ -275,13 +275,15 @@ function plant(world: World): () => void {
   const ids = [driver, passenger, outsider].map((who) => `'${who.uid}'`).join(', ');
   // Planted rows still there mean a run was killed before its undo, so the ratings switch it turned on is still on.
   const killed = ports.sql(`select count(*) from public.trips where id = '${PAST_TRIP}';`) === '1';
+  // Off first: the planted rows are the sign of the killed run, and CLEAR removes them.
+  if (killed)
+    ports.sql(
+      `update public.app_settings set value = 'false'::jsonb where key = 'features.ratings';`,
+    );
   ports.sql(CLEAR);
   const flags = ['features.live_location', 'features.ratings'].map((key) => ({
     key,
-    value:
-      killed && key === 'features.ratings'
-        ? 'false'
-        : ports.sql(`select value from public.app_settings where key = '${key}';`),
+    value: ports.sql(`select value from public.app_settings where key = '${key}';`),
   }));
   const staff = ports.sql(
     `select count(*) from public.user_roles where user_id in ('${outsider.uid}', '${passenger.uid}');`,
