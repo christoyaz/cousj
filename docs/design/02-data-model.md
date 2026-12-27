@@ -492,6 +492,7 @@ create policy profiles_select on public.profiles for select to authenticated usi
 | `rating_count` | integer | no | 0 | **X4** |
 | `public_rating_avg` | numeric(3,2) | yes | null | **X4**, B76: the average other members see; moves only when 3 or more further revealed ratings exist (03 §3.14) |
 | `public_rating_count` | integer | no | 0 | **X4**, B76: how many revealed ratings that average covers |
+| `public_rating_tags` | jsonb | no | `{}` | **X4**, B77: the tag counts of those ratings, moved with the average |
 | `deletion_requested_at` | timestamptz | yes | null | |
 | `created_at`, `updated_at` | timestamptz | no | now() | |
 

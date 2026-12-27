@@ -5271,6 +5271,17 @@ entries:
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
     on_account_deletion: delete
     tag: P1
+  - table: public.profile_private
+    column: public_rating_tags
+    purpose: 'how many of each tag the ratings behind that average carry'
+    sensitivity: S
+    source: system
+    visible_to: [the member, through get_my_rating_summary]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
   - table: public.disputes
     column: id
     purpose: "the dispute's key"

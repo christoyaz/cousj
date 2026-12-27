@@ -1618,6 +1618,7 @@ export type Database = {
           onboarded_at: string | null;
           public_rating_avg: number | null;
           public_rating_count: number;
+          public_rating_tags: NonNullable<Json>;
           rating_avg: number | null;
           rating_count: number;
           status_changed_at: string;
@@ -1637,6 +1638,7 @@ export type Database = {
           onboarded_at?: string | null;
           public_rating_avg?: number | null;
           public_rating_count?: number;
+          public_rating_tags?: NonNullable<Json>;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;
@@ -1655,6 +1657,7 @@ export type Database = {
           onboarded_at?: string | null;
           public_rating_avg?: number | null;
           public_rating_count?: number;
+          public_rating_tags?: NonNullable<Json>;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;

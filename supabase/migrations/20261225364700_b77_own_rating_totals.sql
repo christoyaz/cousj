@@ -6,6 +6,36 @@
 drop policy ratings_select on public.ratings;
 revoke select on public.ratings from authenticated;
 
+alter table public.profile_private add column public_rating_tags jsonb not null default '{}'::jsonb;
+
+-- Ratings already grouped before this migration: the tags of the first public_rating_count.
+update public.profile_private as pp set public_rating_tags = coalesce((
+  select jsonb_object_agg(s.tag, s.n)
+  from (select t.tag, count(*) as n
+        from (select r.tags from public.ratings as r
+              where r.ratee_id = pp.user_id and r.revealed_at is not null
+              order by r.revealed_at, r.id limit pp.public_rating_count) as g
+        cross join unnest(g.tags) as t(tag)
+        group by t.tag) as s), '{}'::jsonb)
+where pp.public_rating_count > 0;
+
+-- replaces: private.refresh_rating 20261225348800
+create or replace function private.refresh_rating(p_uid uuid) returns void
+language sql volatile set search_path = ''
+as $$
+  update public.profile_private as pp set rating_count = a.n, rating_avg = a.avg,
+    public_rating_count = case when a.n >= pp.public_rating_count + 3 then a.n else pp.public_rating_count end,
+    public_rating_avg = case when a.n >= pp.public_rating_count + 3 then a.avg else pp.public_rating_avg end,
+    public_rating_tags = case when a.n >= pp.public_rating_count + 3 then coalesce((
+        select jsonb_object_agg(s.tag, s.n)
+        from (select t.tag, count(*) as n from public.ratings as g cross join unnest(g.tags) as t(tag)
+              where g.ratee_id = p_uid and g.revealed_at is not null group by t.tag) as s), '{}'::jsonb)
+      else pp.public_rating_tags end
+  from (select count(*)::integer as n, round(avg(r.stars), 2) as avg from public.ratings as r
+    where r.ratee_id = p_uid and r.revealed_at is not null) as a
+  where pp.user_id = p_uid;
+$$;
+
 -- replaces: public.get_my_rating_summary 20261225347800
 create or replace function public.get_my_rating_summary() returns jsonb
 language plpgsql stable security definer set search_path = ''
@@ -24,16 +54,8 @@ begin
       'average', case when pp.public_rating_count >= v_min then pp.public_rating_avg end,
       'count', pp.rating_count,
       'min_for_average', v_min,
-      -- The tags of the ratings that average covers: the first public_rating_count revealed ones.
-      'tags', case when pp.public_rating_count >= v_min then coalesce((
-        select jsonb_object_agg(s.tag, s.n)
-        from (select t.tag, count(*) as n
-              from (select r.tags from public.ratings as r
-                    where r.ratee_id = v_uid and r.revealed_at is not null
-                    order by r.revealed_at, r.id limit pp.public_rating_count) as g
-              cross join unnest(g.tags) as t(tag)
-              group by t.tag) as s), '{}'::jsonb)
-        else '{}'::jsonb end,
+      -- The tags of the ratings that average covers, kept with it by private.refresh_rating.
+      'tags', case when pp.public_rating_count >= v_min then pp.public_rating_tags else '{}'::jsonb end,
       'reliability', private.reliability_counts(v_uid, now()))
     from public.profile_private as pp
     where pp.user_id = v_uid);
