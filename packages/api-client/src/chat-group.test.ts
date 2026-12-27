@@ -47,6 +47,42 @@ describe('the group RPCs', () => {
     });
     expect(result.error?.code).toBe('unknown');
   });
+
+  it('refuses a page of another group and takes its own', async () => {
+    const page = (conversationId: string) => ({
+      conversation: {
+        id: conversationId,
+        kind: 'trip_group',
+        role: 'passenger',
+        trip: {
+          id: '0b7e4c1a-2d3f-4a5b-8c6d-7e8f9a0b1c2d',
+          status: 'scheduled',
+          direction: 'to_campus',
+          campus: {
+            id: '9c8b7a6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d',
+            code: 'CST',
+            short_name: 'Sciences',
+          },
+          departure_at: '2026-12-28T05:30:00+00:00',
+          seats_left: 1,
+        },
+        topic_key: '00000000-0000-4000-8000-0000000000d1',
+        members: [],
+        last_message: null,
+        unread_count: 0,
+        state: 'open',
+        opened_at: '2026-12-27T09:00:00+00:00',
+        read_only_at: '2027-01-04T06:15:00+00:00',
+        purge_after: '2027-02-03T06:15:00+00:00',
+      },
+      messages: [],
+      has_more: false,
+    });
+    const other = await listGroupMessages(rpcClient(page(clientMsgId)).client, id, {}, signal);
+    expect(other.error?.code).toBe('unknown');
+    const own = await listGroupMessages(rpcClient(page(id)).client, id, {}, signal);
+    expect(own.data?.conversation.id).toBe(id);
+  });
   it('sends a line and moves the read marker', async () => {
     const sent = rpcClient({ message_id: 9, created_at: '2026-12-27T10:00:00+00:00' });
     await sendGroupMessage(sent.client, id, { quickReply: 'on_my_way' }, clientMsgId, signal);

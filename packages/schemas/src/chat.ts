@@ -327,7 +327,8 @@ const groupPage = z.object({
     .array(
       z
         .object({ ...message.shape, sender: person.nullable() })
-        .refine((m) => wellFormed(m, m.kind === 'quick_reply' ? null : m.body)),
+        .refine((m) => wellFormed(m, m.kind === 'quick_reply' ? null : m.body))
+        .refine((m) => m.kind !== 'system' || !m.is_mine),
     )
     .max(100),
   has_more: z.boolean(),

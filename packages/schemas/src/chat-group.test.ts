@@ -82,6 +82,16 @@ describe('parseGroupMessagePage', () => {
     expect(parsed?.messages.map((m) => m.sender)).toEqual([parsedPerson, null]);
     expect(parsed?.conversation.topicKey).toBe(group.topic_key);
   });
+
+  it('refuses a system line said to be mine, as the 1:1 parser does', () => {
+    const line = { ...message, kind: 'system', is_mine: true, sender: null };
+    const page = {
+      conversation: { ...group, last_message: null },
+      messages: [line],
+      has_more: false,
+    };
+    expect(parseGroupMessagePage(page)).toBeNull();
+  });
 });
 
 describe('parseGroupRosterChanged', () => {
