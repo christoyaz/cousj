@@ -5,7 +5,9 @@
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
-// Before each attempt it puts back any `adb reverse` forward the run started with (device-link.ts).
+// Before each attempt it puts back any `adb reverse` forward the run started with (device-link.ts) and closes the
+// emulator's own "System UI isn't responding" dialog (system-dialog.ts). An app that stops responding fails its flow,
+// with no second run.
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
 // --reset: the step that keeps every campus findable at any hour runs after it).
@@ -39,6 +41,7 @@ import {
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import { baseline, forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 import { CRASHED } from './maestro-crash.ts';
+import { anrLogged, appHangs, closeSystemUiDialog, type Screen } from './system-dialog.ts';
 import { TEST_MAP_URL } from './test-map.ts';
 import { API_CONTAINER, LINK_FLOWS, LINK_URL } from './link-cut.ts';
 
@@ -541,7 +544,7 @@ export function runSuite(input: {
   retry: 0 | 1;
   quarantine: readonly Quarantined[];
   part?: Part;
-  /** One run of a flow; true when it passed, 'crashed' when the app died under it, which is never run again. */
+  /** One run of a flow; true when it passed, 'crashed' when the app died or hung under it, which is never run again. */
   attempt: (file: string, number: number) => boolean | 'crashed';
   timeIsUp?: () => boolean;
   /** Called after each flow with what is known so far, so a cancelled job still leaves a report. */
@@ -644,6 +647,24 @@ async function main(): Promise<void> {
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
+  const screen: Screen = {
+    windows: () => adbText(['shell', 'dumpsys', 'window', 'windows']),
+    tree: () => {
+      // Removed first: a dump that fails must not leave the last one to be read.
+      adbText(['shell', 'rm', '-f', '/sdcard/window.xml']);
+      adbText(['shell', 'uiautomator', 'dump', '/sdcard/window.xml']);
+      return adbText(['shell', 'cat', '/sdcard/window.xml']);
+    },
+    tap: (x, y) => {
+      adb(['shell', 'input', 'tap', String(x), String(y)]);
+    },
+    pause: (ms) => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    },
+    say: device.say,
+  };
+
+  // For the summary: the app's crashes and hangs, and each System UI dialog met.
   const crashes: string[] = [];
   const attempt = (file: string, number: number): boolean | 'crashed' => {
     const { path, campus } = splitSweepFile(file);
@@ -680,6 +701,11 @@ async function main(): Promise<void> {
     // A device that dropped needs a moment; then its forwards are put back. The flow still runs and judges itself.
     if (!adb(['wait-for-device'])) device.say('no device answered adb wait-for-device');
     healDevice(forwards, device);
+    // A hang of the app has been recorded by now: its process and dialog go, so the emulator's own can be answered.
+    adb(['shell', 'am', 'force-stop', 'app.cousj.dev']);
+    const dialog = closeSystemUiDialog(screen);
+    if (dialog !== 'none') crashes.push(`System UI dialog ${dialog} before ${name}`);
+    if (!adb(['logcat', '-b', 'events', '-c'])) device.say('the event log could not be cleared');
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);
       return false;
@@ -758,6 +784,15 @@ async function main(): Promise<void> {
             // A clip is a spare: a full disk must not stop the flows still to run.
             console.error(`maestro-run: the scene video of ${name} was not kept: ${String(error)}`);
           }
+    }
+    // Read before the next attempt clears the app, and with it the dialog.
+    if (
+      result.status !== CRASHED &&
+      (anrLogged(adbText(['logcat', '-b', 'events', '-d', '-s', 'am_anr'])) ||
+        appHangs(screen.windows()))
+    ) {
+      crashes.push(`NOT RESPONDING the app in ${file}`);
+      return 'crashed';
     }
     if (result.status !== CRASHED) return result.status === 0;
     crashes.push(`CRASHED the app in ${file} (crash/${name}.txt)`);

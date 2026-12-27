@@ -41,7 +41,7 @@ export interface AppTextFieldProps {
   /** Shows the value without a keyboard (TimeField). */
   readOnly?: boolean;
   /** The keyboard to open (a pickup code asks for the digits); the default one when left out. */
-  keyboardType?: 'default' | 'number-pad';
+  keyboardType?: 'default' | 'number-pad' | 'decimal-pad';
   /**
    * A glyph at the end edge, hidden from the screen reader. While in error the red error mark takes its
    * place and the message under the field has no mark of its own (the S7-Time boards, B28).
