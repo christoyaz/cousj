@@ -3336,6 +3336,7 @@ export type Database = {
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_wallet_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
         Args: { p_client_event_id: string; p_note: string; p_reason: string; p_trip_id: string };
         Returns: Json;
@@ -3366,6 +3367,8 @@ export type Database = {
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
       list_saved_searches: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_wallet_history: { Args: { p_cursor?: number }; Returns: Json };
+      list_wallet_holds: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {

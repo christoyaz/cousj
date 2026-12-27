@@ -16,6 +16,12 @@ language sql volatile as $$
     || coalesce(sum(a.balance_minor) filter (where a.kind = 'user_held'), 0)
   from wallet.wallet_accounts as a where a.owner_id = pg_temp.uid(p_code)
 $$;
+create function pg_temp.switch(p_on boolean) returns void
+language sql volatile as $$
+  update public.app_settings set value = to_jsonb(p_on) where key = 'wallet.enabled'
+$$;
+create function pg_temp.hold(p_n integer) returns wallet.wallet_holds
+language sql stable as $$ select h from wallet.wallet_holds as h where h.booking_id = pg_temp.b(p_n) $$;
 create function pg_temp.as_member(p_code text) returns void
 language sql volatile as $$
   select set_config('request.jwt.claims', json_build_object('sub', pg_temp.uid(p_code), 'role', 'authenticated')::text, true)
@@ -57,19 +63,19 @@ select is(pg_temp.wallet(), 'true/true/1835/165', 'held money is shown apart');
 select is((select string_agg(concat_ws('|', h ->> 'booking_id' = pg_temp.b(1)::text, h ->> 'amount_minor',
     h ->> 'state', h ->> 'driver_name' is not null, h ->> 'departure_at' is not null, h ->> 'campus_code' is not null), ',')
   from jsonb_array_elements(public.list_wallet_holds()) as h), 't|165|held|t|t|t', 'the held seat, with its ride');
-select is(pg_temp.lines(), 'seed:2000', 'setting money aside is not a line of the history');
+select is(pg_temp.lines(), 'topup_credit:2000', 'setting money aside is not a line of the history');
 select pg_temp.as_member('U-DRV');
 select is(public.list_wallet_holds(), '[]'::jsonb, 'the driver sees no hold of the passenger''s');
 
 select private.wallet_settle((pg_temp.hold(1)).id, 100, 'arrival');
-select is(pg_temp.lines(), 'release:100,seed:2000', 'the driver sees the pay, newest first');
+select is(pg_temp.lines(), 'release:100,topup_credit:2000', 'the driver sees the pay, newest first');
 select pg_temp.as_member('U-ACC');
-select is(pg_temp.lines(), 'release:-100,seed:2000', 'the passenger sees what was paid');
+select is(pg_temp.lines(), 'release:-100,topup_credit:2000', 'the passenger sees what was paid');
 select is(pg_temp.wallet(), 'true/true/1900/0', 'and the rest back');
 select is((public.list_wallet_history() -> 'items' -> 0 ->> 'trip_id'), 'a2800000-0000-4000-8000-000000000001',
   'a line of a ride names its trip');
 select is((public.list_wallet_history((public.list_wallet_history() -> 'items' -> 0 ->> 'id')::bigint)
-  -> 'items' -> 0 ->> 'kind'), 'seed', 'the next page starts after the cursor');
+  -> 'items' -> 0 ->> 'kind'), 'topup_credit', 'the next page starts after the cursor');
 select is(public.list_wallet_history() ->> 'next_cursor', null, 'and a short page has no next one');
 
 select * from finish();

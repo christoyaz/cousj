@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 121.
+Functions: 124.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ Functions: 121.
 | `get_trip_vehicle` | none on the fixtures | `42501`: anon, svc; `not_found`: U-NEW, U-SUS, U-BAN | `invalid_input` | not_linked_blocked_or_a_suspended_or_banned_owner: `not_found` | — |
 | `get_trip_wrap_up` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_state`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found` | — |
 | `get_unread_counts` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
+| `get_wallet_summary` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `interrupt_trip` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV | `not_found` | no_client_event_id_a_reason_outside_the_four_or_a_note_over_500: `invalid_input`; replay_of_the_same_client_event_id: `ok` | — |
 | `list_blocked_users` | members | `42501`: anon, svc | `not_found` | — | — |
 | `list_conversations` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` | a_thread_a_block_hides: `left out`; past_purge_after: `left out`; read_only: `listed after the open ones, state read_only` | — |
@@ -92,6 +93,8 @@ Functions: 121.
 | `list_places` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive`; null_unknown_or_closed_campus: `not_found` | — |
 | `list_ride_requests` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_box_outside_to_answer_sent_history: `invalid_input`; a_pending_request_past_its_expiry: `in no box`; history_older_than_7_x_24_h: `left out`; more_than_50_rows: `the 50 newest` | — |
 | `list_saved_searches` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; another_members_rides: `ok` | — |
+| `list_wallet_history` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
+| `list_wallet_holds` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `mark_absent` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_confirmed: `invalid_state`; on_a_driver_no_show_booking: `outcome disputed`; after_the_passengers_own_on_board_tap: `outcome disputed`; replay_of_the_same_client_event_id: `ok` | — |
 | `mark_boarded` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV, U-ACC; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; neither_the_driver_nor_the_passenger: `not_found`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; before_pickup_minus_15_min: `too_early`; already_boarded: `ok` | — |
 | `mark_conversation_read` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` | a_message_of_another_thread: `not_found`; an_older_message: `accepted, the marker never moves back` | — |
