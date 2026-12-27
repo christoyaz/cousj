@@ -87,7 +87,8 @@ describe('the localities', () => {
         .replace(/\b(el|al) /gu, '')
         .replace(/(.)\1+/gu, '$1');
     const seen = new Map<string, Point[]>();
-    for (const l of localities()) {
+    // "El Hamra" is kept beside "Hamra" on purpose: the search matches the typed words as they are.
+    for (const l of localities().filter((t) => t.name !== 'El Hamra')) {
       const near = (seen.get(key(l.name)) ?? []).filter(
         (p) => Math.hypot((p[0] - l.point[0]) * 92.5, (p[1] - l.point[1]) * 111) < 3,
       );
@@ -100,8 +101,10 @@ describe('the localities', () => {
     const sql = localitiesSql();
     expect(sql).toContain('insert into private.place_names');
     expect(sql).not.toMatch(/\b(insert into|update|delete from) public\.places\b/u);
-    // A name a place already holds in that district is left to the place, so the search offers it once.
+    // A name a place names nearby is left to the place, so the search offers it once.
     expect(sql).toContain('extensions.st_dwithin(p.location, v.location, 3000)');
+    // Only a place the search can show takes a town's room.
+    expect(sql).toContain("p.active and p.kind <> 'campus_gate'");
     // A newer file replaces the older rows: a changed one is rewritten and one that is gone is removed.
     expect(sql).toContain('delete from private.place_names');
     expect(sql).not.toMatch(/\btruncate\b/iu);

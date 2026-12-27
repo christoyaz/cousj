@@ -336,8 +336,10 @@ select v.id, v.name, v.location, v.locality, v.district
 from (values
 ${values}
 ) as v (id, name, location, locality, district)
-where not exists (select 1 from public.places p
-  where extensions.st_dwithin(p.location, v.location, 3000) and ${spellingSql('p.name')} = ${spellingSql('v.name')});
+-- "El Hamra" stays beside the Hamra spot: the search matches the typed words as they are.
+where v.name = 'El Hamra' or not exists (select 1 from public.places p
+  where p.active and p.kind <> 'campus_gate' and extensions.st_dwithin(p.location, v.location, 3000)
+    and ${spellingSql('p.name')} = ${spellingSql('v.name')});
 `;
 }
 

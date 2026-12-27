@@ -1,5 +1,5 @@
 {
-  "$comment": "Town, village and neighbourhood names of Lebanon for the place-name search (B94; review-log X7-5): public map names only, no address and no person's place. Taken once from Overture Maps release 2026-12-16.0, theme divisions, type division, country LB (s3://overturemaps-us-west-2, public), which carries OpenStreetMap under ODbL-1.0. Name: the English one, else French, else the Latin primary. District: the division's county (Beirut: its governorate); one of the nine of design 02, else 'Other' with the county's name as the area. Points rounded to 4 decimals; one name within 3 km is kept once (two spellings of it too), the larger place first. By hand: entries that are not towns dropped; Beirut's point moved to Martyrs Square; Saida, Byblos, Naccache and Hamra added beside Sidon, Jbeil, Naqqach and El Hamra. Row: [name, district, area, longitude, latitude]. Checked by tools/seed/localities.test.ts.",
+  "$comment": "Town, village and neighbourhood names of Lebanon for the place-name search (B94; review-log X7-5): public map names only, no address and no person's place. Taken once from Overture Maps release 2026-12-16.0, theme divisions, type division, country LB (s3://overturemaps-us-west-2, public), which carries OpenStreetMap under ODbL-1.0. Name: the English one, else French, else the Latin primary. District: the division's county (Beirut: its governorate); one of the nine of design 02, else 'Other' with the county's name as the area. Points rounded to 4 decimals; one name within 3 km is kept once (two spellings of it too), the larger place first. By hand: entries that are not towns dropped; Beirut's point moved to Martyrs Square; Saida, Byblos, Naccache and Hamra added beside Sidon, Jbeil, Naqqach and El Hamra; Sour and Trablous beside Tyre and Tripoli. Row: [name, district, area, longitude, latitude]. Checked by tools/seed/localities.test.ts.",
   "source": {
     "licence": "ODbL-1.0",
     "attribution": "© OpenStreetMap contributors, Overture Maps Foundation",
@@ -806,6 +806,7 @@
     ["Hammana", "Baabda", "Baabda", 35.7359, 33.827],
     ["Hammara", "Other", "Western Beqaa", 35.8837, 33.6513],
     ["Hamoul", "Other", "Tyre", 35.1666, 33.1259],
+    ["El Hamra", "Beirut", "Beirut", 35.483, 33.8967],
     ["Hamra", "Beirut", "Beirut", 35.483, 33.8967],
     ["Hamra", "Other", "Nabatieh", 35.4938, 33.3244],
     ["Hanine", "Other", "Bint Jbeil", 35.3821, 33.109],

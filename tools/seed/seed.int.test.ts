@@ -284,18 +284,29 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     expect(out.seeded).toBe(3);
   });
 
-  it('loads each town name once, and none that a place already holds in that district (B94)', () => {
+  it('loads each town name once, and none that a place nearby already names (B94)', () => {
     // One spelling for the comparison: case, hyphens, "el"/"al" and doubled letters do not make another place.
     const key = (column: string) =>
       `regexp_replace(regexp_replace(private.place_key(${column}, ''), '\\m(el|al) ', '', 'g'), '(.)\\1+', '\\1', 'g')`;
     const out = seeded(
       `select json_build_object('towns', (select count(*) from private.place_names),
   'twice', (select count(*) from private.place_names n join public.places p
-    on extensions.st_dwithin(p.location, n.location, 3000) and ${key('p.name')} = ${key('n.name')}))`,
+    on extensions.st_dwithin(p.location, n.location, 3000) and ${key('p.name')} = ${key('n.name')}
+    where n.name <> 'El Hamra'))`,
     ) as { towns: number; twice: number };
     expect(out.twice).toBe(0);
     expect(out.towns).toBeGreaterThan(1500);
     expect(out.towns).toBeLessThanOrEqual(localities().length);
+  });
+
+  it('finds Beirut’s Hamra under the name with its article too (B94)', () => {
+    const out = seeded(
+      `update public.app_settings set value = 'true' where key = 'features.place_search';
+select set_config('request.jwt.claims', '{"sub": "${KARIM}", "role": "authenticated"}', true);
+select json_build_object('beirut', (select count(*) from jsonb_array_elements(public.search_places('El Hamra')) as h
+  where h ->> 'district' = 'Beirut'))`,
+    ) as { beirut: number };
+    expect(out.beirut).toBeGreaterThan(0);
   });
 
   it('replaces older town rows with the file, and leaves every place (B94)', () => {
