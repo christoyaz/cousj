@@ -73,9 +73,6 @@ begin
   if v_owner = v_actor then
     raise exception using errcode = 'PT403', message = 'self_action_forbidden', hint = 'errors.self_action_forbidden';
   end if;
-  if not v_admin and exists (select 1 from public.user_roles as ur where ur.user_id = v_owner) then
-    raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
-  end if;
   -- The lock the owner's saves and deletes of cars and their account deletion take (03 §1.8 level 4), then the car:
   -- a save already running cannot write the old model back over the decision. No row of the member before it, which
   -- a deletion locks after it.
@@ -84,6 +81,10 @@ begin
     where v.id = p_vehicle_id and v.archived_at is null for no key update;
   if v_vehicle.id is null then
     perform private.not_found('vehicle_id');
+  end if;
+  -- Read under the lock, so a role granted while this waited counts.
+  if not v_admin and exists (select 1 from public.user_roles as ur where ur.user_id = v_owner) then
+    raise exception using errcode = 'PT403', message = 'forbidden', hint = 'errors.forbidden';
   end if;
   if v_vehicle.review_status <> 'pending' then
     raise exception using errcode = 'PT409', message = 'invalid_state',
