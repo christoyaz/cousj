@@ -289,6 +289,25 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     expect(mockRedirect).toBe('/find');
   });
 
+  it.each(['saved rides', 'campuses'])(
+    'offers Try again when the %s read does not get through, then opens the search',
+    async (read) => {
+      mockParams = { saved: 's1' };
+      mockList.mockResolvedValue(ok([RIDE]));
+      if (read === 'campuses') mockCampuses.mockResolvedValueOnce(refused('network'));
+      else mockList.mockResolvedValueOnce(refused('network'));
+      const before = mockAsked.length;
+      await open();
+      expect(mockRedirect).toBeNull();
+      expect(mockAsked).toHaveLength(before);
+      await act(() =>
+        Promise.resolve(fireEvent.press(screen.getByRole('button', { name: 'Try again' }))),
+      );
+      await act(async () => {});
+      expect(mockAsked.at(-1)).toMatchObject({ campusId: 'c1', pin: RIDE.pin });
+    },
+  );
+
   it.each([
     ['a ride deleted since', ok<SavedSearch[]>([])],
     ['saved rides off', refused('invalid_input')],
