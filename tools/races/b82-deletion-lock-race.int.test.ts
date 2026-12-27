@@ -5,6 +5,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B82-END@@';
 const M = 'b82a0000-0000-4000-8000-000000000001';
@@ -94,6 +95,8 @@ insert into auth.users (id, email, raw_app_meta_data)
 values ('${M}', 'race-0001@race.demo.usj.test', '{"provider": "keycloak"}');
 insert into public.profiles (id, first_name, last_name, badge) values ('${M}', 'Race', 'Member', 'student');
 select private.wallet_account('${M}', 'user_available');`;
+
+withoutScheduledJobs();
 
 describe('B82 closing a wallet while the ledger is busy', () => {
   const sessions: Session[] = [];

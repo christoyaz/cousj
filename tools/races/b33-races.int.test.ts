@@ -19,6 +19,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B33-END@@';
 const id = (n: number): string => `b33a0000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
@@ -334,6 +335,8 @@ select '${quote(100)}', 'publish', '${driver}', repeat('c', 64), jsonb_build_arr
 extensions.st_makeline(extensions.st_setsrid(extensions.st_makepoint(35.6267, 33.9817), 4326), c.location::extensions.geometry)::extensions.geography,
 20300, 1320, 0, 0, 'osrm', 20300, 1320, now() + interval '10 minutes'
 from public.campuses as c where c.code = 'CST';`;
+
+withoutScheduledJobs();
 
 describe('B33 races (03 §1.8, §5; T-RACE)', () => {
   const sessions: Session[] = [];

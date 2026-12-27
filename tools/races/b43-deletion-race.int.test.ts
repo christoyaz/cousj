@@ -10,6 +10,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DB_CONTAINER, psql } from '../security/db.ts';
+import { withoutScheduledJobs } from './scheduled-jobs.ts';
 
 const END = '@@B43-END@@';
 const Q = 'b43a0000-0000-4000-8000-000000000001'; // the driver, the lower id: an accept takes Q's lock first
@@ -138,6 +139,8 @@ select t.id, 0, 'origin'::public.stop_kind, null::uuid, t.home_pin, t.home_label
 union all
 select t.id, 1, 'destination', null, c.location, c.short_name, t.planned_arrival_at
 from public.trips as t join public.campuses as c on c.id = t.campus_id where t.id = '${TRIP}';`;
+
+withoutScheduledJobs();
 
 describe('B43 deletion against an accept and a driver cancel', () => {
   const sessions: Session[] = [];
