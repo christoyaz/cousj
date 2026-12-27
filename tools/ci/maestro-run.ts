@@ -74,6 +74,7 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     ].includes(file)
   )
     return { CLEAR_CHROME: 'yes' };
+  if (file === 'demo/core-scenes.yaml') return demoChainEnv(now);
   const campuses = file === 'find/campus-separation.yaml';
   const weekly = file === 'find/weekly-request.yaml';
   // map-01 part 2 and priv-01 need the same passenger and day as the search.
@@ -103,6 +104,29 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
   return campuses
     ? { ...env, SECOND_DAY: dayChip(notMondayAfter(first.date).date), CLEAR_CHROME: 'yes' }
     : env;
+}
+
+/**
+ * The chained demo run: DS-02 and DS-03 are on the next Monday, DS-06 on the next Wednesday, as the demo seed places
+ * its trips. A weekly trip skips a seeded holiday, so on such a Monday the run publishes that one day only.
+ */
+function demoChainEnv(now: Date): Record<string, string> {
+  const today = new Date(
+    `${now.toLocaleDateString('en-CA', { timeZone: 'Asia/Beirut' })}T12:00:00Z`,
+  );
+  const next = (weekday: number): { date: Date; chip: string } => {
+    const ahead = (weekday - today.getUTCDay() + 7) % 7 || 7;
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + ahead);
+    return { date, chip: ahead === 1 ? 'Tomorrow' : dayChip(date) };
+  };
+  const monday = next(1);
+  return {
+    CLEAR_CHROME: 'yes',
+    DEMO_DAY: monday.chip,
+    DEMO_WEEKLY: holidays().has(monday.date.toISOString().slice(0, 10)) ? 'no' : 'yes',
+    DEMO_WED: next(3).chip,
+  };
 }
 
 /** The first Tuesday to Friday after `day` that is no seeded holiday. */
@@ -250,6 +274,8 @@ const FLOW_FLAGS: Record<string, string> = {
 
 /** How long a flow may run. The campus flow starts the app and searches three times, about 3 minutes each. */
 export function flowTimeoutMs(file: string): number {
+  // The chained demo run holds seven scenes and eight sign-ins.
+  if (file === 'demo/core-scenes.yaml') return 2_400_000;
   // Three searches or five sign-ins take longer than the usual flow.
   return [
     'find/campus-separation.yaml',
