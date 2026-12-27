@@ -719,8 +719,11 @@ export {
 export type { FuelDecision, FuelPrices, FuelRow } from '@cousj/schemas';
 export {
   adminDecideFuelPrice,
+  adminEnterFuelPrice,
   adminListFuelPrices,
   type DecideFuelClient,
+  type EnterFuelClient,
+  type FuelEntry,
   type ListFuelClient,
 } from './src/admin-fuel.ts';
 // B69: the console's electricity and exchange rate tabs.

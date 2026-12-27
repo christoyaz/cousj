@@ -147,7 +147,7 @@ Functions: 127.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 58.
+Functions: 59.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -201,6 +201,7 @@ Functions: 58.
 | `admin_set_electricity_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `electricity_price.set` |
 | `admin_set_fx_rate` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `fx_rate.set` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |
+| `admin_set_wallet_enabled` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; wrong_typed_words: `invalid_input`; on_while_pricing_or_the_wallet_is_off_or_a_check_fails: `invalid_input` | `wallet.kill_switch_off` |
 | `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | unknown_key: `not_found` | — |
 | `admin_stats` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | feature_off: `invalid_input` | — |
 | `admin_update_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_key: `not_found`; read_only_key: `setting_not_editable`; stale_expected_version: `version_conflict`; value_outside_the_schema_or_a_console_rule_or_unchanged_or_a_failed_pair: `invalid_input` | `settings.update` |
