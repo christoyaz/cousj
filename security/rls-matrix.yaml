@@ -284,6 +284,10 @@ tables:
       archived_at: { select: [] }
       created_at: { select: [] }
       updated_at: { select: [] }
+      review_status: { select: [] } # C13: the console reads it through its admin calls
+      review_reasons: { select: [] }
+      reviewed_by: { select: [] }
+      reviewed_at: { select: [] }
   public.holidays: # B23 part b1, 02 §6.2.3: every row (drafted by Claude from 02 §6.2.3 "SELECT all rows" and §6.14)
     rls: required
     rows:

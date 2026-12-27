@@ -1,5 +1,5 @@
 // C12's fuel tab (design 06 §9.12, x3-pricing-impact §2.2): the fuel price in use, how the hourly read is doing, a
-// held table with Approve and Reject (each with a reason), and the past weeks, read only. A table is applied whole, so
+// held table with Approve and Reject (each with a reason), the past weeks, read only, and the entry by hand. A table is applied whole, so
 // one row's id decides it. The server decides again who may read or write (an admin with MFA) and checks every rule.
 import {
   adminDecideFuelPrice,
@@ -18,6 +18,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
+import { FuelEntryForm } from './FuelEntryForm';
 import { day, lbp } from './format';
 
 const CALL_LIMIT_MS = 20_000;
@@ -197,6 +198,8 @@ export function FuelPage() {
           </Button>
         ) : null}
       </section>
+
+      <FuelEntryForm />
 
       <ReasonDialog
         open={target !== null}

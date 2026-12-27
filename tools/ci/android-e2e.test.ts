@@ -179,7 +179,42 @@ describe('a failed run', () => {
     expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
   });
 
-  // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which no mirror covers.
+  // Run 52118850962 (27 Dec): the app's settings name no plugin repository, so their classpath asked the plugin portal,
+  // which redirects to Maven Central (429) for what it does not hold itself, three tries in a row.
+  it("asks Google's mirror of Maven Central before the plugin portal for the app's settings", () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    expect(build).toContain(
+      '--init-script "$GITHUB_WORKSPACE/tools/ci/gradle/plugin-mirror.init.gradle"',
+    );
+    const script = readFileSync(
+      new URL('./gradle/plugin-mirror.init.gradle', import.meta.url),
+      'utf8',
+    );
+    // The root is filled before its script runs, since its classpath is resolved while it does.
+    expect(script).toContain('if (settings.gradle.parent != null) return');
+    // The portal stays, since adding any repository removes Gradle's default.
+    expect(script).toContain('mirrorThenPortal(settings.pluginManagement.repositories)');
+    expect(script).toMatch(
+      /repositories\.with \{\n\s+maven \{ url = 'https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/' \}\n\s+gradlePluginPortal\(\)\n\s+\}/,
+    );
+  });
+
+  // Review round 2: expo-modules-core's and expo-dev-launcher's Gradle plugins are included builds with no settings
+  // file, so their list is empty too and Gradle asks the portal alone (429 reproduced with Gradle 9.3.1).
+  it('fills the list of an included build that names no plugin repository, once its settings are read', () => {
+    const script = readFileSync(
+      new URL('./gradle/plugin-mirror.init.gradle', import.meta.url),
+      'utf8',
+    );
+    const late = script.indexOf('settings.gradle.settingsEvaluated { evaluated ->');
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(script.indexOf('if (settings.gradle.parent != null) return'));
+    expect(script).toContain('if (!evaluated.pluginManagement.repositories.isEmpty()) return');
+    expect(script).toContain('mirrorThenPortal(evaluated.pluginManagement.repositories)');
+  });
+
+  // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which the first mirror script does not cover.
   it('builds again after a wait when the build fails, and fails when the third try does', () => {
     const build =
       step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
