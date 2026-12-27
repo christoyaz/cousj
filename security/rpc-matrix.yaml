@@ -3309,6 +3309,7 @@ private:
     - private.publish_demo_legal_texts()
     - private.publish_demo_privacy_v2()
     - private.publish_demo_privacy_v3()
+    - private.publish_demo_privacy_v4()
     - private.publish_legal_document(uuid, text, text, text, text, text) # B45: the publish, also for a migration
     # B82 part 1, extra X6 (03 §3.19, 08 §10): the wallet's ledger. No client role runs any of them.
     - private.wallet_account(uuid, wallet_account_kind)
