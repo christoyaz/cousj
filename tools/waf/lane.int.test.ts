@@ -148,6 +148,8 @@ describe('detection mode (the lane’s default)', () => {
     ['942150', elsewhere('/rest/v1/trips?status=in.(open,withdrawn)')],
     ['931130', elsewhere('/rest/v1/rpc/echo', { p_source_url: 'https://prices.example.test/a' })],
     ['943120', elsewhere('/functions/v1/echo', { session_id: 'fictitious' })],
+    ['931130', elsewhere('/rest/v1/rpc/admin_enter_fuel_price', { p_reason: LINK_NOTE })],
+    ['943120', elsewhere('/functions/v1/eta-live', { phpsessid: 'fictitious' })],
   ])('still matches rule %s outside its exclusion (%#)', async (rule, call) => {
     const lines = () => docker(['logs', '--no-log-prefix', 'waf']).match(/"waf":"match".*/g) ?? [];
     const before = lines().length;
