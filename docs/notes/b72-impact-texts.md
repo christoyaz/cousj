@@ -4,7 +4,7 @@
 
 ### Changed
 
-- The "How is this calculated?" lines in the app and the console now mention your own car, rush hour, electric cars and the day's price and rate (B72, extra X3).
+- The "How is this calculated?" lines in the app and the console now mention your own car, rush hour, electric cars and the price and rate used for each ride (B72, extra X3).
 
 ## AI-USAGE
 
