@@ -24,8 +24,8 @@ export interface ChatsListProps {
   state: ChatsListState;
   /** The current instant: the time column. */
   now: Date;
-  /** A tap on a row: the thread's id. */
-  onOpen: (conversationId: string) => void;
+  /** A tap on a row: the thread's id, and whether it is a trip group. */
+  onOpen: (conversationId: string, group?: boolean) => void;
   /** Find a ride (→ M22 "Where to?") on the empty list; without it no button is drawn. */
   onFindRide?: () => void;
 }
@@ -118,7 +118,8 @@ export function ChatsList({ state, now, onOpen, onFindRide }: ChatsListProps) {
               mine={row.mine}
               unreadCount={row.unreadCount}
               readOnly={row.readOnly}
-              onPress={() => onOpen(row.id)}
+              people={row.people}
+              onPress={() => (row.people ? onOpen(row.id, true) : onOpen(row.id))}
               testID={`chat-row-${row.id}`}
             />
           ))}

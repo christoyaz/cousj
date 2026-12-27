@@ -17,6 +17,7 @@ import {
   useStoredTabCounts,
 } from '../../lib/tab-count-store';
 import { unreadChatCount } from '../chat/chat-rows';
+import { readGroupChats, unreadGroupCount } from '../chat/group-queries';
 import { toAnswerCount } from '../requests/requests-queries';
 import type { TabCounts } from '../../ui';
 
@@ -26,9 +27,10 @@ export const TAB_COUNTS_TIMEOUT_MS = 10_000;
 async function readCounts(signal: AbortSignal, live: () => boolean): Promise<void> {
   const client = getSupabase();
   const ticket = beginTabRead();
-  const [requests, chats] = await Promise.allSettled([
+  const [requests, chats, groups] = await Promise.allSettled([
     listRideRequests(client, 'to_answer', signal),
     listConversations(client, signal),
+    readGroupChats(signal),
   ]);
   if (!live()) return;
   if (requests.status === 'fulfilled' && requests.value.error === null) {
@@ -36,6 +38,9 @@ async function readCounts(signal: AbortSignal, live: () => boolean): Promise<voi
   }
   if (chats.status === 'fulfilled' && chats.value.error === null) {
     publishTabCount('chats', unreadChatCount(chats.value.data), ticket);
+  }
+  if (groups.status === 'fulfilled' && groups.value !== null) {
+    publishTabCount('groupChats', unreadGroupCount(groups.value), ticket);
   }
 }
 

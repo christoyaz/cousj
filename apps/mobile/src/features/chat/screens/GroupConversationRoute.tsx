@@ -1,0 +1,115 @@
+// M71, a trip's group chat (B92; 05 M71, S0-133; review-log X7-3): M42's route with `kind=group`. The same
+// hook, screen and rules as 1:1 (read-only, the quick replies on trip day, send, mark read), with the group's
+// calls (group-source.ts), "<Day>'s ride · N people" over the trip line, stacked initials, and full names over
+// the others' bubbles. The header opens the trip (M26). No ⋯ and no report of a line: create_report takes no
+// group yet. With features.group_chat off it is M68 and calls nothing of the group.
+import { useIsFocused, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { errorText } from '../../../lib/errors';
+import { useFeatureFlag } from '../../../lib/feature-flags';
+import { NotFoundRoute } from '../../boot';
+import { fullName, groupTitle } from '../chat-rows';
+import { useConversation } from '../conversation-queries';
+import { groupSource } from '../group-source';
+import { quickRepliesOpen } from '../quick-replies';
+import { ConversationScreen } from './ConversationScreen';
+import { chatMessages, OVER, PENDING, ThreadFallback, useNow } from './thread-view';
+
+const REF = 'M71';
+
+function useBack() {
+  const router = useRouter();
+  return () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/chats');
+  };
+}
+
+export function GroupConversationRoute({ conversationId }: { conversationId: string }) {
+  const { state, retry } = useFeatureFlag('group_chat');
+  const onBack = useBack();
+  if (state === 'off') return <NotFoundRoute />;
+  if (state === 'on') return <GroupThread conversationId={conversationId} />;
+  return (
+    <ThreadFallback
+      error={state === 'error' ? { code: 'unknown', params: {} } : null}
+      onRetry={retry}
+      onBack={onBack}
+      reference={REF}
+    />
+  );
+}
+
+function GroupThread({ conversationId }: { conversationId: string }) {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const onBack = useBack();
+  const focused = useIsFocused();
+  const [source] = useState(groupSource);
+  const { query, retry, send, resend, loadOlder } = useConversation(
+    conversationId,
+    focused,
+    source,
+  );
+  const now = useNow();
+  const [draft, setDraft] = useState('');
+
+  if (query.status === 'notFound') return <NotFoundRoute />;
+  if (query.status !== 'ready') {
+    return (
+      <ThreadFallback
+        error={query.status === 'error' ? query.error : null}
+        retrying={query.status === 'error' && query.retrying}
+        onRetry={retry}
+        onBack={onBack}
+        reference={REF}
+      />
+    );
+  }
+  const { conversation } = query;
+  const trip = conversation.trip;
+  const departureAt = new Date(trip.departureAt);
+  const open = conversation.state === 'open';
+  const refusal = query.refusal === null ? undefined : errorText(query.refusal, REF);
+  const openTrip = () => router.push(`/trip/${trip.id}`);
+  return (
+    <ConversationScreen
+      other={{ name: groupTitle(conversation, t), verified: false }}
+      people={conversation.members.map(fullName)}
+      trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
+      side={conversation.role}
+      messages={chatMessages(
+        conversation.role,
+        query.messages,
+        query.pending,
+        t('chat.message.removed'),
+        null,
+        { unnamed: t('chats.group.member') },
+      )}
+      now={now}
+      quickReplies={open && quickRepliesOpen({ departureAt, arrived: OVER.has(trip.status), now })}
+      readOnly={open ? null : { kept: false, deletesOn: new Date(conversation.purgeAfter) }}
+      draft={draft}
+      onChangeDraft={setDraft}
+      onSend={() => {
+        const body = draft.trim();
+        if (body === '') return;
+        send({ body });
+        setDraft('');
+      }}
+      onQuickReply={(code) => send({ quickReply: code })}
+      onRetry={(id) => {
+        if (id.startsWith(PENDING)) resend(id.slice(PENDING.length));
+      }}
+      onBack={onBack}
+      onOpenPerson={openTrip}
+      onOpenTrip={openTrip}
+      focused={focused}
+      refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
+      reconnecting={query.reconnecting}
+      older={query.older}
+      onLoadOlder={loadOlder}
+    />
+  );
+}

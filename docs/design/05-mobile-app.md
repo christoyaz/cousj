@@ -1299,6 +1299,8 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 | *Amended Tue 15 Dec 2026 (B89, the X7 design pass)* | M17, M19, M27, M65, M69, M70, M71 | `docs/design/review-log.md` X7-1 to X7-6 settle what the boards left open: instant booking in one call that falls back to a pending request; Saved rides' data, daily cap and generic push; the group chat beside each 1:1 chat, full names over bubbles, per-pair blocks; M65's switches by event type, all on by default; the floating place search over curated places only (the "inside M17 (full sheet height)" line above is superseded by S0-133); M69 and M70 drawn. |
 | Per-type notifications | M65 | switches stored server-side (`notification_preferences`), honoured by the outbox |
 
+*M71 as built (B92, Sun 27 Dec 2026):* M42's route with `kind=group`; the header opens the trip (M26); no ⋯ menu and no report of a line yet (`create_report` takes no group); another member's quick reply reads in the passenger's words; the Chats row writes the sender's full name before their line.
+
 ---
 
 ## 6. Flows

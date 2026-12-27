@@ -6,7 +6,8 @@
 // a removed message as the app's own line (never its text), and a thread nobody has written in as its own
 // line, timed at its opening. A thread whose other member is hidden by a block, a sanction or a deletion
 // (`other_member` null, 02 §7.1) has no name to show and is left out.
-import type { Conversation } from '@cousj/schemas';
+import type { Conversation, GroupConversation } from '@cousj/schemas';
+import { formatWeekday } from '../../lib/time';
 import { quickReplyKey, type RideSide } from './quick-replies';
 
 export interface ChatRow {
@@ -19,6 +20,8 @@ export interface ChatRow {
   mine: boolean;
   unreadCount: number;
   readOnly: boolean;
+  /** A trip group (B92): the others' full names, for its stacked initials. */
+  people?: readonly string[];
 }
 
 export interface ChatSection {
@@ -56,9 +59,73 @@ function toRow(thread: Conversation, t: Translate): ChatRow | null {
   };
 }
 
+/** "Monday's ride · 4 people" (05 M71): the trip's weekday in Beirut, and everyone in the group with me. */
+export function groupTitle(group: GroupConversation, t: Translate): string {
+  return t('chats.group.title', {
+    day: formatWeekday(new Date(group.trip.departureAt), 'long'),
+    count: group.members.length + 1,
+  });
+}
+
+export const fullName = (person: { firstName: string; lastName: string }): string =>
+  `${person.firstName} ${person.lastName}`;
+
+function groupText(group: GroupConversation, t: Translate): string {
+  const last = group.lastMessage;
+  if (last === null) return t('chats.row.noMessages');
+  if (last.removed) return t('chats.row.removed');
+  // Only "at the pickup" reads differently by side, and a passenger is not told which sender drives.
+  const message =
+    last.quickReplyCode === null
+      ? (last.excerpt ?? '')
+      : t(quickReplyKey(last.quickReplyCode, last.mine ? group.role : 'passenger'));
+  return last.mine || last.sender === null
+    ? message
+    : t('chats.row.fromOther', { name: fullName(last.sender), message });
+}
+
+function toGroupRow(group: GroupConversation, t: Translate): ChatRow {
+  return {
+    id: group.id,
+    name: groupTitle(group, t),
+    verified: false,
+    at: new Date(group.lastMessage?.at ?? group.openedAt),
+    message: groupText(group, t),
+    mine: !(group.lastMessage?.removed ?? true) && group.lastMessage?.mine === true,
+    unreadCount: group.unreadCount,
+    readOnly: group.state === 'read_only',
+    people: group.members.map(fullName),
+  };
+}
+
+/** Two lists, each newest first, as one: neither's own order changes. */
+function merge(a: readonly ChatRow[], b: readonly ChatRow[]): ChatRow[] {
+  const merged: ChatRow[] = [];
+  let next = 0;
+  for (const row of a) {
+    for (let other = b[next]; other !== undefined && other.at > row.at; other = b[next]) {
+      merged.push(other);
+      next += 1;
+    }
+    merged.push(row);
+  }
+  return [...merged, ...b.slice(next)];
+}
+
 /** Active then Past, each in the order given; a section with no row is left out. */
-export function chatSections(threads: readonly Conversation[], t: Translate): ChatSection[] {
-  const rows = threads.flatMap((thread) => toRow(thread, t) ?? []);
+export function chatSections(
+  threads: readonly Conversation[],
+  t: Translate,
+  groups: readonly GroupConversation[] = [],
+): ChatSection[] {
+  const direct = threads.flatMap((thread) => toRow(thread, t) ?? []);
+  const grouped = groups.map((group) => toGroupRow(group, t));
+  const rows = [false, true].flatMap((past) =>
+    merge(
+      direct.filter((row) => row.readOnly === past),
+      grouped.filter((row) => row.readOnly === past),
+    ),
+  );
   const active = rows.filter((row) => !row.readOnly);
   const past = rows.filter((row) => row.readOnly);
   return [

@@ -31,7 +31,8 @@ export type LinkRoute =
   | { pathname: '/trip/[tripId]'; params: { tripId: string; sheet?: LinkSheet } }
   | { pathname: '/trip/[tripId]/day'; params: { tripId: string } }
   | { pathname: '/request/[requestId]'; params: { requestId: string } }
-  | { pathname: '/chat/[conversationId]'; params: { conversationId: string } }
+  // `kind`, a trip group's (B92), is set by a notification's tap only; parseLink never yields it.
+  | { pathname: '/chat/[conversationId]'; params: { conversationId: string; kind?: 'group' } }
   | { pathname: '/notifications' }
   | { pathname: '/requests'; params: { box: RequestsBox } }
   | { pathname: '/trips' }
