@@ -58,6 +58,9 @@ describe('PlaceSearch', () => {
     expect(search.mock.calls[0]?.[0]).toBe('zeb q');
     expect(screen.getByRole('button', { name: 'Zeb Quarry Bridge, Zeb Hills' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Zeb Quarry, Area, Metn' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Zeb Quarry, Area, Metn' }).props.accessibilityHint,
+    ).toBe('Moves the pin to this spot');
   });
 
   it('asks nothing for one letter', async () => {

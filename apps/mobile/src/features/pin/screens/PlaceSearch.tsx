@@ -166,6 +166,7 @@ export function PlaceSearch({
               {hits.map((hit) => (
                 <ListRow
                   key={hit.id}
+                  accessibilityHint={t('pin.spot.hint')}
                   title={hit.name}
                   supporting={
                     hit.area ? t('pin.search.area', { district: hit.district }) : hit.locality
