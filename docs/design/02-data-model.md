@@ -950,6 +950,7 @@ create policy passenger_requests_select on public.passenger_requests for select 
 - **Retention:** deleted 7 days after `needed_at` (section 08 §20.4). **Inventory:** demand signal, matching · **L** · the owner; matching drivers through the capped RPC · membership.
 - *As built Thu 17 Dec 2026 (B32 part 1a; decisions log):* the policy has the owner's branch only until B32 part 3 adds `ride_requests.passenger_request_id`; the inviting driver's branch then comes without the `pin` and `pin_label` columns, since S0-96 releases the exact point only once the invite is accepted (08 V-3). Two CHECKs are added: `needed_at = (local_date + local_time) at time zone 'Asia/Beirut'` and `expires_at < needed_at`. One more key, `(passenger_id, created_at desc)`, serves the owner's list (05 M13 Sent). The trigger is `private.touch_updated_at`. The 7-day deletion is B43's retention job.
 - *As built Thu 17 Dec 2026 (B32 part 3a; decisions log):* the policy now has the inviting driver's branch (`private.rls_pin_inviter`: a pending or accepted invite from the pin, its passenger outside the caller's block set, the caller active). `pin` and `pin_label` leave the column grant for every reader, so the inviting driver reads the row without them and the owner reads its own point and label through the pin RPCs; the exact point reaches the driver only through the accepted invite (S0-96, 08 V-3).
+- *As built Sun 27 Dec 2026 (decisions log):* a pending invite counts only while `expires_at > now()`.
 
 #### 6.4.2 `private.route_quotes` (private, Core, new)
 **Purpose:** the immutable, server-computed numbers between "look" and "commit": the new stop order, ETAs, detour, the time-promise check and (X3) the price seen (section 03 §3.7). Written by the quote Edge Function through `svc.store_route_quote`; applied only if `route_version` is unchanged and the quote has not expired.
@@ -1426,6 +1427,7 @@ create policy ratings_select on public.ratings for select to authenticated using
 ```
 - **Grants:** `select` on all columns.
 *As built Thu 24 Dec 2026 (B75; decisions log):* `booking_id` and `trip_id` are nullable; 12 months after the ride `job_pseudonymise_history` nulls them and `rater_id` and sets the three times to the epoch, and the stars stay with the ratee. That replaces, after 12 months, the retention line below.
+*As built Sun 27 Dec 2026 (B75; decisions log):* the data export gives the number of ratings received, and their average only from `ratings.min_for_average` on, so a member's first rating cannot be read from it.
 - **Retention:** while both accounts exist; a deleted rater's link is set null and the aggregate stays (section 08 §20.4). **Inventory:** trust · **M** (aggregate) · the rater; the ratee after reveal; ride cards (aggregate) · membership.
 
 ### 6.10 Live location and the trip-day timeline
