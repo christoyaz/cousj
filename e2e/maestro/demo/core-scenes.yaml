@@ -8,7 +8,7 @@
 # one would skip it.
 # It must reach DS-07 between 10 and about 35 minutes after the reset: before, today's trip has not left and Arrived is
 # refused; after, the job closes it. A retry may not fit the lane's job limit after a full 40-minute attempt. DS-02 passes only with the seed's
-# own Kaslik point: the estimated drive is about 20 s inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
+# own Kaslik point: the estimated drive is about 5 minutes inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
 # Not proven here: DS-04's "no late line". The lane has no route server, and on its estimated drive Maya's stop breaks
 # the 08:05 promise, so "Accept anyway?" is answered if it shows.
 #
@@ -99,7 +99,7 @@ tags:
     env:
       FIELD: 'publish-leave-at'
       HOUR: '07'
-      MINUTE: '25'
+      MINUTE: '20'
 - runFlow:
     file: ../common/set-time.yaml
     env:
@@ -133,7 +133,7 @@ tags:
     visible:
       id: 'publish-review-action'
     timeout: 30000
-- assertVisible: 'Leave 07:25 · at CST by 08:05'
+- assertVisible: 'Leave 07:20 · at CST by 08:05'
 - runFlow:
     when:
       true: ${DEMO_WEEKLY == 'yes'}
@@ -340,7 +340,7 @@ tags:
     visible:
       id: 'conversation-screen'
     timeout: 30000
-- assertVisible: '.*, to CST 07:25'
+- assertVisible: '.*, to CST 07:20'
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Hi Karim, I will be at the Kaslik exit, by the bus stop.'

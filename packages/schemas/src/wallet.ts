@@ -1,4 +1,4 @@
-// The three reads of the test wallet (20261225360800_b83_wallet_reads.sql; 03 §4.11; 05 M51, M54, M55). Pretend
+// The three reads of the test wallet (20261225362800_b83_wallet_reads.sql; 03 §4.11; 05 M51, M54, M55). Pretend
 // money in minor units. An answer that does not say it is test money is refused.
 import { z } from 'zod';
 

@@ -194,9 +194,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.saved_search_json(public.saved_searches)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.saved_search_json(public.saved_searches)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.saved_search_json(public.saved_searches)', false);
-insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone)', false);
-insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone)', false);
-insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.drop_saved_searches()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.drop_saved_searches()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.drop_saved_searches()', false);

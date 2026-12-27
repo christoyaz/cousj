@@ -276,6 +276,8 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sun 27 Dec 2026 (B71), data export:* the file carries `price_mode` and `price_cap_minor` of the member's trips and weekly rides, `price_seen_minor` of their requests, and `price_locked_minor` and `price_final_minor` of their own seats. A driver's file holds no passenger's amount. The file holds what is stored, so until the flag has been on these show 0, null or `auto`.
 
+*As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
+
 *As built Sun 27 Dec 2026 (B71):* a live request reads `least(price_seen, price)` the same way, so never more than acceptance can lock, and one that kept no amount reads as free. The breakdown still shows today's working.
 
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
