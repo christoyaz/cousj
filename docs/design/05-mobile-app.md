@@ -1162,7 +1162,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Amended (S0-131, Fri 16 Oct 2026)** full screen (modal): Skip top right; the 96 dp photo, the question, the trip line; five 44 dp stars; "What went well?" with round 60 dp icon tiles (filled navy when selected); Done in a bottom bar. The hidden-until-both rule is unchanged (its line moves to the Done confirmation snackbar).
 - **Route** `app/(app)/rate/[bookingId].tsx` · ns `ratings.rate` · `rate`
 - **Writes** `submit_rating({ booking_id, stars, tags[] }, client_request_id)`.
-- **Shows** "How was your trip with Karim Haddad?"; 5 star buttons (each labelled "3 stars"); positive tags (rating a driver: Punctual, Safe driving, Friendly, Clean car; rating a passenger: Punctual, Friendly); for 1–2 stars: "Want to tell a moderator privately?" → M62 prefilled; "Your rating stays hidden until Karim Haddad rates you too (or ratings close in 7 days)."
+- **Shows** "How was your trip with Karim Haddad?"; 5 star buttons (each labelled "3 stars"); positive tags (rating a driver: Punctual, Safe driving, Friendly, Clean car; rating a passenger: Punctual, Friendly); for 1–2 stars: "Want to tell a moderator privately?" → M62 prefilled; "Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days of the ride, it is never shown."
 - **Accept** nothing about my rating is visible to the other side before both have rated (server); the window closes after 7 days.
 - **Notes as built (B75, Thu 24 Dec 2026):** the photo is the initials avatar (64 dp; X1 brings the photo), the stars are 48 dp targets and the tag circles 64 dp. A rating sent twice reads "You already rated this ride.". **Tell a moderator** replaces M48 with M62. The notification entry and the closing reminder come with their own part.
 
@@ -1914,7 +1914,7 @@ Measured on **release builds** on the borrowed Android 11+ phone (the reference 
 | Lists | `FlatList` with `keyExtractor`, `getItemLayout` where rows are fixed; ≤ 50 rows per page | review |
 | Maps | one mounted `Map` at a time; unmounted on blur; no follow mode; camera re-fit only when markers leave the padded viewport (research 09 §4) | review |
 
-*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 7,479,338 B (zod's English messages only, Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
+*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 8,221,117 B (the student's new baseline of Sun 27 Dec; it was 7,479,338 B on Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
 
 ---
 

@@ -719,8 +719,11 @@ export {
 export type { FuelDecision, FuelPrices, FuelRow } from '@cousj/schemas';
 export {
   adminDecideFuelPrice,
+  adminEnterFuelPrice,
   adminListFuelPrices,
   type DecideFuelClient,
+  type EnterFuelClient,
+  type FuelEntry,
   type ListFuelClient,
 } from './src/admin-fuel.ts';
 // B69: the console's electricity and exchange rate tabs.
@@ -736,6 +739,22 @@ export {
   type SetElectricityClient,
   type SetFxClient,
 } from './src/admin-rates.ts';
+// B69: the console's cost-share rules tab.
+export type {
+  PricingRules,
+  PricingRulesBody,
+  RulesPublished,
+  SharePreview,
+  ShareSample,
+} from '@cousj/schemas';
+export {
+  adminGetPricingSettings,
+  adminPreviewSeatShare,
+  adminPublishPricingSettings,
+  type GetPricingClient,
+  type PreviewShareClient,
+  type PublishPricingClient,
+} from './src/admin-pricing.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
@@ -795,3 +814,4 @@ export {
 // B94: place-name search.
 export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
 export * from './src/prices.ts';
+export * from './src/wallet.ts';

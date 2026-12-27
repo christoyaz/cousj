@@ -634,3 +634,22 @@ describe('RequestRoute (M29): what a screen reader hears after an answer (05 §1
     expect(said).toContain('This request is no longer open.');
   });
 });
+
+// B77 (G-X4): the counts the read carries reach the screen, for a request and for an invite.
+describe('RequestRoute: reliability counts', () => {
+  const counted = {
+    ...MAYA,
+    verified: true,
+    reliability: { late_cancellations: 0, no_shows: 2, late_arrivals: 1 },
+  };
+
+  it.each([
+    ['request', DETAIL],
+    ['invite', INVITE],
+  ])('passes them from the read to the screen (%s)', async (_kind, detail) => {
+    mockRespond = reads({ ...detail, other_member: counted }, () => ok({}));
+    await Promise.resolve(renderRequest());
+    expect(await screen.findByText('2 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('1 late arrival')).toBeOnTheScreen();
+  });
+});

@@ -233,6 +233,17 @@ const CONSOLE: [string, string][] = [
   // ext tokens (each measured on white in contrast-pairs.json; no foreground variable until a fill needs one).
   ['--success', 'color.ext.success'],
   ['--warning', 'color.ext.warning'],
+  // The console's look B (Sun 27 Dec 2026): the page behind the cards, the destructive fill's text, the badge
+  // tints, the brand tile's corner and the two shadows.
+  ['--page', 'color.sys.light.background'],
+  ['--destructive-foreground', 'color.sys.light.onError'],
+  ['--error-container', 'color.sys.light.errorContainer'],
+  ['--on-error-container', 'color.sys.light.onErrorContainer'],
+  ['--warning-container', 'color.ext.warningContainer'],
+  ['--on-warning-container', 'color.ext.onWarningContainer'],
+  ['--success-container', 'color.ext.successContainer'],
+  ['--on-success-container', 'color.ext.onSuccessContainer'],
+  ['--tile', 'radius.tile'],
 ];
 
 // 07 §3.2.4: our overlay colours on the map, by name.
@@ -653,6 +664,13 @@ describe('dist/tokens.css: the console’s shadcn variables (07 §10)', () => {
     expect(css.get(variable)).toEqual(['#FFFFFF']);
   });
 
+  it.each([
+    ['--elevation-1', '0px 2px 8px 0px #111A5514'],
+    ['--elevation-3', '0px 8px 24px 0px #111A552E'],
+  ])('%s is the token’s shadow as CSS writes one, once', (variable, shadow) => {
+    expect(css.get(variable)).toEqual([shadow]);
+  });
+
   it('has today’s token values, not the older figures of §10’s value column, and px as px', () => {
     expect(css.get('--primary')).toEqual(['#232C69']);
     expect(css.get('--primary-foreground')).toEqual(['#FFFFFF']);
@@ -753,7 +771,7 @@ describe('the generator, on a planted copy of tokens.json', () => {
 
     const css = declarations(buildOutputs(copy)['tokens.css']);
     const colours = CONSOLE.filter(([, path]) => path.startsWith('color.'));
-    expect(colours).toHaveLength(CONSOLE.length - 1);
+    expect(colours).toHaveLength(CONSOLE.filter(([, path]) => !path.startsWith('radius.')).length);
     for (const [variable, path] of colours) {
       expect([variable, css.get(variable)]).toEqual([variable, [own.get(path)]]);
     }

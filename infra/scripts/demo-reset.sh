@@ -204,8 +204,8 @@ DEMO_START_SECONDS="${COUSJ_DEMO_START_SECONDS:-300}"
 # reach it (docker compose handles INT and TERM itself and would stop), and `timeout` ends it if it never finishes (the
 # health checks of these services take up to about 150 s). Its output goes to a file, so a reader that went away
 # (a closed pipe, a dropped ssh) cannot abort it; the file is printed afterwards.
-export ENV_FILE
-export -f env_get compose log die
+export ENV_FILE COUSJ_ROOT
+export -f env_get realm_mount compose log die
 start_api() {
   if timeout --kill-after=10 "$DEMO_START_SECONDS" bash -s -- "$release" up -d --wait --no-recreate \
     "${api_services[@]}" >"$work/start.log" 2>&1 <<<'compose "$@"'; then

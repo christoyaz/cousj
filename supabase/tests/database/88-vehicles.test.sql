@@ -98,7 +98,10 @@ select is(pg_temp.columns_of('public.vehicles'), array[
   'plate_hint text not null generated private.plate_hint(plate)', 'seats_max smallint not null default 4',
   'is_default boolean not null default false', 'archived_at timestamp with time zone',
   'created_at timestamp with time zone not null default now()',
-  'updated_at timestamp with time zone not null default now()'], 'vehicles has the columns of 02 §6.11.2 (no X3)');
+  'updated_at timestamp with time zone not null default now()',
+  'review_status vehicle_review_status not null default ''not_required''::vehicle_review_status',
+  'review_reasons text[] not null default ''{}''::text[]', 'reviewed_by uuid', 'reviewed_at timestamp with time zone'],
+  'vehicles has the columns of 02 §6.11.2');
 
 -- 3. Foreign keys.
 select is(pg_temp.fk_of('public.vehicle_models', 'alias_of'), 'vehicle_models r', 'alias_of → vehicle_models, restrict');

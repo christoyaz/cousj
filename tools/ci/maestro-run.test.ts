@@ -14,6 +14,7 @@ import {
   flowEnv,
   flowTimeoutMs,
   flowSql,
+  switchSql,
   sceneVideos,
   parseArgs,
   parseQuarantine,
@@ -56,6 +57,29 @@ function run(
 }
 
 describe('the arguments', () => {
+  // A gate runs a whole suite with an extra switched on (G-X5: core with features.urgence).
+  it('takes switches to turn on after the suite name', () => {
+    expect(parseArgs(['--suite', 'core+urgence+group_chat', '--reset'])).toMatchObject({
+      suite: 'core',
+      on: ['urgence', 'group_chat'],
+    });
+    expect(parseArgs(['--suite', 'core']).on).toBeUndefined();
+    for (const suite of ['core+', '+urgence', "core+x'y", 'core+Urgence', 'core urgence'])
+      expect(() => parseArgs(['--suite', suite, '--reset'])).toThrow(/unknown argument or value/);
+    expect(() => parseArgs(['--suite', 'core+urgence'])).toThrow(/--reset/);
+  });
+
+  // An unknown name must not pass as a run with the switch on: the statement fails instead.
+  it('switches each one on, and fails on a switch that does not exist', () => {
+    expect(switchSql(undefined)).toBe('');
+    expect(switchSql(['urgence', 'ratings'])).toBe(
+      "update public.app_settings set value = 'true' where key = 'features.urgence';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.urgence';\n" +
+        "update public.app_settings set value = 'true' where key = 'features.ratings';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.ratings';\n",
+    );
+  });
+
   it('names the suite, at most one retry, recording and the output folder', () => {
     expect(parseArgs(['--suite', 'core', '--retry', '1', '--record', '--out', 'out'])).toEqual({
       suite: 'core',
@@ -283,8 +307,10 @@ describe('what a flow is given', () => {
     const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
     expect(flow).toContain('  - demo-chain');
     expect(flow).not.toContain('  - core\n');
-    // Not run yet: it must not count as any scene's coverage, nor be picked by a scene suite.
-    expect(flow).not.toContain('  - scene:');
+    // It has run and passed on an emulator, so its scenes count as covered.
+    expect([...flow.matchAll(/^ {2}- scene:(DS-\d\d)$/gm)].map((tag) => tag[1])).toEqual(
+      ['02', '03', '04', '05', '06', '07', '08'].map((n) => `DS-${n}`),
+    );
   });
 
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
@@ -571,12 +597,41 @@ describe('the reset before each flow', () => {
   });
 });
 
+// The two flows run by hand (tagged manual) need a setup the usual reset and limit do not give (their headers).
+describe('the flows that wait on the clock', () => {
+  it('dates the late-arrival demo back, so its trip has left and its promise has passed', () => {
+    expect(resetArgs('tripday/late-arrival.yaml')).toEqual([
+      ...RESET_ARGS.slice(0, -2),
+      '--ago',
+      '67',
+    ]);
+  });
+
+  // Dated back, the trip is already past the auto-close's moment: a tick before Arrived would close it, with no mark.
+  it('stops the auto-close for it, until a later reset', () => {
+    expect(flowSql('tripday/late-arrival.yaml')).toBe("select cron.unschedule('auto-close');\n");
+    expect(flowSql('tripday/geofence-arrival.yaml')).toBeUndefined();
+  });
+
+  // About 27 minutes: the server takes no geofence arrival before half the leg, and the flow waits up to 28.
+  it('gives the geofence arrival the time its header says it takes', () => {
+    expect(flowTimeoutMs('tripday/geofence-arrival.yaml')).toBe(2_100_000);
+  });
+});
+
 describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
   it('names a folder for each scene the passing flow is tagged with', () => {
     const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
     expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([
       'scenes/DS-07/tripday-board-by-code-2',
     ]);
+  });
+
+  // The recording stops after 12 minutes (recordScript) and the chain takes 17 to 20: a copy under DS-08 would be a
+  // green clip that does not show it. The single-scene flows give each scene's clip.
+  it('keeps nothing for the chained demo run, whose film stops before its last scenes', () => {
+    const chain = flow('demo/core-scenes.yaml', 'demo-chain', 'scene:DS-08');
+    expect(sceneVideos(chain, 'demo-core-scenes-1')).toEqual([]);
   });
 
   it('keeps nothing for a flow of no scene', () => {
