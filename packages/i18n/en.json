@@ -1173,6 +1173,7 @@
   "costShare.drops": "drops if others join",
   "costShare.free": "Free",
   "costShare.indicative": "Indicative amount: no payment in the app yet",
+  "costShare.perSeat": "Cost share per seat",
   "costShare.unavailable": "Free (cost share not available)",
   "costShare.usd": "US${{amount}}",
   "emergency.button.a11y": "Emergency",
