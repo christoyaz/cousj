@@ -11,6 +11,12 @@
     "outDir": "../node_modules/.cache/tsc/tools",
     "tsBuildInfoFile": "../node_modules/.cache/tsc/tools/tsconfig.tsbuildinfo"
   },
-  "include": ["**/*.ts", "../security/*.ts", "../packages/i18n/index.ts"],
+  "include": [
+    "**/*.ts",
+    "../security/*.ts",
+    "../packages/i18n/index.ts",
+    "../supabase/functions/_shared/geo.ts",
+    "../supabase/functions/_shared/route-key.ts"
+  ],
   "exclude": ["node_modules"]
 }

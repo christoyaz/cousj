@@ -32,3 +32,4 @@ export {
   type Prospect,
 } from './session';
 export { FIND_HORIZON_DAYS } from './search-window';
+export { SavedRidesRoute } from './screens/SavedRidesRoute';

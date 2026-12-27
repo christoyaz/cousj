@@ -54,7 +54,7 @@ interface MyTripBase {
   direction: TripDirection;
   campus: { id: string; code: string; shortName: string };
   tripStatus: TripStatus;
-  /** The row belongs to a weekly trip or seat (false until B29 and B37). */
+  /** The row belongs to a weekly trip or seat. */
   weekly: boolean;
 }
 
