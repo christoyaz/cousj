@@ -120,4 +120,27 @@ describe('searchFromRide', () => {
     expect(searchFromRide(early, campus, now)?.query.localTime).toBe('05:00');
     expect(searchFromRide(late, campus, now)?.query.localTime).toBe('22:59');
   });
+
+  it('from an alert, searches the matched trip’s own day, not an earlier one of the same weekday', () => {
+    const monday = { ...ride, weekdays: 1 };
+    // Monday 07:36 in Beirut: today's window is still open, but the matched trip leaves next Monday at 07:00.
+    const early = new Date('2026-12-21T05:36:00Z');
+    expect(searchFromRide(monday, campus, early, '2026-12-28T05:00:00Z')?.query).toMatchObject({
+      localDate: '2026-12-28',
+      localTime: '07:36',
+    });
+  });
+
+  it('ignores a matched trip that has left or a malformed time', () => {
+    for (const at of ['2026-12-20T05:00:00Z', 'soon', undefined]) {
+      expect(searchFromRide(ride, campus, now, at)?.query.localDate).toBe('2026-12-23');
+    }
+  });
+
+  it('never asks past the seven days a search takes', () => {
+    const monday = { ...ride, weekdays: 1 };
+    // Monday 07:51: today's window is nearly over, and next Monday 07:55 is 4 minutes too far.
+    const found = searchFromRide(monday, campus, new Date('2026-12-21T05:51:00Z'));
+    expect(found?.query).toMatchObject({ localDate: '2026-12-28', localTime: '07:51' });
+  });
 });

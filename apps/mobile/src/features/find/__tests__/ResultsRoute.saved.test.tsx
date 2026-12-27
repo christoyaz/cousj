@@ -151,7 +151,7 @@ describe('ResultsRoute, "Alert me about new matches" (M23)', () => {
       windowEnd: '07:55',
     });
     expect(
-      screen.getByText("Saved. We'll tell you about rides arriving by 07:55."),
+      screen.getByText("Saved. We'll tell you about rides arriving by 07:55 on Mondays."),
     ).toBeOnTheScreen();
   });
 
@@ -162,7 +162,9 @@ describe('ResultsRoute, "Alert me about new matches" (M23)', () => {
     await fireEvent.press(screen.getByRole('button', ALERT));
     await act(async () => {});
     expect(
-      screen.getByText("Saved. We'll tell you about rides leaving between 07:25 and 08:25."),
+      screen.getByText(
+        "Saved. We'll tell you about rides leaving between 07:25 and 08:25 on Mondays.",
+      ),
     ).toBeOnTheScreen();
   });
 
