@@ -66,7 +66,7 @@ function PriceSheetBody({
       ) : null}
       <AppButton
         variant="secondary"
-        label={t(price?.mode === 'free' ? 'costShare.sheet.shareAgain' : 'costShare.free')}
+        label={price?.mode === 'free' ? t('costShare.sheet.shareAgain') : t('costShare.free')}
         onPress={() => onChoose(price?.mode === 'free' ? null : { mode: 'free' })}
       />
       <AppButton label={t('common.done')} onPress={done} />

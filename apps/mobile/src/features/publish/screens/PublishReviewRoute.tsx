@@ -11,6 +11,7 @@ import {
   recordConsent,
   type PublishedTrip,
   type RpcResult,
+  type PriceChoice,
 } from '@cousj/api-client';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -28,11 +29,11 @@ import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
-import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error';
+import { isCampusClosed, isCarRefused, isShareRefused, publishErrorText } from '../publish-error';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
-import { chosenShare } from '../price-choice';
+import { chosenShare, publishChoice } from '../price-choice';
 import { publishRouteMap } from '../publish-map';
 import { useClock } from '../useClock';
 import { useDraftShare } from '../useDraftShare';
@@ -69,18 +70,32 @@ export function PublishReviewRoute() {
     unanswered.read() === null;
   const now = useClock();
 
+  const pricing = useFeatureFlag('pricing').state;
+  const noCarAtAll =
+    !chosenCar &&
+    (myCars.status === 'off' || (myCars.status === 'ready' && myCars.cars.length === 0));
+  const wanted = publishChoice(form.price, pricing, noCarAtAll);
+  // Held by value, so the publish below is not rebuilt on every draw.
+  const mode = wanted?.mode;
+  const cap = wanted?.mode === 'lowered' ? wanted.capMinor : null;
+  const choice = useMemo<PriceChoice | null>(() => {
+    if (mode === 'free') return { mode };
+    return mode === 'lowered' && cap !== null ? { mode, capMinor: cap } : null;
+  }, [mode, cap]);
+
   const deps = useMemo<PublishFlowDeps>(
     () => ({
       fresh,
       publish: (quoteId, clientRequestId, signal) => {
+        const sent = { ...form, price: choice };
         // "Every week" publishes a series: the repeat, never a one-off time (B29, 03 §4.2).
         if (form.repeat) {
-          const series = seriesInput(form, quoteId, clientRequestId);
+          const series = seriesInput(sent, quoteId, clientRequestId);
           return series === null
             ? Promise.resolve(INCOMPLETE)
             : publishSeries(getSupabase(), series, signal);
         }
-        const input = tripInput(form, quoteId, clientRequestId);
+        const input = tripInput(sent, quoteId, clientRequestId);
         return input === null
           ? Promise.resolve(INCOMPLETE)
           : publishTrip(getSupabase(), input, signal);
@@ -89,7 +104,7 @@ export function PublishReviewRoute() {
       newKey: () => randomUUID(),
       unanswered,
     }),
-    [fresh, form, unanswered],
+    [fresh, form, unanswered, choice],
   );
   const flow = usePublishFlow(deps);
   const { state, reset } = flow;
@@ -133,6 +148,9 @@ export function PublishReviewRoute() {
     if (failed !== null && isCampusClosed(failed)) retryCampuses();
   }, [failed, retryCampuses]);
   useEffect(() => {
+    if (failed !== null && isShareRefused(failed)) dispatch({ type: 'price', price: null });
+  }, [failed, dispatch]);
+  useEffect(() => {
     if (failed !== null && isCarRefused(failed)) retryCars();
   }, [failed, retryCars]);
 
@@ -147,7 +165,13 @@ export function PublishReviewRoute() {
 
   const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
   const suggested = useDraftShare(form, quote, myCars, now);
-  const share = suggested === null ? null : chosenShare(suggested, form.price);
+  // A free ride says so even where the suggestion could not be read.
+  const share =
+    suggested !== null
+      ? chosenShare(suggested, choice)
+      : pricing === 'on' && choice?.mode === 'free'
+        ? { state: 'free' as const, perSeatMinor: 0, perSeatLbp: 0 }
+        : null;
   const cost =
     share === null
       ? undefined

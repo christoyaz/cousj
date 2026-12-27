@@ -87,29 +87,39 @@ const withoutTimes = (form: PublishForm): PublishForm => ({
   arriveBy: null,
 });
 
+/** An amount of the driver's own was chosen under one trip's suggestion: another trip or car starts again from it. */
+const withoutAmount = (form: PublishForm): PublishForm =>
+  form.price?.mode === 'lowered' ? { ...form, price: null } : form;
+
+const sameChoice = (a: PriceChoice | null, b: PriceChoice | null): boolean =>
+  a?.mode === b?.mode &&
+  (a?.mode !== 'lowered' || (b?.mode === 'lowered' && a.capMinor === b.capMinor));
+
 export function publishFormReducer(form: PublishForm, action: PublishFormAction): PublishForm {
   switch (action.type) {
     case 'campus':
       return action.campusId === form.campusId
         ? form
-        : withoutTimes({ ...form, campusId: action.campusId });
+        : withoutAmount(withoutTimes({ ...form, campusId: action.campusId }));
     case 'direction':
       return action.direction === form.direction
         ? form
-        : withoutTimes({
-            ...form,
-            direction: action.direction,
-            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
-          });
-    case 'place':
-      return {
-        ...form,
-        place: {
-          label: action.place.label,
-          lat: round5(action.place.lat),
-          lng: round5(action.place.lng),
-        },
+        : withoutAmount(
+            withoutTimes({
+              ...form,
+              direction: action.direction,
+              place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+            }),
+          );
+    case 'place': {
+      const place = {
+        label: action.place.label,
+        lat: round5(action.place.lat),
+        lng: round5(action.place.lng),
       };
+      const moved = form.place?.lat !== place.lat || form.place.lng !== place.lng;
+      return moved ? withoutAmount({ ...form, place }) : { ...form, place };
+    }
     case 'prefill': {
       if (form.place !== null) return form;
       const filled = publishFormReducer(form, { type: 'place', place: action.place });
@@ -128,14 +138,13 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
       // None and "not asked yet" are the same draft: a new one would lose the publish that is being retried.
       return (form.vehicleId ?? null) === action.vehicleId
         ? form
-        : // An amount of the driver's own was chosen under another car's suggestion.
-          {
-            ...form,
-            vehicleId: action.vehicleId,
-            ...(form.price?.mode === 'lowered' ? { price: null } : {}),
-          };
+        : // A driver who had no car could only ride free: with one, the choice is open again.
+          (form.vehicleId ?? null) === null
+          ? { ...form, vehicleId: action.vehicleId, ...(form.price ? { price: null } : {}) }
+          : withoutAmount({ ...form, vehicleId: action.vehicleId });
     case 'price':
-      return { ...form, price: action.price };
+      // No change keeps the same draft, as for the car: a new one would lose the publish that is being retried.
+      return sameChoice(form.price ?? null, action.price) ? form : { ...form, price: action.price };
     case 'repeat':
       return { ...form, repeat: action.repeat };
     case 'replace':

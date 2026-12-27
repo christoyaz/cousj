@@ -606,3 +606,24 @@ describe('publishTrip with a cost share choice (B71)', () => {
     );
   });
 });
+
+describe('publishSeries with a cost share choice (B71)', () => {
+  it('sends it too', async () => {
+    const abortSignal = vi.fn().mockResolvedValue({ data: null, error: null });
+    const rpc = vi.fn<(name: 'publish_trip', args: object) => { abortSignal: typeof abortSignal }>(
+      () => ({ abortSignal }),
+    );
+    const repeat = {
+      weekdays: [1],
+      localDepartureTime: '07:30',
+      localLatestArrivalTime: '08:00',
+      startsOn: '2026-12-21',
+    };
+    await publishSeries(
+      { rpc },
+      { ...input, repeat, priceChoice: { mode: 'free' } },
+      new AbortController().signal,
+    );
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_price_mode: 'free' });
+  });
+});

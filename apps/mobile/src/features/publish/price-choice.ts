@@ -1,6 +1,7 @@
 // The driver's cost share choice on M19 (05 M19 "Price sheet"; x3-pricing-impact §3.3). The server checks every rule
 // (04 §7.9); these keep the sheet from sending what it would refuse, and say what the choice comes to.
 import type { PriceChoice, SeatShare } from '@cousj/api-client';
+import type { FeatureState } from '../../lib/feature-flags';
 
 /** The server's smallest seat and default rounding step, in US cents (pricing settings). */
 const MIN_MINOR = 100;
@@ -24,4 +25,17 @@ export function chosenShare(share: SeatShare, price: PriceChoice | null | undefi
   return price.capMinor < share.perSeatMinor
     ? { state: 'priced', perSeatMinor: price.capMinor, perSeatLbp: null }
     : share;
+}
+
+/**
+ * What the publish sends. Nothing while cost sharing is known to be off, since the server refuses a choice then.
+ * With it on, a driver known to have no car rides free: the server refuses a shared cost without one.
+ */
+export function publishChoice(
+  price: PriceChoice | null | undefined,
+  pricing: FeatureState,
+  noCar: boolean,
+): PriceChoice | null {
+  if (pricing === 'off') return null;
+  return noCar && pricing === 'on' ? { mode: 'free' } : (price ?? null);
 }

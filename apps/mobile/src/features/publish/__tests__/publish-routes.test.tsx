@@ -126,8 +126,12 @@ jest.mock('../../../map', () => ({
 let mockCars: object = { status: 'off' };
 const mockCarsRetry = jest.fn();
 let mockFlag = 'on';
+let mockPricing = 'off';
 jest.mock('../../../lib/feature-flags', () => ({
-  useFeatureFlag: () => ({ state: mockFlag, retry: jest.fn() }),
+  useFeatureFlag: (name: string) => ({
+    state: name === 'pricing' ? mockPricing : mockFlag,
+    retry: jest.fn(),
+  }),
 }));
 jest.mock('../../vehicles', () => ({
   ...jest.requireActual<object>('../../vehicles'),
@@ -263,6 +267,7 @@ beforeEach(() => {
   mockParams = {};
   mockCars = { status: 'off' };
   mockFlag = 'on';
+  mockPricing = 'off';
   mockNotice = { status: 'ready', document: NOTICE };
   mockMap.mockClear();
   mockCampusPoints = {
@@ -416,7 +421,9 @@ describe('M19 wired', () => {
     await renderIn(<PublishSeatsRoute />, filled());
     await fireEvent.press(await screen.findByRole('button', { name: /US\$1\.65 per seat/ }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Free' }));
-    expect(await screen.findByText('Free')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: /^Free/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share the cost' }));
+    expect(await screen.findByText('US$1.65 per seat')).toBeOnTheScreen();
   });
 
   it('promises no fall with one seat', async () => {
@@ -571,6 +578,19 @@ describe('M20 wired', () => {
         },
       },
     ]);
+  });
+
+  it('publishes a free ride for a driver with no car, while cost sharing is on', async () => {
+    mockPricing = 'on';
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(mockCalls.find(({ name }) => name === 'publish_trip')?.args).toMatchObject({
+        p_price_mode: 'free',
+      }),
+    );
+    expect(screen.getByText('Free')).toBeOnTheScreen();
   });
 
   it('says the cost share of one seat before publishing (05 M20)', async () => {

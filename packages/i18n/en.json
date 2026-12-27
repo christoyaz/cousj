@@ -1770,6 +1770,7 @@
   "publish.done.summary.repeat.from": "{{date}}, then every {{day}} · From {{campus}}",
   "publish.done.summary.repeat.to": "{{date}}, then every {{day}} · To {{campus}}",
   "publish.done.title": "Your trip is published",
+  "publish.review.shareRefused": "The cost share changed. Check it on the seats step, then publish again.",
   "publish.review.publish": "Publish",
   "publish.review.carGone": "That car isn't available. Go back to choose your car.",
   "publish.review.campusClosed": "This campus is closed for new trips. Choose another campus.",

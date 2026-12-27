@@ -36,7 +36,11 @@ export function PublishSeatsRoute() {
   const editable = share?.state === 'priced' && !held;
   // An amount of the driver's own that the suggestion has since fallen to or below is no choice any more, and the
   // server would refuse one above it.
-  const outgrown = editable && price?.mode === 'lowered' && price.capMinor >= share.perSeatMinor;
+  const outgrown =
+    editable &&
+    price?.mode === 'lowered' &&
+    price.capMinor > share.perSeatMinor &&
+    unanswered.read() === null;
   useEffect(() => {
     if (outgrown) dispatch({ type: 'price', price: null });
   }, [outgrown, dispatch]);
