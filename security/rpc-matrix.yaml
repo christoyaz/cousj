@@ -3642,6 +3642,8 @@ private:
     - private.trips_settle_prices()
     - private.bookings_settle_resolved()
     - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
+    - private.car_waits_review(vehicle_review_status, boolean) # B71: a car whose figure is still capped
+    - private.vehicles_rejected_reprice() # B71: trigger, a rejected car lowers the accepted seats' locks to 0
     # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
     - private.previous_week_lock(uuid, uuid)
     - private.bookings_tell_dearer_week()

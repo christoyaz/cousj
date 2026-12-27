@@ -113,6 +113,9 @@ Each column gets its inventory row and matrix cells. Who reads them:
   - Pending review: until B71, a category fallback model (`is_category_default`); after it,
     `vehicles.review_status = 'pending'`.
   - A car with `review_status = 'rejected'` gives 0, `breakdown.unavailable = 'vehicle_rejected'`.
+  - *As built (B71, Sun 27 Dec 2026):* a category default still `not_required` stays capped; a trip already
+    stopped keeps the figures of its stop. On the breakdown read only the driver gets the reason; anyone else
+    gets `not_available` for every missing amount, so a rejection is not named (review log X1-2).
   - **With `p_booking_id`** it prices from the rows named on the booking (approved or superseded), not from the rows in
     force. This is how settlement is deterministic (B70 review L1). It replaces 04 §7.4's `p_at => arrived_at`.
     `seat_price_for` gains the four row ids as optional arguments. **For the member:** a table, rate or rule changed

@@ -893,6 +893,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicles_rejected_reprice()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicles_rejected_reprice()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicles_rejected_reprice()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.previous_week_lock(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.previous_week_lock(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.previous_week_lock(uuid, uuid)', false);
