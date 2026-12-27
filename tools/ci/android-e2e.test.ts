@@ -1,7 +1,9 @@
 // android-e2e.yml (design 09 §5.6; B21): the Maestro flows on an emulator in Actions, against the local stack on the
 // same runner. It holds no secret and no environment, and it is started by hand or called, never per pull request.
 // Running it is the only proof that the steps work; these tests hold what it may do.
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -175,5 +177,34 @@ describe('a failed run', () => {
       '--init-script "$GITHUB_WORKSPACE/tools/checks/gradle/maven-central-mirror.init.gradle"',
     );
     expect(build).toContain('-Dorg.gradle.internal.repository.max.tentatives=5');
+  });
+
+  // Run 52095653234 (27 Dec): 429 from Maven Central through the plugin portal's redirect, which no mirror covers.
+  it('builds again after a wait when the build fails, and fails when the third try does', () => {
+    const build =
+      step("Build the development app (debug, the emulator's processor only)")?.run ?? '';
+    const loop = /^for wait in 60 180 0; do\n[\s\S]*?^done$/m.exec(build)?.[0] ?? '';
+    expect(loop).toContain('assembleDebug');
+    const attempt = (failures: number): { status: number | null; out: string } => {
+      const dir = mkdtempSync(join(tmpdir(), 'gradle-retry-'));
+      // A stand-in gradlew that fails the first `failures` times.
+      writeFileSync(
+        join(dir, 'gradlew'),
+        `#!/bin/sh\necho build >> tries\n[ "$(wc -l < tries)" -gt ${String(failures)} ]\n`,
+        { mode: 0o755 },
+      );
+      const ran = spawnSync(
+        'bash',
+        [
+          '-c',
+          `set -euo pipefail\nsleep() { echo "sleep $1"; }\nGITHUB_WORKSPACE=.\n${loop}\necho built`,
+        ],
+        { cwd: dir, encoding: 'utf8' },
+      );
+      return { status: ran.status, out: ran.stdout };
+    };
+    expect(attempt(0)).toEqual({ status: 0, out: 'built\n' });
+    expect(attempt(2)).toEqual({ status: 0, out: 'sleep 60\nsleep 180\nbuilt\n' });
+    expect(attempt(3)).toEqual({ status: 1, out: 'sleep 60\nsleep 180\n' });
   });
 });
