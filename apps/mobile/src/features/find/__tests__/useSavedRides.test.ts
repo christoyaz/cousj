@@ -14,7 +14,7 @@ jest.mock('@cousj/api-client', () => ({
 const RIDE = { id: 's1' } as unknown as SavedSearch;
 const fail = (code: 'network' | 'timeout' | 'invalid_input'): RpcResult<SavedSearch[]> => ({
   data: null,
-  error: { code, params: {}, hint: null },
+  error: { code, params: {}, hint: null } as RpcResult<SavedSearch[]>['error'] & object,
 });
 
 async function loaded() {
