@@ -1,6 +1,6 @@
 // Demo scenes DS-02 to DS-04 and DS-09: the seeded drives keep their promises on the real routes. The free-flow
 // seconds of each drive are staging's route server's, read on Sun 27 Dec 2026 17:30 UTC (graph 20261226; DECISIONS
-// in docs/notes/b15-demo-times.md). A leg ends at its stop. The factors are the golden ETA settings.
+// in docs/notes/b15-demo-times.md). A leg ends at its stop; a leading 0 is Maya's pickup at the start. The factors are the golden ETA settings.
 import { describe, expect, it } from 'vitest';
 import {
   planStopTimes,
@@ -55,9 +55,9 @@ const monday = { leave: s1?.time ?? '', promise: s1?.latest ?? '' };
 
 const DRIVES: [string, { leave: string; promise: string }, number[]][] = [
   ["Karim's Monday, Maya at his start (DS-02, DS-04)", monday, [0, 1339]],
-  ['T1 with Léa (DS-04)', seeded('T1'), [264, 1330]],
-  ['T1 with Jad (DS-04)', seeded('T1'), [659, 928]],
-  ['T1 with both (DS-04)', seeded('T1'), [264, 650, 928]],
+  ['T1 with Léa (DS-04)', seeded('T1'), [0, 264, 1330]],
+  ['T1 with Jad (DS-04)', seeded('T1'), [0, 659, 928]],
+  ['T1 with both (DS-04)', seeded('T1'), [0, 264, 650, 928]],
   ['the other driver, with Maya (DS-03)', seeded('FIND01'), [520, 1339]],
   ["Karim's Monday after the edit of DS-09", { leave: '07:30', promise: '08:15' }, [0, 1339]],
 ];

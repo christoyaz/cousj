@@ -326,7 +326,7 @@ then screenshots.
 - **Screens:** M26, M30, M31, M32 (a sheet, S0-111); the lock-screen push.
 - **Sees:** Karim on Monday's trip: **Edit trip** → "Only Mon …" / "Every Monday" → Only Mon … → "Leave at 07:30"
   → "At CST Mar Roukoz by 08:15" → **Save changes** (S0-111). Both times move by 10 min, as on S8-Changes. The edit
-  keeps the publish rules (03 §4.2 `update_trip`): the promise must be at least the 20-min free-flow drive after
+  keeps the publish rules (03 §4.2 `update_trip`): the promise must be at least the free-flow drive (about 22 min on the measured route) after
   the departure (03 §4.2 step 6; 04 §3.8 ETA-1), or the edit is refused, and 08:15 also stays after the estimate
   with traffic, about 08:11 (as in DS-02), so no late-risk confirmation comes. Maya: a push with the kind and the
   trip's time (S0-122; its copy is not drawn on S10-Push) → the strip "Departure moved: 07:20 → 07:30 · Review"
@@ -600,7 +600,7 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    (not the one of §8.2 (1)); Maya's completed booking on it is one of the 3 unnamed completed bookings, and its
    conversation is one of the 10, with an English template message from the driver asking for cash on top of
    the share. Counts unchanged.
-5. **T1 and T2 never fall on a Monday, nor on the same day.** 02 §12.1 dates T1 "tomorrow 07:05" and T2 "in two
+5. **T1 and T2 never fall on a Monday, nor on the same day.** 02 §12.1 dates T1 "tomorrow 07:30" (07:05 in the demo seed, (6) below) and T2 "in two
    days 07:30". On a Sunday demo T1 would fall on the Monday that DS-02 publishes; on a Saturday demo T2 would,
    and the new series would then skip that Monday (`conflict_skip`, 03 §3.2), so DS-03 would find no Monday trip.
    The reset therefore dates T1 on the first day after the reset that is not a Monday, and T2 on the first such

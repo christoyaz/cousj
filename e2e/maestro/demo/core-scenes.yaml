@@ -8,7 +8,7 @@
 # one would skip it.
 # It must reach DS-07 between 10 and about 35 minutes after the reset: before, today's trip has not left and Arrived is
 # refused; after, the job closes it. A retry may not fit the lane's job limit after a full 40-minute attempt. DS-02 passes only with the seed's
-# own Kaslik point: the estimated drive is about 20 s inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
+# own Kaslik point: the estimated drive is about 5 minutes inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
 # Not proven here: DS-04's "no late line". The lane has no route server, and on its estimated drive Maya's stop breaks
 # the 08:05 promise, so "Accept anyway?" is answered if it shows.
 #
