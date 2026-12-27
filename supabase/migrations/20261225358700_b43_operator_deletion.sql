@@ -127,7 +127,8 @@ begin
         'blockers', private.deletion_blockers(p_user_id))
       || (v_done -> 'effects');
     if p_confirm is null then
-      raise exception using errcode = 'CDRY0';
+      -- Never leaves the function: it only undoes this block. The message and hint are the catalogue's form.
+      raise exception using errcode = 'CDRY0', message = 'invalid_input', hint = 'errors.invalid_input';
     end if;
   exception when sqlstate 'CDRY0' then
     null; -- Only the report was asked for: everything above is rolled back, the report stays.
