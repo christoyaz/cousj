@@ -13,3 +13,6 @@ export const month = (date: string) =>
   );
 
 export const lbp = (amount: number) => `${new Intl.NumberFormat('en-US').format(amount)} L.L.`;
+
+/** US cents as dollars. */
+export const usd = (minor: number) => `US$${(minor / 100).toFixed(2)}`;

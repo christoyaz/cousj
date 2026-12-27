@@ -13,7 +13,7 @@ design 03. `private` helpers are not part of the API and are left out.
 
 ## Member functions (`public`)
 
-Functions: 124.
+Functions: 127.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
@@ -77,6 +77,7 @@ Functions: 124.
 | `get_trip_vehicle` | none on the fixtures | `42501`: anon, svc; `not_found`: U-NEW, U-SUS, U-BAN | `invalid_input` | not_linked_blocked_or_a_suspended_or_banned_owner: `not_found` | — |
 | `get_trip_wrap_up` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_state`: U-DRV, U-ACC | `not_found` | a_block_between_the_passenger_and_the_driver: `not_found` | — |
 | `get_unread_counts` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
+| `get_wallet_summary` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `interrupt_trip` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV | `not_found` | no_client_event_id_a_reason_outside_the_four_or_a_note_over_500: `invalid_input`; replay_of_the_same_client_event_id: `ok` | — |
 | `list_blocked_users` | members | `42501`: anon, svc | `not_found` | — | — |
 | `list_conversations` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` | a_thread_a_block_hides: `left out`; past_purge_after: `left out`; read_only: `listed after the open ones, state read_only` | — |
@@ -95,6 +96,8 @@ Functions: 124.
 | `list_places` | members | `42501`: anon, svc | `not_found` | account_deleting: `account_inactive`; null_unknown_or_closed_campus: `not_found` | — |
 | `list_ride_requests` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | a_box_outside_to_answer_sent_history: `invalid_input`; a_pending_request_past_its_expiry: `in no box`; history_older_than_7_x_24_h: `left out`; more_than_50_rows: `the 50 newest` | — |
 | `list_saved_searches` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` | feature_off: `invalid_input`; another_members_rides: `ok` | — |
+| `list_wallet_history` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
+| `list_wallet_holds` | members | `42501`: anon, svc | `42501` | account_deleting: `account_inactive` | — |
 | `mark_absent` | none on the fixtures | `42501`: anon, svc; `too_early`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; not_confirmed: `invalid_state`; on_a_driver_no_show_booking: `outcome disputed`; after_the_passengers_own_on_board_tap: `outcome disputed`; replay_of_the_same_client_event_id: `ok` | — |
 | `mark_boarded` | none on the fixtures | `42501`: anon, svc; `invalid_state`: U-DRV, U-ACC; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` | no_client_event_id: `invalid_input`; neither_the_driver_nor_the_passenger: `not_found`; trip_not_boarding_or_in_progress_after_advance: `invalid_state`; before_pickup_minus_15_min: `too_early`; already_boarded: `ok` | — |
 | `mark_conversation_read` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` | a_message_of_another_thread: `not_found`; an_older_message: `accepted, the marker never moves back` | — |
@@ -144,13 +147,14 @@ Functions: 124.
 
 ## Console functions (`public.admin_*`)
 
-Functions: 55.
+Functions: 59.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else | Rules | Audit |
 | --- | --- | --- | --- | --- | --- |
 | `admin_apply_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_step_ban_or_long_message: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member_or_report: `not_found`; banned_or_deleting_member_or_report_not_in_review: `invalid_state`; a_moderator_sanctions_staff_or_closes_an_escalated_report: `forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; same_key_other_arguments: `idempotency_key_reused` | `moderation.warn` |
 | `admin_approve_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_row_already_decided: `invalid_state`; unknown_row: `not_found`; a_newer_price_in_use: `stale_price`; a_table_that_no_longer_passes: `fuel_price_invalid` | — |
 | `admin_assign_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_assigns_someone_else_or_releases_another_moderators_report: `forbidden`; a_moderator_takes_a_report_about_a_staff_member: `forbidden`; assignee_is_not_an_active_staff_member: `invalid_input`; take_of_a_report_that_is_not_open_or_release_of_one_that_is_not_in_review: `invalid_state` | `report.assign` |
+| `admin_decide_vehicle_review` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | `vehicle_review.decide` |
 | `admin_delete_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_day_before_today_in_beirut: `past_date`; an_unknown_row: `not_found` | — |
 | `admin_dismiss_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_report: `not_found`; the_moderator_is_the_target: `self_action_forbidden`; the_staff_member_filed_the_report_or_drives_or_rides_its_trip: `involved_party`; a_moderator_dismisses_an_escalated_report: `forbidden`; a_moderator_dismisses_a_report_about_a_staff_member: `forbidden`; report_not_in_review_or_escalated: `invalid_state` | `report.dismiss` |
 | `admin_enter_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_that_fails_a_check: `fuel_price_invalid` | — |
@@ -178,8 +182,10 @@ Functions: 55.
 | `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | caller_listed: `left out`; day_in_future_or_more_than_2_days_back: `invalid_input` | `search_flag.view` |
 | `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_list_staff` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | — | — |
+| `admin_list_vehicle_reviews` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_overview` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | — | — |
 | `admin_preview_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | unknown_step_or_ban: `invalid_input`; the_staff_member_is_the_target: `self_action_forbidden`; unknown_member: `not_found`; banned_or_deleting_member: `invalid_state`; a_moderator_previews_staff: `forbidden` | — |
+| `admin_preview_seat_share` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | a_value_outside_its_range: `invalid_input`; over_the_preview_limit: `rate_limited` | `pricing.preview` |
 | `admin_publish_legal_document` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required` | — |
 | `admin_publish_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input`; written_from_an_old_version: `version_conflict` | `pricing.update` |
 | `admin_reject_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_row_already_decided: `invalid_state`; unknown_row: `not_found` | — |
@@ -195,6 +201,7 @@ Functions: 55.
 | `admin_set_electricity_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `electricity_price.set` |
 | `admin_set_fx_rate` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; a_value_outside_its_range: `invalid_input` | `fx_rate.set` |
 | `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_place: `not_found`; no_change: `invalid_input` | `place.deactivate` |
+| `admin_set_wallet_enabled` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; wrong_typed_words: `invalid_input`; on_while_pricing_or_the_wallet_is_off_or_a_check_fails: `invalid_input` | `wallet.kill_switch_off` |
 | `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | unknown_key: `not_found` | — |
 | `admin_stats` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` | feature_off: `invalid_input` | — |
 | `admin_update_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` | reason_outside_10_to_500: `reason_required`; unknown_key: `not_found`; read_only_key: `setting_not_editable`; stale_expected_version: `version_conflict`; value_outside_the_schema_or_a_console_rule_or_unchanged_or_a_failed_pair: `invalid_input` | `settings.update` |

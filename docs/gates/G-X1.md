@@ -2,13 +2,13 @@
 
 > Sources: `docs/design/BUILD-STEPS.md` B56–B60, design 09 §10.2 and §10.8 (card B60), design 08 §6.9, §23 and §23.1, design review-log X1-1 to X1-14; `docs/gates/README.md`. Written at: B60. Drafted Sat 26 Dec 2026; refreshed Sun 27 Dec 2026 against `main` at `e8edbf749`, by content. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work.
 
-**This is a draft. The gate has not passed.** The server side of the car and of the photo is largely on `main`; the app has no photo screen. `features.vehicles` (it covers the car and the photo, review-log X1-12) is off.
+**This is a draft. The gate has not passed.** The server side of the car and of the photo is largely on `main`; the app has no photo screen. `features.vehicles` (the car) and `features.photos` (the photo; review-log X1-12 as amended) are off.
 
 Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and tests are on `main`, not run on a phone, a simulator or a host. **OPEN** = not done, with what it waits for.
 
 ## What the gate asks
 
-- **Card B60** (09 §10.8): the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
+- **Card B60** (09 §10.8): the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` and `features.photos` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
 - **Order** (09 §10.2 and §10.8): G-Q ([G-Q.md](G-Q.md)) is passed before any extra starts, and the gates are taken in order, G-X1 first. Some code was built ahead of the gates.
 - **The gate level** (R4, 09 §4.8, "every phase gate and mini-gate"): the table below; every line green, or accepted with a reason.
 - **Dependency pass** (S0-163, 09 §10): the grouped pass `deps/g-x1`, recorded in `evidence/deps/g-x1.md`, is merged before the gate.
@@ -21,7 +21,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 | 0   | G-Q passed; `deps/g-x1` merged                           | OPEN  | G-Q is a draft. No `evidence/deps/g-x1.md`.                                                                                      |
 | 1   | The photo and the car appear only in ride contexts       | OPEN  | Server rules are GREEN (below). Car in the app: CODE. Photo in the app: not built, so this cannot be shown.                      |
 | 2   | Core suite green                                         | OPEN  | One full `core` run passed on `main` at `ed90a59ca` (below). It is not a run of the gate's commit, and it ran with the flag off. |
-| 3   | `features.vehicles` ON in staging                        | OPEN  | Off and not editable: no migration opens the switch. Waits for the photo screen, the privacy notice and the student's yes.       |
+| 3   | `features.vehicles` and `features.photos` ON in staging  | OPEN  | Off and not editable: no migration opens the switch. Waits for the photo screen, the privacy notice and the student's yes.       |
 | 4   | UG, TD, SD (and FS) sections                             | OPEN  | Parts only (table below).                                                                                                        |
 | 5   | Clip                                                     | OPEN  | The flow `e1-01` (`e1/photo-and-car.yaml`, design 05 §19.2) is not written. No run shows the car or the photo.                   |
 | 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Note below; the choice is the student's.                                                                                         |
@@ -116,7 +116,7 @@ The in-app line `photo.explainer` (08 §20.8) says the photo is "shown only to m
 
 ## What the student would sign
 
-That photo and car show only in ride contexts, that the core suite is green with the flag on, the privacy notice version that names them, `features.vehicles` ON in staging, and whether the next thing is another extra or Phase 5.
+That photo and car show only in ride contexts, that the core suite is green with the flag on, the privacy notice version that names them, `features.vehicles` and `features.photos` ON in staging, and whether the next thing is another extra or Phase 5.
 
 ## Sign-off (the student)
 

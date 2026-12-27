@@ -180,7 +180,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 
 | Key | Default | Demo | Used by |
 |---|---|---|---|
-| `features.vehicles` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
+| `features.vehicles` / `photos` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
 | `trip.publish_horizon` | 7 days | — | publish, materialise |
 | `trip.publish_min_lead` | 30 min (student answer, 28 Sep 2026; was 90 min) (must stay > `request.expiry_before_departure`, 30 > 15; the settings registry refuses otherwise, except in the demo profile) | 2 min | publish, materialisation (DL-16) |
 | `trip.min_lead` | 15 min | 2 min | `update_trip` (a moved departure) |
@@ -237,7 +237,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `limits.vehicle_saves_per_day` | 20 | — | `upsert_vehicle`, a Beirut day (08 §14.2; added Thu 24 Dec 2026, B57 part 2; X1) |
 | `limits.price_reads_per_10min` | 120 | — | `get_trip_prices`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
 | `limits.price_breakdowns_per_10min` | 60 | — | `get_trip_price_breakdown`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
-| `limits.price_previews_per_10min` | 60 | — | `preview_seat_share`, ten minutes, per member (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
+| `limits.price_previews_per_10min` | 60 | — | `preview_seat_share`, ten minutes, per member; `admin_preview_seat_share`, per admin, counted apart (06 §9.12) (x3-pricing-impact §4.1; added Sat 26 Dec 2026, B71; X3) |
 | `wallet.enabled` | false | true | kill switch §3.19 |
 | `wallet.legal.max_balance_minor` / `wallet.legal.max_inflow_month_minor` | 300000 / 1000000 (US$3,000 / US$10,000, BD 13790 Art. 35) [V, 10 §1.3] | — | read-only |
 | `wallet.max_balance_minor` / `wallet.max_inflow_month_minor` | = legal | — | limits |
@@ -246,6 +246,8 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 | `wallet.step_up_max_age` | 10 min | — | withdrawal, deletion |
 | `notify.quiet_hours` | 22:00–07:00, low-priority events only | — | §3.20 |
 | `notify.max_attempts` | 6 | — | §3.20 |
+
+*As built Sun 27 Dec 2026 (B97; 20261225363200):* `features.admin_stats`, `notification_preferences`, `offline_card` and `place_search` are editable from the console and still `false`. `group_chat`, `instant_booking` and `saved_searches` stay read-only until what they owe is done.
 
 ### 1.7 Events: outbox, in-app inbox, audit, realtime
 Every state change calls, inside its own transaction:
@@ -745,6 +747,7 @@ Section 02 §6.8.1 stores a mark as `kind` (`late_cancel`, `no_show`, `late_arri
 
 - One conversation per booking (driver ↔ passenger), created at BK-1 (and at each renewal). Group chat is X7.
 - *As built Sun 27 Dec 2026 (B92, the trip group, `features.group_chat`):* `send_message_to_group`, `list_group_conversations`, `list_group_messages` and `mark_group_read`, with §4.8's rules for a line; read-only after `read_only_at` and at once when the trip is cancelled; `message.new` `{group_id}` to every other current member not across a block, with the generic push line.
+- *As built Sun 27 Dec 2026 (B92, reporting a group line):* `create_report` with `message` takes a line its caller could read when it was sent, whatever a later block or lost seat says; staff see the frozen snapshot (with the yes, at most 10 lines each side under the same rule), never the group, and can remove only a snapshot line.
 - Writable until `read_only_at`: `arrived_at + 24 h` (or `planned_arrival_at + 24 h` if the trip never arrived); on a booking cancellation `least(read_only_at, now + 2 h)`; on a block `now`; for a suspended member, read-only for them only.
 - **Amended (S0-126, Fri 16 Oct 2026):** `read_only_at` = `arrived_at + 7 days` (or `planned_arrival_at + 7 days`), was 24 h; the cancellation and block rules above are unchanged; deletion stays 30 days after the trip unless under report.
 - Purged at the trip's reference time + 30 days (`private.job_privacy_retention`), unless `legal_hold` (an open report or dispute).
@@ -1389,10 +1392,12 @@ Each checks the caller first, then `features.vehicles`: while it is off it answe
 | `wallet-webhook` | Edge Function (`--no-verify-jwt`) | the provider event, raw body | HMAC-SHA256 over the raw body, constant-time compare, a 5-minute timestamp tolerance (else 400 and an `audit_log` security event) | `svc.apply_wallet_event(provider, event_id, type, payload)`: dedupe on `(provider, event_id)` in `wallet_provider_events`; `topup.completed` → limits re-checked → `topup_credit` → `retry_unfunded_for_user`; `topup.failed`; `withdrawal.completed` / `failed` → journals; states only move forward, and stale events are recorded and ignored; answers 200 within about 100 ms | — |
 | `start_withdrawal` | client RPC, wrapped by the Edge Function `wallet-withdraw` | `p_amount_minor`; `p_destination_kind` ∈ 02 `withdrawal_method` (`whish`, `omt`, `bank_account`); `p_client_request_id` | not deleted + step-up | The §3.19 withdrawal checks → the `withdrawal_request` journal and a `withdrawals` row (`requested`); the Edge Function calls `WalletProvider.withdraw` (MockWallet: a `completed` or `failed` scenario) | `reauth_required`, `insufficient_funds`, `invalid_input`, `invalid_state` (one pending) |
 | `get_wallet_summary`, `list_wallet_holds`, `list_wallet_history(p_cursor)` (02 §7.1 names) | client RPCs (read) | — | own | `{available, held, withdraw_pending, limits_remaining: {balance, monthly_inflow}, test_mode: true}` (the « MODE TEST » banner data); the holds (`booking_id`, trip label, amount, status, `release_at`); the history pages of ledger lines | — |
-| `admin_set_wallet_enabled` | client RPC | `p_enabled boolean`, `p_reason` | admin | The §3.19 kill switch | — |
+| `admin_set_wallet_enabled` | client RPC | `p_enabled boolean`, `p_reason`, `p_confirm_text` | admin + step-up | The §3.19 kill switch; on needs `features.pricing`, `features.wallet` and green wallet checks | `reason_required`, `reauth_required`, `invalid_input` |
 | `admin_resolve_dispute` | client RPC | `p_dispute_id`, `p_decision` (02 `dispute_decision`), `p_booking_status`, `p_driver_amount_minor`, `p_marks jsonb` (a list of `{event_id, decision}`, decision `confirm` or `void`), `p_reason`, `p_user_message`, `p_client_request_id` | moderator; admin when money is held (06 AC-9) | The §3.12 resolution; `p_driver_amount_minor` between 0 and the hold (ignored without a wallet); a trip-level late-arrival dispute applies to each linked booking | `invalid_state`, `invalid_input` |
 | `admin_retry_release` | client RPC | `p_hold_id`; `p_action` ∈ `retry`, `return`; `p_reason` | admin | WH-7 | `invalid_state` |
 | `admin_wallet_adjustment` / `admin_approve_wallet_adjustment` | client RPCs | `p_user_id`, `p_amount_minor` (signed); `p_counter` ∈ `platform_suspense`, `platform_writeoff`; `p_reason`; `p_client_request_id` / `p_adjustment_id`, `p_reason` | admin + step-up; above `wallet.adjust_second_approval_minor` (US$20) a **different** admin approves (section 08 §10.8, 02 `wallet_adjustments`) | A mirror-ledger correction (`admin_adjust` journal); never below 0; `audit_log` | `insufficient_funds`, `self_action_forbidden` |
+
+*As built Sun 27 Dec 2026 (B83):* the three reads are `{eligible, paid_rides, available_minor, held_minor, currency, test_mode}`, the open holds `{booking_id, trip_id, departure_at, direction, campus_code, driver_name, amount_minor, state}` (`driver_name` null across a block, for a driver who is suspended, banned or leaving, or to a caller not in good standing, DM-7, DM-8) and history pages `{items: [{id, at, kind, amount_minor, trip_id}], next_cursor}`. A suspended or banned member may read their own (DM-8). No `withdraw_pending`, limits or `release_at` yet: nothing sets them.
 
 ### 4.12 Admin configuration
 

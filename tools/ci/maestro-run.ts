@@ -5,6 +5,7 @@
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and
 // reported but never fails the run. It writes <out>/junit/, <out>/debug/, <out>/video/ and <out>/flaky.json.
+// Before each attempt it puts back any `adb reverse` forward the run started with (device-link.ts).
 // Maestro is MAESTRO_BIN, else the pinned 2.11.0 downloaded once and checked (ADR 0007). Linux.
 // --suite sweep is the campus sweep (campus-sweep.ts): find-01 once per active campus of the seeded database (with
 // --reset: the step that keeps every campus findable at any hour runs after it).
@@ -36,8 +37,10 @@ import {
   sweepFlows,
 } from './campus-sweep.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
+import { baseline, forwardsOf, healDevice, type DeviceLink } from './device-link.ts';
 import { CRASHED } from './maestro-crash.ts';
 import { TEST_MAP_URL } from './test-map.ts';
+import { API_CONTAINER, LINK_FLOWS, LINK_URL } from './link-cut.ts';
 
 const MAX_QUARANTINED = 2;
 /** The flows the run of 24 Dec never reached: each part starts with one of them. */
@@ -615,6 +618,29 @@ async function main(): Promise<void> {
     mkdirSync(join(out, name), { recursive: true });
   const adb = (args: string[]): boolean =>
     spawnSync('adb', args, { stdio: 'inherit', timeout: 120_000 }).status === 0;
+  // With no adb, or a failing one, the output is empty and adb's own message goes to the log.
+  const adbText = (args: string[]): string => {
+    const { stdout } = spawnSync('adb', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      timeout: 120_000,
+    });
+    return typeof stdout === 'string' ? stdout : '';
+  };
+  const device: DeviceLink = {
+    list: () => adbText(['reverse', '--list']),
+    add: (remote, local) => adb(['reverse', remote, local]),
+    metro: () =>
+      spawnSync('curl', ['-sf', '--max-time', '10', 'http://127.0.0.1:8081/status'], {
+        stdio: 'ignore',
+      }).status === 0,
+    say: (line) => {
+      console.error(`maestro-run: ${line}`);
+    },
+  };
+  // What the run started with: a dropped device connection loses them.
+  const forwards = forwardsOf(adbText(['reverse', '--list']));
+  device.say(baseline(forwards));
   const fontScale = (value: string): boolean =>
     adb(['shell', 'settings', 'put', 'system', 'font_scale', value]);
 
@@ -651,6 +677,9 @@ async function main(): Promise<void> {
       console.error(`maestro-run: the map setting before ${name} failed`);
       return false;
     }
+    // A device that dropped needs a moment; then its forwards are put back. The flow still runs and judges itself.
+    if (!adb(['wait-for-device'])) device.say('no device answered adb wait-for-device');
+    healDevice(forwards, device);
     if (!adb(CLEAR_BROWSER)) {
       console.error(`maestro-run: the browser could not be cleared before ${name}`);
       return false;
@@ -672,6 +701,10 @@ async function main(): Promise<void> {
       console.error(`maestro-run: ${name}: ${String(error)}`);
       return false;
     }
+    const link = LINK_FLOWS.includes(path)
+      ? spawn(process.execPath, [join(repoRoot, 'tools/ci/link-cut.ts')], { stdio: 'inherit' })
+      : undefined;
+    if (link !== undefined) values = { ...values, LINK_URL };
     const given = Object.entries(values).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
     const crashFile = join(out, 'crash', `${name}.txt`);
     const result = spawnSync(
@@ -701,6 +734,11 @@ async function main(): Promise<void> {
       },
     );
     if (large) fontScale(options.fontScale);
+    if (link !== undefined) {
+      link.kill();
+      // Whatever the flow did, the next one finds the gateway running (it fails, harmlessly, when it was not paused).
+      spawnSync('docker', ['unpause', API_CONTAINER], { stdio: 'ignore', timeout: 60_000 });
+    }
     if (options.record) {
       // The stop mark ends the loop; SIGINT lets the running part close its file, then it is pulled.
       adb([
