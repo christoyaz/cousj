@@ -32,6 +32,7 @@ import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
+import { chosenShare } from '../price-choice';
 import { publishRouteMap } from '../publish-map';
 import { useClock } from '../useClock';
 import { useDraftShare } from '../useDraftShare';
@@ -145,7 +146,8 @@ export function PublishReviewRoute() {
   const campus = listed ?? heldCampus;
 
   const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
-  const share = useDraftShare(form, quote, myCars, now);
+  const suggested = useDraftShare(form, quote, myCars, now);
+  const share = suggested === null ? null : chosenShare(suggested, form.price);
   const cost =
     share === null
       ? undefined

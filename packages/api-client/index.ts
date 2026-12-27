@@ -228,6 +228,7 @@ export {
   recordConsent,
   withdrawConsent,
   type ConsentClient,
+  type PriceChoice,
   type PublishRepeat,
   type PublishSeriesInput,
   type PublishTripClient,
