@@ -5,7 +5,6 @@ import { lit, type DemoPlan } from './seed.ts';
 
 // 04 §7.7.1: the price of 25 Sep 2026, entered as an admin would, only where no approved price exists yet.
 const PRICE_PAGE = 'https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices';
-const ENTRY_HASH = 'de'.repeat(32);
 
 export function impactSql(plan: DemoPlan, now: Date): string {
   const at = `${lit(now.toISOString())}::timestamptz`;
@@ -16,7 +15,11 @@ export function impactSql(plan: DemoPlan, now: Date): string {
   return `-- Impact records (x3-pricing-impact §7.1).
 insert into public.fuel_prices (grade, price_lbp_per_20l, effective_on, source, source_url, raw_sha256, status,
   decided_at, reason)
-select 'ron95', 2845000, date '2026-09-25', 'admin', ${lit(PRICE_PAGE)}, ${lit(ENTRY_HASH)}, 'approved', ${at},
+select 'ron95', 2845000, date '2026-09-25', 'admin', ${lit(PRICE_PAGE)},
+  -- No page was read: the hash is that of the entry's own text, as admin_enter_fuel_price writes it.
+  pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
+    pg_catalog.concat_ws('|', 'ron95', 2845000, date '2026-09-25', ${lit(PRICE_PAGE)}), 'UTF8')), 'hex'),
+  'approved', ${at},
   'Demo data: the price of 25 Sep 2026 (design 04 §7.7.1).'
 where not exists (select 1 from public.fuel_prices as f where f.grade = 'ron95' and f.status = 'approved')
 on conflict do nothing;

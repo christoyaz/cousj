@@ -388,7 +388,9 @@ The B68 card's "signed" is the student's (`docs/design/review-log.md`); it is no
 *As built Sun 27 Dec 2026:* `tools/seed/seed-impact.ts` writes the records, the fuel row and the first step. The
 past rides' legs are straight-line shares of their seeded route, and they are priced with the rows in force at the
 reset, since the database has none as old as the rides. Karim's car, the 20.3 km route and the flag are not seeded
-here: the flag stays off until G-X3.
+here: the flag stays off until G-X3. A reset in the first days of a semester (1 to 9 September or February) shows
+members' own figures and no USJ totals yet: too few rides are in it. The seeded price is also the one the reader's
+jump checks compare the first real read with (§2.1).
 
 ### 7.2 DS-X3-2
 

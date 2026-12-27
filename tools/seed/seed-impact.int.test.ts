@@ -18,6 +18,21 @@ rollback;
   return JSON.parse(out.trim().split('\n').at(-1) ?? 'null');
 }
 
+const DAY_MS = 86_400_000;
+/**
+ * A day of the middle of a semester, after today: the demo's past rides all fall in it, and the database's rates and
+ * rules, dated at its creation, are in force.
+ */
+function midSemester(from = new Date()): Date {
+  for (let year = from.getUTCFullYear(); ; year += 1) {
+    for (const day of [`${String(year)}-03-28`, `${String(year)}-10-31`]) {
+      const at = new Date(`${day}T09:00:00Z`);
+      if (at.getTime() > from.getTime() + DAY_MS) return at;
+    }
+  }
+}
+const instant = (at: Date): string => `'${at.toISOString()}'::timestamptz`;
+
 describe('the demo seed’s Impact records', () => {
   it('writes v2 records with money for past rides of at least two drivers and ten passengers', () => {
     expect(
@@ -44,10 +59,27 @@ describe('the demo seed’s Impact records', () => {
   });
 
   it('publishes a step of USJ’s totals, and turns no feature on', () => {
+    const now = midSemester();
     expect(
-      seeded(`select json_build_object(
-        'totals', (private.impact_community(now()) ->> 'money_minor')::bigint > 0,
-        'pricing_on', private.setting('features.pricing')::text)`),
+      seeded(
+        `select json_build_object(
+        'totals', (private.impact_community(${instant(now)}) ->> 'money_minor')::bigint > 0,
+        'pricing_on', private.setting('features.pricing')::text)`,
+        now,
+      ),
     ).toEqual({ totals: true, pricing_on: 'false' });
+  });
+
+  // Too few rides are in a semester on its first day: the floor of 5 keeps USJ's totals hidden.
+  it('loads on a semester’s first day, with members’ records and no total yet', () => {
+    const now = new Date(`${String(midSemester().getUTCFullYear() + 1)}-02-01T09:00:00Z`);
+    expect(
+      seeded(
+        `select json_build_object(
+        'records', (select count(*) > 0 from public.impact_records),
+        'totals', private.impact_community(${instant(now)}))`,
+        now,
+      ),
+    ).toEqual({ records: true, totals: null });
   });
 });
