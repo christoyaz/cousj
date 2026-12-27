@@ -8,7 +8,7 @@ Take security fixes for the host and for the container images.
 
 ## Trigger
 
-Monthly; at once for a serious security advisory. There is no weekly image scan yet (Trivy is not built), so the monthly reading of release notes is the only way an image fix is found.
+Monthly; at once for a serious security advisory. There is no weekly image scan yet: run `node tools/ci/fetch-tool.ts trivy && node tools/ci/trivy.ts` on Linux (ADR 0034) with the monthly reading of release notes.
 
 ## Steps
 
