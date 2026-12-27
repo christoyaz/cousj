@@ -25,6 +25,10 @@
   the console), the faculties, the published legal texts, the places, the job log and the route cache.
   A setting's "changed by" pointer at a deleted member is cleared; its value stays.
   One exception among the places: a Zouk Mosbeh row still at its OpenStreetMap node moves back to the demo's point.
+- **Saved routes (a `reset` on a host with a routing graph):** after the load, every public place to every campus and
+  back is asked from the route server and pinned in the route cache, replacing the last reset's. If that fails the
+  script says `the demo data is loaded, but its saved routes could not be made` and ends non-zero: quotes still work,
+  from the route server; run the reset again. A `check` makes none.
 - **Set by the seed, overwriting what was there:** `profile` (to `demo`) and the demo time windows:
   `trip.publish_min_lead`, `trip.min_lead`, `trip.auto_close_after`, `trip.arrival_reminder_after`,
   `request.expiry_before_departure`, `noshow.absent_after_pickup`, `noshow.driver_report_after_pickup`,
