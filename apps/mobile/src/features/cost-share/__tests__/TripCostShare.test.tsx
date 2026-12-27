@@ -52,6 +52,18 @@ describe('TripCostShare (M26)', () => {
     expect(await screen.findByText('US$1.65 · about 147,000 LBP')).toBeOnTheScreen();
   });
 
+  it('never says more than the amount the rider saw when asking', async () => {
+    answer([{ ...price, lockedMinor: 145 }]);
+    await renderWithI18n(<TripCostShare tripId="t1" />);
+    expect(await screen.findByText('US$1.45 · drops if others join')).toBeOnTheScreen();
+  });
+
+  it('says no drop when nobody else can join', async () => {
+    answer([price]);
+    await renderWithI18n(<TripCostShare tripId="t1" canDrop={false} />);
+    expect(await screen.findByText('US$1.65 · about 147,000 LBP')).toBeOnTheScreen();
+  });
+
   it.each([
     ['free', 'Free'],
     ['unavailable', 'Free (cost share not available)'],

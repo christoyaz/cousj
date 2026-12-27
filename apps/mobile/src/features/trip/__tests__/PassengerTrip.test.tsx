@@ -292,6 +292,53 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(await screen.findByTestId('trip.cost_share')).toBeOnTheScreen();
   });
 
+  it('M27 says the most the asker would pay (x3 §4.2)', async () => {
+    const priced = {
+      tripId: TRIP,
+      state: 'priced',
+      perSeatMinor: 165,
+      perSeatLbp: null,
+      lockedMinor: null,
+      finalMinor: null,
+    };
+    mockPriceRead.mockResolvedValue({ data: [priced], error: null });
+    searched();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    expect(await screen.findByText('at most US$1.65 (locked when accepted)')).toBeOnTheScreen();
+    mockPriceRead.mockResolvedValue({ data: [], error: null });
+  });
+
+  it('reads the cost share again when a seat is taken (x3 §4.2)', async () => {
+    let take = () => {};
+    function Live() {
+      const [shown, setShown] = useState(booked);
+      take = () => setShown({ ...booked, routeVersion: 2, seatsLeft: 0, isFull: true });
+      return (
+        <PassengerTrip
+          tripId={TRIP}
+          page={shown}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+          now={NOW}
+        />
+      );
+    }
+    mockPriceRead.mockClear();
+    await renderWithI18n(<Live />);
+    expect(mockPriceRead).toHaveBeenCalledTimes(1);
+    await act(async () => take());
+    expect(mockPriceRead).toHaveBeenCalledTimes(2);
+  });
+
   it("a prospect's driver card shows the average and counts of the searched row (B76)", async () => {
     searched({
       ...row,
