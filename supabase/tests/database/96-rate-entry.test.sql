@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(33);
+select plan(36);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.d(p_days int) returns date
@@ -79,6 +79,16 @@ select results_eq($$select diff ->> 'tier', diff ->> 'price_lbp_per_kwh' from pr
     where action = 'electricity_price.set' order by id desc limit 1$$,
   $$values ('urban_below_700m', '22000')$$, 'what was entered');
 
+-- A correction touches its own period only, and a tier is needed.
+select pg_temp.power(pg_temp.m(-31), 19000);
+select is((select status::text from public.electricity_prices
+    where period_month = pg_temp.m(0) and tier = 'urban_below_700m'), 'approved',
+  'a late entry of an older month leaves the newer one in force');
+select is(pg_temp.why(pg_temp.run_as('ADM', format(
+    'select public.admin_set_electricity_price(%L::date, null, 20000, %L, %L)',
+    pg_temp.m(-1), 'https://prices.example.test/e', 'The month was published'))),
+  'invalid_input:tier', 'a tier is needed');
+
 -- The list: newest month first, every status, the decider by name.
 create temp table listed as
   select pg_temp.run_as('ADM', 'select public.admin_list_electricity_prices()') as answer;
@@ -106,6 +116,9 @@ select is(pg_temp.why(pg_temp.fx(90000, pg_temp.d(-1), 'https://a@rates.example.
   'invalid_input:source_url', 'no user name in the address');
 select is((select count(*)::int from private.audit_log where action = 'fx_rate.set'), 3,
   'one audit row for each entry, none for a refusal');
+select pg_temp.fx(88000, pg_temp.d(-701));
+select is((select status::text from public.fx_rates where effective_on = pg_temp.d(0)), 'approved',
+  'a late entry of an older day leaves the newer rate in force');
 select is(pg_temp.run_as('ADM', 'select public.admin_list_fx_rates()') #>> '{rows,0,effective_on}',
   pg_temp.d(0)::text, 'the rates, newest first');
 

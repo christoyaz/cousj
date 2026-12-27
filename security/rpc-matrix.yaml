@@ -350,6 +350,7 @@ rpcs:
       a_value_that_fails_a_check: fuel_price_invalid
   admin_set_electricity_price: # 06 §9.12: a month of electricity, typed by an admin; MFA, a reason
     call: "public.admin_set_electricity_price(date '2025-06-01', 'urban_below_700m', 20000, 'https://prices.example.test/e', 'matrix check of the electricity entry')"
+    audit: electricity_price.set
     allow: [ADM]
     deny:
       anon: '42501'
@@ -377,6 +378,7 @@ rpcs:
     others: forbidden
   admin_set_fx_rate: # 06 §9.12: an exchange rate typed by an admin; MFA, a reason
     call: "public.admin_set_fx_rate(90000, date '2025-06-02', 'https://rates.example.test/r', 'matrix check of the rate entry')"
+    audit: fx_rate.set
     allow: [ADM]
     deny:
       anon: '42501'
