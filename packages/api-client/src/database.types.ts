@@ -3053,8 +3053,10 @@ export type Database = {
         Args: { p_cursor?: Json; p_filter?: Json; p_limit?: number };
         Returns: Json;
       };
+      admin_list_electricity_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_faculties: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_fuel_prices: { Args: { p_before?: string; p_limit?: number }; Returns: Json };
+      admin_list_fx_rates: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_holidays: { Args: { p_campus_id?: string }; Returns: Json };
       admin_list_legal_documents: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_places: {
@@ -3132,6 +3134,20 @@ export type Database = {
         Returns: Json;
       };
       admin_session_start: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_set_electricity_price: {
+        Args: {
+          p_period_month: string;
+          p_price_lbp_per_kwh: number;
+          p_reason: string;
+          p_source_url: string;
+          p_tier: Database['public']['Enums']['electricity_tier'];
+        };
+        Returns: Json;
+      };
+      admin_set_fx_rate: {
+        Args: { p_effective_on: string; p_rate: number; p_reason: string; p_source_url: string };
+        Returns: Json;
+      };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
         Returns: Json;

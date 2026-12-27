@@ -246,14 +246,11 @@ Deno.test(
   },
 );
 
-Deno.test(
-  'a picture with restart markers, fill bytes and bytes after its end is accepted',
-  async () => {
-    const base = picture();
-    const photo = join(base.subarray(0, 2), [0xff], base.subarray(2), [1, 2, 3]);
-    assert.equal((await run({ photo })).status, 200);
-  },
-);
+Deno.test('a picture with fill bytes and bytes after its end is accepted', async () => {
+  const base = picture();
+  const photo = join(base.subarray(0, 2), [0xff], base.subarray(2), [1, 2, 3]);
+  assert.equal((await run({ photo })).status, 200);
+});
 
 Deno.test('no call of the upload follows a redirect (08 §15.5)', async () => {
   const { status, calls, redirects } = await run();
