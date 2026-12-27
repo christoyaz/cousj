@@ -51,6 +51,8 @@ export interface ReportSheetProps {
    * and nothing attached.
    */
   canAttachConversation?: boolean;
+  /** The report of a trip group's line (M71): the box says what the yes shares there, others' lines included. */
+  groupLine?: boolean;
 }
 
 function Heading({ text }: { text: string }) {
@@ -65,6 +67,7 @@ export function ReportSheet({
   showPaymentCategory = false,
   canBlock = true,
   canAttachConversation = false,
+  groupLine = false,
 }: ReportSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -173,7 +176,11 @@ export function ReportSheet({
         <View testID="report-options" style={{ gap: theme.space['4'] }}>
           {canAttachConversation ? (
             <ToggleChip
-              label={t('report.attachConversation', { name: subjectName })}
+              label={
+                groupLine
+                  ? t('report.attachNearby')
+                  : t('report.attachConversation', { name: subjectName })
+              }
               checked={attach}
               onChange={setAttach}
               disabled={sending}
