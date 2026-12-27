@@ -58,6 +58,26 @@ rpcs:
       reason_outside_10_to_500: reason_required
       role_not_held: invalid_state
     audit: role.revoke
+  # B87 first part, extra X6 (06 §9.15, 03 §3.19): the kill switch of paid rides. Behaviour is proven by
+  # 116-wallet-kill-switch.test.sql.
+  admin_set_wallet_enabled:
+    call: "public.admin_set_wallet_enabled(false, 'matrix check of the wallet switch', 'PAID RIDES OFF')"
+    allow: [ADM] # an active admin with MFA and an SSO inside wallet.step_up_max_age (08 §5.9)
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_stale_sso: reauth_required
+      ADM_aal1: mfa_required
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      wrong_typed_words: invalid_input
+      on_while_pricing_or_the_wallet_is_off_or_a_check_fails: invalid_input
+    audit: wallet.kill_switch_off
   # B41 part 2 (06 §9.6, §10): the Staff page's list, drafted by Claude from 06 §10's row (admin, no parameters, no
   # audit). A read: no step-up. The behaviour: supabase/tests/database/51-console-staff-list.test.sql.
   admin_list_staff: # 06 §9.6: every member who holds a staff role, with who granted it and when

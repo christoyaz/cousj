@@ -146,6 +146,8 @@
   "console.audit.action.trip.publish": "Trip published",
   "console.audit.action.user.search": "Members searched",
   "console.audit.action.user.view": "Member opened",
+  "console.audit.action.wallet.kill_switch_off": "Paid rides switched off",
+  "console.audit.action.wallet.kill_switch_on": "Paid rides switched on",
   "console.audit.empty.dispute": "No entry to show for this contest.",
   "console.audit.empty.report": "Nothing has been recorded on this report yet.",
   "console.audit.empty.user": "No entry to show for this member.",

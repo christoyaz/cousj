@@ -3174,6 +3174,10 @@ export type Database = {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
         Returns: Json;
       };
+      admin_set_wallet_enabled: {
+        Args: { p_confirm_text: string; p_enabled: boolean; p_reason: string };
+        Returns: Json;
+      };
       admin_settings_history: { Args: { p_key: string }; Returns: Json };
       admin_stats: { Args: { p_campus_id?: string; p_from: string; p_to: string }; Returns: Json };
       admin_update_settings: { Args: { p_changes: Json; p_reason: string }; Returns: Json };
