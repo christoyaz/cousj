@@ -1,5 +1,5 @@
 -- B43 (27 Dec 2026; 03 §1.8): private.job_complete_deletions, as created in 20261224105000_b43_deletion_job.sql, with two changes.
--- The run completes up to 200 members in ONE transaction, and each deletion writes its audit row last (20261225355800), so from the
+-- The run completes up to 200 members in ONE transaction, and each deletion writes its audit row last (20261225357900), so from the
 -- first completed member on the run holds the audit chain's lock until it commits. A call that holds a row the next member needs and
 -- then wants the chain (block_user on a shared trip, the report calls) and the run wait for each other: a deadlock (proved with two
 -- sessions, tools/races/b33-races.int.test.ts). A wait for a lock in a member's block now lasts at most 300 ms (less than
