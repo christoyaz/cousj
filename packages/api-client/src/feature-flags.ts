@@ -5,7 +5,12 @@ import type { Database } from './database.types.ts';
 import { settle, type RpcResult } from './first-run-reads.ts';
 
 export type FeatureName =
-  'notification_preferences' | 'offline_card' | 'place_search' | 'pricing' | 'vehicles';
+  | 'group_chat'
+  | 'notification_preferences'
+  | 'offline_card'
+  | 'place_search'
+  | 'pricing'
+  | 'vehicles';
 
 /** The part of a client getFeatureFlag uses. The generated types give the columns; a narrower interface of
  * the query builder's chain is too deep for the type checker (TS2589). */

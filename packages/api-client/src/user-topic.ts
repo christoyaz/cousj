@@ -7,7 +7,11 @@
 // channel). A rejoin waits for the old channel's removal (trip-topic.ts), a client that throws reads as a
 // subscription that does nothing (the next listener tries again), and a listener that throws is swallowed, so it
 // never starves the others. The server lets in no one but the member (02 §7.2, 08 §6.8); a non-UUID id joins nothing.
-import { parseLiveRestart, parseNotificationCreated } from '@cousj/schemas';
+import {
+  parseGroupRosterChanged,
+  parseLiveRestart,
+  parseNotificationCreated,
+} from '@cousj/schemas';
 import type { LiveRestart, NotificationCreated } from '@cousj/schemas';
 
 /** The part of a realtime-js channel the user: topic uses. */
@@ -26,7 +30,8 @@ export interface UserTopicClient {
   removeChannel(channel: UserTopicChannel): Promise<unknown>;
 }
 
-type UserTopicEvent = 'notification.created' | 'account.changed' | 'live.restart';
+type UserTopicEvent =
+  'notification.created' | 'account.changed' | 'live.restart' | 'roster_changed';
 
 interface Listener {
   events: readonly UserTopicEvent[];
@@ -237,5 +242,21 @@ export function subscribeNotifications(
     onJoined: () => {
       handlers.onJoined();
     },
+  });
+}
+
+/** B92: a trip group of the member's lost someone, so its topic_key changed: read it again. */
+export function subscribeGroupRoster(
+  client: UserTopicClient,
+  userId: string,
+  handlers: { onRoster(conversationId: string): void; onJoined(): void },
+): { unsubscribe(): void } | null {
+  return joinUserTopic(client, userId, {
+    events: ['roster_changed'],
+    onEvent: (_event, payload) => {
+      const changed = parseGroupRosterChanged(payload);
+      if (changed !== null) handlers.onRoster(changed.conversationId);
+    },
+    onJoined: handlers.onJoined,
   });
 }

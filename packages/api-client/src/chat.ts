@@ -13,11 +13,15 @@
 import {
   parseConversationRead,
   parseConversations,
+  parseGroupConversations,
+  parseGroupMessagePage,
   parseMessageCreated,
   parseMessagePage,
   parseSentMessage,
   type Conversation,
   type ConversationRead,
+  type GroupConversation,
+  type GroupMessagePage,
   type MessagePage,
   type QuickReplyCode,
   type SentMessage,
@@ -137,6 +141,106 @@ export async function sendMessage(
   };
   return settle(
     await client.rpc('send_message', args).abortSignal(signal),
+    signal,
+    parseSentMessage,
+  );
+}
+
+// The trip group chat (B92; 05 M71): the same calls under their own names. subscribeConversation takes the
+// group's topic_key as its id.
+export interface GroupListClient {
+  rpc(name: 'list_group_conversations'): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface GroupPageClient {
+  rpc(
+    name: 'list_group_messages',
+    args: { p_conversation_id: string; p_before?: number; p_after?: number; p_limit?: number },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface GroupReadClient {
+  rpc(
+    name: 'mark_group_read',
+    args: { p_conversation_id: string; p_last_message_id: number },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface GroupSendClient {
+  rpc(
+    name: 'send_message_to_group',
+    args: {
+      p_conversation_id: string;
+      p_body?: string;
+      p_quick_reply?: string;
+      p_client_msg_id?: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export async function listGroupConversations(
+  client: GroupListClient,
+  signal: AbortSignal,
+): Promise<RpcResult<readonly GroupConversation[]>> {
+  return settle(
+    await client.rpc('list_group_conversations').abortSignal(signal),
+    signal,
+    parseGroupConversations,
+  );
+}
+
+export async function listGroupMessages(
+  client: GroupPageClient,
+  conversationId: string,
+  { before, after, limit }: MessagePageQuery,
+  signal: AbortSignal,
+): Promise<RpcResult<GroupMessagePage>> {
+  const args = {
+    p_conversation_id: conversationId,
+    ...(before === undefined ? {} : { p_before: before }),
+    ...(after === undefined ? {} : { p_after: after }),
+    ...(limit === undefined ? {} : { p_limit: limit }),
+  };
+  return settle(
+    await client.rpc('list_group_messages', args).abortSignal(signal),
+    signal,
+    (data) => {
+      const page = parseGroupMessagePage(data);
+      return page?.conversation.id === conversationId ? page : null;
+    },
+  );
+}
+
+export async function markGroupRead(
+  client: GroupReadClient,
+  conversationId: string,
+  lastMessageId: number,
+  signal: AbortSignal,
+): Promise<RpcResult<ConversationRead>> {
+  const args = { p_conversation_id: conversationId, p_last_message_id: lastMessageId };
+  return settle(
+    await client.rpc('mark_group_read', args).abortSignal(signal),
+    signal,
+    parseConversationRead,
+  );
+}
+
+export async function sendGroupMessage(
+  client: GroupSendClient,
+  conversationId: string,
+  content: MessageContent,
+  clientMsgId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<SentMessage>> {
+  const args = {
+    p_conversation_id: conversationId,
+    ...(content.quickReply === undefined
+      ? { p_body: content.body }
+      : { p_quick_reply: content.quickReply }),
+    p_client_msg_id: clientMsgId,
+  };
+  return settle(
+    await client.rpc('send_message_to_group', args).abortSignal(signal),
     signal,
     parseSentMessage,
   );

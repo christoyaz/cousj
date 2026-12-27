@@ -88,6 +88,14 @@ export {
   type ConversationChannel,
   type ConversationListClient,
   type ConversationReadClient,
+  listGroupConversations,
+  listGroupMessages,
+  markGroupRead,
+  sendGroupMessage,
+  type GroupListClient,
+  type GroupPageClient,
+  type GroupReadClient,
+  type GroupSendClient,
   type ConversationTopicClient,
   type ConversationTopicHandlers,
   type MessageContent,
@@ -367,6 +375,7 @@ export {
 
 // B25: the member's own user: topic, shared by its listeners (live.restart now, notification.created next).
 export {
+  subscribeGroupRoster,
   subscribeNotifications,
   type NotificationHandlers,
   type UserTopicChannel,
