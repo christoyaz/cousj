@@ -358,6 +358,7 @@ $$;
 --   and r.passenger_id = auth.uid() and r.status = 'pending'   (requests and invites; once accepted, the booking governs)
 --   Amended Sat 28 Nov 2026 (B31 part 1a, review round 1; decisions log): and r.driver_id not in rls_block_set() (DM-7) and the caller
 --   is_active_member (DM-8), as private.rls_trip_requester is built
+--   As built Sun 27 Dec 2026 (issue #220): and r.expires_at > now(), here and in branch (1) of in_ride_context
 -- private.rls_trip_linked(p_trip)      = rls_trip_participant(p_trip) or rls_trip_requester(p_trip)
 --   or a booking of mine on p_trip cancelled less than 24 h ago (booking_is_live): the trip row only
 --   *Amended Fri 18 Dec 2026 (B33 part 1c; decisions log):* as built, the 24 h branch is a booking of the caller on p_trip in a cancelled status (`cancelled_by_passenger`, `cancelled_by_driver`, `cancelled_by_system`) whose `cancelled_at` is under 24 h old, and it needs an active caller and no block between the caller and the driver (DM-7, DM-8). It opens the `trips` row only: `trip_stops`, `get_trip`, the `trip:` topic and `route_line` stay closed to that passenger.
