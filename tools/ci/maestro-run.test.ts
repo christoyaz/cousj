@@ -240,6 +240,24 @@ describe('what a flow is given', () => {
     expect(flowTimeoutMs('tripday/absent.yaml')).toBe(900_000);
   });
 
+  // find-weekly's "next week's booking" (BUILD-STEPS B37) needs the job to run with a later clock, which no flow can
+  // do: the lane gives Rana a weekly seat on Karim's series and runs the materialiser a week ahead.
+  it("makes next week's booking before the weekly-seat flow", () => {
+    const sql = flowSql('find/weekly-next-week.yaml') ?? '';
+    for (const part of [
+      'public.series_bookings',
+      'rana.nassar@net.demo.usj.test',
+      "private.job_materialise_series(now() + interval '7 days')",
+      'series_booking_id is not null',
+      "window_start_at > now() + interval '7 days'",
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+    const flow = readFileSync(join(repoRoot, 'e2e/maestro/find/weekly-next-week.yaml'), 'utf8');
+    expect(flow).toContain('  - core');
+    expect(flow).toContain("PERSONA_USERNAME: 'rana.nassar'");
+  });
+
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
   // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
   // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.

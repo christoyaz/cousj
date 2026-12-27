@@ -695,6 +695,18 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.pricing_settings_append_only()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.pricing_settings_append_only()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.pricing_settings_append_only()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.bookings_sync_group()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.bookings_sync_group()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.bookings_sync_group()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.conversation_group_member(uuid,uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.conversation_group_member(uuid,uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.conversation_group_member(uuid,uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.rotate_group_topic()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rotate_group_topic()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rotate_group_topic()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.sync_trip_group(uuid,boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.sync_trip_group(uuid,boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.sync_trip_group(uuid,boolean)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_chat_reader(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_chat_reader(uuid)', false);
@@ -785,6 +797,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_drop_cars()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_drop_cars()', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.profiles_queue_photo()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.profiles_queue_photo()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.profiles_queue_photo()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.assert_own_car(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.assert_own_car(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.assert_own_car(uuid, uuid)', false);
@@ -1004,6 +1019,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rls_conversation_member(uuid)', true);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.rls_conversation_member(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rls_conversation_member(uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rls_conversation_roster(uuid,uuid)', true);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.rls_conversation_roster(uuid,uuid)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rls_conversation_roster(uuid,uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.rls_trip_passenger(uuid)', true);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.rls_trip_passenger(uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.rls_trip_passenger(uuid)', false);

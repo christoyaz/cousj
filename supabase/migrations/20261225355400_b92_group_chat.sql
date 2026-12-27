@@ -53,6 +53,8 @@ as $$
   select private.conversation_member((select auth.uid()), p_conv)
     or private.conversation_group_member((select auth.uid()), p_conv)
 $$;
+revoke all on function private.rls_conversation_member(uuid) from public, anon, service_role;
+grant execute on function private.rls_conversation_member(uuid) to authenticated;
 
 -- replaces: private.rls_conversation_topic 20261216017000
 -- A 1:1 thread's topic is its id; a group's is its topic_key, which rotates when somebody leaves.
@@ -65,6 +67,8 @@ as $$
       where c.topic_key = private.topic_uuid(p_topic)
         and private.conversation_group_member((select auth.uid()), c.id))
 $$;
+revoke all on function private.rls_conversation_topic(text) from public, anon, service_role;
+grant execute on function private.rls_conversation_topic(text) to authenticated;
 
 -- The roster as a member reads it: current rows only, without a member either side of a block.
 create function private.rls_conversation_roster(p_conv uuid, p_member uuid) returns boolean
