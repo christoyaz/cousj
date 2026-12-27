@@ -55,7 +55,7 @@ Deno.test(
     const stops = stopsOf(q);
     assert.deepEqual(stops[2]!.point, PIN);
     assert.deepEqual(stops[0]!.point, CAMPUS);
-    assert.deepEqual(seen.at(-1), [CAMPUS, PIN], 'the base route runs from the campus');
+    assert.deepEqual(seen[0], [CAMPUS, PIN], 'the base route runs from the campus');
     assert.equal(q.stored.base_distance_m, 8_000);
   },
 );
@@ -102,6 +102,21 @@ Deno.test('a pin with no road to the campus is pin_off_road', async () => {
     (e: unknown) => e instanceof QuoteError && e.code === 'pin_off_road',
   );
 });
+
+Deno.test(
+  'a stop no road reaches is not the pin fault: the stops are estimated, the pin is kept',
+  async () => {
+    const twoOnly: Osrm = {
+      nearest: legOsrm.nearest,
+      route: (points) =>
+        points.length > 2 ? Promise.reject(new OsrmError('no_route')) : legOsrm.route(points),
+    };
+    const q = await editQuote(context(), EARLIER, twoOnly, ME, 'edit', PIN);
+    assert.equal(q.stored.estimated, true);
+    assert.deepEqual(stopsOf(q)[0]!.point, PIN);
+    assert.equal(q.stored.base_distance_m, fallbackLeg(PIN, CAMPUS).distanceM);
+  },
+);
 
 Deno.test('a pin too near the campus is route_too_short, as at publish', async () => {
   const near: Osrm = {

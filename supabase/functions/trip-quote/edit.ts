@@ -86,18 +86,23 @@ export async function editQuote(
     // A moved pin is snapped first, as a publish pin is (04 §3.3.2 step 2): a road within max_snap_m.
     if (moved && (await osrm.nearest(pin!)) > s.max_snap_m)
       throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
+    if (moved) {
+      // The base route first: no road from the pin to the campus is a pin the driver has to move. A stop that no
+      // road reaches is not the pin's fault: the stops below fall to the estimate, as an unmoved trip does.
+      try {
+        const driven = await osrm.route(ends);
+        base = { distanceM: driven.distanceM, durationS: driven.durationS };
+      } catch (error) {
+        if (error instanceof OsrmError && error.kind === 'no_route')
+          throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
+        throw error;
+      }
+    }
     const routed = await osrm.route(points);
     legs = routed.legs;
     line = routed.line;
     if (legs.length !== stops.length - 1) throw new OsrmError('unavailable');
-    if (moved) {
-      const driven = await osrm.route(ends);
-      base = { distanceM: driven.distanceM, durationS: driven.durationS };
-    }
   } catch (error) {
-    // No road from the new pin is a pin the driver has to move (an unmoved trip already runs: the estimate below).
-    if (moved && error instanceof OsrmError && error.kind === 'no_route')
-      throw new QuoteError(400, 'pin_off_road', { field: 'pin' });
     if (!(error instanceof OsrmError)) throw error;
     estimated = true;
     line = points;

@@ -80,7 +80,7 @@ Same model as section 03 §1.3 (`PTxxx`, stable `message`, i18n `hint`).
 | `pin_out_of_area` | 400 | `search_trips`, `create_passenger_request`, `trip-quote`, `publish_trip` (*Amended Sat 28 Nov 2026 (B28 part 2a, review round 1; decisions log)*) | Outside Lebanon's bounding box or not 1–100 km from the campus (`trip.pin_distance_km`) |
 | `pin_off_road` | 400 | `trip-quote` | OSRM `nearest` snaps the pin more than `route.max_snap_m` (500 m) away |
 | `route_unavailable` | 503 | `trip-quote` (`publish`, `edit` only, after the fallback of §3.7 also failed); `eta-live` when OSRM gives no route (§5.6) | "Routing is temporarily unavailable" with a retry |
-| `route_too_short` | 400 | `trip-quote` (`publish`) | Base route below `route.min_distance_m` (1,000 m) |
+| `route_too_short` | 400 | `trip-quote` (`publish`, `edit` with a moved pin) | Base route below `route.min_distance_m` (1,000 m) |
 | `live_not_open_yet` | 409 | `start_live_session` | Before `departure_at − 15 min`; `detail.opens_at` |
 | `live_consent_required` | 409 | `start_live_session`, `publish_trip` (every trip, either direction; S0-58) | No current `live_location` consent (`live_location@v2` or later; one standing consent, S0-58). *Amended Sat 28 Nov 2026 (B28 part 2a, review round 1; decisions log): the current version exactly (`private.consent_version('live_location')`, through `private.has_consent`), the student's answer of the same day* |
 | `live_precise_required` | 409 | app-side check before `start_live_session` | Only approximate location was granted |

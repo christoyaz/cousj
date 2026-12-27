@@ -12,9 +12,9 @@ B36, part 1 of the pin edit: the driver's edit quote takes a moved pin, and the 
 
 ## AI-USAGE
 
-| Date | Step | What was done |
-| --- | --- | --- | --- |
-| Sun 27 Dec 2026 | B36 | Cloud thread (Claude Sonnet): the edit quote takes a moved pin, database and function. |
+| Date            | Step | What was done                                                                          |
+| --------------- | ---- | -------------------------------------------------------------------------------------- |
+| Sun 27 Dec 2026 | B36  | Cloud thread (Claude Sonnet): the edit quote takes a moved pin, database and function. |
 
 ## decisions-log
 

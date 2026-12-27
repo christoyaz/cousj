@@ -7,7 +7,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(16);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -216,6 +216,22 @@ select is(pg_temp.rstore($$jsonb_set(@q, '{stops,0,point}', '[35.6267, 33.9844]'
   'invalid_input stops stop_point', 'a recompute quote keeps every stop where it is');
 select is(pg_temp.rstore($$@q || '{"base_distance_m": 20300, "base_duration_s": 1320}'$$),
   'invalid_input base_distance_m unknown_key', 'and carries no base route');
+
+-- A trip from a campus: the driver's end is the LAST stop (the home drop-off), and the first stop is the campus.
+create function pg_temp.fstore(p_expr text) returns text
+language sql as $$
+  select pg_temp.sout(pg_temp.safter(
+    $s$update public.trips set direction = 'from_campus', latest_arrival_at = null where id = 'a2800000-0000-4000-8000-000000000001';
+       update public.trip_stops set kind = 'dropoff', promised_at = null where trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup';
+       select set_config('t.f', (pg_temp.sbase() - 'campus_eta_at')::text, true)$s$,
+    'svc', format('select svc.store_edit_quote(%s)', replace(p_expr, '@q', 'current_setting(''t.f'')::jsonb'))))
+$$;
+select is(pg_temp.fstore($$jsonb_set(@q, '{stops,2,point}', '[35.52, 33.88]') || '{"base_distance_m": 20300, "base_duration_s": 1320}'$$),
+  'ok', 'from a campus the last stop is the driver''s end and may move with the base route');
+select is(pg_temp.fstore($$jsonb_set(@q, '{stops,0,point}', '[35.6267, 33.9844]') || '{"base_distance_m": 20300, "base_duration_s": 1320}'$$),
+  'invalid_input stops stop_point', 'from a campus the first stop, the campus, does not move');
+select is(pg_temp.fstore($$jsonb_set(@q, '{stops,2,point}', '[35.52, 33.88]')$$),
+  'invalid_input base_distance_m required', 'and a moved last stop without the base route is refused');
 
 -- 2. update_trip: the pin and the base route go on the trip together.
 create temp table pinned as
