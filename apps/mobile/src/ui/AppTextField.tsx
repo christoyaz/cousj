@@ -17,7 +17,7 @@
 // sheet's own, so that the sheet rises above the keyboard (B06): an edge-to-edge window does not resize.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { BottomSheetTextInput, useBottomSheetInternal } from '@gorhom/bottom-sheet';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, View } from 'react-native';
 import { HelperText, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -81,9 +81,11 @@ export function AppTextField({
   const hint = error ?? helper;
   const counted = { count: value.length, max: maxLength };
   const [labelWraps, setLabelWraps] = useState(false);
-  // A field removed while focused (the pickup code, once used) would leave the keyboard up over the sheet.
+  // A field removed while focused (the pickup code, once used; a sheet's note, once sent) would leave the keyboard
+  // up. A layout cleanup, never a passive one: React Native unregisters the input before it blurs it, and by the
+  // passive phase the native view's removal is queued, so a dismiss there does nothing on Android.
   const focused = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!sheetInput) return undefined;
     return () => {
       if (focused.current) Keyboard.dismiss();
