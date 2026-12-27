@@ -430,8 +430,7 @@ export interface Deps {
   /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
   crashReports?: string;
   copy?(from: string, to: string): void;
-  /** A file's text, and every file under a folder; what a failed signed-in flow met is read with them. */
-  read?: (path: string) => string;
+  /** Every file under a folder: where a failed signed-in flow's pictures are found. */
   tree?: (dir: string) => string[];
   sleep?(ms: number): Promise<void>;
 }
@@ -503,30 +502,22 @@ function keepLog(udid: string, app: string, log: string, deps: Deps): void {
   deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
 }
 
-/** An exception's class as Java writes it, with its package: never the words after it. */
-const ERROR_CLASS = /\b(?:[a-z][a-zA-Z0-9_]*\.)+[A-Z][A-Za-z0-9]*(?:Exception|Error)\b/g;
 /** A step's picture: its folder, number and command type. What follows the type may be typed text. */
 const STEP_PICTURE = /^(.*?)(?:screenshots\/)?(step-\d+-[A-Za-z]+)[^/]*\.png$/;
 
 /**
- * What a failed signed-in flow met (issue #74), for the step log: Maestro prints no reason for an error that
- * is not its own assertion, and the run keeps no log, as it may hold the typed password. Only the error's
- * class and the step's number and command type are said.
+ * Which step a failed signed-in flow stopped at (issue #74), for the step log: Maestro prints no reason for
+ * an error that is not its own assertion, and the run keeps no log, as it may hold the typed password. Maestro
+ * pictures a step that failed, or an optional one it skipped; only the number and command type are said.
  */
-function sayFailure(folder: string, label: string, deps: Deps): void {
-  const { read, tree } = deps;
-  if (read === undefined || tree === undefined || !deps.exists(folder)) return;
-  const files = tree(folder);
-  const errors = files
-    .filter((file) => basename(file) === 'maestro.log')
-    .flatMap((file) => read(join(folder, file)).match(ERROR_CLASS) ?? []);
-  const steps = files.flatMap((file) => {
+function saySteps(folder: string, label: string, deps: Deps): void {
+  if (deps.tree === undefined || !deps.exists(folder)) return;
+  const steps = deps.tree(folder).flatMap((file) => {
     const [, where, step] = STEP_PICTURE.exec(file) ?? [];
     return step === undefined ? [] : [`${where ?? ''}${step}`];
   });
   deps.log(
-    `ios-sim-run: ${label}: errors ${[...new Set(errors)].join(', ') || 'none named'}; ` +
-      `steps ${steps.join(', ') || 'none saved'}`,
+    `ios-sim-run: ${label}: failed or skipped optional steps: ${steps.sort().join(', ') || 'none saved'}`,
   );
 }
 
@@ -600,10 +591,10 @@ async function runDevice(
         failed.push(args);
         if (options.variant !== undefined) {
           try {
-            sayFailure(folder, plan.label, deps);
+            saySteps(folder, plan.label, deps);
           } catch (error) {
             deps.log(
-              `ios-sim-run: ${plan.label}: the failure could not be read: ${(error as Error).message}`,
+              `ios-sim-run: ${plan.label}: the failed steps could not be read: ${(error as Error).message}`,
             );
           }
         }
@@ -779,7 +770,6 @@ async function main(): Promise<void> {
       }),
     exists: existsSync,
     list: (dir) => readdirSync(dir),
-    read: (path) => readFileSync(path, 'utf8'),
     tree: (dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }),
     writeFile: (path, text) => {
       writeFileSync(path, text);
