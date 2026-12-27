@@ -16,7 +16,9 @@ create function private.group_line_reportable(p_viewer uuid, p_conv uuid, p_send
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (select 1 from public.conversation_members as m
+  -- A group past its purge date is gone, held or not: never frozen as evidence, never held (08 §6.4).
+  select exists (select 1 from public.conversations as c where c.id = p_conv and c.purge_after > now())
+    and exists (select 1 from public.conversation_members as m
       where m.conversation_id = p_conv and m.member_id = p_viewer and m.joined_at <= p_at
         and (m.left_at is null or m.left_at >= p_at))
     and (p_sender is null or not exists (select 1 from public.blocks as k
