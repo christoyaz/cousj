@@ -691,6 +691,31 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_list_vehicle_reviews: # B59, 06 §9.13: the cars waiting for review, no plate; features.vehicles is off here, the list is pgTAP 95
+    call: 'public.admin_list_vehicle_reviews()'
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_decide_vehicle_review: # B59, 06 §9.13: decides a car review; features.vehicles is off here, the decisions are pgTAP 95
+    call: "public.admin_decide_vehicle_review(:U-DRV, 1, 2020, 'approve', 'matrix check of the car review')"
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    audit: vehicle_review.decide
   admin_remove_content: # B59, 06 §9.3: removes a member's photo; the success path is pgTAP 94 (no fixture has a photo)
     call: "public.admin_remove_content('profile_photo', :U-DRV, 'matrix check of the photo removal')"
     allow: []
@@ -3201,6 +3226,7 @@ private:
     - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
     - private.vehicle_row(uuid)
+    - private.vehicle_review_on_model()
     - private.assert_vehicles_on()
     - private.assert_photos_on() # B58: the photo switch, apart from the cars'
     - private.has_role(uuid, staff_role)
