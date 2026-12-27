@@ -90,7 +90,7 @@ begin
   -- The message before the audit row, which locks the hash chain last (03 §1.8).
   perform private.sanction_notify('content.removed', p_target_id, jsonb_strip_nulls(jsonb_build_object('action_id', v_action, 'user_message', p_user_message)),
     'content.removed:' || v_action::text);
-  -- Named after the decision's kind, so admin_list_audit and the trails withhold it as they do other decisions (06 R-11).
+  -- Named after the decision's kind, so admin_list_audit withholds it as it does other decisions (06 R-11).
   perform private.audit(v_actor, 'moderation.remove_content', 'user', p_target_id::text,
     jsonb_build_object('content_kind', p_kind, 'reports', cardinality(v_reports)), v_reason);
   return private.idem_finish(v_actor, p_client_request_id, jsonb_build_object('action_id', v_action));

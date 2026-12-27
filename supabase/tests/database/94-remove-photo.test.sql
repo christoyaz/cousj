@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(22);
+select plan(23);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -83,11 +83,11 @@ select is((select ctx ->> 'user_message' from public.notifications
   where user_id = pg_temp.uid('U-DRV') and type = 'content.removed'), 'Please choose another photo.',
   'with the moderator''s words to them');
 -- 06 R-11: an admin who filed one of the listed reports reads the row without who decided it or why.
-create function pg_temp.seen() returns jsonb
+create function pg_temp.seen(p_member text default 'U-DRV') returns jsonb
 language plpgsql as $$
 declare
   v jsonb;
-  v_filter jsonb := jsonb_build_object('entity', 'user', 'entity_id', pg_temp.uid('U-DRV'));
+  v_filter jsonb := jsonb_build_object('entity', 'user', 'entity_id', pg_temp.uid(p_member));
 begin
   perform tests.authenticate_as('ADM');
   v := public.admin_list_audit(v_filter);
@@ -100,6 +100,14 @@ create temp table listed as
   select x from jsonb_array_elements(pg_temp.seen() -> 'rows') as x where x ->> 'action' = 'moderation.remove_content';
 select is((select (x ->> 'withheld')::boolean from listed), true, 'withheld from the reporting admin');
 select is((select coalesce(x ->> 'actor', x ->> 'reason') from listed), null, 'no name and no reason');
+
+-- With no report listed, another admin reads who decided it: the row is matched to its decision, not merely hidden.
+update public.profiles set avatar_path = id::text || '/0a000000-0000-4000-8000-000000000002.jpg'
+where id = pg_temp.uid('U-REQ');
+select pg_temp.remove('MOD', 'U-REQ');
+select is((select (x ->> 'withheld') || ' ' || (x -> 'actor' ->> 'user_id')
+  from jsonb_array_elements(pg_temp.seen('U-REQ') -> 'rows') as x
+  where x ->> 'action' = 'moderation.remove_content'), 'false ' || pg_temp.uid('MOD')::text, 'another admin reads it whole');
 
 select * from finish();
 rollback;
