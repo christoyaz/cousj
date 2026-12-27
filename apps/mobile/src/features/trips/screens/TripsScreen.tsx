@@ -27,6 +27,7 @@ const PAYS: ReadonlySet<TripsStatus> = new Set([
   'changed',
   'on_board',
   'completed',
+  'absent',
   'under_review',
 ]);
 
@@ -50,14 +51,18 @@ export function TripsScreen() {
           name: other.name,
         }))
       : [];
-  // A seat that still stands has an amount to say; a cancelled or missed one does not.
+  // A seat that stands, or that was missed, has an amount to say; a cancelled one has none.
   const rides =
     query.status === 'ready'
       ? [...query.upcoming, ...query.past].filter(
           (item) => item.side === 'riding' && PAYS.has(item.status),
         )
       : [];
-  const read = useTripCosts(rides.map((item) => item.id));
+  // Upcoming first: the read takes 50 trips at most.
+  const read = useTripCosts(
+    rides.map((item) => item.id),
+    query.status === 'ready' ? query.upcoming : null,
+  );
   const costs = new Map<string, string>();
   for (const item of rides) {
     const price = read.get(item.id);
