@@ -23,7 +23,7 @@ import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useCampusPoints } from '../../campuses';
-import { costLine, useSeatPreview } from '../../cost-share';
+import { costLine } from '../../cost-share';
 import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
@@ -32,9 +32,9 @@ import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
-import { beirutInstant } from '../when';
 import { publishRouteMap } from '../publish-map';
 import { useClock } from '../useClock';
+import { useDraftShare } from '../useDraftShare';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
@@ -144,25 +144,8 @@ export function PublishReviewRoute() {
   if (listed !== undefined && listed !== heldCampus) setHeldCampus(listed);
   const campus = listed ?? heldCampus;
 
-  // The departure the publish sends: a series' first one.
   const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
-  // Held while Publish asks a new quote, as the route is: the same trip is not read again meanwhile.
-  const [heldQuote, setHeldQuote] = useState<string | null>(null);
-  if (quote.status === 'ready' && quote.quote.quoteId !== heldQuote) {
-    setHeldQuote(quote.quote.quoteId);
-  }
-  // With no car the answer reads as not available, so nothing is asked while a car may still be taken: whatever
-  // the flag says, until the cars are read and hold no default, or the extra is off.
-  const carUnknown =
-    !chosenCar &&
-    (myCars.status === 'loading' ||
-      myCars.status === 'error' ||
-      (myCars.status === 'ready' && myCars.cars.some((c) => c.isDefault)));
-  const share = useSeatPreview(
-    carUnknown ? null : heldQuote,
-    form.vehicleId ?? null,
-    form.leaveAt === null ? null : beirutInstant(firstDay, form.leaveAt).toISOString(),
-  );
+  const share = useDraftShare(form, quote, myCars, now);
   const cost =
     share === null
       ? undefined
