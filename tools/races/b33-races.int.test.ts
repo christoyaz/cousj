@@ -1079,7 +1079,8 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
   });
 
   // accept_legal_document (the real call): its user lock, the consent row, the audit row, then the caller's profile_private row
-  // (complete_onboarding). A sanction on the member (admin_apply_sanction -> suspend_effects) updates that row first and then audits.
+  // (complete_onboarding). A sanction on the member (admin_apply_sanction) locks that row first, then takes the member's user lock
+  // (suspend_effects), then audits: both the user lock and the audit row must come after the row in the acceptance too.
   it("an acceptance of the charter and a staff call that holds the member's private row and then audits never deadlock", async () => {
     const [who, staff] = [member(55), member(43)];
     const sanction = open('p3-sanction');
@@ -1095,7 +1096,10 @@ update public.profile_private set deletion_requested_at = now() - interval '8 da
     const accepted = accept.run(`select public.accept_legal_document('charter', 'charter@v90');`);
     accepted.catch(() => undefined);
     await waitingOnLock('p3-accept', accepted);
-    const held = sanction.run(auditRow(staff, who));
+    // admin_apply_sanction: the member's private row (held above), then suspend_effects' user lock, then the audit row.
+    const held = sanction.run(
+      `select pg_catalog.pg_advisory_xact_lock(private.lock_key('user', '${who}'));\n${auditRow(staff, who)}`,
+    );
     held.catch(() => undefined);
     const answers = [await settleText(held)];
     await sanction.run('rollback;').catch(() => undefined);
