@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(35);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -129,9 +129,38 @@ select is((pg_temp.op('U-DRV', 'record', 'again', 'DEL-2') ->> 'requested_at')::
   'a second call keeps the date');
 select is(pg_temp.audits(), 1::bigint, 'and writes no second audit row');
 
--- ---- suspended and banned members are accepted, with their codes kept as for their own request -----------------------
+-- ---- the member's page in the console ------------------------------------------------------------------------------
+create function pg_temp.trail(p_code text, p_about text) returns text language plpgsql as $$
+declare
+  v text;
+  v_about constant uuid := pg_temp.uid(p_about);
+begin
+  perform tests.authenticate_as(p_code);
+  select coalesce(string_agg(x ->> 'action', ' '), '') into v
+  from jsonb_array_elements(public.admin_entity_audit('user', v_about)) as x;
+  perform pg_catalog.set_config('role', 'postgres', true);
+  perform pg_catalog.set_config('request.jwt.claims', '{}', true);
+  perform pg_catalog.set_config('request.jwt.claim.sub', '', true);
+  return v;
+end;
+$$;
+select ok(pg_temp.trail('ADM', 'U-DRV') like '%account.deletion_recorded_by_operator%', 'an admin reads it there');
+select ok(pg_temp.trail('MOD', 'U-DRV') not like '%account.deletion_recorded_by_operator%', 'a moderator does not');
+
+-- ---- suspended and banned members are accepted, and their codes are kept as for their own request --------------------
+select vault.create_secret('fictitious-test-key-b43', 'ban_hash_key', 'B43 pgTAP only; rolled back') \g /dev/null
 select is(pg_temp.op('U-SUS', 'record') ->> 'recorded', 'true', 'a suspended member');
 select is(pg_temp.op('U-BAN', 'record') ->> 'recorded', 'true', 'a banned member');
+create temp table codes as select count(*) as n from private.banned_subjects;
+set local session_replication_role = replica;
+update public.profile_private set suspended_until = now() + interval '20 days' where user_id = pg_temp.uid('U-SUS');
+set local session_replication_role = origin;
+select lives_ok(format('select svc.delete_account(%L, now() + interval ''11 days'')', pg_temp.uid('U-SUS')),
+  'the suspended member''s account completes on the eleventh day');
+select is((select count(*) from private.banned_subjects), (select n + 1 from codes), 'and a code of their identity is kept');
+select lives_ok(format('select svc.delete_account(%L, now() + interval ''11 days'')', pg_temp.uid('U-BAN')),
+  'the banned member''s completes too');
+select is((select count(*) from private.banned_subjects), (select n + 1 from codes), 'and the ban''s code stays');
 select is((select count(*) from private.verify_audit_chain()), 0::bigint, 'the audit chain verifies');
 
 select * from finish();

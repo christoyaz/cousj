@@ -17,7 +17,7 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
 1. Ask them to install the app again, sign in and delete the account there. That is the whole procedure when it works.
 2. If they cannot, **prove who they are by their USJ sign-in**. An e-mail asking for it is not proof. Someone who has left USJ and cannot prove it that way waits for the student: change and disclose nothing.
 3. **Send a notice to the account's USJ address** saying that a deletion was asked for, and wait long enough for the owner to answer.
-4. Find the member's id (their page in the console shows it). On the host, as root, with `compose` as in [this index](README.md#commands-on-the-host), run the call **without** a confirm value first. It reports what would be cancelled and changes nothing:
+4. Find the member's id (the address of their page in the console ends with it). On the host, as root, with `compose` as in [this index](README.md#commands-on-the-host), run the call **without** a confirm value first. It reports what would be cancelled and changes nothing:
 
    ```sh
    compose exec -T db psql -U supabase_admin -d postgres -c \
@@ -25,6 +25,8 @@ A request that reaches staff (e-mail, in person), or `ops-health` or `job_runs` 
    ```
 
 5. Read the report (trips, seats and requests that will be cancelled; anything that holds the deletion back). Then run the same call with `'record'` as the fourth value. This cannot be undone: the member's upcoming trips and seats are cancelled and the other people told, and the member is signed out.
+
+The ticket is up to 40 letters, digits, dots, dashes or underscores; a run of eight or more digits (such as a date) is read as a phone number and refused, as is a reason with an e-mail or a number in it. Put no name in the reason: the call cannot detect one.
 
 The call refuses an unknown id and any staff account (remove the role first). A second call changes nothing in the date or the record. The audit log holds the reason and the ticket, and says an operator made it. There is no console button, by decision.
 
