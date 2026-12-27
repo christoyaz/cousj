@@ -194,9 +194,9 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.saved_search_json(public.saved_searches)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.saved_search_json(public.saved_searches)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.saved_search_json(public.saved_searches)', false);
-insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone)', false);
-insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone)', false);
-insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.job_saved_search_match(timestamp with time zone, integer)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.drop_saved_searches()', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.drop_saved_searches()', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.drop_saved_searches()', false);
@@ -437,6 +437,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.freeze_impact(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.freeze_impact(uuid, timestamp with time zone)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.freeze_impact(uuid, timestamp with time zone)', false);
@@ -893,6 +899,12 @@ insert into expected_execute (role, fn, allowed) values ('service_role', 'privat
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.patch_price(jsonb, price_mode, bigint)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.patch_price(jsonb, price_mode, bigint)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.car_waits_review(vehicle_review_status, boolean)', false);
+insert into expected_execute (role, fn, allowed) values ('anon', 'private.vehicles_rejected_reprice()', false);
+insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.vehicles_rejected_reprice()', false);
+insert into expected_execute (role, fn, allowed) values ('service_role', 'private.vehicles_rejected_reprice()', false);
 insert into expected_execute (role, fn, allowed) values ('anon', 'private.previous_week_lock(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('authenticated', 'private.previous_week_lock(uuid, uuid)', false);
 insert into expected_execute (role, fn, allowed) values ('service_role', 'private.previous_week_lock(uuid, uuid)', false);

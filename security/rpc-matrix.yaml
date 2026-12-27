@@ -1683,7 +1683,8 @@ rpcs:
       a_trip_the_caller_drives_meets_it: booking_conflict # bookings join with B33 (the overlap helper is B29's, not built yet)
       within_request_decline_cooldown_days_of_a_decline_between_the_pair: rate_limited # 08 §9.2, AC-04; detail names request.decline_cooldown_days (B32 part 3b)
       the_6th_pending_or_the_21st_of_a_beirut_day: rate_limited # T-RQ-3; the pending cap names its setting (as 05 §4.4 expects)
-      weekly_a_pin_or_a_price: invalid_input # not_available until B29, B32, X3
+      weekly_on_no_series_or_a_passenger_pin_or_a_price_while_pricing_is_off: invalid_input # not_available
+      a_server_amount_above_the_expected_one: price_changed # B71: detail names price_minor; nothing is kept
       label_empty_or_over_80_note_over_200: invalid_input
       same_key_other_arguments: idempotency_key_reused
   send_message: # B35 part 2a, 03 §4.8: a member of the thread writes in it (36-send-message proves the rules)
@@ -3300,7 +3301,7 @@ private:
     # and the two jobs.
     # B91: a saved ride's answer, and the job that matches new trips to saved rides.
     - private.saved_search_json(public.saved_searches)
-    - private.job_saved_search_match(timestamp with time zone)
+    - private.job_saved_search_match(timestamp with time zone, integer)
     - private.drop_saved_searches() # B91: the trigger that removes them when deletion is asked
     - private.push_catalogue(text)
     - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
@@ -3403,6 +3404,8 @@ private:
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
     # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
     - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)
     - private.freeze_impact(uuid, timestamp with time zone)
     - private.drop_removed_legs()
     # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
@@ -3642,6 +3645,8 @@ private:
     - private.trips_settle_prices()
     - private.bookings_settle_resolved()
     - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
+    - private.car_waits_review(vehicle_review_status, boolean) # B71: a car whose figure is still capped
+    - private.vehicles_rejected_reprice() # B71: trigger, a rejected car lowers the accepted seats' locks to 0
     # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
     - private.previous_week_lock(uuid, uuid)
     - private.bookings_tell_dearer_week()

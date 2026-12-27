@@ -1197,6 +1197,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Reads** `get_wallet_summary()` → `{ provider: 'mock' | 'partner', balance_cents, available_cents, held_cents, currency, limits { max_balance_cents (300000), max_monthly_incoming_cents (1000000), incoming_this_month_cents }, paid_rides_enabled }`.
 - **Shows** balance, **Available** and **Held**, **Top up**, **Withdraw**, **Held amounts** (→ M54, count), **History** (→ M55, last 3 entries), a "Limits" row ("Balance up to $3,000 · incoming up to $10,000 a month, the legal maximum (BDL 13790 Art. 35)").
 - **Accept** available + held = balance on screen for every seeded fixture.
+- *As built Sun 27 Dec 2026 (B83):* the balance card, the held line (opens M54) and the last three entries by week. Not built yet: History (M55), Top up, Withdraw, the entry page (M55b) and the limits.
 
 #### M52 · Top up · X6 and M53 · Top-up status · X6
 - **Amended (S0-132, Fri 16 Oct 2026)** "How much?" with three large amount tiles ($5, $10, $20; rounded rectangles, navy when selected), "Other amount" text button, the headroom line, Continue in a bottom bar.
@@ -1917,7 +1918,7 @@ Measured on **release builds** on the borrowed Android 11+ phone (the reference 
 | Lists | `FlatList` with `keyExtractor`, `getItemLayout` where rows are fixed; ≤ 50 rows per page | review |
 | Maps | one mounted `Map` at a time; unmounted on blur; no follow mode; camera re-fit only when markers leave the padded viewport (research 09 §4) | review |
 
-*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 7,479,338 B (zod's English messages only, Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
+*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 8,221,117 B (the student's new baseline of Sun 27 Dec; it was 7,479,338 B on Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
 
 ---
 

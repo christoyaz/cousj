@@ -53,6 +53,7 @@ const KEYS = {
   last_admin: tk('errors.last_admin'),
   late_fee_not_acknowledged: tk('errors.late_fee_not_acknowledged'),
   late_risk_not_acknowledged: tk('errors.late_risk_not_acknowledged'),
+  price_changed: tk('errors.price_changed'),
   limit_reached: tk('errors.limit_reached'),
   live_consent_required: tk('errors.live_consent_required'),
   mfa_required: tk('errors.mfa_required'),
