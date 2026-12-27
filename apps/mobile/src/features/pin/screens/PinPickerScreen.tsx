@@ -13,7 +13,7 @@ import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { Image, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
@@ -32,6 +32,7 @@ import { AppButton } from '../../../ui/AppButton';
 import { AppIcon } from '../../../ui/AppIcon';
 import { AppIconButton } from '../../../ui/AppIconButton';
 import { AppText } from '../../../ui/AppText';
+import { PlaceSearch, type PlaceSearcher } from './PlaceSearch';
 import { ListRow } from '../../../ui/ListRow';
 import { MapControls } from '../../../ui/MapControls';
 import { PermissionState } from '../../../ui/PermissionState';
@@ -50,6 +51,8 @@ const SNAP_NOTICE_M = 50;
 /** The attribution sits 8 dp above the sheet (07 §5.3); the map buttons 8 dp above its 24 dp row. */
 const ABOVE_SHEET = tokens.space['2'];
 const ABOVE_ATTRIBUTION = tokens.space['2'] + tokens.space['6'] + tokens.space['2'];
+/** The room the back button takes beside the search bar (B94). */
+const BACK_ROOM = tokens.space['9'] + tokens.space['2'];
 /** Before the sheet reports its height: the 104 dp bar and a one-line peek under the handle row. */
 const FIRST_SHEET = 208;
 
@@ -100,6 +103,8 @@ export interface PinPickerScreenProps {
   /** The campus's Common spots and the member's Recent points (05 M17; none: no section). */
   commonSpots?: readonly PinSpot[];
   recent?: readonly PinSpot[];
+  /** The place-name search (B94; features.place_search): left out, there is no search bar. */
+  search?: PlaceSearcher;
   /** A row was pressed: the route centres the map there, and the check runs as for a tap. */
   onPickSpot?: (point: LatLng) => void;
   /** A point to centre on (Use my location, a list row); a new `seq` centres again. */
@@ -246,6 +251,7 @@ export function PinPickerScreen({
   onOpenTip,
   commonSpots = [],
   recent = [],
+  search,
   onPickSpot,
   focus,
   askLocation = false,
@@ -279,6 +285,14 @@ export function PinPickerScreen({
     setSheetIndex(sheetOpensAt);
   }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
+  const [searching, setSearching] = useState(false);
+  // The full sheet hides the search bar, except where the sheet opens at full: a screen reader on, or no map, and
+  // the search is then a way to choose without it. Hidden, it keeps what was typed.
+  const searchShown = search !== undefined && (sheetIndex !== 2 || screenReader || mapFailed);
+  // A hidden field must not keep the keyboard up.
+  useEffect(() => {
+    if (!searchShown && searching) Keyboard.dismiss();
+  }, [searchShown, searching]);
   const driver = isDriverPoint(purpose);
   // Where the pin is now: the move actions step from here, and repeat before the camera has come to rest.
   const at = useRef(center);
@@ -364,23 +378,26 @@ export function PinPickerScreen({
         cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
       />
       {mapFailed ? null : <PinPlacer driver={driver} label={pinLabel} onMove={move} />}
-      <View
-        style={{
-          position: 'absolute',
-          top: insets.top + theme.space['2'],
-          start: edge,
-          borderRadius: theme.radius.full,
-          backgroundColor: theme.colors.surface,
-        }}
-      >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back.a11y')}
-          onPress={onBack}
-          color="onSurface"
-          outlined
-        />
-      </View>
+      {/* While the search field is in use it takes the whole top row (the M17 search board). */}
+      {searchShown && searching ? null : (
+        <View
+          style={{
+            position: 'absolute',
+            top: insets.top + theme.space['2'],
+            start: edge,
+            borderRadius: theme.radius.full,
+            backgroundColor: theme.colors.surface,
+          }}
+        >
+          <AppIconButton
+            icon="back"
+            accessibilityLabel={t('common.back.a11y')}
+            onPress={onBack}
+            color="onSurface"
+            outlined
+          />
+        </View>
+      )}
       <View
         style={{
           position: 'absolute',
@@ -521,6 +538,26 @@ export function PinPickerScreen({
           />
         </View>
       </AppBottomSheet>
+      {/* Drawn after the sheet, so that the results card lies over it. */}
+      {search === undefined ? null : (
+        <View
+          testID="pin-search"
+          pointerEvents="box-none"
+          style={{
+            display: searchShown ? 'flex' : 'none',
+            position: 'absolute',
+            top: insets.top + theme.space['2'],
+            start: searching ? edge : edge + BACK_ROOM,
+            end: edge,
+          }}
+        >
+          <PlaceSearch
+            search={search}
+            onPick={(point) => onPickSpot?.(point)}
+            onActiveChange={setSearching}
+          />
+        </View>
+      )}
     </View>
   );
 }

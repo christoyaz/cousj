@@ -55,6 +55,9 @@ export const icons = {
   'direction.toCampus': { mdi: 'arrow-right', lucide: 'arrow-right', mirrorInRtl: true },
   'direction.fromCampus': { mdi: 'arrow-left', lucide: 'arrow-left', mirrorInRtl: true },
   campus: { mdi: 'school', lucide: 'school', mirrorInRtl: false },
+  // B94: the pin screen's search results (a town or village, not one spot) and the search field's clear.
+  areaPlace: { mdi: 'city-variant-outline', lucide: 'building-2', mirrorInRtl: false },
+  clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
   'pin.driver': { mdi: 'car', lucide: 'car', mirrorInRtl: false },
   'pin.mine': { mdi: 'account', lucide: 'user', mirrorInRtl: false },
   'pin.other': { mdi: 'account-clock-outline', lucide: 'user-round', mirrorInRtl: false },
@@ -106,6 +109,7 @@ export const icons = {
   edit: { mdi: 'pencil-outline', lucide: 'pencil', mirrorInRtl: false },
   cancel: { mdi: 'close-circle-outline', lucide: 'circle-x', mirrorInRtl: false },
   delete: { mdi: 'delete-outline', lucide: 'trash-2', mirrorInRtl: false },
+  bookmark: { mdi: 'bookmark-outline', lucide: 'bookmark', mirrorInRtl: false },
   absent: { mdi: 'account-off-outline', lucide: 'user-x', mirrorInRtl: false },
   arrived: { mdi: 'flag-checkered', lucide: 'flag', mirrorInRtl: false },
   'status.pending': { mdi: 'timer-sand', lucide: 'hourglass', mirrorInRtl: false },
