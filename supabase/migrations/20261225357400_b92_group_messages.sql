@@ -377,7 +377,7 @@ end;
 $$;
 revoke all on function private.job_retention_chat(timestamptz) from public, anon, authenticated, service_role;
 
--- replaces: private.sync_trip_group 20261225355400
+-- replaces: private.sync_trip_group 20261225357300
 -- Part 1's text; the one change is joined_at: the time after the group's lock, so a line stored before the join by a
 -- send that held the lock is earlier than it, and the joiner never reads it.
 create or replace function private.sync_trip_group(p_trip uuid, p_may_open boolean) returns void
