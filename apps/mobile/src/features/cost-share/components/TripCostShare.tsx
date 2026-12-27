@@ -10,6 +10,7 @@ import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText } from '../../../ui';
 import { costLine } from '../line';
+import { HowCalculated } from './HowCalculated';
 
 const READ_TIMEOUT_MS = 10_000;
 
@@ -60,6 +61,7 @@ export function TripCostShare({
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('costShare.indicative')}
       </AppText>
+      {ask ? null : <HowCalculated tripId={tripId} />}
     </View>
   );
 }

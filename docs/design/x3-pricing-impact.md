@@ -269,6 +269,8 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sat 26 Dec 2026 (B71):* a seat holder reads `least(price_locked, price)`, so never more than they can be charged, and no lock reads as free. Before the divisor is frozen, the driver and a seat holder count the riders already set down or marked too (the settlement's own divisor). A finished trip's driver reads it from a settled seat's rows. The car is left out where `get_trip_vehicle` hides it, or when its figure changed after the trip stopped. The preview takes a departure from a day ago to a year ahead.
 
+*As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has no such link: `preview_seat_share` gives the amount only.
+
 With the flag off each answers nothing and the app draws no price element (05 M19 "Accept").
 
 ### 4.2 Screens

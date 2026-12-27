@@ -30,6 +30,8 @@ const price: TripPriceBreakdown = {
   fuel: { source: 'ipt', effectiveOn: '2026-09-25' },
 };
 
+const worked = price.working as NonNullable<TripPriceBreakdown['working']>;
+
 const show = (p: Partial<TripPriceBreakdown> = {}) =>
   renderWithI18n(<PriceReceipt price={{ ...price, ...p }} />);
 
@@ -41,7 +43,6 @@ describe('PriceReceipt (M57)', () => {
       '6.9 L/100 km',
       'Toyota Yaris 2019',
       '2,845,000 LBP per 20 L',
-      'Official fuel price, Fri 25 Sep',
       '+14%',
       'Cars use more fuel in traffic',
       '1.5 shares',
@@ -50,20 +51,22 @@ describe('PriceReceipt (M57)', () => {
     ]) {
       expect(screen.getByText(text)).toBeOnTheScreen();
     }
+    // The month's short form differs between ICU versions ("Sep", "Sept").
+    expect(screen.getByText(/^Official fuel price, Fri 25 Sep/)).toBeOnTheScreen();
   });
 
   it('leaves the peak line out off peak, and says who entered the fuel price', async () => {
     await show({
-      working: { ...price.working!, peakFactor: 1 },
+      working: { ...worked, peakFactor: 1 },
       fuel: { source: 'admin', effectiveOn: '2026-09-25' },
     });
     expect(screen.queryByText('Cars use more fuel in traffic')).toBeNull();
-    expect(screen.getByText('Entered by CoUSJ, Fri 25 Sep')).toBeOnTheScreen();
+    expect(screen.getByText(/^Entered by CoUSJ, Fri 25 Sep/)).toBeOnTheScreen();
   });
 
   it('writes an electric car in kWh', async () => {
     await show({
-      working: { ...price.working!, energyUnit: 'kwh', energyPriceLbp: 28000, energyPer100km: 15 },
+      working: { ...worked, energyUnit: 'kwh', energyPriceLbp: 28000, energyPer100km: 15 },
     });
     expect(screen.getByText('15.0 kWh/100 km')).toBeOnTheScreen();
     expect(screen.getByText('28,000 LBP per kWh')).toBeOnTheScreen();
@@ -87,7 +90,7 @@ describe('PriceReceipt (M57)', () => {
   });
 
   it('says when the minimum applies', async () => {
-    await show({ working: { ...price.working!, minimumApplied: true }, perSeatMinor: 100 });
+    await show({ working: { ...worked, minimumApplied: true }, perSeatMinor: 100 });
     expect(screen.getByText('The minimum of US$1.00 applies.')).toBeOnTheScreen();
   });
 });
