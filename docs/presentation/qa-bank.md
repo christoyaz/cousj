@@ -1,8 +1,8 @@
 # Jury questions and answers
 
-> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day against `main` at `1ab1902d9`.
+> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day, and again Sun 27 Dec 2026 against `main` at `7718e5c9e`.
 
-How to read a **Proof** line: it names a test file or a dated record that asserts the answer. A test proves the code in this repository on a developer or CI machine. It does not prove behaviour on a phone, on iOS, on the staging host or with USJ's sign-in. Documents named without a date were read on 24 Dec 2026. Re-check every answer before the presentation: the project is still moving.
+How to read a **Proof** line: it names a test file or a dated record that asserts the answer. A test proves the code in this repository on a developer or CI machine. It does not prove behaviour on a phone, on iOS, on the staging host or with USJ's sign-in. Documents named without a date were read on 24 or 27 Dec 2026. Re-check every answer before the presentation: the project is still moving.
 
 ## Community and sign-in
 
@@ -45,8 +45,8 @@ Proof: `supabase/tests/rls/00-structure.test.sql` (RLS on every table); `supabas
 
 Partly, on our own local stack: injection, malformed input, leaked fields, sessions and rate limits. The register says which tests are complete, partial or not built.
 
-Proof: `tools/pentest/inj/pt-inj.int.test.ts`, `tools/pentest/err/pt-err.int.test.ts`, `tools/pentest/sess/pt-sess.int.test.ts`, `tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml`.
-Not proven: no external penetration test, no scan of the staging host or of an app package.
+Proof: `tools/pentest/inj/pt-inj.int.test.ts`, `tools/pentest/err/pt-err.int.test.ts`, `tools/pentest/sess/pt-sess.int.test.ts`, `tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml`; `evidence/security/b50-2026-12-26.md` (local run); `evidence/pentest/2026-12-26/pt-rate-05.md` (one rate check on staging).
+Not proven: no external penetration test, no web or TLS scan of staging, no scan of a release build of the app (`evidence/security/mobsf-android-2026-12-25.md` scans a debug-signed build).
 
 ### 7. Does it follow the OWASP Top 10?
 
@@ -64,7 +64,7 @@ Not proven: a TLS grade scan; no production exists.
 
 ### 9. Is it compatible with USJ's WAF?
 
-We cannot say. We ran a standard open-source WAF with the OWASP rule set on a developer machine, and prepared a configuration sheet for the university's IT service (STI). STI's own WAF has never seen CoUSJ.
+We cannot say. We ran a standard open-source WAF with the OWASP rule set on a developer machine and in a weekly CI lane, in detection mode, and prepared a configuration sheet for the university's IT service (STI). STI's own WAF has never seen CoUSJ.
 
 Proof: `tools/waf/lane.int.test.ts` (normal calls pass, an injection is blocked); `docs/sd/annex-i-waf-integration-summary.md` (checked 2026).
 Not proven: any run against staging or USJ's WAF.
@@ -138,7 +138,7 @@ Proof: `supabase/tests/database/14-first-run.test.sql`, `19-publish-trip.test.sq
 
 ### 19. What happens without a network?
 
-The app says it is offline and shows what it last loaded. Trip-day arrival taps are queued and sent when the network returns.
+The app says it is offline and shows what it last loaded. A card for the next ride offline is built and switched off. Trip-day arrival taps are queued and sent when the network returns.
 
 Proof: `apps/mobile/src/features/connection/__tests__/offline-screens.test.tsx`; `apps/mobile/src/features/trip/__tests__/tap-queue.test.ts`.
 Not proven: on a real phone with a weak network. Searching and booking need a connection.
@@ -156,8 +156,8 @@ Not proven: delivery to a real phone; no iOS push.
 
 The design assumes 15,000 accounts and 3,000 daily users and names the next steps for each part. These are estimates.
 
-Proof: `docs/td/14-scalability-operations-backups.md` (23 Dec 2026, which says so).
-Not proven: no load test.
+Proof: `docs/td/14-scalability-operations-backups.md` (23 Dec 2026, which says so); `evidence/load/2026-12-24-staging-reads.md` (reads only, 20 invented members; the 300 ms search target was missed on one run).
+Not proven: capacity; no morning-peak load test.
 
 ### 22. What does it cost?
 
@@ -174,9 +174,9 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. An Android development build has started on a phone, and single automated flow suites have passed on an Android emulator; the full set has not. iOS has never been run.
+One codebase targets both. An Android development build has started on a phone, and on an Android emulator 22 of the 35 core flows had passed at least once by 26 Dec 2026; they have never all passed in one run. iOS has never been run.
 
-Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `android-e2e.yml` runs 51526886920 and 51526829793 (24 Dec 2026, emulator, step branches).
+Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `docs/gates/G-C.md` (26 Dec 2026, run 51832363317: 25 of 26 on `main`).
 Not proven: the full flows on any phone; anything on iOS.
 
 ### 25. Are several campuses and repeating trips supported?
@@ -189,9 +189,9 @@ Proof: `supabase/tests/database/19-publish-trip.test.sql` (closed and unknown ca
 
 ### 26. Can USJ take it over?
 
-The full source and drafts of the technical, installation, deployment, administration and user guides are in the repository. The hand-over plan itself is not written.
+The full source and drafts of the technical, installation, deployment, administration and user guides are in the repository. The hand-over plan is a draft, with dates and contacts still blank.
 
-Proof: `docs/concept/00-brief-verbatim.md` (4 to 6 weeks of support, 23 Sep 2026); `docs/README.md`; `docs/handover/handover-plan.md` (still a stub).
+Proof: `docs/concept/00-brief-verbatim.md` (4 to 6 weeks of support, 23 Sep 2026); `docs/README.md`; `docs/handover/handover-plan.md` (draft).
 Not proven: nobody else has installed or deployed it from the guides.
 
 ### 27. Did you use AI?
@@ -202,15 +202,15 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Among others: USJ sign-in, account deletion in the app (built on the server only), ratings, profile photo and car details, fair pricing and CO2 figures, wallet, emergency screen, and anything proven on iOS. No money moves in this version.
+Not built: USJ sign-in, photo screens, wallet, instant booking, live traffic, and anything proven on iOS. Built but switched off: car details, ratings, the emergency screen, part of cost sharing and impact, and several comforts. No money moves in this version.
 
 The app's 6 MB size target is also missed; it stays a warning.
 
-Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
+Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `docs/notes/` (b57, b69, b70, b72, b93 to b96); `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
 
 ### 29. Is it in production?
 
 No. There is a staging deployment only.
 
-Proof: `deploy-staging.yml` run 51599773792 (24 Dec 2026, main at `13c856a85`, success); `docs/td/03-environments-and-configuration.md`.
+Proof: `deploy-staging.yml` run 51973980493 (commit `3e77e3898`, success); `docs/td/03-environments-and-configuration.md`.
 Not proven: a production deployment, a restore on the real host, USJ's security validation, which the brief reserves before production.

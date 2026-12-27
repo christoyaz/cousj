@@ -9,10 +9,10 @@ the DEP clip. Personas are fictitious. Captions say "USJ community".
 
 ## Before any recording
 
-- **Staging** deploys from `main` (`deploy-staging.yml` run 51599773792, 24 Dec 2026); no app on a phone has been run
+- **Staging** deploys from `main` (`deploy-staging.yml` run 51973980493); no app on a phone has been run
   against it.
 - **Legal texts:** the demo charter, privacy notice and live-location notice the student approved are published by a
-  migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`, `20261224205000_b43_demo_privacy_v2.sql`). USJ has not approved them.
+  migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`, `20261224205000_b43_demo_privacy_v2.sql`, `20261225355100_b43_demo_privacy_v4.sql`). USJ has not approved them.
 - **Live location:** the migration `20261222100000` turns `features.live_location` on; DS-07 needs the published notice.
 - **Data:** the demo seed and reset on staging (B23 part b and demo script §8 to be confirmed). Reset before each take.
 - **Push:** DS-04 (and DS-09, DS-11) need push working on staging; no device evidence yet (B25, B34).
@@ -94,11 +94,11 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 
 - **DS-01 clip (20 s), phone:** the DS-01 shot above, exported on its own.
 - **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against the local stack, each refusal printed, then the `pnpm security:all` summary. Demo script §6 now says the **local** stack, so: Caption: "We attack our own
-  test stack; every attempt is refused." The script is on `main` (B50); no run of it is recorded here yet. Hide
+  test stack; every attempt is refused." The script is on `main` (B50); a local run of 26 Dec 2026 refused every attempt (`evidence/security/b50-2026-12-26.md`). Hide
   keys and tokens.
 - **DEP (30 s), terminal and graph:** cut from B108's recording: the rebuild on a fresh VM, then the k6 morning-peak
-  graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal or load test yet (B101,
-  B108); the deployment guide is not complete.
+  graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal yet (B108), no morning-peak
+  load test (B101); the deployment guide is not complete.
 
 ## Backup clips (Q&A; reset before each)
 
