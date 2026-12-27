@@ -2816,6 +2816,10 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       'out/ios/*.png',
       'out/ios/*.json',
       'out/junit-*.xml',
+      'out/ios/*.ips',
+      'out/ios/*.crash',
+      'out/ios/*.log',
+      'out/ios/debug/**/maestro.log',
       'apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app',
     ]);
   });

@@ -192,6 +192,8 @@ describe('the iPhone flows', () => {
       'out/ios/*.json',
       'out/junit-*.xml',
       'out/ios/debug/**/*.png',
+      'out/ios/*.ips',
+      'out/ios/*.crash',
       'apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app',
     ]);
     expect(yaml).not.toMatch(/- out\/ios\/debug\/\*\*\/\*(?!\.png)/);
