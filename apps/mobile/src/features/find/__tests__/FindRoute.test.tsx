@@ -52,6 +52,7 @@ jest.mock('expo-router', () => ({
 
 beforeEach(() => {
   mockFocused = true;
+  mockSaved = { status: 'ready', rides: [] };
 });
 
 const CAMPUSES: Campus[] = [
