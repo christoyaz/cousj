@@ -1,4 +1,4 @@
-// The top bar's staff member and Sign out button (design 06 §4.4, §8.1): the button ends this tab's session (the server's
+// The sidebar's staff member and Sign out button (design 06 §4.4, §8.1): the button ends this tab's session (the server's
 // refresh token is revoked, the cache and the staff snapshot are forgotten), then the browser goes to the IdP's
 // end-session URL for the provider the public config names (VITE_IDP_END_SESSION_URLS), so the IdP's own session ends
 // too; with no URL configured it goes to /login. A server that never answers must not hold the member here: the
@@ -55,10 +55,11 @@ export function SignOut({ idpEndSessionUrls }: { idpEndSessionUrls: Config['idpE
   }
 
   return (
-    <div className="ms-auto flex items-center gap-3">
+    <div className="ms-auto flex items-center gap-3 text-primary-foreground lg:ms-0 lg:flex-wrap lg:justify-between lg:border-t lg:border-secondary/33 lg:p-3">
       {staff?.displayName == null ? null : <span className="text-sm">{staff.displayName}</span>}
       <Button
         variant="outline"
+        className="focus-visible:outline-card"
         onClick={() => {
           void signOut();
         }}
