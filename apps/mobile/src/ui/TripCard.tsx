@@ -159,11 +159,12 @@ export function TripCard(props: TripCardProps) {
         });
 
   const { cost } = props;
-  // The button's name says the amount too: it is inside the button.
-  const cardName =
+  // The button's name replaces its texts for a screen reader, so it says the amount and the note too.
+  const named =
     cost === undefined
-      ? t('trip.card.a11y', { line })
-      : t('trip.card.a11y', { line: `${line}, ${cost}` });
+      ? line
+      : t('trip.card.cost.a11y', { line, cost, note: t('costShare.indicative') });
+  const cardName = t('trip.card.a11y', { line: named });
   const shownName = breakAfterHyphens(driver.name);
   const driverName =
     seatsLeft === null
