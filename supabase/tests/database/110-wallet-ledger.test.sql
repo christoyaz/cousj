@@ -35,7 +35,7 @@ $$;
 
 -- Out of reach of every client role (08 AZ-1, PT-WAL-01).
 select is((select count(*)::integer from pg_catalog.pg_class as c where c.relnamespace = 'wallet'::regnamespace
-  and c.relkind = 'r' and c.relrowsecurity), 3, 'every wallet table enables row level security');
+  and c.relkind = 'r' and c.relrowsecurity), 4, 'every wallet table enables row level security');
 select is((select count(*)::integer from unnest(array['anon', 'authenticated', 'service_role']) as r (name)
   where has_schema_privilege(r.name, 'wallet', 'usage')), 0, 'no client role may use the schema');
 select is((select count(*)::integer
@@ -154,6 +154,9 @@ select throws_ok($$select private.post_journal('topup_credit', 'closed:1', 'topu
   'PT409', 'invalid_state', 'a closed account is refused');
 
 -- The daily checks (T-WAL-04, T-WAL-05).
+-- What is still on hold here has no hold row, so it goes back first.
+select private.post_journal('hold_return', 'h:1:return', 'booking', 'b8200000-0000-4000-8000-000000000002',
+  pg_temp.legs(pg_temp.acct('U-ACC', 'user_held'), pg_temp.acct('U-ACC', 'user_available'), 1500));
 select is(pg_temp.breaks(), '', 'an honest ledger has no break');
 select is(private.job_wallet_invariants(), 0, 'the job finds nothing');
 select is((select r.error from private.job_runs as r where r.job = 'wallet-invariants' order by r.id desc limit 1),
