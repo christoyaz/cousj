@@ -3,10 +3,12 @@
 // this reads the host props the bar is drawn from; the role and name proof is the simulator video and a
 // Maestro flow (ADR 0011).
 import { tokens } from '@cousj/design-tokens';
-import { renderRouter, screen } from 'expo-router/testing-library';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { processColor, View } from 'react-native';
 import { TestRootLayout } from '../test/TestRootLayout';
 import { AppTabs } from './AppTabs';
+import { TABS, tabGlyphs } from './tab-spec';
 
 interface HostNode {
   type: string;
@@ -20,6 +22,8 @@ interface TabHost {
   badgeValue: unknown;
   accessibilityLabel: unknown;
   badgeColour: { normal: unknown; selected: unknown };
+  icon: unknown;
+  selectedIcon: unknown;
 }
 
 /** Each native tab screen of the bar, with the props its item is drawn from. */
@@ -40,6 +44,8 @@ function nativeTabs(): TabHost[] {
         testID: node.props.tabBarItemTestID,
         badgeValue: node.props.badgeValue,
         accessibilityLabel: node.props.tabBarItemAccessibilityLabel,
+        icon: node.props.imageIconSource,
+        selectedIcon: node.props.selectedImageIconSource,
         badgeColour: {
           normal: stacked?.normal?.tabBarItemBadgeBackgroundColor,
           selected: stacked?.selected?.tabBarItemBadgeBackgroundColor,
@@ -52,8 +58,30 @@ function nativeTabs(): TabHost[] {
   return found;
 }
 
+/** A glyph's image, as the vector-icon library makes one: when it is ready is the test's to say. */
+const waiting = new Map<string, () => void>();
+
+/** Lets the images of these glyphs become ready. */
+async function ready(glyphs: string[]): Promise<void> {
+  await act(async () => {
+    for (const glyph of glyphs) waiting.get(glyph)?.();
+    await Promise.resolve();
+  });
+}
+
+const OUTLINE = TABS.map((tab) => tabGlyphs(tab).outline);
+const FILLED = TABS.map((tab) => tabGlyphs(tab).filled);
+const image = (glyph: string) => ({ uri: `glyph:${glyph}` });
+
 describe('AppTabs on iOS: the native glass tab bar (07 §5.12)', () => {
   beforeEach(async () => {
+    waiting.clear();
+    jest.spyOn(MaterialCommunityIcons, 'getImageSource').mockImplementation(
+      (glyph) =>
+        new Promise((resolve) => {
+          waiting.set(String(glyph), () => resolve(image(String(glyph))));
+        }),
+    );
     const page = () => <View />;
     const rendered = renderRouter(
       {
@@ -115,5 +143,26 @@ describe('AppTabs on iOS: the native glass tab bar (07 §5.12)', () => {
     for (const tab of nativeTabs().filter((each) => each.badgeValue !== undefined)) {
       expect(tab.badgeColour).toEqual({ normal: red, selected: red });
     }
+  });
+
+  // Issue #74: react-native-screens throws, and the app closes, when a tab has a selected icon and no
+  // plain one. The library loads each image on its own, so either may be ready first.
+  it('gives a tab no icon while only its selected image is ready', async () => {
+    await ready(FILLED);
+    for (const tab of nativeTabs()) {
+      expect(tab.icon).toBeUndefined();
+      expect(tab.selectedIcon).toBeUndefined();
+    }
+  });
+
+  it('gives every tab both icons once all the images are ready', async () => {
+    await ready(FILLED);
+    await ready(OUTLINE);
+    expect(nativeTabs().map((tab) => [tab.icon, tab.selectedIcon])).toEqual(
+      TABS.map((tab) => [
+        expect.objectContaining(image(tabGlyphs(tab).outline)),
+        expect.objectContaining(image(tabGlyphs(tab).filled)),
+      ]),
+    );
   });
 });
