@@ -3003,7 +3003,7 @@ rpcs:
       anon: '42501'
       svc: '42501'
     others: account_inactive
-  public.begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
+  begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
     call: 'public.begin_photo_upload()'
     allow: []
     deny:
