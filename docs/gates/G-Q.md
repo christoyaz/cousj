@@ -73,3 +73,5 @@ Decided by:
 Date:
 
 Correction, Thu 24 Dec 2026: `security/demo-attacks.sh` is now on `main` (#870); the lines above that say it does not exist are out of date. No run of it is recorded here.
+
+Correction, Sun 27 Dec 2026: `security/demo-attacks.sh` was run on the local stack at `145ed6cc6` on Sat 26 Dec ([record](../../evidence/security/b50-2026-12-26.md)): every attempt refused, 2 wallet cases NOT BUILT. The lines above that say no run is recorded are out of date; the attack script line stays OPEN, since it must be run again on the gate's commit.

@@ -2364,6 +2364,21 @@ rpcs:
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
       same_key_other_arguments: idempotency_key_reused
+  begin_book_quote: # B90 (X7-1; drafted by Claude): a passenger's booking quote; the rules are 106-book-quote.test.sql's.
+    call: >-
+      public.begin_book_quote('a2800000-0000-4000-8000-000000000001')
+    allow: [] # features.instant_booking is off as shipped
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # own_trip
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      a_blocked_member: not_found
   set_instant_booking: # B90 (X7-1; drafted by Claude): the trip's own driver; the rules are 105-instant-booking-settings.test.sql's.
     call: >-
       public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')
@@ -2911,6 +2926,16 @@ rpcs:
       request_not_pending: invalid_state
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable
+  svc.book_quote_context: # B90 (X7-1): trip-quote's booking read with the service key
+    call: >-
+      svc.book_quote_context('a2800000-0000-4000-8000-000000000001', 33.9708, 35.6176, 'Jounieh')
+    allow: [] # the seeded trips are not instant
+    deny:
+      anon: '42501'
+      svc: not_found
+    others: '42501'
+    rules:
+      trip_not_instant: not_found
   svc.refine_context: # B30 part 1a; 04 §2.3: trip-quote's refine read with the service key
     call: >-
       svc.refine_context(:U-ACC, (svc.get_trip_for_quote('a2800000-0000-4000-8000-000000000001') ->> 'campus_id')::uuid,
@@ -3213,8 +3238,9 @@ private:
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
-    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    - private.full_cost_ceiling_minor(integer, pricing_settings) # B70, the legal ceiling, for the price and the admin preview
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
     - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()

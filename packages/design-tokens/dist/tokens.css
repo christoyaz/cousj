@@ -26,4 +26,15 @@
   --chart-5: #0B57D0;
   --success: #007A74;
   --warning: #7A5300;
+  --page: #F6F7FB;
+  --destructive-foreground: #FFFFFF;
+  --error-container: #FFDAD6;
+  --on-error-container: #410002;
+  --warning-container: #FFDEA6;
+  --on-warning-container: #281800;
+  --success-container: #C4F1EC;
+  --on-success-container: #00201E;
+  --tile: 14px;
+  --elevation-1: 0px 2px 8px 0px #111A5514;
+  --elevation-3: 0px 8px 24px 0px #111A552E;
 }
