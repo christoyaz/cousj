@@ -1,11 +1,12 @@
--- B43 (27 Dec 2026; 03 §1.8, §3.8 step 1): svc.delete_account takes the audit chain's one lock LAST. Before, it audited
+-- B43 (27 Dec 2026; 03 §1.8): svc.delete_account takes the audit chain's one lock LAST. Before, it audited
 -- (report.escalate for a staff member, then account.deleted) before it deleted the profile, and the deletes (the profile's
 -- foreign keys set to null, the member's reports, series, roles and bookings) need row locks that another call may hold while it
 -- waits for the audit chain (block_user holds a trip and then audits; the admin calls on a report hold it and then audit): a
 -- deadlock, and one of the two calls fails. Reproduced on main with two sessions (tools/races/b33-races.int.test.ts). The audit
 -- rows are now written after the last delete, in the same order as before (the escalations, then account.deleted); the alerts to
 -- the admins are worked out where they were (while the member's roles still stand) and sent with their audit row. Nothing else
--- changes.
+-- changes, except that the reports the member filed are locked before the member's row (a staff call on one tells the reporter, which
+-- needs that row).
 -- replaces: svc.delete_account 20261225353900
 create or replace function svc.delete_account(p_user_id uuid, p_now timestamptz) returns jsonb
 language plpgsql volatile security definer set search_path = ''
@@ -142,6 +143,11 @@ begin
   -- date `until`), and a report's id in `report_ids` goes when that report is closed (trigger on reports); a sanction decided on
   -- the report afterwards sets the end (admin_sanction_departed). The open reports are locked first, so one closing at this moment
   -- either is counted here or sees the code and releases it.
+  -- The reports the member filed (or, for staff, took or closed) first: the delete below sets their keys to null, and a staff call on such a
+  -- report (a dismissal, a sanction) holds it and then tells the reporter, which needs a key share on the member's row taken next.
+  perform 1 from public.reports as r
+  where r.reporter_id = p_user_id or r.assigned_to = p_user_id or r.closed_by = p_user_id
+  order by r.id for update;
   -- The member's row first: a report filed about them at this moment needs a key share on it, so it waits, then finds the member gone.
   perform 1 from public.profiles as p where p.id = p_user_id for update;
   perform 1 from public.reports as r where r.target_user_id = p_user_id and r.status in ('open', 'in_review', 'escalated')
@@ -217,8 +223,9 @@ begin
   delete from auth.audit_log_entries as e
   where e.payload ->> 'actor_id' = p_user_id::text or e.payload #>> '{traits,user_id}' = p_user_id::text
      or (v_email is not null and e.payload ->> 'actor_username' = v_email);
-  -- The audit chain's one lock lasts to the end of the transaction (03 §3.8 step 1): every row lock the deletion needs is held by now,
-  -- so no call that holds one of those rows and waits for the chain can be waiting for this one.
+  -- The audit chain's one lock lasts to the end of the transaction (03 §1.8): every row lock this deletion needs is held by now, so no
+  -- call that holds one of those rows and then waits for the chain can be waiting for this deletion. (The job that completes several
+  -- members in one transaction holds the chain from the second member on: a separate change.)
   for v_id in select e.id from unnest(v_escalated) as e (id) order by e.id loop
     v_audit := private.audit(null, 'report.escalate', 'report', v_id::text, jsonb_build_object('status', jsonb_build_array('in_review', 'escalated')),
       'Escalated when the staff member''s account was deleted.');
