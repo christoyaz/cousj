@@ -109,8 +109,9 @@ select is(pg_temp.columns_of('public.trip_series'), array[
   'route_distance_m integer', 'route_duration_s integer', 'edit_seq integer not null default 1',
   'created_at timestamp with time zone not null default now()',
   'updated_at timestamp with time zone not null default now()', 'ended_at timestamp with time zone', 'vehicle_id uuid',
-  'price_mode price_mode not null default ''auto''::price_mode', 'price_cap_minor bigint'],
-  'trip_series has the Core columns of 02 §6.3.1, X1''s vehicle_id and X3''s price choice');
+  'price_mode price_mode not null default ''auto''::price_mode', 'price_cap_minor bigint',
+  'instant_booking boolean not null default false'],
+  'trip_series has the Core columns of 02 §6.3.1, X1''s vehicle_id, X3''s price choice and X7''s instant booking');
 select is(enum_range(null::public.series_status)::text[], array['active', 'paused', 'ended'],
   'series_status is active, paused, ended (02 §4)');
 select is(pg_temp.fk_of('public.trip_series', 'driver_id'), 'profiles c', 'trip_series.driver_id → profiles, cascade');

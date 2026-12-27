@@ -520,3 +520,6 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
     reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_set_instant_booking_p_instant boolean, p_trip_id uuid, p_series_id uuid
+    reason: by design (03 §1.1, review-log X7-1), a driver turns instant booking on or off for their own trip or weekly trip through this SECURITY DEFINER RPC since trips and trip_series have no client write; the caller is auth.uid(), an active member who owns the row, with a current driver attestation to turn it on, proved by supabase/tests/database/105-instant-booking-settings.test.sql (B90)
