@@ -5,6 +5,7 @@ import { tokens } from '@cousj/design-tokens';
 import { Fragment } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
 import {
   AppIconButton,
@@ -15,6 +16,7 @@ import {
   IconTile,
   Skeleton,
 } from '../../../ui';
+import { OfflineReason } from '../../connection';
 
 /** review-log X7-2: at most five a member. */
 export const SAVED_RIDES_MAX = 5;
@@ -49,6 +51,7 @@ export function SavedRidesScreen({
 }: SavedRidesScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { offline } = useConnection();
   const page = {
     flexGrow: 1,
     padding: tokens.layout.gutter,
@@ -86,6 +89,7 @@ export function SavedRidesScreen({
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={{ paddingVertical: theme.space['2'] }}
     >
+      <OfflineReason />
       <AppText
         role="caption"
         style={{ color: theme.colors.onSurfaceVariant, padding: tokens.layout.gutter }}
@@ -128,7 +132,7 @@ export function SavedRidesScreen({
                   detail: ride.detail,
                 })}
                 onPress={() => onDelete(ride.id)}
-                disabled={deletingIds.includes(ride.id)}
+                disabled={offline || deletingIds.includes(ride.id)}
                 testID={`saved-ride-delete-${ride.id}`}
               />
             </View>
