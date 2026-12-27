@@ -22,6 +22,8 @@ const mockCalls: Call[] = [];
 let mockRespond: (call: Call) => Promise<Answer>;
 const mockBack = jest.fn();
 const mockPush = jest.fn();
+// The page's latest focus effect: a test runs it when M17 goes back.
+let mockFocus: (() => void) | null = null;
 let mockParams: Record<string, string> = {};
 let mockKeys = 0;
 let mockSeries: Record<string, unknown> | null = null;
@@ -98,6 +100,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   // The page is shown again when M17 goes back: the effect runs once its page is drawn.
   useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
     jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
   },
 }));
@@ -582,7 +585,7 @@ describe('EditTripRoute (M30)', () => {
       expect(await screen.findByRole('header', { name: 'Save anyway?' })).toBeOnTheScreen();
       expect(
         screen.getByText(
-          'At the new time you would reach CST at about 08:20, 10 min after your promise (08:10). The late-arrival rules still apply.',
+          'With this change you would reach CST at about 08:20, 10 min after your promise (08:10). The late-arrival rules still apply.',
         ),
       ).toBeOnTheScreen();
       expect(names()).toEqual(['get_trip', 'trip-quote']);
@@ -883,6 +886,14 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
       },
     ],
   };
+  /** The driver opens the map from the row and confirms a point: M17 puts it and goes back. */
+  const returnFromMap = async (purpose: 'departure' | 'destination', point: typeof NEW) => {
+    await fireEvent.press(row(purpose === 'departure' ? 'Start' : 'End'));
+    putPinResult(purpose, point);
+    await act(() => {
+      mockFocus?.();
+    });
+  };
   afterEach(() => {
     takePinResult('departure');
     takePinResult('destination');
@@ -916,9 +927,9 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
 
   it('a point handed back shows its label, turns Save on, is quoted and then sent with its label', async () => {
     withPinQuote();
-    putPinResult('departure', { ...NEW, lat: 33.975123, lng: 35.612344 });
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', { ...NEW, lat: 33.975123, lng: 35.612344 });
     expect(row('Start')).toHaveTextContent(/Zouk Mosbeh, main road/u);
     expect(save()).toBeEnabled();
     await fireEvent.press(save());
@@ -942,9 +953,9 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
       'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z', false),
       update_trip: () => saved,
     });
-    putPinResult('destination', NEW);
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('destination', NEW);
     await fireEvent.press(save());
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
     expect(mockCalls[1]?.args).toMatchObject({ pin: { lat: 33.97512, lng: 35.61234 } });
@@ -953,9 +964,9 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
 
   it('a point beside the time: one quote carries both, and the late check still runs', async () => {
     withPinQuote();
-    putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
     await pickLeave('2026-12-16T05:45:00.000Z');
     await fireEvent.press(save());
     await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
@@ -972,9 +983,9 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
       'trip-quote': () => raised('pin_off_road', 400),
       update_trip: () => saved,
     });
-    putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
     await fireEvent.press(save());
     expect(
       await screen.findByText(
@@ -987,18 +998,114 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
   });
 
   it('a point equal to the stop is no change', async () => {
-    putPinResult('departure', { lat: 33.98, lng: 35.62, label: 'Jounieh, Kaslik' });
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', { lat: 33.98, lng: 35.62, label: 'Jounieh, Kaslik' });
     expect(save()).toBeDisabled();
   });
 
   it('a point handed back for the other direction is dropped', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await fireEvent.press(row('Start'));
     putPinResult('destination', NEW);
+    await act(() => {
+      mockFocus?.();
+    });
+    expect(save()).toBeDisabled();
+    expect(takePinResult('destination')).toBeNull();
+  });
+
+  it('a point left behind never fills another trip: the page takes only what it opened the map for', async () => {
+    putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
     expect(save()).toBeDisabled();
-    expect(takePinResult('destination')).toBeNull();
+    expect(takePinResult('departure')).toBeNull();
+    // Nor one that arrives after a focus the page did not ask for.
+    putPinResult('departure', NEW);
+    await act(() => {
+      mockFocus?.();
+    });
+    expect(save()).toBeDisabled();
+    expect(takePinResult('departure')).toBeNull();
+  });
+
+  it('a point within a metre of the stop is no change', async () => {
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', { lat: 33.98, lng: 35.62001, label: 'Jounieh, Kaslik' });
+    expect(save()).toBeDisabled();
+    await returnFromMap('departure', { lat: 33.98002, lng: 35.62, label: 'Jounieh, Kaslik' });
+    expect(save()).toBeEnabled();
+  });
+
+  it('a newer version of the trip drops the point, as it does the rest of the form', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
+    mockRespond = byName({
+      get_trip: () => ok({ ...driverPage, edit_seq: 5 }),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'),
+      update_trip: () => raised('version_conflict', 409),
+    });
+    await fireEvent.press(save());
+    await screen.findByText(
+      'This trip changed while you were looking. Here is the latest version.',
+    );
+    await waitFor(() => expect(row('Start')).toHaveTextContent(/Jounieh, Kaslik/u));
+    expect(save()).toBeDisabled();
+  });
+
+  it('the same save after a lost answer reuses the quote and the key', async () => {
+    let updates = 0;
+    let quotes = 0;
+    mockRespond = (call) => {
+      if (call.name === 'get_trip') return Promise.resolve(ok(driverPage));
+      if (call.name === 'update_trip') {
+        updates += 1;
+        return Promise.resolve(
+          updates === 1
+            ? { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 }
+            : saved,
+        );
+      }
+      quotes += 1;
+      return Promise.resolve(editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:00:00.000Z'));
+    };
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
+    await fireEvent.press(save());
+    await waitFor(() => expect(updates).toBe(1));
+    await fireEvent.press(save());
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(quotes).toBe(1);
+    const sent = mockCalls.filter((c) => c.name === 'update_trip');
+    expect(sent[1]?.args.p_client_request_id).toBe(sent[0]?.args.p_client_request_id);
+  });
+
+  it('a point that makes the campus arrival late asks "Save anyway?" with words that fit a move of the point', async () => {
+    mockRespond = byName({
+      get_trip: () => ok(driverPage),
+      'trip-quote': () => editQuote('2026-12-16T05:30:00.000Z', '2026-12-16T06:20:00.000Z'),
+      update_trip: () => saved,
+    });
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
+    await fireEvent.press(save());
+    expect(
+      await screen.findByText(
+        /With this change you would reach CST at about 08:20, 10 min after your promise/u,
+      ),
+    ).toBeOnTheScreen();
+    expect(names()).toEqual(['get_trip', 'trip-quote']);
   });
 
   it('is locked while the quote is out, as the time is', async () => {
@@ -1009,9 +1116,10 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
             release = resolve;
           })
         : byName({ get_trip: () => ok(driverPage) })(call);
-    putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
     await screen.findByRole('header', { name: 'Edit trip' });
+    await returnFromMap('departure', NEW);
+    mockPush.mockClear();
     await fireEvent.press(save());
     await fireEvent.press(row('Start'));
     expect(mockPush).not.toHaveBeenCalled();
@@ -1042,9 +1150,9 @@ describe("the trip's point moved on the map (B36 pin edit, 05 M30 → M17)", () 
           made_trip_ids: [TRIP],
         }),
     });
-    putPinResult('departure', NEW);
     await renderWithI18n(<EditTripRoute />);
     await fireEvent.press(await screen.findByRole('radio', { name: 'Every Wednesday' }));
+    await returnFromMap('departure', NEW);
     expect(screen.getByText('A new point is saved for this day only.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'One seat more' }));
     await fireEvent.press(save());

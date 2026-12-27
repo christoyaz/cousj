@@ -86,6 +86,13 @@ interface PickedPin {
 
 const round5 = (value: number) => Math.round(value * 1e5) / 1e5;
 
+/** The distance in metres between two points a few kilometres apart (the server's own rule for "not moved" is 1 m). */
+function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const north = (b.lat - a.lat) * 111_320;
+  const east = (b.lng - a.lng) * 111_320 * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot(north, east);
+}
+
 interface Form {
   /** The trip version the form was filled from. */
   editSeq: number;
@@ -286,6 +293,8 @@ export function EditTripRoute() {
   // The series values sent with no answer back.
   const [unsure, setUnsure] = useState<ReadonlySet<string>>(new Set());
   const [late, setLate] = useState<LateRisk | null>(null);
+  // The trip this page opened the map for: only then is a point taken (the hand-back carries no trip).
+  const opened = useRef<{ tripId: string } | null>(null);
   // The point M17 handed back, for the version of the trip it was picked on (a newer version fills the page again).
   const [picked, setPicked] = useState<{ editSeq: number; pin: PickedPin } | null>(null);
   // The save whose answer was lost (network, timeout): asked again unchanged, it is the same save, so the quote and
@@ -310,17 +319,21 @@ export function EditTripRoute() {
   // M17's hand-back is taken each time this page is shown again; a point for the other direction is dropped.
   useFocusEffect(
     useCallback(() => {
-      if (direction === null || seqNow === null) return;
-      const mine: PinPurpose = direction === 'to_campus' ? 'departure' : 'destination';
-      takePinResult(mine === 'departure' ? 'destination' : 'departure');
-      const point = takePinResult(mine);
+      // Both purposes are always emptied, so a point left by a page that could not take it never fills another trip.
+      const departure = takePinResult('departure');
+      const destination = takePinResult('destination');
+      const asked = opened.current;
+      opened.current = null;
+      if (direction === null || seqNow === null || asked === null || asked.tripId !== tripId)
+        return;
+      const point = direction === 'to_campus' ? departure : destination;
       if (point !== null) {
         setPicked({
           editSeq: seqNow,
           pin: { lat: round5(point.lat), lng: round5(point.lng), label: point.label },
         });
       }
-    }, [direction, seqNow]),
+    }, [direction, seqNow, tripId]),
   );
   // A newer version of the trip fills the page again, so nothing chosen for the old one still applies: the choice
   // is back on this day alone, and a "Save anyway?" judged on the old version closes unsent.
@@ -432,9 +445,7 @@ export function EditTripRoute() {
   const pin =
     picked === null ||
     picked.editSeq !== trip.editSeq ||
-    (endPoint !== null &&
-      round5(endPoint.lat) === picked.pin.lat &&
-      round5(endPoint.lng) === picked.pin.lng)
+    (endPoint !== null && metresBetween(endPoint, picked.pin) <= 1)
       ? undefined
       : picked.pin;
   const patch = patchOf(trip, shown, car, pin);
@@ -664,22 +675,27 @@ export function EditTripRoute() {
               value={end.label}
             />
           ) : (
-            <ListRow
-              overline={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
-              title={pin?.label ?? end.label}
-              accessibilityHint={t('trip.edit.pin.hint')}
-              disabled={busy || late !== null}
-              onPress={() => {
-                const mine: PinPurpose =
-                  trip.direction === 'to_campus' ? 'departure' : 'destination';
-                setPinStart(mine, pin ?? endPoint);
-                router.push({
-                  pathname: '/pin',
-                  params: { purpose: mine, direction: trip.direction, campus: trip.campus.id },
-                });
-              }}
-              testID="trip.edit.point"
-            />
+            <View style={{ marginHorizontal: -tokens.layout.gutter }}>
+              <ListRow
+                overline={
+                  trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')
+                }
+                title={pin?.label ?? end.label}
+                accessibilityHint={t('trip.edit.pin.hint')}
+                disabled={busy || late !== null}
+                onPress={() => {
+                  const mine: PinPurpose =
+                    trip.direction === 'to_campus' ? 'departure' : 'destination';
+                  setPinStart(mine, pin ?? endPoint);
+                  opened.current = { tripId: trip.id };
+                  router.push({
+                    pathname: '/pin',
+                    params: { purpose: mine, direction: trip.direction, campus: trip.campus.id },
+                  });
+                }}
+                testID="trip.edit.point"
+              />
+            </View>
           )}
           {pin !== undefined && scope === 'series' && weekly !== null ? (
             <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
