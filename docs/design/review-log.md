@@ -318,6 +318,8 @@ deletion, which a job does through the Storage API within minutes. A nightly swe
 references and older than 1 h (sparing an upload in flight): a safety net, through the Storage API, never SQL on
 `storage.objects`. An account deletion queues the photo the same way; its cars go with it (cascade). URLs already
 signed live at most 10 minutes.
+*Amended Sun 27 Dec 2026 (B59):* an object a report's `evidence.photo_path` names is not deleted until that report is
+(06 §9.3), after a removal or an account deletion included.
 
 **X1-11 · Where the car and the photo show (APP-CONCEPT: ride contexts only).**
 - The car: M26's driver row (model and colour; the plate per X1-2 for a confirmed passenger), M35 (as the board),

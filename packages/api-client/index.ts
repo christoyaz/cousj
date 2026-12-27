@@ -228,6 +228,7 @@ export {
   recordConsent,
   withdrawConsent,
   type ConsentClient,
+  type PriceChoice,
   type PublishRepeat,
   type PublishSeriesInput,
   type PublishTripClient,
@@ -815,3 +816,4 @@ export {
 export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
 export * from './src/prices.ts';
 export * from './src/wallet.ts';
+export * from './src/admin-vehicle-reviews.ts';

@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(25);
+select plan(28);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -114,6 +114,10 @@ select is(pg_temp.status(3), 'not_required', 'a real model needs no review');
 
 select ok(private.export_data(pg_temp.uid('U-DRV')) -> 'vehicles' -> 0 ?& array['review_status', 'review_reasons', 'reviewed_at']
   and not private.export_data(pg_temp.uid('U-DRV')) -> 'vehicles' -> 0 ? 'reviewed_by', 'the export carries the review, not who decided');
+select pg_temp.add_car(5, 'ADM', pg_temp.default_of('compact')) \gset
+select is(pg_temp.listed('MOD'), '', 'a moderator''s list leaves out another staff member''s car');
+select is(pg_temp.decide('MOD', 5, 'approve'), 'forbidden', 'a staff member''s car is an admin''s (06 R-11)');
+select is(pg_temp.decide('ADM', 4, 'approve'), 'approved', 'an admin decides a moderator''s car');
 update public.app_settings set value = 'false' where key = 'features.vehicles';
 select is(pg_temp.decide('MOD', 4, 'approve'), 'invalid_input', 'off with the cars');
 

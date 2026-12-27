@@ -16,10 +16,24 @@ export function isCarRefused(error: AppError): boolean {
   return error.code === 'invalid_input' && error.params?.['field'] === 'vehicle_id';
 }
 
+const SHARE_REFUSED = tk('publish.review.shareRefused');
+
+/** The server refused the cost share choice: the suggestion moved, or cost sharing went off. */
+export function isShareRefused(error: AppError): boolean {
+  const field = error.params?.['field'];
+  return error.code === 'invalid_input' && (field === 'price_mode' || field === 'price_cap_minor');
+}
+
 export function publishErrorText(
   error: AppError,
   ref: string,
-): ErrorText | { key: typeof CAMPUS_CLOSED | typeof CAR_GONE; params: Record<string, never> } {
+):
+  | ErrorText
+  | {
+      key: typeof CAMPUS_CLOSED | typeof CAR_GONE | typeof SHARE_REFUSED;
+      params: Record<string, never>;
+    } {
   if (isCarRefused(error)) return { key: CAR_GONE, params: {} };
+  if (isShareRefused(error)) return { key: SHARE_REFUSED, params: {} };
   return isCampusClosed(error) ? { key: CAMPUS_CLOSED, params: {} } : errorText(error, ref);
 }

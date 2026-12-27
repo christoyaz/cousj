@@ -274,6 +274,10 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sat 26 Dec 2026 (B71):* a seat holder reads `least(price_locked, price)`, so never more than they can be charged, and no lock reads as free. Before the divisor is frozen, the driver and a seat holder count the riders already set down or marked too (the settlement's own divisor). A finished trip's driver reads it from a settled seat's rows. The car is left out where `get_trip_vehicle` hides it, or when its figure changed after the trip stopped. The preview takes a departure from a day ago to a year ahead.
 
+*As built Sun 27 Dec 2026 (B71), data export:* the file carries `price_mode` and `price_cap_minor` of the member's trips and weekly rides, `price_seen_minor` of their requests, and `price_locked_minor` and `price_final_minor` of their own seats. A driver's file holds no passenger's amount. The file holds what is stored, so until the flag has been on these show 0, null or `auto`.
+
+*As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has no such link: `preview_seat_share` gives the amount only.
+
 *As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
 
 *As built Sun 27 Dec 2026 (B71):* a live request reads `least(price_seen, price)` the same way, so never more than acceptance can lock, and one that kept no amount reads as free. The breakdown still shows today's working.
@@ -332,7 +336,7 @@ price (07 §8.3), and the banned-words check covers the new keys.
    member with one `v1` ride sees no money until it ages out; USJ's semester total shows none if the semester holds
    one. The "How is this calculated?" lines change with it, and the
    footer becomes "Estimated from each ride's distance and car." (S0-130).
-   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer are still owed.
+   *As built Sun 27 Dec 2026:* the database part is migration `20261225364900`; the app's lines and footer followed in #1354.
 3. **C14, Impact block** (below).
 
 No Home figure: Impact is on Profile only (S0-87).
@@ -384,6 +388,13 @@ The B68 card's "signed" is the student's (`docs/design/review-log.md`); it is no
   written by the `v2` records function (so "Money saved" is not blanked by a `v1` row),
   then `private.job_close_impact_steps(p_now)`: a step needs 5 other passengers for each member who knows a trip, and
   never closes on one driver's trips.
+
+*As built Sun 27 Dec 2026:* `tools/seed/seed-impact.ts` writes the records, the fuel row and the first step. The
+past rides' legs are straight-line shares of their seeded route, and they are priced with the rows in force at the
+reset, since the database has none as old as the rides. Karim's car, the 20.3 km route and the flag are not seeded
+here: the flag stays off until G-X3. A reset in the first days of a semester (1 to 9 September or February) shows
+members' own figures and no USJ totals yet: too few rides are in it. The seeded price is also the one the reader's
+jump checks compare the first real read with (§2.1).
 
 ### 7.2 DS-X3-2
 

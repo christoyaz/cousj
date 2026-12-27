@@ -1,8 +1,10 @@
 // M19 wired (05 M19; B28 part 2b): what `(app)/publish/seats.tsx` shows, the draft's seats; Next goes to M20.
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useMyVehicles } from '../../vehicles';
+import { PriceSheet } from '../components/PriceSheet';
+import { chosenShare } from '../price-choice';
 import { usePublishDraft } from '../PublishDraftProvider';
 import { useClock } from '../useClock';
 import { useDraftShare } from '../useDraftShare';
@@ -28,18 +30,47 @@ export function PublishSeatsRoute() {
   const share = useDraftShare(form, quote, state, useClock());
   // Only a driver known to have no car is asked to add one.
   const noCar = state.status === 'ready' && state.cars.length === 0;
+  const [choosing, setChoosing] = useState(false);
+  const price = form.price ?? null;
+  // Something to choose: the server has an amount for this driver's car.
+  const editable = share?.state === 'priced' && !held;
+  // An amount of the driver's own that the suggestion has since fallen to or below is no choice any more, and the
+  // server would refuse one above it.
+  const outgrown =
+    editable &&
+    price?.mode === 'lowered' &&
+    price.capMinor > share.perSeatMinor &&
+    unanswered.read() === null;
+  useEffect(() => {
+    if (outgrown) dispatch({ type: 'price', price: null });
+  }, [outgrown, dispatch]);
   return (
-    <PublishSeatsScreen
-      form={form}
-      dispatch={dispatch}
-      // A publish sent without a car shows no row while it has no answer: the retry sends none.
-      car={held || off ? undefined : car}
-      {...(share === null || held ? {} : { share, noCar })}
-      onCar={() => router.push(car === null ? '/profile/vehicles/new' : '/profile/vehicles')}
-      carsLoading={flag === 'on' && state.status === 'loading'}
-      {...(flag === 'on' && state.status === 'error' ? { onCarsRetry: retry } : {})}
-      onBack={() => router.back()}
-      onNext={() => router.push('/publish/review')}
-    />
+    <>
+      <PublishSeatsScreen
+        form={form}
+        dispatch={dispatch}
+        // A publish sent without a car shows no row while it has no answer: the retry sends none.
+        car={held || off ? undefined : car}
+        {...(share === null || held ? {} : { share: chosenShare(share, price), noCar })}
+        {...(editable ? { onShare: () => setChoosing(true) } : {})}
+        onCar={() => router.push(car === null ? '/profile/vehicles/new' : '/profile/vehicles')}
+        carsLoading={flag === 'on' && state.status === 'loading'}
+        {...(flag === 'on' && state.status === 'error' ? { onCarsRetry: retry } : {})}
+        onBack={() => router.back()}
+        onNext={() => router.push('/publish/review')}
+      />
+      {editable ? (
+        <PriceSheet
+          visible={choosing}
+          suggestedMinor={share.perSeatMinor}
+          price={price}
+          onChoose={(next) => {
+            dispatch({ type: 'price', price: next });
+            setChoosing(false);
+          }}
+          onDismiss={() => setChoosing(false)}
+        />
+      ) : null}
+    </>
   );
 }

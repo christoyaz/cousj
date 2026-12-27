@@ -10,7 +10,7 @@
 // that exact pair first: idem_begin replays the stored answer before any check of the quote (03 §1.4). The server's
 // quote_expired means nothing was stored, so a new quote goes with the same key. The calls are ports, so the route passes the api-client's and the tests their fakes. Each call
 // runs under 05 §4.4's 10 s limit; a flow left behind (the screen gone) aborts what runs and drops its answer.
-import type { ConsentRecord, PublishedTrip, RpcResult } from '@cousj/api-client';
+import type { ConsentRecord, PriceChoice, PublishedTrip, RpcResult } from '@cousj/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import type { QuoteOutcome } from './quote';
@@ -21,6 +21,8 @@ export const PUBLISH_LIMIT_MS = 10_000;
 export interface SentPublish {
   key: string;
   quoteId: string;
+  /** The cost share choice sent, left out for none: a retry is the same publish only with the same one. */
+  price?: PriceChoice;
 }
 
 /** Where the publish whose answer is not known is kept: longer than the page that sent it. */
@@ -33,10 +35,13 @@ export interface PublishFlowDeps {
   unanswered?: UnansweredPublish;
   /** A quote that has not expired, or why there is none; `force` asks a new one. */
   fresh: (options?: { force?: boolean }) => Promise<QuoteOutcome>;
-  /** publish_trip for the form, with this quote and key. */
+  /** The cost share choice a new publish sends (B71); none where left out. */
+  price?: PriceChoice | null;
+  /** publish_trip for the form, with this quote, key and choice. */
   publish: (
     quoteId: string,
     clientRequestId: string,
+    price: PriceChoice | null,
     signal: AbortSignal,
   ) => Promise<RpcResult<PublishedTrip>>;
   /** record_consent('live_location', version, 'grant'). */
@@ -119,6 +124,8 @@ export function usePublishFlow(deps: PublishFlowDeps): {
   const send = useCallback(async (): Promise<void> => {
     const { fresh, publish, newKey, unanswered } = latest.current;
     const kept = unanswered?.read() ?? null;
+    // Worked out from flags and cars read since, the choice could differ from the one the kept key went with.
+    const price = (kept === null ? latest.current.price : kept.price) ?? null;
     key.current = kept?.key ?? key.current ?? newKey();
     const clientRequestId = key.current;
     set({ step: 'publishing' });
@@ -131,8 +138,8 @@ export function usePublishFlow(deps: PublishFlowDeps): {
         }
         const quoteId = got === null ? (kept as SentPublish).quoteId : got.quote.quoteId;
         // Held before it goes: a page left while it runs never hears the answer.
-        unanswered?.keep({ key: clientRequestId, quoteId });
-        const result = await limited((signal) => publish(quoteId, clientRequestId, signal));
+        unanswered?.keep({ key: clientRequestId, quoteId, ...(price === null ? {} : { price }) });
+        const result = await limited((signal) => publish(quoteId, clientRequestId, price, signal));
         if (!alive.current) return;
         if (result.error === null) {
           const [tripId] = result.data.tripIds;

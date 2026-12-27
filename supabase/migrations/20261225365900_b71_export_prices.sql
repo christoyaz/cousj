@@ -1,71 +1,6 @@
--- B77 (X4; the student, 27 Dec 2026): a member reads only their own totals, never single ratings. No client role reads
--- public.ratings any more (rows go in through submit_rating; totals come from get_my_rating_summary and the card
--- reads). A member's own average and tags, in the summary and in the export, are the grouped ones others see
--- (public_rating_avg, moved by three or more ratings at once): a live total read twice would give one rating by
--- difference. The count stays live.
-drop policy ratings_select on public.ratings;
-revoke select on public.ratings from authenticated;
-
-alter table public.profile_private add column public_rating_tags jsonb not null default '{}'::jsonb;
-
--- Ratings already grouped before this migration: the tags of the first public_rating_count.
-update public.profile_private as pp set public_rating_tags = coalesce((
-  select jsonb_object_agg(s.tag, s.n)
-  from (select t.tag, count(*) as n
-        from (select r.tags from public.ratings as r
-              where r.ratee_id = pp.user_id and r.revealed_at is not null
-              order by r.revealed_at, r.id limit pp.public_rating_count) as g
-        cross join unnest(g.tags) as t(tag)
-        group by t.tag) as s), '{}'::jsonb)
-where pp.public_rating_count > 0;
-
--- replaces: private.refresh_rating 20261225348800
-create or replace function private.refresh_rating(p_uid uuid) returns void
-language sql volatile set search_path = ''
-as $$
-  update public.profile_private as pp set rating_count = a.n, rating_avg = a.avg,
-    public_rating_count = case when a.n >= pp.public_rating_count + 3 then a.n else pp.public_rating_count end,
-    public_rating_avg = case when a.n >= pp.public_rating_count + 3 then a.avg else pp.public_rating_avg end,
-    public_rating_tags = case when a.n >= pp.public_rating_count + 3 then coalesce((
-        select jsonb_object_agg(s.tag, s.n)
-        from (select t.tag, count(*) as n from public.ratings as g cross join unnest(g.tags) as t(tag)
-              where g.ratee_id = p_uid and g.revealed_at is not null group by t.tag) as s), '{}'::jsonb)
-      else pp.public_rating_tags end
-  from (select count(*)::integer as n, round(avg(r.stars), 2) as avg from public.ratings as r
-    where r.ratee_id = p_uid and r.revealed_at is not null) as a
-  where pp.user_id = p_uid;
-$$;
-
--- replaces: public.get_my_rating_summary 20261225347800
-create or replace function public.get_my_rating_summary() returns jsonb
-language plpgsql stable security definer set search_path = ''
-as $$
-declare
-  v_uid constant uuid := (select auth.uid());
-  v_min integer;
-begin
-  perform private.assert_active_member(v_uid);
-  if not private.feature('ratings') then
-    return null;
-  end if;
-  v_min := (private.setting('ratings.min_for_average') #>> '{}')::integer;
-  return (
-    select jsonb_build_object(
-      'average', case when pp.public_rating_count >= v_min then pp.public_rating_avg end,
-      'count', pp.rating_count,
-      'min_for_average', v_min,
-      -- The tags of the ratings that average covers, kept with it by private.refresh_rating.
-      'tags', case when pp.public_rating_count >= v_min then pp.public_rating_tags else '{}'::jsonb end,
-      'reliability', private.reliability_counts(v_uid, now()))
-    from public.profile_private as pp
-    where pp.user_id = v_uid);
-end;
-$$;
-revoke all on function public.get_my_rating_summary() from public, anon, authenticated, service_role;
-grant execute on function public.get_my_rating_summary() to authenticated;
-comment on function public.get_my_rating_summary() is
-  '05 M49: the caller''s rating count, grouped average and tag counts, and reliability counts (features.ratings).';
-
+-- B71, extra X3 (docs/design/x3-pricing-impact.md): the data export gains the member's own cost share figures: the
+-- driver's choice on a trip and a weekly ride, the amount shown on a request, the locked and final amounts of a seat
+-- held as the passenger. No other member's amount.
 -- replaces: private.export_data 20261225364300
 create or replace function private.export_data(p_uid uuid) returns jsonb
 language sql stable set search_path = ''
@@ -130,8 +65,8 @@ as $$
       'received', (
         -- Below ratings.min_for_average an average says one person's stars, so it is left out (08 §13.5).
         select jsonb_build_object('count', pp.rating_count, 'average',
-          case when pp.public_rating_count >= (private.setting('ratings.min_for_average') #>> '{}')::integer
-            then pp.public_rating_avg end)
+          case when pp.rating_count >= (private.setting('ratings.min_for_average') #>> '{}')::integer
+            then pp.rating_avg end)
         from public.profile_private as pp where pp.user_id = p_uid)),
     -- Who the member blocked is not listed: it would name another member. The count and the dates are the
     -- member's own.
@@ -165,6 +100,8 @@ as $$
           'planned_arrival_at', t.planned_arrival_at,
           'seats_total', t.seats_total,
           'seats_booked', t.seats_booked,
+          'price_mode', t.price_mode,
+          'price_cap_minor', t.price_cap_minor,
           'status', t.status,
           'route_distance_m', t.route_distance_m,
           'route_duration_s', t.route_duration_s,
@@ -211,6 +148,8 @@ as $$
           'local_latest_arrival_time', s.local_latest_arrival_time,
           'tz', s.tz,
           'seats_total', s.seats_total,
+          'price_mode', s.price_mode,
+          'price_cap_minor', s.price_cap_minor,
           'notes', s.notes,
           'starts_on', s.starts_on,
           'ends_on', s.ends_on,
@@ -246,6 +185,7 @@ as $$
           'pickup_point', case when r.pickup_point is not null then jsonb_build_array(
             extensions.st_x(r.pickup_point::extensions.geometry), extensions.st_y(r.pickup_point::extensions.geometry)) end,
           'note', r.note,
+          'price_seen_minor', r.price_seen_minor,
           'status', r.status,
           'closed_reason', r.closed_reason,
           'expires_at', r.expires_at,
@@ -291,6 +231,8 @@ as $$
           'ride_request_id', b.ride_request_id,
           'pickup_label', b.pickup_label,
           'pickup_offset_s', b.pickup_offset_s,
+          'price_locked_minor', b.price_locked_minor,
+          'price_final_minor', b.price_final_minor,
           'window_start_at', b.window_start_at,
           'window_end_at', b.window_end_at,
           'confirmed_at', b.confirmed_at,
