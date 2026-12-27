@@ -57,6 +57,8 @@ let mockRespond: (call: Call) => Promise<Answer>;
 /** The keys Publish takes, when a test tells them apart; else the one below. */
 let mockKeys: string[] = [];
 const mockRetryCampuses = jest.fn();
+let mockPreview: unknown = null;
+const mockPreviews: unknown[] = [];
 /** False while another page of the stack covers the one drawn. */
 let mockFocused = true;
 let mockCampuses: object;
@@ -87,6 +89,11 @@ jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args?: unknown) => ({
       abortSignal: (signal: AbortSignal) => {
+        // The review's cost share read (x3 §4.2), beside the publish calls these tests list.
+        if (name === 'preview_seat_share') {
+          mockPreviews.push(args);
+          return Promise.resolve({ data: mockPreview, error: null, status: 200 });
+        }
         const call = { name, args, signal };
         mockCalls.push(call);
         return mockRespond(call);
@@ -241,6 +248,8 @@ const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 
 beforeEach(() => {
   mockKeys = [];
+  mockPreview = null;
+  mockPreviews.length = 0;
   mockFocused = true;
   mockRetryCampuses.mockClear();
   mockCampuses = { status: 'ready', campuses: [mockCampus] };
@@ -472,6 +481,33 @@ describe('M20 wired', () => {
         },
       },
     ]);
+  });
+
+  it('says the cost share of one seat before publishing (05 M20)', async () => {
+    mockPreview = { state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 };
+    await renderIn(<PublishReviewRoute />, filled());
+    expect(
+      await screen.findByText('US$1.65 · drops if others join · about 147,000 LBP'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Indicative amount: no payment in the app yet')).toBeOnTheScreen();
+    expect(mockPreviews).toEqual([
+      { p_route_quote_id: QUOTE_ID, p_vehicle_id: null, p_departure_at: DEPARTURE },
+    ]);
+  });
+
+  it.each([
+    ['free', 'Free'],
+    ['unavailable', 'Free (cost share not available)'],
+  ])('says a %s seat on the review', async (state, line) => {
+    mockPreview = { state, per_seat_minor: 0, per_seat_lbp: 0 };
+    await renderIn(<PublishReviewRoute />, filled());
+    expect(await screen.findByText(line)).toBeOnTheScreen();
+  });
+
+  it('says nothing of a cost share while it is off', async () => {
+    await renderIn(<PublishReviewRoute />, filled());
+    await waitFor(() => expect(mockPreviews).toHaveLength(1));
+    expect(screen.queryByText('Cost share per seat')).toBeNull();
   });
 
   // B57 (05 M20): the review names the car the publish sends.
