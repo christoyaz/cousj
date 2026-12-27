@@ -34,16 +34,16 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## The gate level (R4)
 
-| Check                                                            | State | Evidence or what it waits for                                                                                                                                                                           |
-| ---------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1–R3 (static, unit, database; nightly on staging; weekly lanes) | OPEN  | R1 is green as recorded in [G-Q.md](G-Q.md); R2 and R3 are not. Re-read at the gate. Who: a thread (lanes); the student (staging variables).                                                            |
-| T-full device matrix                                             | OPEN  | No device record. Who: the phone session.                                                                                                                                                               |
-| MobSF on the release-candidate APK                               | OPEN  | Only a debug-signed staging build was scanned ([25 Dec](../../evidence/security/mobsf-android-2026-12-25.md)). Who: a thread, once a release candidate exists.                                          |
-| testssl on staging                                               | OPEN  | No record (G-Q). Who: the student (the `web-scan.yml` variable), then a thread.                                                                                                                         |
-| Attack script (`security/demo-attacks.sh`)                       | OPEN  | On `main`; no run recorded. It has no ratings case. Who: a thread.                                                                                                                                      |
-| TalkBack pass                                                    | OPEN  | No record, for M48, M49 and the counts on cards. Who: the phone session.                                                                                                                                |
-| Zero quarantined flows                                           | GREEN | `e2e/maestro/quarantine.yaml` is `quarantine: []`. This says nothing is set aside, not that the flows pass.                                                                                             |
-| Campus sweep against staging                                     | OPEN  | Passed on the emulator against the local stack on a branch ([run 51788094944](https://github.com/christoyaz/cousj/actions/runs/51788094944)); not against staging. Who: a thread, or the phone session. |
+| Check                                                            | State | Evidence or what it waits for                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1–R3 (static, unit, database; nightly on staging; weekly lanes) | OPEN  | R1 is green as recorded in [G-Q.md](G-Q.md); R2 and R3 are not. Re-read at the gate. Who: a thread (lanes); the student (staging variables).                                                                                  |
+| T-full device matrix                                             | OPEN  | No device record. Who: the phone session.                                                                                                                                                                                     |
+| MobSF on the release-candidate APK                               | OPEN  | Only a debug-signed staging build was scanned ([25 Dec](../../evidence/security/mobsf-android-2026-12-25.md)). Who: a thread, once a release candidate exists.                                                                |
+| testssl on staging                                               | OPEN  | No record (G-Q). Who: the student (the `web-scan.yml` variable), then a thread.                                                                                                                                               |
+| Attack script (`security/demo-attacks.sh`)                       | OPEN  | [26 Dec run](../../evidence/security/b50-2026-12-26.md) on the local stack at `145ed6cc6`: every attempt refused, 2 wallet cases NOT BUILT. It must be run again on the gate's commit. It has no ratings case. Who: a thread. |
+| TalkBack pass                                                    | OPEN  | No record, for M48, M49 and the counts on cards. Who: the phone session.                                                                                                                                                      |
+| Zero quarantined flows                                           | GREEN | `e2e/maestro/quarantine.yaml` is `quarantine: []`. This says nothing is set aside, not that the flows pass.                                                                                                                   |
+| Campus sweep against staging                                     | OPEN  | Passed on the emulator against the local stack on a branch ([run 51788094944](https://github.com/christoyaz/cousj/actions/runs/51788094944)); not against staging. Who: a thread, or the phone session.                       |
 
 ## Security and privacy
 
@@ -78,7 +78,7 @@ The privacy notice wording for ratings (a legal text), and then the gate: rating
 
 ## Remaining work (informational, stop rule 3)
 
-Extras not complete: X1, X3, X6 and X7 (X2, traffic only, waits for the student's answer). Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page.
+No extra has passed its gate. Still being built: X1, X3, X6 and X7; X4 and X5 are built and wait for their gates. X2, traffic only, waits for the student's answer. Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page.
 
 ## Sign-off (the student)
 
