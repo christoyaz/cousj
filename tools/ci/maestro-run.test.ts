@@ -258,6 +258,30 @@ describe('what a flow is given', () => {
     expect(flow).toContain("PERSONA_USERNAME: 'rana.nassar'");
   });
 
+  // The chained demo run (demo script DS-02 to DS-08): the script's Monday and its Wednesday. A Monday that is a seeded
+  // holiday takes a one-day trip, since a weekly one skips it.
+  it('gives the chained demo flow its days, one-day on a holiday Monday', () => {
+    const env = (now: string) => flowEnv('demo/core-scenes.yaml', new Date(now));
+    expect(env('2026-12-27T08:00:00Z')).toEqual({
+      CLEAR_CHROME: 'yes',
+      DEMO_DAY: 'Tomorrow',
+      DEMO_WEEKLY: 'no',
+      DEMO_WED: 'Wed,? 30 Dec',
+    });
+    expect(env('2026-12-29T08:00:00Z')).toEqual({
+      CLEAR_CHROME: 'yes',
+      DEMO_DAY: 'Mon,? 4 Jan',
+      DEMO_WEEKLY: 'yes',
+      DEMO_WED: 'Tomorrow',
+    });
+    expect(flowTimeoutMs('demo/core-scenes.yaml')).toBe(2_400_000);
+    const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
+    expect(flow).toContain('  - demo-chain');
+    expect(flow).not.toContain('  - core\n');
+    for (const scene of [2, 3, 4, 5, 6, 7, 8])
+      expect(flow).toContain(`  - scene:DS-0${String(scene)}`);
+  });
+
   // The weekly flow searches a day of Karim's seeded weekly trip (demo-series.json S1, Tuesday to Friday) after
   // T1 and T2, whose one-off trips take those days' places in the series, and that is no seeded holiday. Over the
   // closure that day is past the seven-day horizon (27 Dec below), so the flow is not in the core suite.
