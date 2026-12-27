@@ -17,7 +17,8 @@ begin
   -- X1-9: only while the report is open, in_review or escalated.
   if v_report.status in ('actioned', 'dismissed') then
     raise exception using errcode = 'PT409', message = 'invalid_state',
-      detail = '{"field": "report_id", "rule": "report_closed"}', hint = 'errors.invalid_state';
+      detail = json_build_object('state', v_report.status, 'allowed', array['open', 'in_review', 'escalated'])::text,
+      hint = 'errors.invalid_state';
   end if;
   if v_report.evidence ->> 'photo_path' is not null then
     perform private.audit(v_actor, 'report.view', 'report', v_report.id::text);

@@ -311,6 +311,9 @@ counted too, and the function says `not_found`. The answer is
 `{url (signed, 10 min), expires_at, cache_key}`. DTOs (`get_my_profile`, `get_person_card`, the trip's driver and
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.
+*Amended Sun 27 Dec 2026 (B59):* staff do not use the `avatar` kind. `get-media-url(kind 'report_photo', report_id)`
+gives a moderator or admin the photo that report kept, not the member's current one, through `admin_get_report_photo`,
+while the report is `open`, `in_review` or `escalated` (`invalid_state` after), never to a party to it, audited.
 
 **X1-10 · Removing a photo (B58a; 03 admin_remove_content, 05 M45).** `remove_avatar()` and
 `admin_remove_content('profile_photo')` clear `avatar_path` at once (no new URL is issued) and queue the object's
