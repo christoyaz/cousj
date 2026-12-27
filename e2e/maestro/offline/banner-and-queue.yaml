@@ -4,14 +4,21 @@
 # emulator that reaches it over the USB or adb loopback would stay online, and the "Sending" check would fail. So
 # COUSJ_LAN_IP (the PC's private address, tools/dev/lan-env.ts) is REQUIRED: start the stack and the app with it.
 # Left out: the offline notice the chat screen now shows, and the disabled actions with their reason line. Not in the
-# `core` suite: the Android lane reaches the stack over adb, where airplane mode cuts nothing. The "Reconnecting…" line is checked as optional: how fast the socket notices the
-# loss is not known.
+# `core` suite: it is not proven. The Android lane reaches the stack over adb, where airplane mode cuts nothing, so
+# there the runner gives LINK_URL and the flow pauses the local API gateway instead (tools/ci/link-cut.ts): the app
+# sees a server that does not answer, not a phone that is offline. By hand, without LINK_URL, it is airplane mode as
+# above. The "Reconnecting…" line is checked as optional: how fast the socket notices the loss is not known.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 23 Dec 2026.
 appId: app.cousj.dev
 tags:
   - offline
 onFlowComplete:
-  - setAirplaneMode: disabled
+  # With LINK_URL the runner itself lets the gateway go after the flow.
+  - runFlow:
+      when:
+        true: ${typeof LINK_URL === 'undefined'}
+      commands:
+        - setAirplaneMode: disabled
 ---
 - runFlow: ../common/start-dev-client.yaml
 # Signs in as this persona itself: the Android lane runs each flow with no persona given.
@@ -31,7 +38,19 @@ onFlowComplete:
     visible:
       id: 'chat-composer-field'
     timeout: 30000
-- setAirplaneMode: enabled
+- runFlow:
+    when:
+      true: ${typeof LINK_URL !== 'undefined'}
+    commands:
+      - runScript:
+          file: ../common/link.js
+          env:
+            STEP: cut
+- runFlow:
+    when:
+      true: ${typeof LINK_URL === 'undefined'}
+    commands:
+      - setAirplaneMode: enabled
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Sent while offline'
@@ -52,7 +71,19 @@ onFlowComplete:
     optional: true
 - assertVisible: '.*Sent while offline, Sending'
 - takeScreenshot: off-01-queued
-- setAirplaneMode: disabled
+- runFlow:
+    when:
+      true: ${typeof LINK_URL !== 'undefined'}
+    commands:
+      - runScript:
+          file: ../common/link.js
+          env:
+            STEP: restore
+- runFlow:
+    when:
+      true: ${typeof LINK_URL === 'undefined'}
+    commands:
+      - setAirplaneMode: disabled
 # The queued send is retried every 10 s.
 - extendedWaitUntil:
     visible: '.*Sent while offline, (Sent|Read)'

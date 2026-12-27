@@ -102,6 +102,7 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | `CERTBOT_EMAIL` | Email for Let's Encrypt certificate notifications (nginx only, Caddy uses PROXY_DOMAIN). This should be a valid email, not a placeholder (otherwise Certbot may fail to start). |
 | `APP_ENV` | Environment and hostnames (design 01 §7.1) staging \| production (local and ci are set by the tooling) |
 | `COUSJ_RELEASE` | Left empty: deploy.sh's compose calls set it to the commit they run, which ops-health reports (B16a) |
+| `COUSJ_KEYCLOAK_REALM` | Left empty: the host scripts name the copy of Keycloak's realm file that is mounted (a path that does not change between releases) |
 | `COUSJ_DATA_DIR` | the host's state folder (01 §5.4.2): /opt/cousj/data; the stack's volumes live under it, never in a release |
 | `COMPOSE_PROFILES` | staging sets (01 §5.4.4): full, lean or PC; production never includes idp-dev, mockwallet or waf (profile-guard) |
 | `PUBLIC_BASE_DOMAIN` | the free DuckDNS name (options a/b) or <pc>.<tailnet>.ts.net (option c); never a bought domain |

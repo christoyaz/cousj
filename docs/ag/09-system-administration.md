@@ -47,12 +47,12 @@ There is no self-service reset. The runbook is [RB-MFA-RESET](../runbooks/mfa-re
 
 ## (d) Settings and flags
 
-| What                                   | Who                      | How                                                                                                                      |
-| -------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Rules and app settings                 | admin                    | the console pages, with a reason (chapter 07)                                                                            |
-| Read-only settings, most feature flags | the developers           | a reviewed database change (migration)                                                                                   |
-| Server variables and secrets           | STI or the host operator | the host's environment file, then a deployment; names in the [configuration reference](../generated/config-reference.md) |
-| `app.staff_mfa_required`               | database owner           | keep it on                                                                                                               |
+| What                                 | Who                      | How                                                                                                                      |
+| ------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Rules and app settings               | admin                    | the console pages, with a reason (chapter 07)                                                                            |
+| Read-only settings and feature flags | the developers           | a reviewed database change (migration)                                                                                   |
+| Server variables and secrets         | STI or the host operator | the host's environment file, then a deployment; names in the [configuration reference](../generated/config-reference.md) |
+| `app.staff_mfa_required`             | database owner           | keep it on                                                                                                               |
 
 Do not edit the settings table by hand: it skips the audit log.
 
