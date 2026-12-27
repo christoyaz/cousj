@@ -66,7 +66,8 @@ begin
   if v_mark in ('pending', 'disputed') and not p_as_it_stands then
     return null;
   end if;
-  if v_mark = 'voided' then
+  -- A voided mark, or none at all (the arrival judged the trip on time, or never marked it): nothing to take.
+  if v_mark is null or v_mark = 'voided' then
     return v.price_final_minor;
   end if;
   if v.late_by_s > private.booking_rule(v, 'late.full_refund_after_s') then
