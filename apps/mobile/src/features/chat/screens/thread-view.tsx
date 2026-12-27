@@ -1,5 +1,5 @@
-// What a thread's route needs beside its screen, apart so that more than M42's can (B92): the clock, the
-// screen's messages from the stored and pending ones, and the loading and error states.
+// What the 1:1 route (M42) and the trip group's (M71, B92) share: the clock, the screen's messages from the
+// stored and pending ones, and the loading and error states.
 import type { Message } from '@cousj/schemas';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -10,6 +10,7 @@ import { errorText, type AppError } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
 import { OfflineNotice } from '../../connection';
+import { fullName } from '../chat-rows';
 import type { ChatMessage } from '../components/MessageThread';
 import type { PendingSend } from '../conversation-queries';
 import type { RideSide } from '../quick-replies';
@@ -50,17 +51,21 @@ export function chatMessages(
   pending: readonly PendingSend[],
   removed: string,
   otherReadAt: string | null,
+  // A trip group (B92): names over the others' bubbles, and no sender's side to tell but the passengers'.
+  group?: { unnamed: string },
 ): ChatMessage[] {
-  const theirs: RideSide = side === 'driver' ? 'passenger' : 'driver';
+  const theirs: RideSide = group !== undefined || side === 'driver' ? 'passenger' : 'driver';
   return [
     ...messages.map((m) => ({
       id: String(m.id),
       at: m.createdAt,
       mine: m.mine,
+      author:
+        group === undefined || m.mine ? undefined : m.sender ? fullName(m.sender) : group.unnamed,
       side: m.mine ? side : theirs,
       body: m.removed ? removed : m.body,
       quickReplyCode: m.removed ? null : m.quickReplyCode,
-      reportable: !m.mine && !m.removed && m.kind !== 'system',
+      reportable: group === undefined && !m.mine && !m.removed && m.kind !== 'system',
       state:
         m.mine && otherReadAt !== null && notAfter(m.createdAt, otherReadAt)
           ? ('read' as const)
