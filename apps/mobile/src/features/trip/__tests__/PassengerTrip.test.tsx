@@ -342,6 +342,34 @@ describe('PassengerTrip (M26, a passenger)', () => {
     expect(mockPriceRead).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['an asker', 1, false],
+    ['an asker', 2, true],
+    ['a booked rider', 0, false],
+    ['a booked rider', 1, true],
+  ])('says to %s with %i seats left that it may drop: %s', async (who, seatsLeft, drops) => {
+    const priced = {
+      tripId: TRIP,
+      state: 'priced',
+      perSeatMinor: 165,
+      perSeatLbp: null,
+      lockedMinor: null,
+      finalMinor: null,
+    };
+    mockPriceRead.mockResolvedValueOnce({ data: [priced], error: null });
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={who === 'an asker' ? { ...page, seatsLeft } : { ...booked, seatsLeft }}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    const line = drops ? 'US$1.65 · drops if others join' : 'US$1.65';
+    expect(await screen.findByText(line)).toBeOnTheScreen();
+  });
+
   it("a prospect's driver card shows the average and counts of the searched row (B76)", async () => {
     searched({
       ...row,
