@@ -85,7 +85,7 @@ export function createRoutes(
         {
           path: 'pricing',
           lazy: async () => ({
-            Component: (await import('./pages/pricing/FuelPage')).FuelPage,
+            Component: (await import('./pages/pricing/PricingPage')).PricingPage,
           }),
         },
         {

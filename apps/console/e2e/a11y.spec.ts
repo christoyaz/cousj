@@ -27,6 +27,22 @@ const fuelRow = (id: number, status: 'approved' | 'pending', effectiveOn: string
   fetched_at: '2027-03-09T08:00:00Z',
   change_pct: status === 'pending' ? 25 : null,
 });
+const RATE_ENTRY = {
+  source_url: 'https://prices.example.test/a',
+  status: 'approved',
+  decided_by_name: 'Staff Tester',
+  reason: 'As the source says',
+  created_at: '2026-12-23T08:00:00+00:00',
+};
+const ELECTRICITY = {
+  ...RATE_ENTRY,
+  id: 1,
+  tier: 'urban_below_700m',
+  period_month: '2026-08-01',
+  price_lbp_per_kwh: 48241,
+};
+const FX = { ...RATE_ENTRY, id: 2, rate_lbp_per_usd: 89500, effective_on: '2026-08-01' };
+
 const FUEL = {
   held: [fuelRow(2, 'pending', '2027-03-09')],
   rows: [fuelRow(1, 'approved', '2027-03-02')],
@@ -139,6 +155,8 @@ const registry = (page: Page, role = 'admin') =>
     }
     if (name === 'admin_list_staff') return ok([]);
     if (name === 'admin_list_fuel_prices') return ok(FUEL);
+    if (name === 'admin_list_electricity_prices') return ok({ rows: [ELECTRICITY] });
+    if (name === 'admin_list_fx_rates') return ok({ rows: [FX] });
     if (name === 'admin_list_settings') {
       const window = { start: '05:00', end: '22:59' };
       return ok(
@@ -368,6 +386,18 @@ for (const [name, path, serve, ready] of PAGES) {
     await serve(page);
     await openSignedIn(page, path);
     await check(page, ready(page));
+  });
+}
+
+for (const [tab, caption] of [
+  ['console.pricing.tab.electricity', 'console.pricing.electricity.caption'],
+  ['console.pricing.tab.fx', 'console.pricing.fx.caption'],
+] as const) {
+  test(`the ${caption} tab is accessible with a keyboard, also at 320 px`, async ({ page }) => {
+    await registry(page);
+    await openSignedIn(page, '/pricing');
+    await page.getByRole('tab', { name: en(tab) }).click();
+    await check(page, table(caption, caption)(page));
   });
 }
 
