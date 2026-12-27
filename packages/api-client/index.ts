@@ -714,6 +714,19 @@ export {
   type DecideFuelClient,
   type ListFuelClient,
 } from './src/admin-fuel.ts';
+// B69: the console's electricity and exchange rate tabs.
+export type { ElectricityPrices, FxRates, RateRecorded } from '@cousj/schemas';
+export {
+  adminListElectricityPrices,
+  adminListFxRates,
+  adminSetElectricityPrice,
+  adminSetFxRate,
+  type ElectricityEntry,
+  type FxEntry,
+  type ListRatesClient,
+  type SetElectricityClient,
+  type SetFxClient,
+} from './src/admin-rates.ts';
 // B41: the console's Staff list.
 export type { RoleGranted, RoleRevoked, StaffMember } from '@cousj/schemas';
 export {
