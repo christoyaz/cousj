@@ -26,6 +26,7 @@ export const SETTING_HELP: ReadonlyMap<string, string> = new Map(
     tk('settings.contest.window.help'),
     tk('settings.eta.long_leg_slice_s.help'),
     tk('settings.eta.tod_factors.help'),
+    tk('settings.features.admin_stats.help'),
     tk('settings.features.group_chat.help'),
     tk('settings.features.instant_booking.help'),
     tk('settings.features.live_location.help'),
