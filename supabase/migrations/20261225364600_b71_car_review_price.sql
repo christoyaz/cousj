@@ -196,6 +196,11 @@ create function private.vehicles_rejected_reprice() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  -- Ascending id order (03 §1.8), as the arrival and the edit take them.
+  perform 1 from public.bookings as b join public.trips as t on t.id = b.trip_id
+  where t.vehicle_id = new.id and t.price_mode <> 'free' and t.status in ('scheduled', 'boarding', 'in_progress')
+    and b.status in ('confirmed', 'boarded') and coalesce(b.price_locked_minor, 0) > 0
+  order by b.id for no key update of b;
   update public.bookings as b set price_locked_minor = 0
   from public.trips as t
   where t.id = b.trip_id and t.vehicle_id = new.id and t.price_mode <> 'free'
