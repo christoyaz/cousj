@@ -14,6 +14,9 @@ const mockPush = jest.fn<undefined, [unknown]>();
 const mockBack = jest.fn<undefined, []>();
 let mockParams: Record<string, string> = {};
 let mockFocus: (() => void) | null = null;
+const mockEffects = new Set<() => void>();
+/** False once a page covers M22: a focus effect is then registered but not run. */
+let mockFocused = true;
 
 // The find session listens for a sign-out on the app's client: a client with only that.
 jest.mock('../../../lib/supabase', () => ({
@@ -23,7 +26,6 @@ jest.mock('../../../lib/supabase', () => ({
     },
   }),
 }));
-const mockEffects: (() => unknown)[] = [];
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   useRouter: () => ({
@@ -34,11 +36,23 @@ jest.mock('expo-router', () => ({
   }),
   useLocalSearchParams: () => mockParams,
   // M22 takes the point when it is focused: the tests focus it by hand.
+  // As the real one while the page is focused: run on mount and whenever the callback changes.
   useFocusEffect: (effect: () => void) => {
-    mockFocus = effect;
-    mockEffects.push(effect);
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    useEffect(() => {
+      mockEffects.add(effect);
+      mockFocus = () => mockEffects.forEach((run) => run());
+      if (mockFocused) effect();
+      return () => {
+        mockEffects.delete(effect);
+      };
+    }, [effect]);
   },
 }));
+
+beforeEach(() => {
+  mockFocused = true;
+});
 
 const CAMPUSES: Campus[] = [
   {
@@ -62,8 +76,22 @@ let mockPickup: { label: string; lat: number; lng: number } | null = null;
 // The home point as the pin feature offers it (home-point.test.ts): none unless a test gives one.
 let mockHome: unknown = { status: 'none' };
 jest.mock('../../pin', () => ({ useHomePlace: () => mockHome }));
+let mockRecent: { campusId: string }[] = [];
+let mockSaved: unknown = { status: 'ready', rides: [] };
+const mockReread = jest.fn<undefined, []>();
+jest.mock('../useSavedRides', () => ({
+  useSavedRides: () => ({
+    state: mockSaved,
+    deletingIds: [],
+    remove: jest.fn(),
+    retry: mockReread,
+  }),
+}));
 jest.mock('../search-queries', () => ({
-  useRecentCampuses: () => ({ query: { status: 'ready', campuses: [] }, retry: jest.fn() }),
+  useRecentCampuses: () => ({
+    query: { status: 'ready', campuses: mockRecent },
+    retry: jest.fn(),
+  }),
   useRecentPickup: () => mockPickup,
 }));
 
@@ -115,6 +143,8 @@ describe('FindRoute (M22 wired)', () => {
     mockParams = {};
     mockFocus = null;
     mockPickup = null;
+    mockReread.mockClear();
+    mockSaved = { status: 'ready', rides: [] };
     mockCampuses = { status: 'ready', campuses: CAMPUSES };
     forgetFind();
     takePinResult('pickup');
@@ -370,6 +400,111 @@ describe('FindRoute: the pre-filled pickup (demo gap 9)', () => {
     expect(await screen.findByText(POINT.label)).toBeOnTheScreen();
     expect(screen.queryByText('Kaslik exit')).toBeNull();
   });
+
+  const RIDE = {
+    id: 'a9100000-0000-4000-8000-000000000001',
+    direction: 'to_campus',
+    campusId: CXA,
+    pointLabel: 'Gemmayzeh',
+    weekdays: 1,
+    windowStart: '07:25',
+    windowEnd: '07:55',
+  };
+  const ROW = 'To CXA North Hill, by 07:55, From Gemmayzeh · Mondays';
+
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockReread.mockClear();
+    mockSaved = { status: 'ready', rides: [] };
+    mockRecent = [];
+  });
+
+  it('lists the saved rides on the campus step; a row opens its results once, Manage opens M69', async () => {
+    mockSaved = { status: 'ready', rides: [RIDE, { ...RIDE, id: 'closed', campusId: 'gone' }] };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.getByRole('header', { name: 'Saved rides' })).toBeOnTheScreen();
+    expect(screen.getAllByTestId(/^find\.saved\.row\.[^-]+(-[^-]+){4}$/)).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: ROW }));
+    await fireEvent.press(screen.getByRole('button', { name: ROW }));
+    expect(mockPush.mock.calls).toEqual([
+      [{ pathname: '/find/results', params: { saved: RIDE.id } }],
+    ]);
+    await act(() => mockFocus?.());
+    await fireEvent.press(screen.getByRole('button', { name: 'Manage saved rides' }));
+    expect(mockPush.mock.calls.at(-1)).toEqual(['/saved-searches']);
+  });
+
+  it('has no saved section while loading, when the read fails (the flag off) or with none', async () => {
+    for (const state of [
+      { status: 'loading' },
+      { status: 'error', retrying: false },
+      { status: 'ready', rides: [] },
+    ]) {
+      mockSaved = state;
+      await renderWithI18n(<FindRoute />);
+      expect(screen.queryByText('Saved rides')).toBeNull();
+      await screen.unmount();
+    }
+  });
+
+  it('reads the saved rides again when M22 is focused again, not the first time', async () => {
+    await renderWithI18n(<FindRoute />);
+    expect(mockReread).not.toHaveBeenCalled();
+    await act(() => mockFocus?.());
+    expect(mockReread).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read them again when only the direction is swapped', async () => {
+    mockParams = { campus: CXA };
+    await renderWithI18n(<FindRoute />);
+    await fireEvent.press(screen.getByRole('button', { name: /swap/i }));
+    expect(mockReread).not.toHaveBeenCalled();
+  });
+
+  it('keeps Manage when every saved ride is to a closed campus, so it can be deleted', async () => {
+    mockSaved = { status: 'ready', rides: [{ ...RIDE, campusId: 'gone' }] };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.queryAllByTestId(/^find\.saved\.row\./)).toHaveLength(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Manage saved rides' }));
+    expect(mockPush.mock.calls).toEqual([['/saved-searches']]);
+  });
+
+  it('draws no empty radio group when there is no recent campus', async () => {
+    await renderWithI18n(<FindRoute />);
+    expect(JSON.stringify(screen.toJSON()).match(/"radiogroup"/g)).toHaveLength(1);
+  });
+
+  it('draws them under Recent and outside the campus radio groups', async () => {
+    mockSaved = { status: 'ready', rides: [RIDE] };
+    mockRecent = [{ campusId: CXA }];
+    await renderWithI18n(<FindRoute />);
+    const tree = JSON.stringify(screen.toJSON());
+    const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+    expect(at('find.campus.recent.CXA')).toBeGreaterThan(-1);
+    expect(at('find.saved')).toBeGreaterThan(at('find.campus.recent.CXA'));
+    expect(at('find.campus.CXA')).toBeGreaterThan(at('find.saved'));
+    let node = screen.getByTestId('find.saved').parent;
+    while (node !== null) {
+      expect(node.props.accessibilityRole).not.toBe('radiogroup');
+      node = node.parent;
+    }
+  });
+
+  it('says a range from campus as a range', async () => {
+    mockSaved = {
+      status: 'ready',
+      rides: [{ ...RIDE, direction: 'from_campus', windowStart: '17:00', windowEnd: '18:00' }],
+    };
+    await renderWithI18n(<FindRoute />);
+    expect(screen.getByRole('button', { name: /between 17:00 and 18:00/ })).toBeOnTheScreen();
+  });
+
+  it('hides the saved rides while a campus is searched', async () => {
+    mockSaved = { status: 'ready', rides: [RIDE] };
+    await renderWithI18n(<FindRoute />);
+    await fireEvent.changeText(screen.getByRole('search', { name: 'Search a campus' }), 'north');
+    expect(screen.queryByText('Saved rides')).toBeNull();
+  });
 });
 
 // Screen check, Thu 24 Dec 2026. The clock is Wed 16 Dec 2026, 14:00 in Beirut (UTC+2); search_trips takes a time
@@ -446,7 +581,8 @@ describe('FindRoute: times the server refuses, and Back from the campus list', (
     const add = jest.spyOn(BackHandler, 'addEventListener');
     await renderWithI18n(<FindRoute />);
     await setTime('2026-12-16T14:00:00Z');
-    mockEffects.length = 0;
+    mockEffects.clear();
+    mockFocused = false;
     await fireEvent.press(
       screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
     );
