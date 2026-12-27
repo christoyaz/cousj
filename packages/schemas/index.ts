@@ -78,3 +78,4 @@ export * from './src/saved-searches.ts';
 // B94: place-name search.
 export * from './src/place-search.ts';
 export * from './src/prices.ts';
+export * from './src/wallet.ts';

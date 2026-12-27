@@ -104,7 +104,8 @@ const PINNED: [path: string, name: string, body: string][] = [
   // B18b part 3c: the db job runs `pnpm e2e:console` (Playwright and axe behind Caddy, 09 §5.2).
   ['package.json', 'e2e:console', 'node tools/e2e-console.ts'],
   ['package.json', 'db:reset', 'supabase db reset'],
-  ['package.json', 'db:test', 'supabase test db'],
+  // pgTAP with pg_cron launching nothing (db-test.test.ts holds that it runs `supabase test db`).
+  ['package.json', 'db:test', 'node tools/ci/db-test.ts'],
   // B21: android-e2e.yml starts the local stack and loads the demo data with these two.
   [
     'package.json',
@@ -1123,7 +1124,7 @@ describe('the B03a db job, its static checks and the local stack', () => {
     );
     expect(scripts['dev:down']).toContain('supabase stop');
     expect(scripts['db:reset']).toBe('supabase db reset');
-    expect(scripts['db:test']).toBe('supabase test db');
+    expect(scripts['db:test']).toBe('node tools/ci/db-test.ts');
     // Our schemas only: PostGIS's own functions in extensions are third-party code (B03a, recorded).
     expect(scripts['db:lint']).toBe(
       'supabase db lint --schema public,private,svc,wallet --level warning --fail-on error',
@@ -2815,6 +2816,10 @@ describe('codemagic.yaml, the workflow ios-sim-lane (design 09 §5.5; ADR 0003)'
       'out/ios/*.png',
       'out/ios/*.json',
       'out/junit-*.xml',
+      'out/ios/*.ips',
+      'out/ios/*.crash',
+      'out/ios/*.log',
+      'out/ios/debug/**/maestro.log',
       'apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app',
     ]);
   });
