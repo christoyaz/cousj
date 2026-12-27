@@ -12,6 +12,9 @@ import { Input } from '../../components/ui/Field';
 import { lbp, usd } from './format';
 
 const CALL_LIMIT_MS = 20_000;
+/** The sample's bounds, as the server holds them. */
+const MAX_KM = 500;
+const MAX_USE = 999.9999;
 const SELECT = 'min-h-12 w-full min-w-0 rounded-md border border-input bg-background px-3';
 /** 1 January 2024 was a Monday. */
 const dayName = (n: number) =>
@@ -26,7 +29,14 @@ interface Asked {
 
 class CallFailed extends Error {}
 
-export function Preview({ body }: { body: PricingRulesBody | null }) {
+export function Preview({
+  body,
+  outside,
+}: {
+  body: PricingRulesBody | null;
+  /** A rule typed above is outside its limits. */
+  outside: boolean;
+}) {
   const { t } = useTranslation();
   const client = useConsoleClient();
   const id = useId();
@@ -53,7 +63,8 @@ export function Preview({ body }: { body: PricingRulesBody | null }) {
     time,
     passengers: Number(passengers),
   };
-  const ready = body !== null && km !== '' && use !== '' && time !== '';
+  const tooMuch = outside || Number(km) > MAX_KM || Number(use) > MAX_USE;
+  const ready = body !== null && !tooMuch && km !== '' && use !== '' && time !== '';
   // An answer belongs to what was sent: after any change it is no longer the answer.
   const current =
     work.variables !== undefined &&
@@ -105,6 +116,7 @@ export function Preview({ body }: { body: PricingRulesBody | null }) {
     value: string,
     set: (next: string) => void,
     step: number,
+    max: number,
   ) => (
     <div className="grid gap-1">
       <label htmlFor={`${id}-${name}`}>{label}</label>
@@ -112,6 +124,7 @@ export function Preview({ body }: { body: PricingRulesBody | null }) {
         id={`${id}-${name}`}
         type="number"
         min={step}
+        max={max}
         step={step}
         value={value}
         onChange={(event) => set(event.target.value)}
@@ -125,19 +138,32 @@ export function Preview({ body }: { body: PricingRulesBody | null }) {
       </h2>
       <p className="text-sm text-muted-foreground">{t('console.pricing.preview.hint')}</p>
       <form onSubmit={submit} className="grid grid-cols-1 gap-3">
-        {number('km', t('console.pricing.preview.distance'), km, setKm, 0.1)}
+        {number('km', t('console.pricing.preview.distance'), km, setKm, 0.1, MAX_KM)}
         <label className="grid grid-cols-1 gap-1">
           {t('console.pricing.preview.energy')}
           <select
             className={SELECT}
             value={energy}
-            onChange={(event) => setEnergy(event.target.value === 'ev' ? 'ev' : 'fuel')}
+            onChange={(event) => {
+              setEnergy(event.target.value === 'ev' ? 'ev' : 'fuel');
+              // The other energy's figure is in another unit.
+              setUse('');
+            }}
           >
             <option value="fuel">{t('console.pricing.preview.fuel')}</option>
             <option value="ev">{t('console.pricing.preview.electric')}</option>
           </select>
         </label>
-        {number('use', t('console.pricing.preview.use'), use, setUse, 0.0001)}
+        {number(
+          'use',
+          energy === 'ev'
+            ? t('console.pricing.preview.useElectric')
+            : t('console.pricing.preview.useFuel'),
+          use,
+          setUse,
+          0.0001,
+          MAX_USE,
+        )}
         <label className="grid grid-cols-1 gap-1">
           {t('console.pricing.preview.weekday')}
           <select
@@ -180,7 +206,9 @@ export function Preview({ body }: { body: PricingRulesBody | null }) {
           {t('console.pricing.preview.run')}
         </Button>
       </form>
+      {tooMuch ? <p role="alert">{t('console.pricing.preview.outside')}</p> : null}
       <div role="status">
+        {work.isPending ? <p>{t('console.pricing.preview.working')}</p> : null}
         {answer !== undefined && !('per_seat_minor' in answer) ? (
           <p>{why(answer.breakdown.unavailable)}</p>
         ) : null}

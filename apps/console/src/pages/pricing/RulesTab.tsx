@@ -97,6 +97,13 @@ const complete = (form: Form) =>
   form.windows.every(wholeWindow) &&
   !overlap(form);
 
+/** Within 06 §9.12's bounds; the server checks each step too. */
+const inBounds = (form: Form) =>
+  NUMBERS.every(({ key, min, max }) => {
+    const value = Number(form.numbers[key]);
+    return value >= min && value <= max;
+  });
+
 class CallFailed extends Error {}
 
 const codeOf = (error: unknown): string =>
@@ -404,10 +411,10 @@ function Rules({ rules }: { rules: PricingRules }) {
           {t('console.pricing.rules.publish')}
         </Button>
       </form>
-      <Preview body={complete(form) ? bodyOf(form) : null} />
       {save.isSuccess ? (
         <p role="status">{t('console.pricing.rules.published', { version: save.data })}</p>
       ) : null}
+      <Preview body={complete(form) ? bodyOf(form) : null} outside={!inBounds(form)} />
       <div
         role="region"
         aria-label={t('console.pricing.rules.versions')}
