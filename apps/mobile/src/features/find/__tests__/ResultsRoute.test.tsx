@@ -57,6 +57,15 @@ jest.mock('../search-queries', () => ({
   },
 }));
 
+// The cost share of the listed trips (get_trip_prices): none unless a test sets one.
+const mockPrices = jest.fn((...args: unknown[]) =>
+  Promise.resolve({ data: [] as unknown[], error: null, args }),
+);
+jest.mock('@cousj/api-client', () => ({
+  ...jest.requireActual<object>('@cousj/api-client'),
+  getTripPrices: (_client: unknown, ids: unknown) => mockPrices(ids),
+}));
+
 const CAMPUS_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const SEARCH: FindSearch = {
   query: {
@@ -112,6 +121,31 @@ describe('ResultsRoute (M23 wired)', () => {
     await renderWithI18n(<ResultsRoute />);
     expect(mockRedirect).toBe('/find');
     expect(mockAsked).toEqual([]);
+  });
+
+  it('puts each listed trip its cost share on its card (x3 §4.2)', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [FIRST, SECOND], estimated: false };
+    mockPrices.mockResolvedValueOnce({
+      data: [
+        {
+          tripId: FIRST.tripId,
+          state: 'priced',
+          perSeatMinor: 165,
+          perSeatLbp: 147000,
+          lockedMinor: null,
+          finalMinor: null,
+        },
+      ],
+      error: null,
+      args: [],
+    });
+    await renderWithI18n(<ResultsRoute />);
+    expect(
+      await screen.findByText('US$1.65 · drops if others join · about 147,000 LBP'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByText('Indicative amount: no payment in the app yet')).toHaveLength(1);
+    expect(mockPrices).toHaveBeenCalledWith([FIRST.tripId, SECOND.tripId]);
   });
 
   it('asks the search M22 kept, and shows the loading rows while it runs', async () => {
