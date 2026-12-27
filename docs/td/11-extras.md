@@ -6,7 +6,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far only `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) and `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) have been.
+- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
 - One more flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
@@ -33,7 +33,7 @@ Flag `features.ratings`, off; an admin can switch it on from the console ([`2026
 
 ## X5 · Emergency screen (« Urgence »)
 
-Flag `features.urgence`, off. The screen, its entry points and the trip share card are on `main` (B79); not yet run on a device, and the gate (B80) is still to come. Design: 05 M50, 03 §9.
+Flag `features.urgence`, off; an admin can switch it on from the console ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), which waits for the gate. Built (B79): the screen, its entry points, the numbers setting `urgence.numbers` and `get_trip_share_card`, which also names the car when `features.vehicles` is on ([`20261225352600_b57_share_card_car.sql`](../../supabase/migrations/20261225352600_b57_share_card_car.sql); pgTAP `87-urgence`, `88-urgence-switch-on`). The flow `e2e/maestro/e5/emergency.yaml` passed on the Android emulator on 26 Dec 2026, on a branch; never run on a phone or iOS. The mini-gate record is [G-X5](../gates/G-X5.md). Design: 05 M50, 03 §9.
 
 ## X6 · Wallet in « MODE TEST »
 

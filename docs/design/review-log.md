@@ -153,6 +153,8 @@ later. Built with the console lane.
 **X7-8 · Flags.** Each comfort behind its `features.*` key (seeded in b11b, `editable = false`); each step's
 migration sets its key `editable = true`; all stay OFF until G-X7 (B97) turns them on in staging.
 *Amended Thu 24 Dec 2026 (B93; decisions log):* a step's migration leaves its key not editable; the B97 gate migration makes it editable and turns it on.
+*Amended Sun 27 Dec 2026 (B97; decisions log):* the B97 migration comes before the gate and only makes built extras
+editable; an admin turns them on from the console once the gate allows it, never a migration.
 
 ### Boards drawn by this pass
 
@@ -328,6 +330,8 @@ signed live at most 10 minutes.
 
 **X1-12 · One flag.** `features.vehicles` gates both the car and the photo; it is turned on only after B57 and B58
 both pass G-X1 (B60).
+*Amended Sun 27 Dec 2026 (B58):* the photo has its own flag, `features.photos`, so the cars can be turned on before
+the app has photo screens. Upload and links read it; removing a photo needs neither flag.
 
 **X1-13 · Boards.** M46 and M47 are built from 05's text and 07's components; their boards are drawn from the built
 screens with `X` plates before G-X1 (S0-161), not now. M45 stands; "Remove photo" shows only when there is a photo.

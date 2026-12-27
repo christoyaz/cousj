@@ -3079,6 +3079,7 @@ export type Database = {
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_preview_seat_share: { Args: { p_body: Json; p_sample: Json }; Returns: Json };
       admin_publish_legal_document: {
         Args: {
           p_body_md: string;
@@ -3095,6 +3096,17 @@ export type Database = {
       };
       admin_reject_fuel_price: {
         Args: { p_fuel_price_id: number; p_reason: string };
+        Returns: Json;
+      };
+      admin_remove_content: {
+        Args: {
+          p_client_request_id?: string;
+          p_kind: string;
+          p_reason: string;
+          p_report_ids?: string[];
+          p_target_id: string;
+          p_user_message?: string;
+        };
         Returns: Json;
       };
       admin_remove_message: {
@@ -3344,6 +3356,7 @@ export type Database = {
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_wallet_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
         Args: { p_client_event_id: string; p_note: string; p_reason: string; p_trip_id: string };
         Returns: Json;
@@ -3374,6 +3387,8 @@ export type Database = {
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
       list_saved_searches: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_wallet_history: { Args: { p_cursor?: number }; Returns: Json };
+      list_wallet_holds: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {

@@ -804,3 +804,4 @@ export {
 // B94: place-name search.
 export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
 export * from './src/prices.ts';
+export * from './src/wallet.ts';
