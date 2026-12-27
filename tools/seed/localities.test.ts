@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { demoSql, localities, localitiesSql, placesSql } from './seed.ts';
+import { demoSql, localities, localitiesSql, placesSql, type Point } from './seed.ts';
 
 const file = JSON.parse(
   readFileSync(join(import.meta.dirname, '../../supabase/seed/localities.json'), 'utf8'),
@@ -73,12 +73,35 @@ describe('the localities', () => {
     ]);
   });
 
+  it('answer Tyre and Tripoli by their local names too (B94)', () => {
+    const point = (name: string) => localities().find((l) => l.name === name)?.point;
+    expect(point('Sour')).toEqual(point('Tyre'));
+    expect(point('Trablous')).toEqual(point('Tripoli'));
+  });
+
+  it('hold no town twice under two spellings of one name (B94)', () => {
+    const key = (name: string) =>
+      name
+        .toLowerCase()
+        .replace(/[-'’ ]+/gu, ' ')
+        .replace(/\b(el|al) /gu, '')
+        .replace(/(.)\1+/gu, '$1');
+    const seen = new Map<string, Point[]>();
+    for (const l of localities()) {
+      const near = (seen.get(key(l.name)) ?? []).filter(
+        (p) => Math.hypot((p[0] - l.point[0]) * 92.5, (p[1] - l.point[1]) * 111) < 3,
+      );
+      expect(near, l.name).toHaveLength(0);
+      seen.set(key(l.name), [...(seen.get(key(l.name)) ?? []), l.point]);
+    }
+  });
+
   it('are loaded into the search’s own table, never into places, after the common spots', () => {
     const sql = localitiesSql();
     expect(sql).toContain('insert into private.place_names');
     expect(sql).not.toMatch(/\b(insert into|update|delete from) public\.places\b/u);
     // A name a place already holds in that district is left to the place, so the search offers it once.
-    expect(sql).toContain('p.name = v.name and p.district = v.district');
+    expect(sql).toContain('extensions.st_dwithin(p.location, v.location, 3000)');
     // A newer file replaces the older rows: a changed one is rewritten and one that is gone is removed.
     expect(sql).toContain('delete from private.place_names');
     expect(sql).not.toMatch(/\btruncate\b/iu);

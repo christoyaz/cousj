@@ -15,7 +15,7 @@ import { seriesSql } from './seed-series.ts';
 
 type Group = 'student' | 'teacher' | 'psg';
 type State = 'active' | 'suspended' | 'banned' | 'not_onboarded';
-type Point = [number, number];
+export type Point = [number, number];
 
 interface Persona {
   username: string;
@@ -310,10 +310,13 @@ export function localities(): Locality[] {
   });
 }
 
+/** One spelling of a name: case, hyphens, "el"/"al" and doubled letters do not make another place. */
+const spellingSql = (column: string): string =>
+  `regexp_replace(regexp_replace(private.place_key(${column}, ''), '\\m(el|al) ', '', 'g'), '(.)\\1+', '\\1', 'g')`;
+
 /**
- * The town names as SQL, for the search's own table. A name that a place already holds in that district is left to
- * the place, so the search offers it once. A reload follows the file: a changed town is rewritten and one that is
- * gone is removed.
+ * The town names as SQL, for the search's own table. A town that a place within 3 km already names, under either
+ * spelling, is left to the place, so the search offers it once. A reload replaces every row with the file's.
  */
 export function localitiesSql(): string {
   const all = localities();
@@ -327,15 +330,14 @@ export function localitiesSql(): string {
     ]),
   );
   return `-- Town and village names, read by the place-name search only (B94).
-delete from private.place_names where id <> all (array[${all.map((l) => lit(l.id)).join(', ')}]::uuid[]);
+delete from private.place_names;
 insert into private.place_names (id, name, location, locality, district)
 select v.id, v.name, v.location, v.locality, v.district
 from (values
 ${values}
 ) as v (id, name, location, locality, district)
-where not exists (select 1 from public.places p where p.name = v.name and p.district = v.district)
-on conflict (id) do update
-  set name = excluded.name, location = excluded.location, locality = excluded.locality, district = excluded.district;
+where not exists (select 1 from public.places p
+  where extensions.st_dwithin(p.location, v.location, 3000) and ${spellingSql('p.name')} = ${spellingSql('v.name')});
 `;
 }
 

@@ -285,9 +285,13 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
   });
 
   it('loads each town name once, and none that a place already holds in that district (B94)', () => {
+    // One spelling for the comparison: case, hyphens, "el"/"al" and doubled letters do not make another place.
+    const key = (column: string) =>
+      `regexp_replace(regexp_replace(private.place_key(${column}, ''), '\\m(el|al) ', '', 'g'), '(.)\\1+', '\\1', 'g')`;
     const out = seeded(
       `select json_build_object('towns', (select count(*) from private.place_names),
-  'twice', (select count(*) from private.place_names n join public.places p using (name, district)))`,
+  'twice', (select count(*) from private.place_names n join public.places p
+    on extensions.st_dwithin(p.location, n.location, 3000) and ${key('p.name')} = ${key('n.name')}))`,
     ) as { towns: number; twice: number };
     expect(out.twice).toBe(0);
     expect(out.towns).toBeGreaterThan(1500);
