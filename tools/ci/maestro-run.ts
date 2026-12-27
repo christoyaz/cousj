@@ -121,9 +121,16 @@ function demoChainEnv(now: Date): Record<string, string> {
     return { date, chip: ahead === 1 ? 'Tomorrow' : dayChip(date) };
   };
   const monday = next(1);
+  // The seed keeps today's Monday or Wednesday while its trip is still ahead, and "Tomorrow" goes stale at midnight:
+  // then no day is given and the flow refuses to start (its first step says why).
+  const [hour, minute] = now
+    .toLocaleTimeString('en-GB', { timeZone: 'Asia/Beirut', hour12: false })
+    .split(':')
+    .map(Number) as [number, number];
+  const seedDay = [1, 3].includes(today.getUTCDay()) && hour * 60 + minute < 8 * 60 + 5;
   return {
     CLEAR_CHROME: 'yes',
-    DEMO_DAY: monday.chip,
+    DEMO_DAY: seedDay || hour >= 23 ? '' : monday.chip,
     DEMO_WEEKLY: holidays().has(monday.date.toISOString().slice(0, 10)) ? 'no' : 'yes',
     DEMO_WED: next(3).chip,
   };
@@ -302,6 +309,14 @@ export const RESET_ARGS = [
   '220',
 ];
 
+/**
+ * The chained demo run reaches today's trip many minutes after its reset: 600 s keeps the trip open (it closes 5 min
+ * after its planned arrival) and past its departure by then.
+ */
+export function resetArgs(file: string): string[] {
+  return file === 'demo/core-scenes.yaml' ? [...RESET_ARGS.slice(0, -1), '600'] : RESET_ARGS;
+}
+
 /** The local stack's database pointed at the test map (test-map.ts); a reset empties the URLs again. */
 export const MAP_SETTING_ARGS = [
   'exec',
@@ -479,6 +494,8 @@ export function partFlows(flows: readonly Flow[], part: Part): Flow[] {
 
 /** Where a passing flow's video is kept for the demo, one folder per scene it is tagged with (B111). */
 export function sceneVideos(flow: Flow, attempt: string): string[] {
+  // The chained run is longer than what is filmed, so its video would not show most of its scenes.
+  if (flow.tags.includes('demo-chain')) return [];
   return flow.tags.flatMap((tag) => {
     const scene = /^scene:(DS-[A-Za-z0-9-]+)$/.exec(tag)?.[1];
     return scene === undefined ? [] : [`scenes/${scene}/${attempt}`];
@@ -578,8 +595,11 @@ async function main(): Promise<void> {
     // Through lan-env, as dev:up starts the stack: the reset restarts services that read the issuer.
     if (
       options.reset &&
-      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
-        .status !== 0
+      spawnSync(process.execPath, resetArgs(file), {
+        cwd: repoRoot,
+        stdio: 'inherit',
+        timeout: 600_000,
+      }).status !== 0
     ) {
       console.error(`maestro-run: the demo reset before ${name} failed`);
       return false;

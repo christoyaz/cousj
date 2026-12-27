@@ -10,6 +10,7 @@ import { repoRoot } from '../checks/lib/repo.ts';
 import {
   CLEAR_BROWSER,
   RESET_ARGS,
+  resetArgs,
   flowEnv,
   flowTimeoutMs,
   flowSql,
@@ -274,6 +275,10 @@ describe('what a flow is given', () => {
       DEMO_WEEKLY: 'yes',
       DEMO_WED: 'Tomorrow',
     });
+    // Near the seed's own times it cannot tell which Monday or Wednesday the seed took: it refuses in the flow.
+    for (const late of ['2026-12-28T05:00:00Z', '2026-12-30T05:00:00Z', '2026-12-29T21:30:00Z'])
+      expect(env(late)['DEMO_DAY']).toBe('');
+    expect(env('2026-12-28T07:00:00Z')['DEMO_DAY']).toBe('Mon,? 4 Jan');
     expect(flowTimeoutMs('demo/core-scenes.yaml')).toBe(2_400_000);
     const flow = readFileSync(join(repoRoot, 'e2e/maestro/demo/core-scenes.yaml'), 'utf8');
     expect(flow).toContain('  - demo-chain');
@@ -556,10 +561,23 @@ describe('the map of a run with no tile server', () => {
 describe('the reset before each flow', () => {
   it("dates today's trip 220 s ahead, as the flows' steps expect, whatever the demo uses", () => {
     expect(RESET_ARGS.slice(-4)).toEqual(['--target', 'local', '--today-in', '220']);
+    expect(resetArgs('tripday/absent.yaml')).toEqual(RESET_ARGS);
+  });
+
+  // The chained demo run reaches today's trip many minutes in: it must not have closed by then (planned arrival
+  // plus 5 min), and Arrived needs its departure to have passed.
+  it("dates today's trip 600 s ahead for the chained demo run", () => {
+    expect(resetArgs('demo/core-scenes.yaml')).toEqual([...RESET_ARGS.slice(0, -1), '600']);
   });
 });
 
 describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
+  it('keeps no scene copy of the chained run, which outlasts what is filmed', () => {
+    expect(sceneVideos(flow('demo/core-scenes.yaml', 'demo-chain', 'scene:DS-02'), 'x-1')).toEqual(
+      [],
+    );
+  });
+
   it('names a folder for each scene the passing flow is tagged with', () => {
     const tagged = flow('tripday/board-by-code.yaml', 'core', 'scene:DS-07');
     expect(sceneVideos(tagged, 'tripday-board-by-code-2')).toEqual([

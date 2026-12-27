@@ -1,4 +1,4 @@
-# The notifications sheet may open after a first publish, request or accept on a fresh app: "Not now" closes it.
+# The notifications sheet may open after a first publish or request on a fresh app: "Not now" closes it.
 appId: app.cousj.dev
 ---
 - extendedWaitUntil:

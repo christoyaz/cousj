@@ -2,10 +2,14 @@
 # own people, so that a fault between two scenes shows before the stage does. One device: the app is cleared and the
 # next persona signs in (CLEAR_CHROME=yes, an emulator only: it deletes all of Chrome's data).
 #
-# State it needs: `pnpm demo:reset --target local --today-in 220`, then at once, and DEMO_DAY, DEMO_WEEKLY, DEMO_WED,
+# State it needs: `pnpm demo:reset --target local --today-in 600`, then at once, and DEMO_DAY, DEMO_WEEKLY, DEMO_WED,
 # which the Android lane gives (tools/ci/maestro-run.ts). Run by hand: the suite `demo-chain`, on no pull request.
 # DEMO_DAY is the next Monday; on a seeded holiday it is published as a one-day trip (DEMO_WEEKLY=no), since a weekly
 # one would skip it.
+# It must reach DS-07 between 10 and about 35 minutes after the reset: before, today's trip has not left and Arrived is
+# refused; after, the job closes it. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
+# Not proven here: DS-04's "no late line". The lane has no route server, and on its estimated drive Maya's stop breaks
+# the 08:05 promise, so "Accept anyway?" is answered if it shows.
 #
 # Left to the hand run, because one device cannot do it: the lock-screen pushes (DS-04), the passenger watching the car
 # move (DS-07), both phones at once, the navigation app (DS-07), and DS-08's console half (e2e/console moderation.spec,
@@ -24,7 +28,7 @@ tags:
 ---
 - assertTrue:
     condition: ${typeof DEMO_DAY !== 'undefined' && !!DEMO_DAY && !!DEMO_WEEKLY && !!DEMO_WED}
-    label: 'DEMO_DAY, DEMO_WEEKLY and DEMO_WED were given'
+    label: 'DEMO_DAY, DEMO_WEEKLY and DEMO_WED were given (none on a Monday or Wednesday before 08:05, or after 23:00)'
 
 # --- DS-02: Karim offers his Monday commute.
 - runFlow: ../common/start-dev-client.yaml
@@ -61,9 +65,9 @@ tags:
 # His Home point fills "From" (S0-124b). If it did not, the picker's recent point is taken.
 - runFlow:
     when:
-      visible: 'From · your start|Where do you start\? Choose the point'
+      visible: 'Where do you start\? Choose the point'
     commands:
-      - tapOn: 'From · your start|Where do you start\? Choose the point'
+      - tapOn: 'Where do you start\? Choose the point'
       - extendedWaitUntil:
           visible: '.*Kaslik.*'
           timeout: 30000
@@ -77,7 +81,7 @@ tags:
                 visible:
                   id: 'publish-route'
                 timeout: 5000
-- assertVisible: '.*Kaslik.*'
+- assertVisible: 'From .*Kaslik.*'
 - repeat:
     times: 4
     while:
@@ -110,6 +114,11 @@ tags:
       - tapOn:
           id: 'publish-repeat'
       - assertVisible: 'Every Monday · holidays are skipped'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+      enabled: true
+    timeout: 60000
 - tapOn:
     id: 'publish-route-action'
 - extendedWaitUntil:
@@ -122,6 +131,12 @@ tags:
     visible:
       id: 'publish-review-action'
     timeout: 30000
+- assertVisible: 'Leave 07:25 · at CST by 08:05'
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible: '.*, then every .*'
 - takeScreenshot: chain-ds02-review
 - tapOn:
     id: 'publish-review-action'
@@ -208,8 +223,11 @@ tags:
     visible:
       id: 'results.list'
     timeout: 60000
-# The trip Karim has just published: ranked with him verified, and no tight-promise chip on his row.
-- assertVisible: '.*Karim Haddad.*'
+# The trip Karim has just published is ranked first and he is verified; the driver with no completed drive is not.
+- assertVisible:
+    id: 'results.row.0'
+    text: 'Karim Haddad, Verified.*'
+- assertNotVisible: 'Charbel Moussa, Verified.*'
 - takeScreenshot: chain-ds03-results
 - tapOn: 'Karim Haddad.*'
 - extendedWaitUntil:
@@ -234,6 +252,13 @@ tags:
     visible:
       id: 'trip.request.sheet'
     timeout: 30000
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible:
+          id: 'trip.request.weekly'
+          checked: true
 - tapOn:
     id: 'trip.request.note'
 - inputText: 'I will be at the bus stop'
@@ -246,7 +271,7 @@ tags:
     timeout: 30000
 - takeScreenshot: chain-ds03-pending
 
-# --- DS-04: Karim answers. No "Accept anyway?": her stop keeps his promise.
+# --- DS-04: Karim answers.
 - runFlow: ../common/start-dev-client.yaml
 - runFlow:
     file: ../common/sign-in.yaml
@@ -263,14 +288,29 @@ tags:
 - extendedWaitUntil:
     visible: 'Adds \d+ min · at CST .*'
     timeout: 60000
+- runFlow:
+    when:
+      true: ${DEMO_WEEKLY == 'yes'}
+    commands:
+      - assertVisible: 'Asks for every .*, not only this one'
 - takeScreenshot: chain-ds04-request
 - tapOn:
     id: 'action-bar-primary'
 - extendedWaitUntil:
     visible:
+      id: 'accept-anyway-confirm|trip.driver.sheet'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'accept-anyway-confirm'
+    commands:
+      - tapOn:
+          id: 'accept-anyway-confirm'
+- extendedWaitUntil:
+    visible:
       id: 'trip.driver.sheet'
     timeout: 60000
-- runFlow: ../common/dismiss-notifications.yaml
 
 # --- DS-05: they talk. Maya writes, Karim answers.
 - runFlow: ../common/start-dev-client.yaml
@@ -291,7 +331,7 @@ tags:
     visible:
       id: 'conversation-screen'
     timeout: 30000
-- assertVisible: '.*(To|From) .*'
+- assertVisible: '.*, to CST 07:25'
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Hi Karim, I will be at the Kaslik exit, by the bus stop.'
