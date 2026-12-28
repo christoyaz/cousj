@@ -26,6 +26,7 @@ flows:
   - 'onboarding/*'
   - 'tripday/*'
   - 'requests/*'
+  - 'e1/*'
   - 'e4/*'
   - 'e5/*'
   - 'demo/*'
