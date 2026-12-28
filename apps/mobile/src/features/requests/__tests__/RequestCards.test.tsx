@@ -388,7 +388,7 @@ describe('at the large text sizes the avatar stacks above the name (device, 320 
   it.each(each([1, 1.5]))('%s at %s× text: one row, as before', async (card, scale) => {
     atScale(scale);
     await renderWithI18n(cards[card]());
-    expect(row()).toHaveStyle({ flexDirection: 'row', alignItems: 'center' });
+    expect(row()).toHaveStyle({ flexDirection: 'row', alignItems: 'flex-start' });
     expect(lines()).toHaveStyle({ flex: 1 });
   });
 });
@@ -437,6 +437,6 @@ describe('ToAnswerCard: reliability', () => {
 });
 
 it('sets a request card’s avatar at the top, beside the name (M13)', async () => {
-  await renderWithI18n(<SentCard item={PIN} onAction={jest.fn()} busy={false} />);
+  await renderWithI18n(<SentCard item={GEORGES} onAction={jest.fn()} busy={false} />);
   expect(screen.getByTestId('requests.member')).toHaveStyle({ alignItems: 'flex-start' });
 });

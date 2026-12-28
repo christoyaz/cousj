@@ -231,9 +231,13 @@ export function RequestDetailScreen({
         >
           {/* With no map above it, the strip is the first thing under the status bar. */}
           {map === undefined || map === null ? <OfflineNoticeAtTop /> : <OfflineNotice />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+          {/* The name keeps its 48 dp, its words at the foot, so the date sits right under them (M29). */}
+          <View
+            testID="request-detail-header"
+            style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.space['3'] }}
+          >
             <Avatar name={otherMember.name} />
-            <View style={{ flex: 1, gap: theme.space['1'] }}>
+            <View style={{ flex: 1 }}>
               <Pressable
                 accessible
                 accessibilityRole={onOpenPerson === undefined ? 'header' : 'button'}
@@ -253,6 +257,7 @@ export function RequestDetailScreen({
                   columnGap: theme.space['1'],
                   minHeight: theme.size.touchMin,
                   alignItems: 'center',
+                  alignContent: 'flex-end',
                 }}
               >
                 <MemberName member={otherMember} />

@@ -13,6 +13,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, NoteField, StatusStrip, SwitchRow } from '../../../ui';
 import { tripDay } from '../trip-day';
 import { SheetTitle } from '../../../ui/SheetTitle';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { useConnection } from '../../../lib/connection';
 import { OfflineReason } from '../../connection';
 
@@ -110,22 +111,46 @@ export function RequestSeatSheet({
           {lineOf(false)}
         </AppText>
       </View>
-      <View>
-        <AppText role="caption" style={grey}>
-          {stop.direction === 'to_campus'
-            ? t('trip.request.pickup.label')
-            : t('trip.request.dropoff.label')}
-        </AppText>
-        <AppText role="body">{stop.label}</AppText>
-        {times === undefined ? null : (
-          <AppText
-            role="secondary"
-            style={grey}
-            accessibilityLabel={t('trip.request.pickup.detail.a11y', times)}
-          >
-            {t('trip.request.pickup.detail', times)}
+      <View style={{ flexDirection: 'row', gap: theme.space['3'] }}>
+        {/* The teal dot of the member's own pickup, in its halo (M27). */}
+        <View
+          testID="trip.request.pickup-dot"
+          {...hiddenFromAccessibility}
+          style={{
+            width: theme.space['5'],
+            height: theme.space['5'],
+            borderRadius: theme.radius.full,
+            backgroundColor: theme.colors.tealWash,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: theme.space['3'],
+              height: theme.space['3'],
+              borderRadius: theme.radius.full,
+              backgroundColor: theme.colors.success,
+            }}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText role="caption" style={grey}>
+            {stop.direction === 'to_campus'
+              ? t('trip.request.pickup.label')
+              : t('trip.request.dropoff.label')}
           </AppText>
-        )}
+          <AppText role="body">{stop.label}</AppText>
+          {times === undefined ? null : (
+            <AppText
+              role="secondary"
+              style={grey}
+              accessibilityLabel={t('trip.request.pickup.detail.a11y', times)}
+            >
+              {t('trip.request.pickup.detail', times)}
+            </AppText>
+          )}
+        </View>
       </View>
       {cost}
       {weeklyOn === undefined ? null : (
