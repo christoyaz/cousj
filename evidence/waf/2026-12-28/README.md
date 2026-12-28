@@ -38,5 +38,33 @@ blocking threshold on it: the push suite's start-up poll, which sets no content 
 - one `get_public_config` 503, by its time and the code from PT-INJ-04, which ends the database sessions and polls
   until the API is back (inferred; no request id to prove it).
 
-**Not shown:** a signed avatar photo download (no test follows that link), the staging host, USJ's own WAF, and
-blocking mode for these rows.
+## Signed downloads in blocking mode
+
+Same commit, lane restarted with `WAF_ENGINE_MODE=On` and blocking paranoia 2. Throwaway scripts, not committed:
+
+- **Avatar photo:** with `features.photos` on in the local database and `COUSJ_PUBLIC_API_URL` set, a seeded persona
+  uploaded a generated JPEG (`media-upload`, 200), asked for its link (`get-media-url`, 200) and downloaded it through
+  the lane (200, `image/jpeg`). The download went to the lane's address, with the link's own path and token. None of the three calls added an entry with a rule.
+- **Export file:** a signed link to a fixture `.zip` in `exports` downloaded through the lane (200), with no match.
+  The fixture was made and removed directly on the stack, not through the lane.
+
+## The suites again in blocking mode
+
+`pnpm int:test` and `pnpm idp:test` with `WAF_ENGINE_MODE=On`, blocking paranoia 2, the stack reset and without the two
+settings above; the committed `redact.awk`. 2,724 entries, 1,534 blocked.
+
+- `idp:test`: 85 of 85 passed.
+- `int:test`: 242 passed, 34 failed, 2 skipped. The 9 files with failures are all under `tools/pentest` (authz, BOPLA,
+  errors, injection, price, deletion); the other 25 files passed. Most of those failures come from attack strings, broken bodies or direct table writes, where a test expects the API's own answer. Not every failure was read.
+- The 2 skipped are PT-AUTHZ-01's two Storage tests, skipped after the lane refused their fixture upload: the
+  visitor's storage checks did not run in blocking mode.
+- Two of the failures read (PT-PRIV-02, PT-BOPLA's export) are the test process's own storage calls through the lane,
+  refused with 403: a zip upload or a `DELETE`. Deployed, the Edge Functions make these inside the stack's network.
+- **Storage rows:** 11, all blocked: 8 `DELETE`s on `911100` (3 also on `920420`) and 3 uploads on `920420` (2 also on the injection,
+  XSS and protocol rules). Fewer than in detection mode, because
+  refused fixtures stop later steps, so this is a partial repeat.
+- **5xx rows:** 29, each with `950100` alone, none blocked and no `959100`: a server error reaches the client as it
+  is. The push suite's poll was blocked on
+  `920420` (one entry), so it gave no 5xx row; the poll waits for a 403, so the WAF's refusal ended the wait early.
+
+**Not shown:** the staging host, USJ's own WAF, and the apps themselves behind a WAF.
