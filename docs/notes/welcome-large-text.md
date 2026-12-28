@@ -18,6 +18,6 @@ device since the fix.
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                                    | Recorded in full |
-| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Mon 28 Dec 2026 | B30 | The Welcome headline grows with the phone's text size only while its longest word fits the column (a capped place, 07 §3.3), worked out from the width at 0.65 em a letter. | This row         |
+| Date            | Id  | Decision                                                                                                                                                                                               | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Mon 28 Dec 2026 | B30 | The Welcome headline grows with the phone's text size only while its longest word fits the column (a new capped place: 07 §3.3 lists caps of 1.5 only), worked out from the width at 0.65 em a letter. | This row         |
