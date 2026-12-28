@@ -164,6 +164,7 @@ describe("TripsScreen's bell (05 §3.3)", () => {
     await Promise.resolve(renderTrips());
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+    expect(screen.getByTestId('trips.error-room')).toHaveStyle({ paddingTop: 60 });
   });
 });
 
@@ -187,7 +188,8 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
       ]),
     );
     // The chips sit under the title, with no band over them (issue 1418).
-    expect(screen.getByTestId('trips')).not.toHaveStyle({ paddingTop: 60 });
+    expect(screen.getByTestId('trips').props.style).not.toHaveProperty('paddingTop');
+    expect(screen.queryByTestId('trips.error-room')).toBeNull();
     await fireEvent.press(row);
     expect(rendered.getPathname()).toBe(`/trip/${TRIP}`);
   });
