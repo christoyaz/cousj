@@ -262,7 +262,6 @@ export function PassengerDayScreen({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
           outlined
         />
       </View>

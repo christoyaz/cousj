@@ -62,7 +62,6 @@ export function DriverAttestationScreen({
         <View style={{ paddingHorizontal: theme.space['1'], alignItems: 'flex-start' }}>
           <AppIconButton
             icon="back"
-            color="onSurface"
             accessibilityLabel={t('common.back.a11y')}
             onPress={onBack}
             testID="driver-back"

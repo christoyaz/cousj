@@ -55,7 +55,6 @@ export function AboutScreen() {
               if (router.canGoBack()) router.back();
               else router.replace('/');
             }}
-            color="onSurface"
             testID="about-back"
           />
           <AppText role="screenTitle" style={ink}>

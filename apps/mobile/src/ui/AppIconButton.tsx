@@ -7,7 +7,7 @@
 // has keyboard or switch focus, as on AppButton.
 import { icons, type AppIconName } from '@cousj/design-tokens/icons';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import { useAppTheme } from '../theme/theme';
 import type { IconColour } from './AppIcon';
@@ -29,7 +29,7 @@ export function AppIconButton({
   icon,
   accessibilityLabel,
   onPress,
-  color = 'onSurfaceVariant',
+  color,
   outlined = false,
   filled = false,
   disabled = false,
@@ -37,6 +37,9 @@ export function AppIconButton({
 }: AppIconButtonProps) {
   const theme = useAppTheme();
   const size = theme.size.touchMin;
+  // The back arrow is navy on Android and the label colour on iOS (07 §5.12); other glyphs are grey.
+  const back = Platform.OS === 'ios' ? 'onSurface' : 'primary';
+  const glyph = color ?? (icon === 'back' ? back : 'onSurfaceVariant');
   const ring = theme.size.focusRing;
   const [focused, setFocused] = useState(false);
   const fill = filled
@@ -56,7 +59,7 @@ export function AppIconButton({
             ? theme.colors.onSurfaceDisabled
             : filled
               ? theme.colors.onPrimary
-              : theme.colors[color]
+              : theme.colors[glyph]
         }
         containerColor={fill}
         accessibilityLabel={accessibilityLabel}

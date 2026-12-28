@@ -110,7 +110,6 @@ export function SettingsScreen({
             icon="back"
             accessibilityLabel={t('common.back')}
             onPress={onBack}
-            color="onSurface"
             testID="settings-back"
           />
           <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>

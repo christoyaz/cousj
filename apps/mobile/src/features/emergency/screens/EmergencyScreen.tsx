@@ -53,12 +53,7 @@ export function EmergencyScreen({
           gap: theme.space['1'],
         }}
       >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back')}
-          onPress={onBack}
-          color="onSurface"
-        />
+        <AppIconButton icon="back" accessibilityLabel={t('common.back')} onPress={onBack} />
         <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
           {t('emergency.title')}
         </AppText>

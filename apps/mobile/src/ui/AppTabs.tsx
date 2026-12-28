@@ -81,6 +81,7 @@ export function AppTabs({ counts, behindSheet = false }: AppTabsProps) {
             labeled
             style={{ backgroundColor: theme.colors.elevation.level2 }}
             activeIndicatorStyle={{ backgroundColor: theme.colors.secondaryContainer }}
+            activeColor={theme.colors.onSecondaryContainer}
             inactiveColor={theme.colors.onSurfaceVariant}
             renderLabel={({ route, color }) => (
               <TabLabel text={t(tabSpec(route.name).label)} color={color} />
