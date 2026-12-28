@@ -45,8 +45,10 @@ The comforts and their flags: saved rides (`features.saved_searches`), notificat
 **State: CODE, off.** The card's "done when": Realtime membership tests pass after roster changes (a cancelled passenger loses access at once).
 
 - **Proven:** pgTAP `104-group-chat` and `105-group-messages` (roster, block and join filters, the topic); `group-chat.test.tsx` and `shared-thread.test.tsx`; the test WAF passes a group line (PR 1295). Other PRs: 1253, 1281, 1290.
-- **Not proven:** no test over a live Realtime socket or penetration test of the group topic; no flow; never run on a phone.
-- **Not built on `main`:** reporting a group line (PR 1301, the database part, open; the app side is left). A join is seen by riders already in the group only on the next message, notification, rejoin or return.
+- **Proven live:** `tools/realtime/user-topic.int.test.ts` (B92, run by CI's integration suite): after a cancel the passenger's open channel gets no new line and both topics refuse a new join, and the driver is told and reads the new topic.
+- **Not proven:** no penetration test of the group topic; no flow; never run on a phone.
+- **Built:** reporting a group line (PRs 1301 and 1357).
+- **Not built on `main`:** news of a join: a join is seen by riders already in the group only on the next message, notification, rejoin or return.
 - **Accepted:** a blocked member's app receives a new line's id and can read nothing from it.
 - **Order:** the plan switches group chat on after car and photo, apart from the other comforts; the pause order puts it after instant booking and wallet. B97's card covers it, so switching it on later leaves this gate open for it, or the student accepts the gate without it.
 
@@ -93,7 +95,7 @@ The comforts and their flags: saved rides (`features.saved_searches`), notificat
 | 4   | The try-again state when a saved ride's alert cannot be read                                                                                       | a thread          |
 | 5   | Offline card: the card's removal rules (note b96-offline-card-screen); the durable chat queue; the car on the card                                 | a thread          |
 | 6   | Check that the demo town names serve place search (B94)                                                                                            | a thread          |
-| 7   | Group chat: a test over a live Realtime socket of access after a roster change; the group-line report finished (PR 1301, then the app side)        | a thread          |
+| 7   | Group chat: the live test is written and the group-line report is built (PRs 1301, 1357); left: a penetration test of the group topic              | a thread          |
 | 8   | X7 cases in the attack script, and its run; the 08 §23 row checked line by line                                                                    | a thread          |
 | 9   | The B97 gate migration (rows editable, still `false`), with a dated amendment of review-log X7-8, which has it turn the flags on                   | a thread          |
 | 10  | A way to run the `core` suite with the comforts' flags on, and that run green                                                                      | a thread          |

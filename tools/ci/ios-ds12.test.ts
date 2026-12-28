@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { workflowFor } from './codemagic-trigger.ts';
-import { parse } from 'yaml';
+import { parse, parseAllDocuments } from 'yaml';
 import { RUNS, parseArgs, planDevices, runLane, textEnv, type Deps } from './ios-sim-run.ts';
 
 const read = (path: string): string => readFileSync(join(repoRoot, 'e2e/maestro', path), 'utf8');
@@ -161,10 +161,60 @@ describe('the iPhone flows', () => {
     },
   );
 
-  // Only at large text: at the usual size nothing covers the field, and a "Done" elsewhere could close the page.
-  it('close the keyboard before the password on iOS at large text only', () => {
+  // Run 2 (issue #74): the keyboard covered the password field at the usual size, and the password was typed
+  // after the username, where the run's pictures showed it.
+  it('leave the username field and check it before the password is typed on iOS', () => {
+    const flow = parseAllDocuments(read('common/sign-in.yaml'))[1]?.toJS() as unknown[];
+    const text = JSON.stringify(flow);
+    const commands = (
+      flow as { runFlow?: { when?: Record<string, unknown>; commands?: unknown[] } }[]
+    ).find((step) => JSON.stringify(step).includes('"inputText":"qz"'))?.runFlow;
+    expect(commands?.when).toEqual({ platform: 'iOS' });
+    const user =
+      "typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'";
+    expect(commands?.commands).toEqual([
+      { evalScript: '${output.passwordReached = false}' },
+      // Held in a variable: the selector check reads a username written in a selector as text of the app.
+      { evalScript: `\${output.username = ${user}}` },
+      {
+        runFlow: {
+          when: { visible: 'Done' },
+          commands: [
+            { tapOn: 'Done' },
+            { tapOn: 'Password' },
+            { evalScript: '${output.passwordReached = true}' },
+          ],
+        },
+      },
+      {
+        runFlow: {
+          when: { true: '${!output.passwordReached}', visible: 'Next' },
+          commands: [{ tapOn: 'Next' }, { evalScript: '${output.passwordReached = true}' }],
+        },
+      },
+      // Neither button under those names: the plain tap, which the probe below still guards.
+      {
+        runFlow: {
+          when: { true: '${!output.passwordReached}' },
+          commands: [{ tapOn: 'Password' }],
+        },
+      },
+      // The probe: were the username field still the one typed into, it would no longer read the username.
+      { inputText: 'qz' },
+      { assertVisible: '${output.username}' },
+      { assertNotVisible: "${output.username + 'qz.*'}" },
+      { eraseText: 10 },
+    ]);
+    // The password comes after that block, and nowhere before it.
+    expect(text.indexOf('"inputText":"qz"')).toBeLessThan(
+      text.indexOf('|| MAESTRO_PERSONA_PASSWORD}'),
+    );
+    expect(text.match(/\|\| MAESTRO_PERSONA_PASSWORD\}/g)).toHaveLength(1);
+  });
+
+  it('tap the password field by name on Android, after scrolling to it', () => {
     expect(read('common/sign-in.yaml')).toMatch(
-      /platform: iOS\n\s+true: [^\n]*LARGE_TEXT[^\n]*\n\s+visible: 'Done'\n\s+commands:\n\s+- tapOn: 'Done'\n- tapOn: 'Password'/,
+      /platform: Android\n\s+commands:\n\s+- scrollUntilVisible:\n\s+element: 'Password'\n\s+direction: DOWN\n\s+- tapOn: 'Password'/,
     );
   });
 
