@@ -385,18 +385,18 @@ rows:
   # ---- PT-XSS: markup in names, notes, messages and reports (08 §14.4) -------------------------------------------
   - id: PT-XSS-01
     area: XSS
-    status: proven
+    status: partial
     proof:
       - supabase/tests/security/pt-xss-01.test.sql
       - tools/ci/eslint-config.test.ts
-    note: 'The provider side: a name with markup planted where the sign-in service stores it is provisioned and read back as the same text (the local provider has no admin account, so no real sign-in sends one). The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Other screens that draw the same texts are not each tested.'
+    note: 'The provider side: a name with markup planted where the sign-in service stores it is provisioned and read back as the same text (the member reads it back with get_my_profile). Not run: a fixture account at the identity provider with such a name, which the catalogue asks for and which the committed realm would also give the staging sign-in. The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Other screens that draw the same texts are not each tested.'
   - id: PT-XSS-02
     area: XSS
-    status: proven
+    status: partial
     proof:
       - supabase/tests/security/pt-xss-01.test.sql
       - tools/ci/eslint-config.test.ts
-    note: 'The server hands a name with markup on as the same text. The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: the console in a real browser with such a name.'
+    note: 'A name with markup is stored as the same text (the member own read; no staff read of it is tested). The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a fixture account at the identity provider with such a name, and the console in a real browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven

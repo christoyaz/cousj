@@ -1,6 +1,6 @@
 -- PT-XSS-01 and PT-XSS-02 (design 08 §25.4): markup in a name that arrives from the identity provider. The identity
 -- is planted as GoTrue stores it (auth.identities.identity_data), the sign-in hook provisions the member from it, and
--- the name reaches readers as the same plain text: nothing runs or rewrites it on the server, so the app and the
+-- the member's own read gives the same plain text: nothing runs or rewrites it on the server, so the app and the
 -- console draw it as text (their component tests). Fictitious data only. Rolled back.
 begin;
 select plan(4);
@@ -37,27 +37,6 @@ as $$
     },
     "email_verified": true,
     "phone_verified": false
-  }'::jsonb
-$$;
-
--- The Entra-shaped identity (08 §5.12 item 2): standard claims at the top, Entra's in custom_claims.
-create function pg_temp.entra_data() returns jsonb
-language sql
-as $$
-  select '{
-    "iss": "https://login.microsoftonline.com/33333333-3333-4333-8333-333333333333/v2.0",
-    "sub": "entra-pairwise-sub-0001",
-    "name": "Rita Hamdan",
-    "email": "rita.hamdan@net.usj.test",
-    "given_name": "Rita",
-    "family_name": "Hamdan",
-    "provider_id": "entra-pairwise-sub-0001",
-    "custom_claims": {
-      "tid": "33333333-3333-4333-8333-333333333333",
-      "oid": "0e000000-0000-4000-8000-000000000015",
-      "acct": 0,
-      "xms_edov": true
-    }
   }'::jsonb
 $$;
 
@@ -98,10 +77,6 @@ as $$
     'authentication_method', p_method))
 $$;
 
-create function pg_temp.refused(p_answer jsonb) returns boolean
-language sql
-as $$ select p_answer = '{"error": {"http_code": 403, "message": "not_eligible"}}'::jsonb $$;
-
 create function pg_temp.hostile_data() returns jsonb
 language sql
 as $$
@@ -126,7 +101,7 @@ select set_config('role', 'authenticated', true);
 select is(
   (select public.get_my_profile() ->> 'first_name'),
   '<img src=x onerror=alert(1)>',
-  'PT-XSS-01: a reader gets the same text, not an entity and not markup rewritten'
+  'PT-XSS-01: the member reads back the same text, not an entity and not markup rewritten'
 );
 reset role;
 select is(

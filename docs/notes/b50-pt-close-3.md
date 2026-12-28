@@ -1,6 +1,6 @@
 # b50-pt-close-3
 
-Closes the two attack-test rows on markup in names (design 08 §25.4).
+Adds proof to the two attack-test rows on markup in names (design 08 §25.4); both stay partial.
 
 ## AI-USAGE
 
