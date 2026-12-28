@@ -19,7 +19,10 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Switched off.** `features.pricing` is seeded `false` and nothing has made it editable, so nobody can turn it on. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
+
+- A trip shares its cost only when the driver names a car that was not rejected, so it also needs the car details ([FS-26](FS-26-x1-profile-photo-and-car-details.md)).
+- A seat needs an approved fuel price (or an electricity price for an electric car) and an exchange rate. Without them it is free.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +30,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Prices in.** An hourly job reads the fuel prices from IPT's public page between 07:00 and 22:00 Beirut, only while the flag is on. A sharp jump is held for an admin. An admin can also enter a price by hand, and sets the electricity price and exchange rate on the console's pricing page.
+
+**Publish.** The driver sees the server's amount per seat and can lower it or make the ride free, never raise it.
+
+**Search, request, trip.** A passenger sees "at most" an amount, and "How is this calculated?" on the trip page shows the figures. The request sends the amount the app showed; if the seat now costs more, the server answers `price_changed` and the passenger confirms again.
+
+**Lock and settlement.** For one ride, the amount is locked when the driver accepts and only goes down afterwards. A weekly seat is priced again each week, and the passenger is told if it went up. When the trip stops, each seat's final amount is set and shared by the seats counted. No money moves here; the test wallet is [FS-31](FS-31-x6-wallet-in-test-mode.md).
+
+**Cars in review.** A car saved as a category is priced with a cap until a moderator decides on the console's Car review page. A rejected car shares no cost: a new publish with it must be free, and seats already accepted on it become free.
+
+**Impact USJ.** Each completed seat on a measured route leaves a record of the distance and the estimated fuel, CO₂ and money saved. The member sees their own and USJ's totals on the Your impact screen; staff see the block on the Stats page.
 
 <!-- /hand:flows -->
 
@@ -35,7 +48,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| Flag | `features.pricing`, default `false` |
+| Who computes | the server only; a client never sends a price or a consumption |
+| Formula | energy cost of the road from home to campus, without detours, shared by the paid seats plus the driver counted as 0.5 |
+| Rush hour | the consumption is multiplied by 1.14 in the peak windows (not for an electric car) |
+| Minimum and step | US$1.00 per paid seat, in steps of US$0.05 rounded down |
+| Ceiling | the whole trip never collects more than its full cost at US$0.4616 per km; the ceiling wins over the minimum |
+| Driver | lower (from US$1.00) or free, never higher |
+| Lock | for one ride, only goes down after acceptance |
+| Wording | "cost share", never "fare"; "indicative" while there is no payment |
+
+The full formula, sources and golden values are in [design 04 §7](../design/04-matching-maps-pricing.md) and §8 for Impact. The numbers above are the starting settings.
 
 <!-- /hand:rules -->
 
@@ -43,7 +68,12 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Thing | States |
+| --- | --- |
+| Fuel price | pending (held); approved; rejected |
+| Car | accepted; waiting for review (capped); rejected (no cost share) |
+| Seat amount | shown; locked at acceptance; final when the trip stops |
+| Extra off | no amounts in the app; a price choice or an expected amount is refused |
 
 <!-- /hand:states -->
 
@@ -59,6 +89,11 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | `not_available` while the flag is off; a price below the minimum or off the step, above the server's amount, or raised in an edit |
+| `vehicle_required` | sharing the cost with no car, or with a rejected car |
+| `price_changed` | the seat costs more than the amount the app showed |
+| `fuel_price_invalid` | a fuel price an admin enters or approves fails the checks |
 
 <!-- /hand:errors -->
