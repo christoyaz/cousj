@@ -86,6 +86,11 @@ describe('renderRlsMatrix (09 §9.3, SD chapter 5)', () => {
     expect(topics).toContain('hand-written');
   });
 
+  it('says the cells hold for the test fixtures, and that a switch can widen one', () => {
+    expect(text).toContain('state of the test fixtures');
+    expect(text).toContain('features.group_chat');
+  });
+
   it('refuses a topic word the page does not explain', () => {
     expect(() =>
       renderRlsMatrix({ ...matrix, topics: { 'x:': { select: ['friends'], insert: [] } } }),
