@@ -5,6 +5,7 @@ import type { DriverTrip, PassengerTrip, RequesterTrip } from '@cousj/api-client
 import { getSupabase } from '../../lib/supabase';
 import { driverNameOf, OVER, passengersOf, type OfflineCard } from './card';
 import { updateOfflineCards, type CardStore } from './card-store';
+import { pageApplied } from './save';
 
 export interface PagePorts {
   /** The signed-in member's id, or null. */
@@ -15,13 +16,19 @@ export interface PagePorts {
 type Page = DriverTrip | PassengerTrip | RequesterTrip | 'gone';
 
 /** The card as the page has it, or null when there is no ride to show any more. */
-function cardNow(card: OfflineCard, page: Page): OfflineCard | null {
+function cardNow(card: OfflineCard, page: Page, now: Date): OfflineCard | null {
   if (page === 'gone' || page.relation === 'requester' || OVER.includes(page.status)) return null;
+  const read = {
+    departsAt: page.departureAt,
+    latestArrivalAt: page.latestArrivalAt,
+    savedAt: now.toISOString(),
+  };
   if (card.side === 'riding' && page.relation === 'passenger') {
     const { status, pickupLabel, plannedEtaAt, promisedAt } = page.myBooking;
     if (status !== 'confirmed' && status !== 'boarded') return null;
     return {
       ...card,
+      ...read,
       driverName: driverNameOf(page),
       pickupLabel,
       pickupAt: plannedEtaAt,
@@ -29,8 +36,9 @@ function cardNow(card: OfflineCard, page: Page): OfflineCard | null {
     };
   }
   if (card.side === 'driving' && page.relation === 'driver') {
-    const passengers = passengersOf(page);
-    return passengers.length === 0 ? null : { ...card, passengers };
+    // Riders the server hides (a block, a sanction) still hold their seats: the ride is on.
+    const booked = page.seats.some((s) => s.status === 'confirmed' || s.status === 'boarded');
+    return booked ? { ...card, ...read, passengers: passengersOf(page) } : null;
   }
   return card;
 }
@@ -55,9 +63,10 @@ export async function applyTripPage(
       owner,
       now,
       (held) => {
+        pageApplied(tripId);
         const next = held.flatMap((card) => {
           if (card.tripId !== tripId) return [card];
-          const changed = cardNow(card, page);
+          const changed = cardNow(card, page, now);
           return changed === null ? [] : [changed];
         });
         return Promise.resolve(JSON.stringify(next) === JSON.stringify(held) ? null : next);
