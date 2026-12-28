@@ -163,7 +163,7 @@ describe('the iPhone flows', () => {
 
   // Run 2 (issue #74): the keyboard covered the password field at the usual size, and the password was typed
   // after the username, where the run's pictures showed it.
-  it('leave the username field and prove it before the password is typed on iOS', () => {
+  it('leave the username field and check it before the password is typed on iOS', () => {
     const flow = parseAllDocuments(read('common/sign-in.yaml'))[1]?.toJS() as unknown[];
     const text = JSON.stringify(flow);
     const commands = (
@@ -173,28 +173,35 @@ describe('the iPhone flows', () => {
     const user =
       "typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'";
     expect(commands?.commands).toEqual([
-      { evalScript: '${output.keyboardClosed = false}' },
+      { evalScript: '${output.passwordReached = false}' },
       {
         runFlow: {
           when: { visible: 'Done' },
           commands: [
             { tapOn: 'Done' },
             { tapOn: 'Password' },
-            { evalScript: '${output.keyboardClosed = true}' },
+            { evalScript: '${output.passwordReached = true}' },
           ],
         },
       },
       {
         runFlow: {
-          when: { true: '${!output.keyboardClosed}', visible: 'Next' },
-          commands: [{ tapOn: 'Next' }],
+          when: { true: '${!output.passwordReached}', visible: 'Next' },
+          commands: [{ tapOn: 'Next' }, { evalScript: '${output.passwordReached = true}' }],
+        },
+      },
+      // Neither button under those names: the plain tap, which the probe below still guards.
+      {
+        runFlow: {
+          when: { true: '${!output.passwordReached}' },
+          commands: [{ tapOn: 'Password' }],
         },
       },
       // The probe: were the username field still the one typed into, it would no longer read the username.
       { inputText: 'qz' },
       { assertVisible: `\${${user}}` },
       { assertNotVisible: `\${(${user}) + 'qz.*'}` },
-      { eraseText: 2 },
+      { eraseText: 10 },
     ]);
     // The password comes after that block, and nowhere before it.
     expect(text.indexOf('"inputText":"qz"')).toBeLessThan(

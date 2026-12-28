@@ -134,6 +134,7 @@ describe('the lane of the signed-in suite', () => {
 
   it.each([
     ['ios-signed-in', 'ios-sim-signed-in'],
+    ['ios-sign-in', 'ios-sim-signed-in'],
     ['ios-evidence', 'ios-sim-lane'],
   ])('suite %s starts %s', (suite, workflow) => {
     const request = buildRequest({ token: 't', appId: 'a1', branch: 'main', suite });
