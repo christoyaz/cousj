@@ -63,7 +63,7 @@ Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](
 | Fuel, electricity and exchange rates (extra 3, off) | Members, approved and replaced values only                                                                                                                                                                                                                                                                                                                         |
 | Impact records                                      | The passenger of the booking                                                                                                                                                                                                                                                                                                                                       |
 
-The wallet tables belong to extra X6, partly built and switched off; they are not described here yet.
+The wallet tables belong to extra X6, partly built and switched off. No client has a grant on them; a member reads their own test wallet through three functions ([chapter 11](11-money.md)).
 
 ## Ride context
 

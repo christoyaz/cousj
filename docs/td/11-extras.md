@@ -50,7 +50,7 @@ Flag `features.urgence`, off; an admin can switch it on from the console ([`2026
 
 ## X6 · Wallet in « MODE TEST »
 
-Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens. It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
+Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens (no button opens them yet). It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
 
 ## X7 · Comforts
 

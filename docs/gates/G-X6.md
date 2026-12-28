@@ -1,8 +1,8 @@
 # Gate G-X6: the wallet in « MODE TEST » (B88)
 
-> Sources: `docs/design/BUILD-STEPS.md` B81–B88, design 09 §10.2 and §10.8 (card B88), design 08 §10, §23, §23.1, §25.4 and §25.7, design 03 §3.19; `docs/gates/README.md`. Written at: B88. Drafted Sun 27 Dec 2026 against `main` at `e8edbf749`, by content. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work.
+> Sources: `docs/design/BUILD-STEPS.md` B81–B88, design 09 §10.2 and §10.8 (card B88), design 08 §10, §23, §23.1, §25.4 and §25.7, design 03 §3.19; `docs/gates/README.md`. Written at: B88. Drafted Sun 27 Dec 2026 against `main` at `e8edbf749`, by content; brought up to date Mon 28 Dec at `b81d75b08`. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work.
 
-**This is a draft. The gate has not passed.** The database has a test ledger, holds, the pay and return job and the money rules, switched off. There is no wallet screen, no MockWallet provider and no console page. Every amount is pretend money.
+**This is a draft. The gate has not passed.** The database has a test ledger, holds, the pay and return job and the money rules, switched off. The app has the wallet screens (no button opens them yet) and the server has the admin's switch; there is no MockWallet provider and no console page. Every amount is pretend money.
 
 Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and tests are on `main`, not run on a phone, a simulator or a host. **OPEN** = not done, with what it waits for.
 
@@ -19,13 +19,13 @@ Card B88 names PT-WAL-01 to 06, webhooks and the whole console. A small wallet a
 
 ## The small wallet
 
-| Part    | On `main`                                                                                                                       | Left                                                                                                                                     |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Balance | The ledger and accounts (#1259); each demo member gets US$20.00 the first time (#1277)                                          | The member's read is in #1298, open; no screen                                                                                           |
-| Hold    | A booking sets the price aside; a short balance refuses it with `insufficient_funds` (#1285)                                    | No screen; weekly renewals pay nothing                                                                                                   |
-| Pay     | The job `release-due` pays the driver after the arrival and the contest window (#1285)                                          | A trip to campus pays no sooner than 15 minutes after its arrival; no wording                                                            |
-| Refund  | A cancel returns the hold; late cancel, no-show and late arrival rules (#1291); the kill switch returns every open hold (#1277) | A late half share is journalled as `release`; contests over held money should be an admin's only (both owed before the switch, B85 note) |
-| History | The ledger records every move                                                                                                   | The member's read is in #1298, open; no screen                                                                                           |
+| Part    | On `main`                                                                                                                                              | Left                                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Balance | The ledger and accounts (#1259); each demo member gets US$20.00 the first time (#1277); the member's read (#1298) and the Wallet screen (#1330, #1332) | No button in the app opens the Wallet yet                                                                                                |
+| Hold    | A booking sets the price aside; a short balance refuses it with `insufficient_funds` (#1285); the Held amounts screen (#1332)                          | Weekly renewals pay nothing                                                                                                              |
+| Pay     | The job `release-due` pays the driver after the arrival and the contest window (#1285)                                                                 | A trip to campus pays no sooner than 15 minutes after its arrival; no wording                                                            |
+| Refund  | A cancel returns the hold; late cancel, no-show and late arrival rules (#1291); the kill switch returns every open hold (#1277)                        | A late half share is journalled as `release`; contests over held money should be an admin's only (both owed before the switch, B85 note) |
+| History | The ledger records every move; the member's read (#1298) and the History screen (#1360)                                                                |                                                                                                                                          |
 
 ## The card's checks
 
@@ -35,7 +35,7 @@ Card B88 names PT-WAL-01 to 06, webhooks and the whole console. A small wallet a
 | 1   | PT-WAL-01 to 06                                          | OPEN  | No test under `tools/pentest/` and no register row; `110-wallet-ledger` covers part of PT-WAL-01. 03 and 04 need the events of B83.                                                                                                                                              |
 | 2   | The attack script's wallet attempts refused              | OPEN  | `wallet-replay` and `double-spend` are listed as not built (`tools/security/demo-attacks.ts`; [26 Dec run](../../evidence/security/b50-2026-12-26.md) on the local stack at `145ed6cc6`: every attempt refused, 2 wallet cases NOT BUILT). To be run again on the gate's commit. |
 | 3   | Core suite green                                         | OPEN  | One full `core` run passed on `main` at `ed90a59ca` ([run 52065457734](https://github.com/christoyaz/cousj/actions/runs/52065457734)), with the flag off and before the gate's commit.                                                                                           |
-| 4   | `features.wallet` and `wallet.enabled` ON in staging     | OPEN  | Both off; no migration makes them editable.                                                                                                                                                                                                                                      |
+| 4   | `features.wallet` and `wallet.enabled` ON in staging     | OPEN  | Both off. The kill switch (#1338) sets `wallet.enabled`; no migration makes `features.wallet` editable.                                                                                                                                                                          |
 | 5   | The dossier's money chapter                              | OPEN  | SD 11 is `TODO(docs)`.                                                                                                                                                                                                                                                           |
 | 6   | The partner go-live checklist in the DG                  | CODE  | DG 12 §6 keeps `features.wallet` off in production; to be completed with the built wallet.                                                                                                                                                                                       |
 | 7   | Clip                                                     | OPEN  | `e6-01` to `e6-03` are not written.                                                                                                                                                                                                                                              |
@@ -64,31 +64,30 @@ pgTAP runs in CI on the pull request that landed each piece. None of this was se
 | Holds, one settlement each, kill switch, closing when a member is deleted      | GREEN | `111-wallet-holds`, `112-wallet-deletion`; #1277 |
 | Hold at booking; pay or return by the job; demo members only                   | GREEN | `113-wallet-hold-release`; #1285                 |
 | Late cancel, no-show and late-arrival money rules                              | GREEN | `114-wallet-money-rules`; #1291                  |
-
-Open, not counted: #1298 (balance, holds and history reads, with `115-wallet-reads`).
+| Member reads of the balance, holds and history                                 | GREEN | `115-wallet-reads`; #1298                        |
+| The admin's switch, server only                                                | GREEN | `116-wallet-kill-switch`; #1338                  |
 
 ## Missing, and who supplies it
 
-| #   | Item                                                                                                                                                              | Who                                    |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1   | #1298 landed                                                                                                                                                      | a thread                               |
-| 2   | Small wallet in the app: balance, held seats and history screens, the amounts shown before a seat or a cancel, the wording each side reads, « MODE TEST » on each | a thread                               |
-| 3   | The two money fixes owed before the switch (B85 note); weekly renewals (B84 note)                                                                                 | a thread                               |
-| 4   | Owed from B82: the wallet in the member's data export and in the restore drill counts; the audit checkpoint of 08 §10.3 for money                                 | a thread                               |
-| 5   | A migration that makes `features.wallet` and `wallet.enabled` editable for staging only, with its pgTAP                                                           | a thread                               |
-| 6   | `wallet-replay` (needs B83's events) and `double-spend` built in the attack script; PT-WAL-01 to 06 with register rows                                            | a thread                               |
-| 7   | B83: the MockWallet provider, signed events, top-up; B86: withdrawal with a fresh sign-in (only if time allows)                                                   | a thread                               |
-| 8   | B87: console overview with the kill switch, blocked releases, ledger explorer                                                                                     | a thread                               |
-| 9   | `e6-01` to `e6-03` and `wallet.spec`, written and run on the emulator; the demo seed                                                                              | a thread                               |
-| 10  | Docs (table below); `deps/g-x6`                                                                                                                                   | a thread                               |
-| 11  | A way to run the `core` suite with the flags on, and that run green                                                                                               | a thread                               |
-| 12  | The attack script's run on the gate's commit                                                                                                                      | a thread                               |
-| 13  | TalkBack on M51 to M56b                                                                                                                                           | the phone session                      |
-| 14  | Privacy notice lines and the wallet terms (`wallet_terms` legal text)                                                                                             | a thread drafts; the student approves  |
-| 15  | Whether the gate may pass with the small wallet only                                                                                                              | the student                            |
-| 16  | When the flags go on, in the plan's order; the flags in staging                                                                                                   | the PC manager, with the student's yes |
-| 17  | The wallet screens seen on a phone, and the system-browser top-up if built                                                                                        | the phone session                      |
-| 18  | B81's design pass signed (its hallway test is recorded as not done); the earlier gates; this gate's decision and tag                                              | the student                            |
+| #   | Item                                                                                                                              | Who                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 2   | Small wallet in the app: the Profile row that opens it, the amounts shown before a seat or a cancel, the wording each side reads  | a thread                               |
+| 3   | The two money fixes owed before the switch (B85 note); weekly renewals (B84 note)                                                 | a thread                               |
+| 4   | Owed from B82: the wallet in the member's data export and in the restore drill counts; the audit checkpoint of 08 §10.3 for money | a thread                               |
+| 5   | A migration that makes `features.wallet` editable for staging only, with its pgTAP                                                | a thread                               |
+| 6   | `wallet-replay` (needs B83's events) and `double-spend` built in the attack script; PT-WAL-01 to 06 with register rows            | a thread                               |
+| 7   | B83: the MockWallet provider, signed events, top-up; B86: withdrawal with a fresh sign-in (only if time allows)                   | a thread                               |
+| 8   | B87: console overview with the kill switch (the server call is on `main`), blocked releases, ledger explorer                      | a thread                               |
+| 9   | `e6-01` to `e6-03` and `wallet.spec`, written and run on the emulator; the demo seed                                              | a thread                               |
+| 10  | Docs (table below); `deps/g-x6`                                                                                                   | a thread                               |
+| 11  | A way to run the `core` suite with the flags on, and that run green                                                               | a thread                               |
+| 12  | The attack script's run on the gate's commit                                                                                      | a thread                               |
+| 13  | TalkBack on M51 to M56b                                                                                                           | the phone session                      |
+| 14  | Privacy notice lines and the wallet terms (`wallet_terms` legal text)                                                             | a thread drafts; the student approves  |
+| 15  | Whether the gate may pass with the small wallet only                                                                              | the student                            |
+| 16  | When the flags go on, in the plan's order; the flags in staging                                                                   | the PC manager, with the student's yes |
+| 17  | The wallet screens seen on a phone, and the system-browser top-up if built                                                        | the phone session                      |
+| 18  | B81's design pass signed (its hallway test is recorded as not done); the earlier gates; this gate's decision and tag              | the student                            |
 
 ## Privacy notice wording
 
@@ -104,10 +103,10 @@ Before publishing, a thread checks each sentence against what is built. The firs
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | 08 §23 X6: §10 in full, the second approval, the kill switch; T-WAL, PT-WAL; read line by line | Ledger, holds and kill switch are tested; the second approval, events and PT-WAL are not built. |
 | 08 §23.1 checklist, two review rounds                                                          | Per landing pull request; not re-read for this draft.                                           |
-| FS-31                                                                                          | Every hand part is `TODO(docs)`.                                                                |
-| UG chapter 06                                                                                  | A table row only.                                                                               |
-| TD 11                                                                                          | X6 paragraph is out of date: it says no ledger exists.                                          |
-| SD 11 and SD 00                                                                                | SD 11 is `TODO(docs)`; SD 00 still says the wallet does not exist.                              |
+| FS-31                                                                                          | Rules and states written; screens' flows completed at the gate.                                 |
+| UG chapter 06                                                                                  | Section 6.6 written from the code; no screenshots.                                              |
+| TD 11                                                                                          | X6 paragraph says what is built.                                                                |
+| SD 11 and SD 00                                                                                | SD 11 describes what is built; SD 00 says partly built.                                         |
 | DG 12 §6                                                                                       | Written: off in production, `mockwallet` profile refused.                                       |
 
 ## Remaining work (informational)

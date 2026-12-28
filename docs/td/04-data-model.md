@@ -45,7 +45,7 @@ The default is the dedicated PostgreSQL shipped in the compose stack. An externa
 
 ## Schema
 
-The generated [entity-relationship diagram](../generated/erd.md) lists every column: 54 tables (40 in `public`, 14 in `private`) and 103 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
+The generated [entity-relationship diagram](../generated/erd.md) lists every column: 54 tables (40 in `public`, 14 in `private`) and 103 foreign keys at this commit. Those counts leave out the `wallet` schema of extra 6 (accounts, journals, ledger lines and holds of test money), which the API does not expose ([SD 11](../sd/11-money.md)). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
 
 | Group                         | Tables (`public` unless noted)                                                                                                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -2,9 +2,9 @@
 
 > Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Wed 23 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
 
-The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except car details, the cost share, ratings, the Emergency screen and the comforts, described below ahead of their checks.
+The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except car details, the cost share, ratings, the Emergency screen, the test wallet and the comforts, described below ahead of their checks.
 
-> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), the cost share and **Your impact**, ratings and the Emergency screen. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; sections 6.1, 6.3 and 6.7 on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), the cost share and **Your impact**, ratings and the Emergency screen. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet (section 6.6) is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; sections 6.1, 6.3, 6.6 and 6.7 on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -64,6 +64,20 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 **CoUSJ does not monitor trips** and calls nobody for you.
 
+## 6.6 Test wallet (switched off)
+
+> **Status.** Partly built and switched off on Mon 28 Dec 2026, so you see nothing of it. It was written from the code and its English strings; nothing was tried on a phone, and no button in the app opens the Wallet yet.
+
+The wallet holds **pretend money** for demo accounts only. Every wallet screen says "TEST MODE: fictitious money. No real payment happens." The app asks for no card or bank detail, and CoUSJ never holds real money.
+
+- **What you see.** **Wallet** shows your test balance, what is held for your rides and the latest movements; **Held amounts** lists each seat whose price is set aside; **History** lists what changed your balance. A demo account starts with US$20.00.
+- **Booking.** When your request for a priced seat is accepted, the price is set aside. If your balance is too low, the seat cannot be booked. Weekly renewals take nothing.
+- **After the ride.** The driver is paid: at once when you have confirmed the ride, otherwise after an hour or a day.
+- **If something goes wrong.** Cancel in time, or the driver cancels, and you get it all back. Cancel late and the driver gets half. If you are absent the driver gets the price; if the driver is absent you get it back. A driver more than 5 minutes late gets half, and more than 15 minutes late nothing, unless staff remove the mark.
+- **If paid rides are paused,** whatever was held comes back and rides are free.
+
+You cannot add or withdraw money: neither is built.
+
 ## 6.7 Comforts (switched off)
 
 None of these is switched on, and none has been tried on a phone. This section was written on Mon 28 Dec 2026 from the code and its English strings.
@@ -76,7 +90,7 @@ None of these is switched on, and none has been tried on a phone. This section w
 
 ## How each section will be written
 
-The other extras' sections go here when they ship; 6.1, 6.3 to 6.5 and 6.7 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
+The other extras' sections go here when they ship; 6.1 and 6.3 to 6.7 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
 
 Until then, the money-related questions members ask are answered in chapter 09.
 

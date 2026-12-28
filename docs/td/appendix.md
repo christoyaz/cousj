@@ -47,7 +47,7 @@ The index, with title, status and step of each record, is [`docs/adr/README.md`]
 | Console                           | Console                   | the staff web application                                                       |
 | Journal d'audit                   | Audit log                 | the append-only record of sensitive actions                                     |
 | Vérifié (✓)                       | Verified                  | earned after one completed ride or drive; not a proof of identity               |
-| Mode test                         | Test mode                 | the wallet with fictitious money (not built)                                    |
+| Mode test                         | Test mode                 | the wallet with fictitious money (switched off)                                 |
 | Portefeuille                      | Wallet                    | see above                                                                       |
 | Fournisseur d'identité            | Identity provider         | Microsoft Entra ID in production; Keycloak elsewhere                            |
 | Sécurité au niveau des lignes     | Row-level security (RLS)  | the database rules that limit which rows a user reads                           |
