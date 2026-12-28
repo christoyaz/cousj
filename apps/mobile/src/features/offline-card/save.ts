@@ -44,8 +44,9 @@ let saves = 0;
 const written: Record<Side, number> = { riding: 0, driving: 0 };
 
 // The trips whose page was applied, with the last save that had started by then: those saves read older news.
-const paged = new Map<string, number>();
-export const pageApplied = (tripId: string): void => void paged.set(tripId, saves);
+const paged = new Map<string, { saves: number; off: boolean }>();
+export const pageApplied = (tripId: string, off: boolean): void =>
+  void paged.set(tripId, { saves, off });
 
 /** The card of a row whose page could not be read: the old one, with the times the list gave. */
 function carried(row: MyTrip, old: OfflineCard): OfflineCard {
@@ -107,10 +108,13 @@ export async function saveOfflineCards(
         for (const item of made) {
           if (item === null || !fresh.includes(item.row.side)) continue;
           const old = held.find((c) => c.tripId === item.row.tripId && c.side === item.row.side);
-          if ((paged.get(item.row.tripId) ?? 0) >= mine) {
-            // The trip's page answered while this save was reading: what it left stands.
-            if (old !== undefined) cards.push(old);
-          } else if (item.card !== null) cards.push(item.card);
+          const page = paged.get(item.row.tripId);
+          const newer = page !== undefined && page.saves >= mine;
+          // The trip's page answered while this save was reading: what it left stands, and a ride it said is off
+          // gets no card. A ride it said is on may still get its first one.
+          if (newer && old !== undefined) cards.push(old);
+          else if (newer && page.off) continue;
+          else if (item.card !== null) cards.push(item.card);
           else if (old !== undefined) cards.push(carried(item.row, old));
         }
         for (const side of fresh) written[side] = mine;

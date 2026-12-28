@@ -15,17 +15,25 @@ export interface PagePorts {
 
 type Page = DriverTrip | PassengerTrip | RequesterTrip | 'gone';
 
-/** The card as the page has it, or null when there is no ride to show any more. */
-function cardNow(card: OfflineCard, page: Page, now: Date): OfflineCard | null {
-  if (page === 'gone' || page.relation === 'requester' || OVER.includes(page.status)) return null;
+const live = (status: string) => status === 'confirmed' || status === 'boarded';
+
+/** True when the page says there is no ride to keep a card for. */
+function isOff(page: Page): boolean {
+  if (page === 'gone' || page.relation === 'requester' || OVER.includes(page.status)) return true;
+  if (page.relation === 'passenger') return !live(page.myBooking.status);
+  // Riders the server hides (a block, a sanction) still hold their seats: the ride is on.
+  return !page.seats.some((seat) => live(seat.status));
+}
+
+/** The card as a page of a ride that is on has it. */
+function cardNow(card: OfflineCard, page: DriverTrip | PassengerTrip, now: Date): OfflineCard {
   const read = {
     departsAt: page.departureAt,
     latestArrivalAt: page.latestArrivalAt,
     savedAt: now.toISOString(),
   };
   if (card.side === 'riding' && page.relation === 'passenger') {
-    const { status, pickupLabel, plannedEtaAt, promisedAt } = page.myBooking;
-    if (status !== 'confirmed' && status !== 'boarded') return null;
+    const { pickupLabel, plannedEtaAt, promisedAt } = page.myBooking;
     return {
       ...card,
       ...read,
@@ -36,9 +44,7 @@ function cardNow(card: OfflineCard, page: Page, now: Date): OfflineCard | null {
     };
   }
   if (card.side === 'driving' && page.relation === 'driver') {
-    // Riders the server hides (a block, a sanction) still hold their seats: the ride is on.
-    const booked = page.seats.some((s) => s.status === 'confirmed' || s.status === 'boarded');
-    return booked ? { ...card, ...read, passengers: passengersOf(page) } : null;
+    return { ...card, ...read, passengers: passengersOf(page) };
   }
   return card;
 }
@@ -63,11 +69,13 @@ export async function applyTripPage(
       owner,
       now,
       (held) => {
-        pageApplied(tripId);
+        const off = isOff(page);
+        pageApplied(tripId, off);
         const next = held.flatMap((card) => {
           if (card.tripId !== tripId) return [card];
-          const changed = cardNow(card, page, now);
-          return changed === null ? [] : [changed];
+          // `off` covers 'gone' and a requester's page; the tests of both are for the type.
+          if (off || page === 'gone' || page.relation === 'requester') return [];
+          return [cardNow(card, page, now)];
         });
         return Promise.resolve(JSON.stringify(next) === JSON.stringify(held) ? null : next);
       },

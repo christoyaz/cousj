@@ -197,4 +197,36 @@ describe('applyTripPage', () => {
     await save;
     expect(ids(await read())).toEqual(['b']);
   });
+
+  it('still lets that save make a new card when the page said the ride is on', async () => {
+    const { ports, read } = await setup([]);
+    let answer: (trip: PassengerTrip) => void = () => undefined;
+    let asked: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => (asked = resolve));
+    const slow: SavePorts = {
+      ...ports,
+      enabled: () => Promise.resolve(true),
+      trip: () => {
+        asked();
+        return new Promise<PassengerTrip>((resolve) => (answer = resolve));
+      },
+    };
+    const row = {
+      side: 'riding',
+      tripId: 'a',
+      status: 'confirmed',
+      tripStatus: 'scheduled',
+      driver: null,
+      departsAt: base.departsAt,
+      latestArrivalAt: null,
+      direction: 'from_campus',
+      campus: { shortName: 'CXA North Hill' },
+    } as unknown as MyTrip;
+    const save = saveOfflineCards([row], 'riding', NOW, slow);
+    await reading;
+    await applyTripPage('a', passengerPage(), NOW, ports);
+    answer(passengerPage());
+    await save;
+    expect(ids(await read())).toEqual(['a']);
+  });
 });
