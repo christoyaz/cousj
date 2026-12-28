@@ -24,13 +24,14 @@ onFlowComplete:
 # The card is written after this read of My trips.
 - tapOn: 'Trips.*'
 - extendedWaitUntil:
-    visible: '.*Karim.*'
+    visible: '.*Karim Haddad.*'
     timeout: 30000
 - tapOn: 'Home'
 # The card is stored after the list shows (a flag read and one read per ride), and nothing on screen says when: a
-# step that waits for something never shown, to give it that time.
+# step that waits for something Home never has (the card's own Back), to give it that time.
 - extendedWaitUntil:
-    visible: 'nothing shows this text'
+    visible:
+      id: 'offline-card.back'
     timeout: 20000
     optional: true
 - runFlow:
@@ -59,7 +60,7 @@ onFlowComplete:
     visible: "You're offline. Saved .*"
     timeout: 20000
 - assertVisible: 'Your next ride'
-- assertVisible: '.*Karim.*'
+- assertVisible: '.*Karim Haddad.*'
 - takeScreenshot: e7-01-offline-card
 - tapOn:
     id: 'offline-card.back'
