@@ -45,7 +45,9 @@ export function SwitchRow({
         justifyContent: 'center',
       }}
     >
+      {/* A view even at opacity 1, so dimming never moves its text (dimmed-wrapper.test.tsx). */}
       <View
+        collapsable={false}
         style={{
           flexDirection: 'row',
           alignItems: 'center',

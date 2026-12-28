@@ -196,7 +196,7 @@ export function CampusPicker({
             justifyContent: 'center',
           }}
         >
-          <AppText role="cardTitle" numberOfLines={2} style={{ color: theme.colors.onSurface }}>
+          <AppText role="body" numberOfLines={2} style={{ color: theme.colors.onSurface }}>
             {campus.short_name}
           </AppText>
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>

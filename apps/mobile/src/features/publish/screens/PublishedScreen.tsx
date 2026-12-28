@@ -8,6 +8,7 @@
 // the route. The disc is the 64 dp avatar size: the tokens have no 72 dp size (notes as built).
 import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { TripDirection } from '../../../ui';
 import { formatDate } from '../../../lib/time';
@@ -43,6 +44,7 @@ export function PublishedScreen({
   onDone,
 }: PublishedScreenProps) {
   const theme = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
   const date = formatDate(beirutInstant(day, '12:00'));
   const to = direction === 'to_campus';
@@ -90,10 +92,12 @@ export function PublishedScreen({
           {line}
         </AppText>
       </View>
+      {/* The system's buttons lie over the page's foot: a tap there is theirs, not Done's. */}
       <View
+        testID="published-actions"
         style={{
           paddingHorizontal: tokens.layout.gutter,
-          paddingBottom: theme.space['4'],
+          paddingBottom: theme.space['4'] + bottom,
           gap: theme.space['3'],
         }}
       >

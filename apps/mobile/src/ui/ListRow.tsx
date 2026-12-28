@@ -69,8 +69,10 @@ export function ListRow({
         paddingEnd: theme.space['4'],
       }}
     >
+      {/* A view even at opacity 1, so dimming never moves its text (dimmed-wrapper.test.tsx). */}
       <View
         testID={`${testID}-content`}
+        collapsable={false}
         style={{
           flexDirection: 'row',
           alignItems: 'center',

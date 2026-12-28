@@ -58,9 +58,9 @@ describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
   });
 
-  it('writes the short name in the titleMedium role (§5.2)', async () => {
+  it('writes the short name in the body role (§5.2; the S6-WhereTo board)', async () => {
     await renderWithI18n(<Picker />);
-    const { fontSize, fontWeight } = textStyle('cardTitle', 'ios');
+    const { fontSize, fontWeight } = textStyle('body', 'ios');
     expect(screen.getByText('CXA North Hill', { includeHiddenElements: true })).toHaveStyle({
       fontSize,
       fontWeight,

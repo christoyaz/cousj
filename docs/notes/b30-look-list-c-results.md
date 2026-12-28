@@ -13,6 +13,6 @@
 
 ## decisions-log
 
-| Date            | Decision                                                                                                                                | Why                                                                                        | Who    |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------ |
-| Mon 28 Dec 2026 | Issue 1418 find-5 (campus name in the regular weight) is not applied: design 07 §5.2 names `titleMedium` for it, and a test holds that. | Issue 1418 keeps a written decision over an older picture; the PC manager can overrule it. | Claude |
+| Date            | Decision                                                                                                                  | Why                                                                                           | Who     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------- |
+| Mon 28 Dec 2026 | Where an approved board and 07 differ on looks only, the board wins; here the campus name is `body`, not medium (find-5). | The student wants the screens to match the approved designs exactly (issue 1418, PC manager). | Student |
