@@ -5,7 +5,11 @@
 import { loadRls, RLS_MATRIX, type RlsMatrix, type TableRow } from '../security/matrix.ts';
 import { cell } from './markdown.ts';
 
-const code = (value: string): string => `\`${value}\``;
+/** A code span inside a table cell: HTML is literal there, so only the pipe and the line ends are changed. */
+function span(value: string): string {
+  if (value.includes('`')) throw new Error(`${RLS_MATRIX}: a backtick would end the code span`);
+  return `\`${value.replace(/\s*[\r\n]\s*/g, ' ').replace(/\|/g, '\\|')}\``;
+}
 const who = (personas: string[]): string =>
   personas.length === 0 ? 'nobody' : personas.join(', ');
 
@@ -14,14 +18,14 @@ function reads(table: TableRow): string {
   return Object.entries(table.rows ?? {})
     .map(
       ([selector, predicate]) =>
-        `${code(selector)} (${code(predicate)}): ${who(table.select?.[selector] ?? [])}`,
+        `${span(selector)} (${span(predicate)}): ${who(table.select?.[selector] ?? [])}`,
     )
     .join('; ');
 }
 
 const narrowed = (table: TableRow): string =>
   Object.entries(table.columns ?? {})
-    .map(([column, rule]) => `${code(column)}: ${who(rule.select)}`)
+    .map(([column, rule]) => `${span(column)}: ${who(rule.select)}`)
     .join('; ');
 
 export function renderRlsMatrix(matrix: RlsMatrix): string {
@@ -52,8 +56,7 @@ export function renderRlsMatrix(matrix: RlsMatrix): string {
     '| Table | Who reads which rows | Columns with their own rule |',
     '| --- | --- | --- |',
     ...tables.map(
-      ([name, table]) =>
-        `| ${cell(code(name))} | ${cell(reads(table))} | ${cell(narrowed(table))} |`,
+      ([name, table]) => `| ${span(name)} | ${reads(table) || '—'} | ${narrowed(table) || '—'} |`,
     ),
     '',
     '## Realtime topics',
@@ -62,7 +65,7 @@ export function renderRlsMatrix(matrix: RlsMatrix): string {
     '| --- | --- | --- |',
     ...Object.entries(matrix.topics ?? {}).map(
       ([prefix, topic]) =>
-        `| ${cell(code(prefix))} | ${cell(who(topic.select))} | ${cell(who(topic.insert))} |`,
+        `| ${span(prefix)} | ${cell(who(topic.select))} | ${cell(who(topic.insert))} |`,
     ),
   ];
   return lines.join('\n') + '\n';
