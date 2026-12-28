@@ -60,10 +60,6 @@ export type TripDetailViewer =
       change?: { moved: { old: Date; new: Date } | null; onReview: () => void };
     };
 
-/** The riders already in the car: the stop list has one pickup (from a campus, one drop-off) for each. */
-const riders = ({ entries }: ProspectStops) =>
-  entries.filter(({ kind }) => kind === 'pickup' || kind === 'dropoff').length;
-
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
   trip: WithoutHandlers<TripCardProps> & { departureAt: Date };
@@ -219,7 +215,7 @@ export function TripDetailSheet({
               <AppIcon name="seats" color="onSurfaceVariant" />
               <AppText role="body" style={{ flex: 1, color: theme.colors.onSurface }}>
                 {t('trip.occupancy.summary', {
-                  booked: t('trip.occupancy.booked', { count: riders(stops) }),
+                  booked: t('trip.occupancy.booked', { count: stops.booked }),
                   seats: t('trip.occupancy.seatsLeft', { count: trip.seatsLeft }),
                 })}
               </AppText>
