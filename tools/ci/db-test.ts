@@ -2,7 +2,8 @@
 // middle of a pgTAP file takes locks of its own: on 27 Dec the truncate in 83-price-tables deadlocked (40P01), most
 // likely with one. The jobs stay scheduled and active in cron.job, so the files that check the schedules still do.
 // Only pg_cron's launcher setting is changed, on the local database container, and reset when the run ends; a run
-// killed before that is put right by the next one.
+// killed before that is put right by the next one. A run of the whole suite also checks that the settings reference
+// matches the database, which in CI has just been reset (tools/docs/settings.ts, B105).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { DB_CONTAINER } from '../checks/lib/containers.ts';
 
@@ -47,33 +48,52 @@ export function dbTest(
   }
 }
 
+/** A run of everything also fails on a stale settings reference; a run of chosen files does not look. */
+export function withSettingsCheck(
+  args: string[],
+  check: () => number,
+  tests: () => number,
+): number {
+  const stale = args.length === 0 ? check() : 0;
+  const status = tests();
+  return status === 0 ? stale : status;
+}
+
 /* v8 ignore next -- @preserve */
 function main(): number {
   // The signal reaches the child too; ignoring it here lets the run end and the setting be reset.
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => undefined);
-  return dbTest(
-    process.argv.slice(2),
-    // ALTER SYSTEM needs the superuser of the local stack.
-    (sql) => {
-      execFileSync(
-        'docker',
-        [
-          'exec',
-          '-i',
-          DB_CONTAINER,
-          'psql',
-          '-U',
-          'supabase_admin',
-          '-d',
-          'postgres',
-          '-qAt',
-        ].concat(['-v', 'ON_ERROR_STOP=1']),
-        { input: sql, stdio: ['pipe', 'ignore', 'inherit'], timeout: 60_000 },
-      );
-    },
-    // Through the shell on Windows, where the CLI is a .cmd file.
-    (args) =>
-      spawnSync('supabase', args, { stdio: 'inherit', shell: process.platform === 'win32' }),
+  const args = process.argv.slice(2);
+  return withSettingsCheck(
+    args,
+    () =>
+      spawnSync(process.execPath, ['tools/docs/settings.ts', '--check'], { stdio: 'inherit' })
+        .status ?? 1,
+    () =>
+      dbTest(
+        args,
+        // ALTER SYSTEM needs the superuser of the local stack.
+        (sql) => {
+          execFileSync(
+            'docker',
+            [
+              'exec',
+              '-i',
+              DB_CONTAINER,
+              'psql',
+              '-U',
+              'supabase_admin',
+              '-d',
+              'postgres',
+              '-qAt',
+            ].concat(['-v', 'ON_ERROR_STOP=1']),
+            { input: sql, stdio: ['pipe', 'ignore', 'inherit'], timeout: 60_000 },
+          );
+        },
+        // Through the shell on Windows, where the CLI is a .cmd file.
+        (args) =>
+          spawnSync('supabase', args, { stdio: 'inherit', shell: process.platform === 'win32' }),
+      ),
   );
 }
 
