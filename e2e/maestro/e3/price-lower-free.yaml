@@ -11,6 +11,7 @@ tags:
   - pricing
   - e3-01
   - scene:DS-X3-1
+  - scene:DS-X3-2
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -51,13 +52,11 @@ tags:
         id: 'map-location-explainer'
     commands:
       - tapOn: 'Not now'
-# A long way from campus, inland to the north-east: a short ride's share is the US$1.00 minimum, which cannot be lowered.
-- repeat:
-    times: 6
-    commands:
-      - swipe:
-          start: '80%,25%'
-          end: '20%,55%'
+# The picker jumps to the driver's newest recent pin (Kaslik on the seed), far enough from CST for a share above the
+# US$1.00 minimum, which could not be lowered. Waiting for it keeps the tap off the map's first view of Beirut.
+- extendedWaitUntil:
+    visible: '.*Kaslik.*'
+    timeout: 30000
 - tapOn:
     point: '50%,30%'
 - retry:
@@ -80,8 +79,13 @@ tags:
     file: ../common/set-time.yaml
     env:
       FIELD: 'publish-arrive-by'
-      HOUR: '15'
+      HOUR: '14'
       MINUTE: '00'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+      enabled: true
+    timeout: 30000
 - tapOn:
     id: 'publish-route-action'
 # The seats step: the driver's car and the suggestion.
@@ -116,7 +120,9 @@ tags:
     timeout: 30000
 - assertVisible: '.*Shared by.*'
 - takeScreenshot: e3-01-breakdown
-- tapOn: 'Back'
+- tapOn:
+    text: 'Back'
+    below: 'Shared by'
 - extendedWaitUntil:
     visible:
       id: 'publish-price-field'
@@ -137,7 +143,9 @@ tags:
     visible:
       id: 'publish-review-action'
     timeout: 30000
-- assertVisible: '.*\$1\.00.*'
+- scrollUntilVisible:
+    element: '.*\$1\.00.*'
+    timeout: 20000
 - tapOn:
     id: 'publish-review-action'
 - extendedWaitUntil:
