@@ -329,6 +329,31 @@ describe('backup.sh (01 §13.2)', () => {
       expect(statSync(join(h.root, 'data/status')).mode & 0o777).toBe(0o755);
     });
 
+    // Issue 1353: a function of the self-hosted runtime cannot read a mounted file, so ops-health also needs the two
+    // facts in the database.
+    it('writes the two facts to the database too, the disk use first and backup_ok only at the end', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'df-pcent'), '61');
+      expect(h.run('backup.sh').status).toBe(0);
+      const stamp = (stampOf(h) ?? '').trim();
+      const reports = callLines(h).filter((line) => line.includes(' -v name='));
+      expect(reports[0]).toMatch(/exec -T db psql .* -v name=disk -v at=\S+Z -v pct=61$/);
+      expect(reports.at(-1)).toContain(`-v name=backup_ok -v at=${stamp} -v pct=`);
+      expect(reports.map((line) => /name=(\w+)/.exec(line)?.[1])).toEqual([
+        'disk',
+        'disk',
+        'backup_ok',
+      ]);
+    });
+
+    it('reports no backup_ok to the database when the backup fails', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'dump-fails'), '');
+      expect(h.run('backup.sh').status).not.toBe(0);
+      expect(h.calls()).toContain('-v name=disk');
+      expect(h.calls()).not.toContain('-v name=backup_ok');
+    });
+
     it('writes the disk use first, so a backup that dies on a full disk still reports it', () => {
       const h = host();
       writeFileSync(join(h.root, 'df-pcent'), '93');
