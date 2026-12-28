@@ -61,6 +61,17 @@ status_put() {
   printf '%s\n' "$content" >"$dir/$name.partial" && chmod 0644 "$dir/$name.partial" && mv -f "$dir/$name.partial" "$dir/$name"
 }
 
+# host_report NAME AT [PCT]: the same fact in the database (private.host_status), which is where ops-health reads it
+# on this runtime, since a function cannot read a mounted file. The values go in as psql variables, never into the
+# SQL text. A database that does not answer is logged and never fails the backup (the row then goes stale).
+host_report() {
+  db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v name="$1" -v at="$2" -v pct="${3:-}" <<'SQL' ||
+insert into private.host_status (name, at, pct) values (:'name', :'at', nullif(:'pct', '')::smallint)
+on conflict (name) do update set at = excluded.at, pct = excluded.pct;
+SQL
+    log "backup: $1 could not be reported to the database"
+}
+
 # record_disk DIR DATA_DIR: the share of the data disk in use, as `<UTC time> <whole percentage>`. A figure that
 # cannot be read is logged and left out (the file then goes stale, which ops-health reports); it never fails
 # the backup.
@@ -70,7 +81,10 @@ record_disk() {
   # 0 to 100 as df prints it (no leading zero); anything else is left out
   case "$pct" in
     [0-9] | [1-9][0-9] | 100)
-      status_put "$dir" disk "$(date -u +%Y-%m-%dT%H:%M:%SZ) $pct" || log 'backup: the disk use could not be written'
+      local at
+      at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      status_put "$dir" disk "$at $pct" || log 'backup: the disk use could not be written'
+      host_report disk "$at" "$pct"
       ;;
     *) log 'backup: the disk use could not be read' ;;
   esac
