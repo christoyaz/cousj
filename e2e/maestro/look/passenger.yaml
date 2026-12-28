@@ -97,7 +97,7 @@ tags:
     id: 'profile-edit'
 - extendedWaitUntil:
     visible:
-      id: 'profile-edit-faculty'
+      id: 'profile-edit-faculty-group'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
