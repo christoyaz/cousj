@@ -12,7 +12,7 @@
 // token is read here. The live part of the connector (grey behind the car) comes with the trip day (B38).
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../lib/time';
 import { useAppTheme } from '../theme/theme';
@@ -92,7 +92,9 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
   const theme = useAppTheme();
   const { t } = useTranslation();
   const NODE = 24; // 07 §5.4
-  const TIME_WIDTH = 44;
+  // It grows with the text size on every row, timed or not.
+  const { fontScale } = useWindowDimensions();
+  const timeWidth = 44 * Math.max(1, fontScale);
   const muted = theme.colors.onSurfaceVariant;
 
   const rowOf = (stop: StopEntry) => {
@@ -213,7 +215,7 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
             <View
               testID={`${testID}-row-${String(at)}-time`}
               style={{
-                minWidth: TIME_WIDTH,
+                minWidth: timeWidth,
                 minHeight: NODE,
                 alignSelf: 'flex-start',
                 justifyContent: 'center',

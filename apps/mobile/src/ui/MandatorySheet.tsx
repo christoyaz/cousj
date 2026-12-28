@@ -7,18 +7,18 @@
 // screen behind it from TalkBack is the screen's part.
 import {
   BottomSheetBackdrop,
-  BottomSheetHandle,
   BottomSheetModal,
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
-  type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
+import { SheetHandle } from './SheetHandle';
+import { useBottomInset } from './useBottomInset';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it). */
 const NO_LABEL = null;
@@ -35,17 +35,9 @@ function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
   return <View pointerEvents={pointerEvents} style={style} {...hiddenFromAccessibility} />;
 }
 
-function Handle(props: BottomSheetHandleProps) {
-  const theme = useAppTheme();
-  return (
-    <View {...hiddenFromAccessibility}>
-      <BottomSheetHandle
-        {...props}
-        accessible={false}
-        indicatorStyle={{ backgroundColor: theme.colors.onSurfaceVariant }}
-      />
-    </View>
-  );
+// A wrapper, so the library's handle props never reach ours.
+function Handle() {
+  return <SheetHandle testID="mandatory-sheet.handle" />;
 }
 
 export interface MandatorySheetProps {
@@ -64,6 +56,7 @@ export function MandatorySheet({
 }: MandatorySheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
   const [mounted, setMounted] = useState(visible);
   const latest = useRef({ visible, onOpen });
@@ -142,7 +135,7 @@ export function MandatorySheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View testID={testID} style={{ paddingBottom: insets.bottom }}>
+        <View testID={testID} style={{ paddingBottom: bottom }}>
           {children}
         </View>
       </BottomSheetScrollView>

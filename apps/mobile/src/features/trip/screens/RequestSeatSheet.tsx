@@ -100,7 +100,8 @@ export function RequestSeatSheet({
       style={{
         backgroundColor: theme.colors.surface,
         paddingHorizontal: tokens.layout.gutter,
-        paddingVertical: theme.space['4'],
+        // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
+        paddingBottom: theme.space['4'],
         gap: theme.space['4'],
       }}
     >
