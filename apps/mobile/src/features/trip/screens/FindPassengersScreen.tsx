@@ -202,8 +202,9 @@ export function FindPassengersScreen({
               testID="find-passengers.action"
               primary={
                 chosenPin === undefined
-                  ? { label: t('trip.passengers.back'), onPress: onBack }
+                  ? { label: t('trip.passengers.back'), onPress: onBack, icon: 'back' }
                   : {
+                      icon: 'action.invite',
                       label: t('trip.passengers.invite', {
                         name: `${chosenPin.passenger.firstName} ${chosenPin.passenger.lastName}`,
                       }),

@@ -9,6 +9,7 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText } from '../../../ui';
+import { sheetTitleRole } from '../../../ui/SheetTitle';
 
 export interface HowItWorksSheetProps {
   /** Got it: the caller closes the sheet and records that it was seen. */
@@ -81,7 +82,7 @@ export function HowItWorksSheet({ onGotIt, titleRef }: HowItWorksSheetProps) {
     >
       {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
       <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
-        <AppText role="screenTitle" accessibilityRole="none" style={{ textAlign: 'auto' }}>
+        <AppText role={sheetTitleRole()} accessibilityRole="none" style={{ textAlign: 'auto' }}>
           {title}
         </AppText>
       </View>

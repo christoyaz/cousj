@@ -137,6 +137,7 @@ export function PublishReviewScreen({
       <ActionBar
         primary={{
           label: t('publish.review.publish'),
+          icon: 'action.publish',
           onPress: () => {
             if (!publishing) onPublish();
           },
