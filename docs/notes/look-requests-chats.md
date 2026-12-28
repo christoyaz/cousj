@@ -5,6 +5,10 @@ sheet shape and Back button (requests-chat-3, which goes with requests-chat-2 of
 It also sets the initials size by circle, an item of list A. List A's 56 dp Android field (publish-pin-14) is not
 done: the field's library draws its own box, and the change needs a picture from a phone.
 
+The request over a map (M29) now has the round Back and the answer in a sheet with 28 dp corners and a handle. The
+sheet is as high as its content and does not drag, so the handle is drawn only; the invite page without a map stays
+as it was (list G).
+
 ## CHANGELOG
 
 ### Changed

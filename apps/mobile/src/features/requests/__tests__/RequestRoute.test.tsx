@@ -281,6 +281,15 @@ describe('RequestRoute (M29)', () => {
     expect(last?.stops).toEqual([]);
   });
 
+  it('has a Back over the map that leaves to the requests when nothing is under the page', async () => {
+    mockRespond = (call) => ok(call.name === 'get_trip' ? DRIVER_TRIP : DETAIL);
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await screen.findByTestId('request.map');
+    await fireEvent.press(screen.getByTestId('request.back'));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/requests'));
+  });
+
   it('reads the trip again after route_changed, so the solid route is the new one (S-STALE)', async () => {
     let reads = 0;
     mockRespond = (call) => {

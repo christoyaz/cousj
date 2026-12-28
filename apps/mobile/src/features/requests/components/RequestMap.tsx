@@ -2,21 +2,27 @@
 // stop dashed, and the requester's point, framed in a band above the answer. Like every map it is hidden from
 // screen readers: the stop's label and the effect lines under it say the same (05 §4.9).
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import type { RequestMapData } from '../request-map';
 
-/** The band's height, in dp: room for the route and the dot above the first line of the sheet. */
+/** The map's least height, in dp; it takes the room the answer's sheet leaves (M29). */
 const BAND = 220;
 /** Room kept around what is drawn, in dp. */
 const MARGIN = 32;
 
+/* eslint-disable no-restricted-syntax -- the camera's ViewPadding is physical, as TripRouteMap's */
+const framing = (top: number, bottom: number) => ({ top, bottom, left: MARGIN, right: MARGIN });
+/* eslint-enable no-restricted-syntax */
+
 export function RequestMap({ data }: { data: RequestMapData }) {
   const theme = useAppTheme();
+  const { top } = useSafeAreaInsets();
   const { base, preview, pin } = data;
   return (
     <View
-      style={{ height: BAND, backgroundColor: theme.colors.surfaceVariant }}
+      style={{ flex: 1, minHeight: BAND, backgroundColor: theme.colors.surfaceVariant }}
       pointerEvents="box-none"
     >
       <RouteMap
@@ -27,8 +33,7 @@ export function RequestMap({ data }: { data: RequestMapData }) {
         campus={base.campus}
         {...(preview === undefined ? {} : { previewRoute: preview })}
         {...(pin === undefined ? {} : { requestPin: pin })}
-        // eslint-disable-next-line no-restricted-syntax -- the camera's ViewPadding is physical, as TripRouteMap's
-        padding={{ top: MARGIN, left: MARGIN, right: MARGIN, bottom: MARGIN }}
+        padding={framing(top + MARGIN + theme.size.touchMin, MARGIN + theme.radius.xl)}
         testID="request.map"
       />
     </View>
