@@ -470,7 +470,7 @@ end loop;
 - A trip edit keeps pending requests pending, recomputes `expires_at` from the new departure and notifies the requester (`trip.edited`). `price_seen_minor` is never raised.
 - A full trip keeps pending requests pending (a seat may free up); an accept then fails with `seat_unavailable`.
 - If the passenger's balance fell below the price between the request and the acceptance (X6), `accept_ride_request` **returns** `{"outcome": "insufficient_funds"}`, the request stays pending, and both sides are told (`request.needs_funds`: "the passenger must top up before the driver can accept"). A paid request can only be created with `available ≥ price_seen_minor` (research 10 §4.4 precheck), so this is rare.
-  *(As built Mon 28 Dec 2026, B84: the accept returns it as written, telling the passenger of a request and the driver of an invite; whoever pressed Accept reads it on screen. The paid request's own `available ≥ price_seen_minor` check is not built yet.)*
+  *(As built Mon 28 Dec 2026, B84: the accept returns it as written, telling the passenger of a request and the driver of an invite; whoever pressed Accept reads it on screen. The notice is sent once per request and member, and the driver of an invite gets it as a push too. The paid request's own `available ≥ price_seen_minor` check is not built yet.)*
 
 ### 3.5 Booking (`bookings.status`)
 
@@ -656,7 +656,7 @@ Every accepted edit:
 5. `wallet_holds`: `status = 'settled'`, `outcome` ∈ `released` (share = held), `split` (0 < share < held), `returned` (share = 0), `released_minor`, `returned_minor`, `settled_at`.
 6. Notify: the driver `wallet.released` (push, generic "Wallet update"); the passenger `wallet.refunded` when the return is above 0 (in-app).
 
-*(As built Sun 27 Dec 2026, B84, first step: `release-due` derives what is due from the booking itself (no `scheduled` state or stored `release_at` yet), holds only when booked through a request, and a short balance refuses the booking by raising `insufficient_funds` instead of returning it as an outcome (§1.3, §3.4). An `offline_late` flag delays nothing. Whoever makes `wallet.enabled` editable keeps the order: the setting, then the ledger's lock, then the audit lock.)*
+*(As built Sun 27 Dec 2026, B84, first step: `release-due` derives what is due from the booking itself (no `scheduled` state or stored `release_at` yet), holds only when booked through a request, and a short balance refuses the booking by raising `insufficient_funds` (since Mon 28 Dec an accept returns it as an outcome first, §3.4). An `offline_late` flag delays nothing. Whoever makes `wallet.enabled` editable keeps the order: the setting, then the ledger's lock, then the audit lock.)*
 
 Without the wallet (Core to X5) the same events drive the booking and trip states, and nothing else happens. **Production seam:** in Mock mode the database ledger *is* the fictitious money (research 10 §4.1), so holds and releases are posted synchronously. With a licensed partner (`WalletCaps.nativeHold`), each hold, release and refund becomes a `wallet_instructions` row sent by an Edge Function worker, and the journal is posted when the partner confirms (not built in v1; the interface exists).
 

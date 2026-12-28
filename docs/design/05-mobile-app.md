@@ -1668,7 +1668,7 @@ Config plugin: `isAndroidForegroundServiceEnabled: true`, `isAndroidBackgroundLo
 | `request.created` | driver | `/request/{request_id}` |
 | `request.accepted` / `request.declined` | passenger | `/trip/{trip_id}` |
 | `request.expired` / `request.cancelled` / `request.withdrawn` / `request.auto_withdrawn` | passenger (`withdrawn`: the counterpart) | `/requests?box=history` |
-| `request.needs_funds` (X6) | passenger | `/request/{request_id}` |
+| `request.needs_funds` (X6) | passenger (a request) or driver (an invite) | `/trip/{trip_id}` |
 | `invite.created` | passenger | `/request/{request_id}` |
 | `invite.accepted` / `invite.declined` / `invite.expired` | driver | `/trip/{trip_id}` |
 | `trip.edited` / `trip.route_changed` | booked passengers (and requesters for edits) | `/trip/{trip_id}/changes` |

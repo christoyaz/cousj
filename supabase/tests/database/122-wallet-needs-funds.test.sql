@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(7);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -59,13 +59,18 @@ savepoint off;
 select is(pg_temp.accept(), 'accepted', 'with paid rides off a balance says nothing');
 rollback to savepoint off;
 update public.app_settings set value = 'true'::jsonb where key = 'wallet.enabled';
+savepoint short;
+select private.post_journal('admin_adjust', 'test:refill', 'adjustment', pg_temp.uid('U-REQ'), jsonb_build_array(
+  jsonb_build_object('account', private.wallet_account(pg_temp.uid('U-REQ'), 'user_available'), 'amount', 1999),
+  jsonb_build_object('account', private.wallet_account(null, 'platform_suspense'), 'amount', -1999)),
+  pg_temp.uid('U-ADM'), 'test refill');
+select is(pg_temp.accept(), 'accepted', 'with enough for the share the seat is booked and held');
+rollback to savepoint short;
 select is(pg_temp.accept(), 'insufficient_funds', 'short of the share: an outcome');
 select is(pg_temp.state(), 'pending 0 0', 'the request waits; no seat, no hold');
 select is(pg_temp.told(), 'passenger', 'the passenger is told; the driver, who asked, reads the outcome');
 update public.profiles set is_demo = false where id = pg_temp.uid('U-DRV');
 select is(pg_temp.accept(), 'accepted', 'beside a driver with no test wallet nothing is held, so nothing is short');
-
-savepoint funded;
 select is((select count(*)::integer from public.notifications where type = 'request.needs_funds'), 1,
   'and nothing more is said');
 

@@ -84,7 +84,8 @@ const TABLE: ReadonlyMap<string, Target> = new Map<string, Target>([
   ['request.cancelled', history],
   ['request.withdrawn', history],
   ['request.auto_withdrawn', history],
-  ['request.needs_funds', request],
+  // Not M29: its readers asked or invited, and M29 is the other side's answer page (B84).
+  ['request.needs_funds', trip],
   ['invite.created', request],
   ['invite.accepted', trip],
   ['invite.declined', trip],

@@ -1,6 +1,6 @@
 -- replaces: public.accept_ride_request 20261225335400
 -- B84, extra X6 (design 03 §1.3, §3.4, §4.5): a passenger whose test wallet cannot cover their share makes the accept
--- return insufficient_funds, committed, with the request still pending and both members told. Until now the hold's
+-- return insufficient_funds, committed, with the request still pending and the member who did not press Accept told. Until now the hold's
 -- trigger refused the accept with an error, so the passenger heard nothing. With paid rides off nothing changes.
 -- accept_ride_request is main's newest text (20261225335400) with the one block marked B84.
 
@@ -202,8 +202,8 @@ begin
     return private.idem_finish(v_uid, p_client_request_id, jsonb_build_object('outcome', 'invite_stale'));
   end if;
 
-  -- B84, 03 §3.4: a passenger short of their share is an outcome, not an error: the request stays pending and both
-  -- are told. A balance that drops after this is caught by the hold, which refuses the whole accept (PT402).
+  -- B84, 03 §3.4: a passenger short of their share is an outcome, not an error: the request stays pending and the
+  -- other side is told (emit drops the caller). A balance that drops after this is caught by the hold, which refuses the whole accept (PT402).
   if private.wallet_short(v.id) then
     perform private.emit('request.needs_funds', m.id,
       jsonb_build_object('request_id', v.id, 'trip_id', v_trip.id, 'campus_id', v_trip.campus_id,

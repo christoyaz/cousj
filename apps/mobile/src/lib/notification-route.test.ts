@@ -53,7 +53,8 @@ const table: [type: string, result: LinkResult][] = [
   ['request.cancelled', ok(history)],
   ['request.withdrawn', ok(history)],
   ['request.auto_withdrawn', ok(history)],
-  ['request.needs_funds', ok(request)],
+  // Its readers are the passenger of a request and the driver of an invite: the trip page serves both (B84).
+  ['request.needs_funds', ok(trip)],
   ['invite.created', ok(request)],
   ['invite.accepted', ok(trip)],
   ['invite.declined', ok(trip)],
