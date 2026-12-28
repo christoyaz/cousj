@@ -29,15 +29,13 @@ import { ReportSafetyCancel } from './ReportSafetyCancel';
 import { ReportDeparted } from './ReportDeparted';
 import { ReportSanction } from './ReportSanction';
 import { Reporter } from './Reporter';
+import { BackLink, LINK } from '../look';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LINK =
-  'inline-flex min-h-12 items-center rounded-md text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring';
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid gap-2 rounded-md border border-border p-4">
+    <section aria-labelledby={id} className="grid gap-2 border-b border-border pb-4">
       <h2 id={id} className="text-lg font-semibold">
         {title}
       </h2>
@@ -93,11 +91,7 @@ export function ReportDetailPage() {
     </div>
   );
 
-  const back = (
-    <Link to="/reports" className={LINK}>
-      {t('console.reports.back')}
-    </Link>
-  );
+  const back = <BackLink to="/reports" label={t('console.reports.back')} />;
   // A failed re-read keeps the report already shown, with the error above it (07 5.11): only a failed first read is
   // an error page.
   if (!valid || (query.isError && query.data === undefined)) {
@@ -111,14 +105,13 @@ export function ReportDetailPage() {
   if (query.data === undefined) return <p role="status">{t('console.reports.loading')}</p>;
   return (
     <div ref={page} className="grid gap-4">
-      {back}
       {query.isError ? failure : null}
-      <Detail key={query.data.id} d={query.data} now={now} />
+      <Detail key={query.data.id} d={query.data} now={now} back={back} />
     </div>
   );
 }
 
-function Detail({ d, now }: { d: ReportDetail; now: Date }) {
+function Detail({ d, now, back }: { d: ReportDetail; now: Date; back: ReactNode }) {
   const { t } = useTranslation();
   // Messages removed on this page: the evidence and the conversation hold the same ones.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
@@ -130,22 +123,32 @@ function Detail({ d, now }: { d: ReportDetail; now: Date }) {
   });
   return (
     <>
-      <h1 tabIndex={-1} className="text-2xl font-semibold">
-        {t(`console.reports.category.${d.category}`)}
-      </h1>
-      <TakeRelease d={d} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {back}
+        <div className="flex flex-wrap items-center gap-x-2">
+          <h1 tabIndex={-1} className="text-2xl font-semibold">
+            {t(`console.reports.category.${d.category}`)}
+          </h1>
+          <span className="text-2xl font-semibold">
+            {t('console.reports.detail.about', {
+              name: d.target?.displayName ?? t('console.member.deleted'),
+            })}
+          </span>
+          <StatusBadge
+            tone={REPORT_STATUS_TONE[d.status]}
+            label={t(`console.reports.status.${d.status}`)}
+          />
+        </div>
+        <div className="ms-auto">
+          <TakeRelease d={d} />
+        </div>
+      </div>
       {/* Two columns by the width the page has, not the window's: at 200 % text the window stays wide (1.4.4). */}
       <div className="@container">
         <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start">
           <div className="grid gap-4">
             <Section title={t('console.reports.detail.report')}>
               <dl className="grid gap-1">
-                <Row label={t('console.reports.col.status')}>
-                  <StatusBadge
-                    tone={REPORT_STATUS_TONE[d.status]}
-                    label={t(`console.reports.status.${d.status}`)}
-                  />
-                </Row>
                 <Row label={t('console.reports.col.source')}>
                   {t(`console.reports.source.${d.source}`)}
                 </Row>

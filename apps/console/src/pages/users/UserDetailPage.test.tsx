@@ -109,6 +109,15 @@ describe('UserDetailPage', () => {
     expect(within(identity).getByText('17 Dec 2026')).toBeTruthy();
   });
 
+  it('shows the account state as a badge', async () => {
+    setup();
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    const identity = screen.getByRole('region', { name: 'Identity' });
+    expect(
+      within(identity).getByText('Suspended').closest('[data-tone]')?.getAttribute('data-tone'),
+    ).toBe('error');
+  });
+
   it('says "Not given" for a missing faculty and "Never" for no sign-in, and shows no e-mail row', async () => {
     setup(() => ok({ ...detail, faculty: null, last_sign_in: null }));
     const identity = await block('Identity');

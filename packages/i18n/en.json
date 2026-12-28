@@ -777,6 +777,7 @@
   "console.reports.decide.none.in_review": "Nothing can be decided on this report now.",
   "console.reports.decide.none.open": "Take this report to decide it.",
   "console.reports.decide.title": "Decide",
+  "console.reports.detail.about": "· about {{name}}",
   "console.reports.detail.account": "Account: {{status}}",
   "console.reports.detail.blocking": "Trips cancelled by blocking: {{count}}",
   "console.reports.detail.captured": "Captured",
