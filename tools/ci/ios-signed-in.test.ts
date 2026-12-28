@@ -158,6 +158,15 @@ describe('the flows of the signed-in suite', () => {
     ]);
   });
 
+  // A tag of its own, so that a run can prove the sign-in alone before the other flows cost minutes (issue #74).
+  it('can run the sign-in alone', () => {
+    const alone = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.yaml'))
+      .filter((file) => /^ {2}- ios-sign-in$/m.test(read(`e2e/maestro/${file}`)));
+    expect(alone).toEqual(['auth/sign-in.yaml']);
+  });
+
   it('answer the "Open in" question iOS asks after each link', () => {
     for (const file of tagged) {
       const text = read(`e2e/maestro/${file}`);
