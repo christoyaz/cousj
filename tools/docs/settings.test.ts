@@ -11,7 +11,10 @@ const row: SettingRow = {
   phase: 'Core',
   description_key: 'settings.chat.max_chars.help',
 };
-const texts = { 'settings.chat.max_chars.help': 'The longest | message.' };
+const texts = {
+  'settings.chat.max_chars.help': 'The longest | message.',
+  'settings.auth.provider.help': 'The sign-in service.',
+};
 
 describe('renderSettings (09 §9.3, TD chapter 12)', () => {
   const rows: SettingRow[] = [
@@ -42,10 +45,33 @@ describe('renderSettings (09 §9.3, TD chapter 12)', () => {
     );
   });
 
-  it('lists the choices of an enum, and leaves a key with no sentence blank', () => {
+  it('lists the choices of an enum', () => {
     expect(line('| `auth.provider`')).toBe(
-      '| `auth.provider` | `"keycloak"` | string: keycloak, azure | authenticated | no | Core | — |',
+      '| `auth.provider` | `"keycloak"` | string: keycloak, azure | authenticated | no | Core | The sign-in service. |',
     );
+  });
+
+  it('shows what each item of a list may be', () => {
+    const list = renderSettings(
+      [
+        {
+          ...row,
+          value: [1],
+          value_schema: { type: 'array', items: { type: 'integer', minimum: 1 } },
+        },
+      ],
+      texts,
+    );
+    expect(list).toContain('array of (integer, from 1)');
+  });
+
+  it('refuses a key with no help sentence', () => {
+    expect(() => renderSettings([row], {})).toThrow('settings.chat.max_chars.help');
+  });
+
+  it('says what "editable" covers and that some sentences are older than their readers', () => {
+    expect(text).toContain('admin_set_wallet_enabled');
+    expect(text).toContain('nothing uses');
   });
 
   it('sorts by key, and refuses an empty list or a value that would end its code span', () => {
