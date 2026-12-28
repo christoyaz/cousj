@@ -28,8 +28,7 @@ exports and fuel-snapshots buckets, and a visitor's refused tries.
 
 Each carries `950100` (the server answered 5xx). None has `959100` and none was interrupted. In 29 rows no rule
 judges the request's values. The other two also have `920420` for a `text/plain` content type and are over the
-blocking threshold on it: the push suite's start-up poll, which sends no content type while it waits for the
-functions to answer. All come from tests:
+blocking threshold on it: the push suite's start-up poll, which sets no content type, so `fetch` sends `text/plain`, while it waits for the functions to answer. All come from tests:
 
 - internal functions and `ops-health` on a local stack that has no secret configured (`500 internal`,
   `503 not_configured`);
