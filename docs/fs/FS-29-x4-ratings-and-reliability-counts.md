@@ -88,7 +88,7 @@ Data, all in the inventory:
 | --- | --- | --- |
 | `ratings.id`, `ratings.stars`, `tags`, `ratee_id`, `ratee_role` | the rating and who it is about | while the accounts exist; the person link is removed on account deletion |
 | `ratings.booking_id`, `trip_id`, `rater_id`, `window_closes_at`, `revealed_at`, `created_at` | the ride, the rater and the times | 12 months after the ride, then removed or reset (kept while the trip has a report or a contest) |
-| `profile_private.rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count` | the member's own and the grouped figures | account lifetime |
+| `profile_private.rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | the member's own and the grouped figures | account lifetime |
 | `reliability_events` (existing core table) | the marks the counts are made from | 12 months |
 
 <!-- /hand:states -->

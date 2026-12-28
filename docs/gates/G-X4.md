@@ -57,20 +57,19 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## What is missing
 
-| #   | Item                                                                                                                       | Who               |
-| --- | -------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| 1   | Draft privacy notice v5 with the ratings wording, checked against the code                                                 | a thread          |
-| 2   | A way to run the `core` suite with the flag on, and that run green                                                         | a thread          |
-| 3   | Keep the `e4-01` video as evidence (the clip), from a run on `main`                                                        | a thread          |
-| 4   | Keep FS-29, SD 06 and 13 and TD 11 current                                                                                 | a thread          |
-| 5   | UG chapter 06, X4 section, with screenshots (once the flag is on)                                                          | a thread          |
-| 6   | A test that the request screen passes the counts through, and the `get_ride_request` comment that does not mention ratings | a thread          |
-| 7   | A run of the attack script with its two ratings cases                                                                      | a thread          |
-| 8   | `deps/g-x4` with `evidence/deps/g-x4.md`                                                                                   | a thread          |
-| 9   | Ratings screens on a phone, with TalkBack                                                                                  | the phone session |
-| 10  | Read and approve the notice version (legal text)                                                                           | the student       |
-| 11  | Publish it on staging and turn the flag on                                                                                 | the PC manager    |
-| 12  | G-Q and G-X3 first, or the order waived with a reason                                                                      | the student       |
+| #   | Item                                                                       | Who               |
+| --- | -------------------------------------------------------------------------- | ----------------- |
+| 1   | Draft privacy notice v5 with the ratings wording, checked against the code | a thread          |
+| 2   | A way to run the `core` suite with the flag on, and that run green         | a thread          |
+| 3   | Keep the `e4-01` video as evidence (the clip), from a run on `main`        | a thread          |
+| 4   | Keep FS-29, SD 06 and 13 and TD 11 current                                 | a thread          |
+| 5   | Screenshots for UG 06 section 6.4 (once the flag is on)                    | a thread          |
+| 6   | A run of the attack script with its two ratings cases                      | a thread          |
+| 7   | `deps/g-x4` with `evidence/deps/g-x4.md`                                   | a thread          |
+| 8   | Ratings screens on a phone, with TalkBack                                  | the phone session |
+| 9   | Read and approve the notice version (legal text)                           | the student       |
+| 10  | Publish it on staging and turn the flag on                                 | the PC manager    |
+| 11  | G-Q and G-X3 first, or the order waived with a reason                      | the student       |
 
 ## What the student would sign
 
