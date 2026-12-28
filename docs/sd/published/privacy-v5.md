@@ -29,7 +29,7 @@ We rely on your agreement. The app records it with the date and the version of t
 
 **Optional:** location for placing a point, and phone notifications. You can also write messages, send reports and block other members. If you skip an optional item, you can still use the app.
 
-**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; and a push address for your phone if you allow notifications.
+**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; for each completed ride you took as a passenger, an estimate of the fuel and CO2 it saved; and a push address for your phone if you allow notifications.
 
 **What we do not ask for:** a phone number, date of birth, national ID, licence or insurance papers, gender, health details, your contacts or your photos. The app has no profile photo, car details, ratings or payments today. Anything you type yourself, in a note, a message or a report, is stored as you wrote it, so do not put a phone number or private details there unless you mean to.
 
@@ -100,6 +100,8 @@ Be aware that some data is **not yet removed automatically**.
 - route calculations made for one request: at the first nightly removal after 24 hours; saved routes not used for 30 days (routes between common places and campuses are kept).
 
 **Removed by an action:** your phone's push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.
+
+Savings estimates are kept; after 12 months, or when you delete your account, without your name.
 
 Home point, if you save one: until you remove it or ask to delete your account
 

@@ -40,6 +40,7 @@ import { useAnnounceChange } from '../useAnnounceChange';
 import { useSayLine } from '../useSayLine';
 import type { PassengerDayActions } from '../usePassengerDayActions';
 import type { PickupCodeView } from '../usePickupCode';
+import { LiveTrafficButton } from './LiveTrafficButton';
 import { PickupCodeCard } from './PickupCodeCard';
 
 /** What the screen reads: get_trip's passenger page (parsePassengerTrip), whole. */
@@ -323,6 +324,11 @@ export function PassengerDayScreen({
                   {etaSource}
                 </AppText>
               )}
+              {etaSource === t('tripday.eta.estimate') &&
+              over === undefined &&
+              campusAt !== undefined ? (
+                <LiveTrafficButton campus={campusAt} />
+              ) : null}
               {day.status === 'pending' ? (
                 <StatusStrip kind="neutral" icon="time" text={t('tripday.pending')} />
               ) : day.status === 'live' ? (

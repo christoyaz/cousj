@@ -1,4 +1,31 @@
-CoUSJ is a carpool app for the USJ community. It is a student competition project. This text is a draft: USJ has not approved it, a lawyer has not reviewed it, and it does not claim that the app complies with any law.
+-- B43: the demo's privacy notice, version 5: privacy@v5 with the line about the emergency screen and Share trip details (block E) and the savings records
+-- lines (block I, records the app already makes). Published only when the emergency extra goes on
+-- The student approved these words on Mon 28 Dec 2026; it lands after the core and urgence test run. Staging and local only, as the earlier ones.
+create function private.publish_demo_privacy_v5() returns void
+language plpgsql set search_path = ''
+as $fn$
+declare
+  v_env constant text := lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), '')));
+  v_reason constant text := 'The student approved the emergency and savings lines of the demo privacy notice, 28 Dec 2026.';
+  v_onboarded uuid[];
+  v_stamps timestamptz[];
+begin
+  -- Only where privacy@v4 is the current notice and no privacy@v5 is there: a text published by an admin is never
+  -- overtaken, and never stops a deploy as a duplicate.
+  if v_env not in ('staging', 'local') or private.legal_version('privacy_notice') is distinct from 'privacy@v4'
+     or exists (select 1 from public.legal_documents as l where l.kind = 'privacy_notice' and l.version = 'privacy@v5')
+  then
+    return;
+  end if;
+  -- A publish sends every member back through first run. The notice says it does not ask again when a new version is
+  -- published, so those who had finished it are put back as they were; their consent records keep privacy@v4.
+  -- No one finishes first run between this reading and the publish. The publish's own lock first, then the table, so an
+  -- admin's publish cannot deadlock it; exclusive, so no row lock is held under it (reads go on).
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('legal_publish', 0));
+  lock table public.profile_private in exclusive mode;
+  select array_agg(pp.user_id), array_agg(pp.onboarded_at) into v_onboarded, v_stamps
+  from public.profile_private as pp where pp.onboarded_at is not null;
+  perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v5', 'Privacy notice', $legal$CoUSJ is a carpool app for the USJ community. It is a student competition project. This text is a draft: USJ has not approved it, a lawyer has not reviewed it, and it does not claim that the app complies with any law.
 
 This version is for the competition. It is meant to hold invented data only, with test accounts. It must not be used with real USJ accounts or real personal details. The notice describes what the app does today, so that it can be read before any real use.
 
@@ -10,7 +37,7 @@ This version is for the competition. It is meant to hold invented data only, wit
 
 ## Why we use your data
 
-To let members of the USJ community share car trips between their area and a USJ campus: to sign you in, show trips to people who search for them, handle requests and bookings, let a driver and a passenger talk, run the trip on the day, and deal with reports, blocks and disagreements. To let people who rode together rate each other. Counts (for example of trips and open reports) are used to run the service. We do not sell your data, send advertising, or use analytics or tracking tools.
+To let members of the USJ community share car trips between their area and a USJ campus: to sign you in, show trips to people who search for them, handle requests and bookings, let a driver and a passenger talk, run the trip on the day, and deal with reports, blocks and disagreements. Counts (for example of trips and open reports) are used to run the service. We do not sell your data, send advertising, or use analytics or tracking tools.
 
 We rely on your agreement. The app records it with the date and the version of the text you accepted.
 
@@ -29,9 +56,9 @@ We rely on your agreement. The app records it with the date and the version of t
 
 **Optional:** location for placing a point, and phone notifications. You can also write messages, send reports and block other members. If you skip an optional item, you can still use the app.
 
-**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; and a push address for your phone if you allow notifications. After a ride, you and the other person can each give 1 to 5 stars and a few positive labels, within 7 days.
+**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; for each completed ride you took as a passenger, an estimate of the fuel and CO2 it saved; and a push address for your phone if you allow notifications.
 
-**What we do not ask for:** a phone number, date of birth, national ID, licence or insurance papers, gender, health details, your contacts or your photos. The app has no profile photo, car details or payments today. Anything you type yourself, in a note, a message or a report, is stored as you wrote it, so do not put a phone number or private details there unless you mean to.
+**What we do not ask for:** a phone number, date of birth, national ID, licence or insurance papers, gender, health details, your contacts or your photos. The app has no profile photo, car details, ratings or payments today. Anything you type yourself, in a note, a message or a report, is stored as you wrote it, so do not put a phone number or private details there unless you mean to.
 
 ## Your location
 
@@ -55,11 +82,10 @@ If you save a home point, only you see it; it fills in your pickup or start, and
 - Once a seat is accepted, the driver and the passengers of that trip see each other's full names and the stops at their exact points.
 - Your faculty shows only on your profile card. It can be opened by people you share or have shared a ride with (for a cancelled seat, up to 24 hours after the cancellation), by someone you have asked for a seat or invited (or who has asked or invited you) while that request is waiting, and by someone you have a conversation with that is still visible. Your home campus, e-mail address and student, teacher or staff status are not shown to other members.
 - A conversation is between two people: the driver and the passenger.
-- A rating is counted only after both of you have rated; if only one does, it is never shown. You never see a single rating you received, or the ones you gave. Your own page shows how many ratings you have received and, from 3, your average and their labels; the average and labels change only when at least 3 more have come in. We tell you when both of you have rated a ride, so you can tell who rated you, but not what they gave. With so few, totals can sometimes still give it away, for example when an average of 5 shows that all three gave five. From 3 ratings, members who see you on a search result, a waiting request or your profile card see your average and how many ratings you have; the figure moves only in steps of at least 3 new ratings. Even if you have no ratings, the same members see your counts of late cancellations, no-shows and late arrivals over the last 12 months.
 - The driver can see which passenger was marked absent. A passenger can see a no-show recorded about their own seat, and a late arrival recorded for the trip.
 - If you contest a no-show, the other person on that booking can have access to your reason and note. If you contest a late arrival, only you and the moderators can. A reason you type when you cancel can be shown to the people affected.
 
-**Moderators and administrators** can open member pages (name, faculty, account status, dates such as your last sign-in, your confirmations, reports about you and reports you sent, past decisions and their reasons, counts of no-shows, late cancellations and late arrivals, how many bookings your blocks cancelled, and staff roles; your average rating from 3 ratings, how many you received and their labels), reports, with what the reporter wrote and a copy of what was attached when the report was sent (the reported person's name and faculty, a note they sent with a ride request, the messages if the reporter included them, and then also the trip's direction, time, status and note), and disagreements about marks. If a report has a conversation attached (the reporter included it, or reported a message in it), a moderator or administrator handling it can also open that conversation itself, up to its newest 500 messages and including later ones. They must give a reason and it is recorded. They can remove a message: you no longer see it, but its text is kept for staff. The e-mail address is shown to administrators only. Moderators see who sent a report. Moderators and administrators can also see which members searched unusually often on a day: their name and the number of searches, never where they searched. Administrators can also read the record of who did what, with the reasons given. Moderators and administrators need a second sign-in step (a code from an authenticator app) for this staff access. We record each time staff open a member page, search for members, open the daily list of members who searched unusually often, open a report or a disagreement, or read the record of who did what. We do not record when they look at the lists of reports and disagreements, which show names. Their screens do not show your position or your points.
+**Moderators and administrators** can open member pages (name, faculty, account status, dates such as your last sign-in, your confirmations, reports about you and reports you sent, past decisions and their reasons, counts of no-shows, late cancellations and late arrivals, how many bookings your blocks cancelled, and staff roles), reports, with what the reporter wrote and a copy of what was attached when the report was sent (the reported person's name and faculty, a note they sent with a ride request, the messages if the reporter included them, and then also the trip's direction, time, status and note), and disagreements about marks. If a report has a conversation attached (the reporter included it, or reported a message in it), a moderator or administrator handling it can also open that conversation itself, up to its newest 500 messages and including later ones. They must give a reason and it is recorded. They can remove a message: you no longer see it, but its text is kept for staff. The e-mail address is shown to administrators only. Moderators see who sent a report. Moderators and administrators can also see which members searched unusually often on a day: their name and the number of searches, never where they searched. Administrators can also read the record of who did what, with the reasons given. Moderators and administrators need a second sign-in step (a code from an authenticator app) for this staff access. We record each time staff open a member page, search for members, open the daily list of members who searched unusually often, open a report or a disagreement, or read the record of who did what. We do not record when they look at the lists of reports and disagreements, which show names. Their screens do not show your position or your points.
 
 The emergency screen lets you call emergency numbers (today 112, 140 and 125) and share your trip details with anyone you choose, through your phone. A passenger's message names the driver; a driver's message names the passengers. It also gives the start, pickup or drop-off place, the campus, the times and a short trip reference, and, when car details are on, the car and, if you may see it, its plate. CoUSJ does not receive what you send or whom you send it to, and does not monitor trips.
 
@@ -100,13 +126,13 @@ Be aware that some data is **not yet removed automatically**.
 - the record of a data download that failed: after 30 days;
 - route calculations made for one request: at the first nightly removal after 24 hours; saved routes not used for 30 days (routes between common places and campuses are kept).
 
-- 12 months after a ride, a rating no longer says which ride it was or who gave it; the stars and labels stay with the person rated (longer while a report or disagreement about the trip is still stored).
-
 **Removed by an action:** your phone's push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.
+
+Savings estimates are kept; after 12 months, or when you delete your account, without your name.
 
 Home point, if you save one: until you remove it or ask to delete your account
 
-**Kept for now with no automatic deletion** (unless you delete your account, see below): your account and profile, what remains of trips, accepted requests and bookings after the periods above, pickup codes, repeating trips and weekly seats that are still running, your confirmations of age and licence, consent records, ratings (including one never shown because the other person did not rate), and a data download request that never finished (until you ask for another).
+**Kept for now with no automatic deletion** (unless you delete your account, see below): your account and profile, what remains of trips, accepted requests and bookings after the periods above, pickup codes, repeating trips and weekly seats that are still running, your confirmations of age and licence, consent records, and a data download request that never finished (until you ask for another).
 
 A conversation becomes read-only 7 days after the trip, 2 hours after a seat is cancelled, or at once if one of you blocks the other. 30 days after the trip it no longer appears to either person, and the nightly removal then deletes it, unless a report or disagreement holds it as said above. Copies of messages attached to a report are kept with the report.
 
@@ -119,7 +145,7 @@ If an account is banned, we keep a one-way fingerprint of its USJ directory iden
 In **Profile, Privacy centre** you can:
 
 - **see your consents** and withdraw the ones for location pins and live location. Withdrawing live location stops you offering new rides until you accept again; a trip already under way keeps sharing until it ends. Withdrawing location for pins records your choice but does not change your phone's permission: turn that off in your phone's settings. If you leave it on and tap "Use my location" again, a new consent is recorded.
-- **download your data**, once a day. The file is available for 24 hours. It includes both sides of your conversations, without the other person's name. It includes the ratings you gave, until your name is taken off them 12 months after the ride, the number of ratings you have received and, from 3, the same average as your own page; not their labels or who rated you. It does not include: your student, teacher or staff status; your directory identifiers; push addresses; pickup codes; what a moderator wrote about a decision (the kind of reason and any message to you are included); the names of other members, including those you blocked; the text of reports you sent; conversations more than 30 days after the trip; or notifications older than 90 days; reports made about you; what the other person wrote in a disagreement or when cancelling; messages a moderator removed; or saved route calculations, even though we still store them. It lists when a moderator or administrator opened your member page, found you in a search, opened a daily list of unusual searches that included you, or opened a disagreement you are part of or a report you filed: the time, their role and any reason, not their name. It does not list reads of reports made about you, or reads of the record of who did what. Trips, bookings and requests from which your name was removed after 12 months are no longer listed as yours in the file.
+- **download your data**, once a day. The file is available for 24 hours. It includes both sides of your conversations, without the other person's name. It does not include: your student, teacher or staff status; your directory identifiers; push addresses; pickup codes; what a moderator wrote about a decision (the kind of reason and any message to you are included); the names of other members, including those you blocked; the text of reports you sent; conversations more than 30 days after the trip; or notifications older than 90 days; reports made about you; what the other person wrote in a disagreement or when cancelling; messages a moderator removed; or saved route calculations, even though we still store them. It lists when a moderator or administrator opened your member page, found you in a search, opened a daily list of unusual searches that included you, or opened a disagreement you are part of or a report you filed: the time, their role and any reason, not their name. It does not list reads of reports made about you, or reads of the record of who did what. Trips, bookings and requests from which your name was removed after 12 months are no longer listed as yours in the file.
 
 **Delete your account** in Profile, Privacy centre, "Delete my account". You type your USJ e-mail address to confirm, and you may be asked to sign in again. It cannot be undone.
 
@@ -127,7 +153,7 @@ In **Profile, Privacy centre** you can:
 
 **When it is done.** Your account is deleted within 10 days of your request, and never before the seventh day. The app shows the date. Three things can make it later than the tenth day, only until they end: a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.
 
-**What is deleted, and what stays.** Deleted: your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you. The exact points of your own trips and of your ride requests are removed. What stays: finished trips and bookings, without your name (until the 12 months above); reports and disagreements involving you, which stay for staff without your name on the record (a copy of what was filed, with names as filed, stays inside a report until it is deleted, 12 months after it is closed); moderators' decisions; your consent records, without your name, marked withdrawn, for 12 months as proof; ratings you gave or received, without your name; and records of who did what, which hold only a number that points to nobody. If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands. The code is removed within an hour after that. No e-mail is sent. Copies in backups are replaced as said above.
+**What is deleted, and what stays.** Deleted: your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you. The exact points of your own trips and of your ride requests are removed. What stays: finished trips and bookings, without your name (until the 12 months above); reports and disagreements involving you, which stay for staff without your name on the record (a copy of what was filed, with names as filed, stays inside a report until it is deleted, 12 months after it is closed); moderators' decisions; your consent records, without your name, marked withdrawn, for 12 months as proof; and records of who did what, which hold only a number that points to nobody. If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands. The code is removed within an hour after that. No e-mail is sent. Copies in backups are replaced as said above.
 
 You can turn notifications off in your phone's settings. You can change your faculty in your profile.
 
@@ -136,3 +162,13 @@ Lebanon's Law No. 81 of 2018 gives you rights over your personal data, including
 ## Changes to this notice
 
 Each version has a number and a date. Today the app asks you to accept this notice only when you first join: it does not yet ask again when a new version is published. The current version is always in the app.
+$legal$, v_reason);
+  update public.profile_private as pp set onboarded_at = m.stamp
+  from unnest(v_onboarded, v_stamps) as m (id, stamp) where pp.user_id = m.id;
+end;
+$fn$;
+revoke all on function private.publish_demo_privacy_v5() from public, anon, authenticated, service_role;
+comment on function private.publish_demo_privacy_v5() is
+  'B43: publishes privacy@v5 of the demo where app.env is staging or local; run by this migration.';
+
+select private.publish_demo_privacy_v5();

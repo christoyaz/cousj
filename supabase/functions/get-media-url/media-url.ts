@@ -30,10 +30,19 @@ export interface MediaUrlOptions {
   now?: () => Date;
 }
 
+// The console calls this from its own origin (B59), and the gateway leaves CORS to each function. Any origin may
+// ask, as PostgREST allows: the right comes from the token in the header, never from a cookie a browser adds by itself.
+const ORIGIN = { 'access-control-allow-origin': '*' };
+const PREFLIGHT = {
+  ...ORIGIN,
+  'access-control-allow-methods': 'POST, OPTIONS',
+  'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info',
+};
+
 const reply = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: { ...ORIGIN, 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 
 interface Answer {
@@ -167,6 +176,8 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
   }
 
   return async (request) => {
+    if (request.method === 'OPTIONS')
+      return new Response(null, { status: 204, headers: PREFLIGHT });
     let answer: Answer;
     try {
       answer = await handle(request);

@@ -245,6 +245,55 @@ export const ATTACKS: Attack[] = [
       };
     },
   },
+  {
+    id: 'stats',
+    title: 'Read the admin statistics as a member',
+    run: async ({ ports, outsider }) => {
+      const attempt = await ports.rest('POST', 'rpc/admin_stats', outsider.jwt, {
+        p_from: '2026-12-01',
+        p_to: '2026-12-31',
+      });
+      // The app's own refusal shows the function was found and its staff check answered.
+      return {
+        refused: attempt.status === 403 && attempt.hint === 'errors.forbidden',
+        proven: attempt.status === 200 || attempt.hint.startsWith('errors.'),
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'places',
+    title: 'Search places without signing in',
+    run: async ({ ports, outsider }) => {
+      const send = (bearer: string | null) =>
+        ports.rest('POST', 'rpc/search_places', bearer, { p_query: 'kaslik' });
+      const attempt = await send(null);
+      const control = await send(outsider.jwt);
+      return {
+        refused: denied(attempt),
+        // A member is answered: with places, or with the switch's own refusal while it is off.
+        proven: control.status === 200 || control.hint === 'errors.invalid_input',
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'switches',
+    title: "Read another member's notification switches",
+    run: async ({ ports, driver, outsider }) => {
+      const attempt = await ports.rest(
+        'GET',
+        `notification_preferences?select=member_id&member_id=eq.${driver.uid}`,
+        outsider.jwt,
+      );
+      const own = await ports.rest('POST', 'rpc/get_notification_preferences', driver.jwt, {});
+      return {
+        refused: denied(attempt),
+        proven: own.status === 200 || own.hint === 'errors.invalid_input',
+        seen: said(attempt),
+      };
+    },
+  },
 ];
 
 const UUID = /^[0-9a-f-]{36}$/;

@@ -180,7 +180,7 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 
 | Key | Default | Demo | Used by |
 |---|---|---|---|
-| `features.vehicles` / `photos` / `live_location` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
+| `features.vehicles` / `photos` / `live_location` / `live_traffic` / `pricing` / `ratings` / `urgence` / `wallet` / `instant_booking` / `saved_searches` / `group_chat` / `notification_preferences` / `place_search` / `offline_card` / `admin_stats` | all `false` until their step ships, except `live_location`: since S0-58 the core's privacy kill switch, `true` from build step B38a; it gates live sharing (§3.16) and the `geofence` source (§4.7), the one stated exception to "Core never branches on flags" (05 §4.5) | — | §0.2 |
 | `trip.publish_horizon` | 7 days | — | publish, materialise |
 | `trip.publish_min_lead` | 30 min (student answer, 28 Sep 2026; was 90 min) (must stay > `request.expiry_before_departure`, 30 > 15; the settings registry refuses otherwise, except in the demo profile) | 2 min | publish, materialisation (DL-16) |
 | `trip.min_lead` | 15 min | 2 min | `update_trip` (a moved departure) |
@@ -964,6 +964,8 @@ Switching it back on affects new acceptances only.
 | `wallet.hold_created` (X6, at acceptance) | the passenger | I | — | — |
 | `saved_search.match` (X7) | the passenger | P | `push.saved_search` | normal |
 | Staff events: section 06 §12 owns them (`staff.report_new`, `staff.report_escalated`, `staff.contest_new`, `staff.admin_granted`, X3 `staff.fuel_price_pending`, X6 `staff.release_blocked`, `staff.wallet_invariants_red`) | staff, never the involved ones | P (digest, at most one per 10 min per type) | `push.staff` | normal |
+
+*As built (Mon 28 Dec 2026, B84):* `wallet.hold_created` is emitted by the booking's hold trigger, in app only, and only when money was held. The one who acts is never told (§1.7), so a passenger who accepts an invite gets no notice.
 
 *Amended Sat 28 Nov 2026 (B25): the staff list above lacks `staff.fuel_price_failed`, which 06 §9.12 (S0-139) sends to every admin when a fetched fuel price fails the hard checks; it is an X3 staff event like `staff.fuel_price_pending`, with the same recipient rule, push digest and key. 06 §12's own table does not list it yet either. Like every `staff.*` type, the app opens the inbox for it (05 §11).*
 

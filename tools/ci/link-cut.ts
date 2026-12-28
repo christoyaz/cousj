@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http';
 export const API_CONTAINER = 'supabase_kong_cousj';
 export const LINK_PORT = 8092;
 export const LINK_URL = `http://127.0.0.1:${String(LINK_PORT)}`;
-export const LINK_FLOWS = ['offline/banner-and-queue.yaml'];
+export const LINK_FLOWS = ['offline/banner-and-queue.yaml', 'offline/trip-card.yaml'];
 
 const docker = (args: string[]): boolean =>
   spawnSync('docker', args, { stdio: 'inherit', timeout: 60_000 }).status === 0;

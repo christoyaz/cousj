@@ -96,6 +96,15 @@ The wallet is fictitious in this project: integer minor units, an append-only le
 | 8.5 | The hand-over meeting happened: the accounts inventory, the first-week list and the registration checklist (`docs/handover/`).        | Open (after the freeze).                                                                                                                         |
 | 8.6 | The faculty list is filled (`public.faculties`): the first-run **About you** page needs it.                                           | Built: the migration `20261223080000_b23_faculty_rows.sql` inserts the faculty rows on every host. Open: USJ confirms the list.                  |
 
+## 9. The extras' switches
+
+Every extra is off as seeded. Before one is switched on in production, its gate in [docs/gates](../gates/README.md) is passed or its open lines accepted, and the privacy notice covers what it stores.
+
+- **X1:** cars and photos have separate switches. Photos need `media-upload`, `get-media-url` and `media-sweep` deployed and the app's photo screens, which are not built. The car-model list is loaded by a migration (2026 models only).
+- **X3:** needs IPT's permission (7.1 above), a contact address in the reader's User-Agent, an approved fuel price and exchange rate, and the legal answer in 5.1.
+- **X6:** `features.wallet` is read-only; `wallet.enabled` has its own server call and no console page. It stays off in production (6.1).
+- **X7:** each comfort has its own switch; those of saved rides, group chat and instant booking are still read-only.
+
 ## Verification
 
 The list is finished when every row of sections 1 to 4 and 8 is "Done" with its evidence, and every row of sections 5 to 7 either has an answer or is recorded as a risk that STI accepts. A row that stays "Open" for lack of a build (NOT BUILT) is reported to the project team before the date is set.

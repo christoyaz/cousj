@@ -1024,7 +1024,6 @@ select private.publish_demo_privacy_v2();
 select private.publish_demo_privacy_v3();
 select private.publish_demo_privacy_v4();
 select private.publish_demo_privacy_v5();
-select private.publish_demo_privacy_v6();
 SQL
 
 # The Vault entries Postgres needs (01 §6.3; 08 §13.3): the internal functions' address and secret for

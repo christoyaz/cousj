@@ -63,7 +63,7 @@ Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](
 | Fuel, electricity and exchange rates (extra 3, off) | Members, approved and replaced values only                                                                                                                                                                                                                                                                                                                         |
 | Impact records                                      | The passenger of the booking                                                                                                                                                                                                                                                                                                                                       |
 
-Wallet tables do not exist.
+The wallet tables belong to extra X6, partly built and switched off. No client has a grant on them; a member reads their own test wallet through three functions ([chapter 11](11-money.md)).
 
 ## Ride context
 
@@ -116,6 +116,6 @@ Server messages carry identifiers and states, not message text or positions. Tes
 
 ## Storage
 
-A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. Photo upload and its buckets (extra 1) are not built.
+A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. The private `avatars` bucket (extra 1, off) has no client policy: `media-upload` writes a member's own photo, and `get-media-url` signs a 10-minute link for who may see it.
 
 TODO(docs): generated permission matrix and matrix results, B106.

@@ -11,7 +11,7 @@
 // wrong (B28 fixes): a publish whose answer was lost, a campus closed meanwhile, a refused or failed quote, no
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 import {
   createElement,
@@ -380,7 +380,13 @@ describe('M19 wired', () => {
   });
 
   // x3-pricing-impact §4.2: the cost share row, drawn from preview_seat_share.
-  const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+  const car = {
+    id: 'car-1',
+    make: 'Zephyrine',
+    model: 'Moulin',
+    modelYear: 2021,
+    category: 'family_sedan',
+  };
   const cars = (list: object[]) => ({ status: 'ready', cars: list });
   const mine = cars([{ ...car, colour: 'grey', isDefault: true }]);
 
@@ -424,6 +430,37 @@ describe('M19 wired', () => {
     await fireEvent.press(await screen.findByRole('button', { name: /^Free/ }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Share the cost' }));
     expect(await screen.findByText('US$1.65 per seat')).toBeOnTheScreen();
+  });
+
+  it('opens "How is this calculated?" from the sheet and comes back (05 M19, M57)', async () => {
+    mockCars = mine;
+    mockPreview = {
+      state: 'priced',
+      per_seat_minor: 165,
+      per_seat_lbp: 147000,
+      breakdown: {
+        driver_mode: 'auto',
+        passengers: 1,
+        distance_m: 12000,
+        energy_per_100km: 6.5,
+        energy_unit: 'l',
+        price_lbp_per_20l: 1500000,
+        peak_factor: 1,
+        fx_lbp_per_usd: 89500,
+        energy_cost_lbp: 58500,
+        driver_weight: 1,
+        minimum_applied: false,
+      },
+    };
+    await renderIn(<PublishSeatsRoute />, filled());
+    await fireEvent.press(await screen.findByRole('button', { name: /US\$1\.65 per seat/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.getByText('Zephyrine Moulin 2021')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    // The page's own back arrow has the same name.
+    const sheet = within(screen.getByTestId('publish-price-sheet'));
+    await fireEvent.press(sheet.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 
   it('promises no fall with one seat', async () => {
@@ -591,6 +628,53 @@ describe('M20 wired', () => {
       }),
     );
     expect(screen.getByText('Free')).toBeOnTheScreen();
+  });
+
+  // The server refuses a shared cost for a rejected car, so its driver rides free (B71).
+  it('publishes a free ride for a driver whose car was rejected', async () => {
+    mockPricing = 'on';
+    const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+    mockCars = { status: 'ready', cars: [{ ...car, colour: 'grey', isDefault: true }] };
+    mockPreview = {
+      state: 'unavailable',
+      per_seat_minor: 0,
+      per_seat_lbp: 0,
+      breakdown: { unavailable: 'vehicle_rejected' },
+    };
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-1' }));
+    expect(await screen.findByText('Free (cost share not available)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(mockCalls.find(({ name }) => name === 'publish_trip')?.args).toMatchObject({
+        p_price_mode: 'free',
+      }),
+    );
+  });
+
+  // The preview may be slow, fail, or be older than the rejection: the server's refusal says it too.
+  it('sends the ride as free after the server refused a shared cost for the car', async () => {
+    mockPricing = 'on';
+    const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+    mockCars = { status: 'ready', cars: [{ ...car, colour: 'grey', isDefault: true }] };
+    const answer = mockRespond;
+    mockRespond = (call) =>
+      (call.args as { p_price_mode?: string }).p_price_mode === 'free'
+        ? answer(call)
+        : Promise.resolve({
+            data: null,
+            error: { code: 'PT403', message: 'vehicle_required', details: null, hint: null },
+            status: 403,
+          });
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-1' }));
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Free')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip').at(-1)?.args).toMatchObject({
+        p_price_mode: 'free',
+      }),
+    );
   });
 
   it("publishes the driver's own amount", async () => {
