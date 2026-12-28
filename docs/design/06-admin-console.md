@@ -459,7 +459,7 @@ Counters use the same mechanism as the app's limits (03 `limits.*`).
 - **Top bar:** environment badge (LOCAL grey, STAGING amber, nothing in production), « MODE TEST — fictitious money » banner when `wallet_provider = 'mock'` (R-14), a red "Wallet invariants failing" banner when X6 invariants are red (links to `/wallet`), the staff member's name and roles, "Sign out".
 - **Content:** page title, optional filters row, main area. Layout works from 768 px width; below that, tables scroll horizontally inside their container (the page itself never scrolls sideways).
 
-*As built Sun 27 Dec 2026 (look B):* from 1024 px up there is no top bar: the product name, the environment badge, the sections (each with an icon) and, at the foot, the staff member and Sign out are one navy sidebar. Under 1024 px they are a navy top bar with Menu.
+*As built Sun 27 Dec 2026 (look B):* from 1024 px up there is no top bar: the product name, the environment badge, the sections (each with an icon) and, at the foot, the staff member and Sign out are one navy sidebar. Under 1024 px they are a navy top bar with Menu. The environment badge is one lilac tint in every environment.
 
 ### 8.2 Shared components (built once in CON-1/CON-3, reused by every page)
 | Component | Behaviour |
