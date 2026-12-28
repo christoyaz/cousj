@@ -11,6 +11,7 @@ import {
   recordConsent,
   type PublishedTrip,
   type RpcResult,
+  type PriceChoice,
 } from '@cousj/api-client';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
@@ -23,18 +24,19 @@ import { TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useFeatureFlag } from '../../../lib/feature-flags';
 import { useCampusPoints } from '../../campuses';
-import { costLine, useSeatPreview } from '../../cost-share';
+import { costLine } from '../../cost-share';
 import { useCarLine, useMyVehicles } from '../../vehicles';
 import { repeatFirstDay } from '../form';
 import { LiveConsentHost } from '../../live/components/LiveConsentHost';
 import { PageSnackbar } from '../components/PageSnackbar';
-import { isCampusClosed, isCarRefused, publishErrorText } from '../publish-error';
+import { isCampusClosed, isCarRefused, isShareRefused, publishErrorText } from '../publish-error';
 import { usePublishFlow, type PublishFlowDeps } from '../publish-flow';
 import { DEFAULT_PUBLISH_RULES, seriesInput, tripInput } from '../publish-server';
 import { usePublishDraft } from '../PublishDraftProvider';
-import { beirutInstant } from '../when';
+import { chosenShare, publishChoice } from '../price-choice';
 import { publishRouteMap } from '../publish-map';
 import { useClock } from '../useClock';
+import { useDraftShare } from '../useDraftShare';
 import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
@@ -68,18 +70,33 @@ export function PublishReviewRoute() {
     unanswered.read() === null;
   const now = useClock();
 
+  const pricing = useFeatureFlag('pricing').state;
+  const noCarAtAll =
+    !chosenCar &&
+    (myCars.status === 'off' || (myCars.status === 'ready' && myCars.cars.length === 0));
+  const wanted = publishChoice(form.price, pricing, noCarAtAll);
+  // Held by value, so the publish below is not rebuilt on every draw.
+  const mode = wanted?.mode;
+  const cap = wanted?.mode === 'lowered' ? wanted.capMinor : null;
+  const choice = useMemo<PriceChoice | null>(() => {
+    if (mode === 'free') return { mode };
+    return mode === 'lowered' && cap !== null ? { mode, capMinor: cap } : null;
+  }, [mode, cap]);
+
   const deps = useMemo<PublishFlowDeps>(
     () => ({
       fresh,
-      publish: (quoteId, clientRequestId, signal) => {
+      price: choice,
+      publish: (quoteId, clientRequestId, price, signal) => {
+        const sent = { ...form, price };
         // "Every week" publishes a series: the repeat, never a one-off time (B29, 03 §4.2).
         if (form.repeat) {
-          const series = seriesInput(form, quoteId, clientRequestId);
+          const series = seriesInput(sent, quoteId, clientRequestId);
           return series === null
             ? Promise.resolve(INCOMPLETE)
             : publishSeries(getSupabase(), series, signal);
         }
-        const input = tripInput(form, quoteId, clientRequestId);
+        const input = tripInput(sent, quoteId, clientRequestId);
         return input === null
           ? Promise.resolve(INCOMPLETE)
           : publishTrip(getSupabase(), input, signal);
@@ -88,7 +105,7 @@ export function PublishReviewRoute() {
       newKey: () => randomUUID(),
       unanswered,
     }),
-    [fresh, form, unanswered],
+    [fresh, form, unanswered, choice],
   );
   const flow = usePublishFlow(deps);
   const { state, reset } = flow;
@@ -132,6 +149,9 @@ export function PublishReviewRoute() {
     if (failed !== null && isCampusClosed(failed)) retryCampuses();
   }, [failed, retryCampuses]);
   useEffect(() => {
+    if (failed !== null && isShareRefused(failed)) dispatch({ type: 'price', price: null });
+  }, [failed, dispatch]);
+  useEffect(() => {
     if (failed !== null && isCarRefused(failed)) retryCars();
   }, [failed, retryCars]);
 
@@ -144,25 +164,15 @@ export function PublishReviewRoute() {
   if (listed !== undefined && listed !== heldCampus) setHeldCampus(listed);
   const campus = listed ?? heldCampus;
 
-  // The departure the publish sends: a series' first one.
   const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
-  // Held while Publish asks a new quote, as the route is: the same trip is not read again meanwhile.
-  const [heldQuote, setHeldQuote] = useState<string | null>(null);
-  if (quote.status === 'ready' && quote.quote.quoteId !== heldQuote) {
-    setHeldQuote(quote.quote.quoteId);
-  }
-  // With no car the answer reads as not available, so nothing is asked while a car may still be taken: whatever
-  // the flag says, until the cars are read and hold no default, or the extra is off.
-  const carUnknown =
-    !chosenCar &&
-    (myCars.status === 'loading' ||
-      myCars.status === 'error' ||
-      (myCars.status === 'ready' && myCars.cars.some((c) => c.isDefault)));
-  const share = useSeatPreview(
-    carUnknown ? null : heldQuote,
-    form.vehicleId ?? null,
-    form.leaveAt === null ? null : beirutInstant(firstDay, form.leaveAt).toISOString(),
-  );
+  const suggested = useDraftShare(form, quote, myCars, now);
+  // A free ride says so even where the suggestion could not be read.
+  const share =
+    suggested !== null
+      ? chosenShare(suggested, choice)
+      : pricing === 'on' && choice?.mode === 'free'
+        ? { state: 'free' as const, perSeatMinor: 0, perSeatLbp: 0 }
+        : null;
   const cost =
     share === null
       ? undefined

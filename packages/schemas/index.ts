@@ -63,6 +63,7 @@ export * from './src/admin-rates.ts';
 export * from './src/admin-reports.ts';
 export * from './src/admin-disputes.ts';
 export * from './src/admin-overview.ts';
+export * from './src/admin-pricing.ts';
 export * from './src/admin-stats.ts';
 export * from './src/admin-sanctions.ts';
 export * from './src/admin-settings.ts';
@@ -77,3 +78,5 @@ export * from './src/saved-searches.ts';
 // B94: place-name search.
 export * from './src/place-search.ts';
 export * from './src/prices.ts';
+export * from './src/wallet.ts';
+export * from './src/admin-vehicle-reviews.ts';

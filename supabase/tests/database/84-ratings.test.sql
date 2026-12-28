@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(44);
+select plan(46);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -120,7 +120,7 @@ select is((select r from first), '{"revealed": false, "offer_report": true}'::js
   'a 2-star first rating stays hidden and offers a report');
 select is(pg_temp.agg('U-DRV'), '0:-', 'a hidden rating counts in no average');
 select is((select count(*)::int from public.ratings where revealed_at is null), 1, 'one hidden row');
-select is(pg_temp.result_as('U-DRV', 'select to_jsonb(count(*)) from public.ratings'), '0'::jsonb,
+select matches(pg_temp.run_as('U-DRV', 'select count(*) from public.ratings'), '^42501:',
   'the rated driver cannot read it');
 select is(pg_temp.pending('U-ACC'), '{}'::uuid[], 'rated: no longer pending');
 select is(pg_temp.result_as('U-ACC', pg_temp.rate_sql(1, 2, array['friendly', 'clean_car'],
@@ -132,14 +132,20 @@ select is(pg_temp.result_as('U-DRV', pg_temp.rate_sql(1, 5, array['punctual'])),
   '{"revealed": true, "offer_report": false}'::jsonb, 'the second rating reveals both');
 select is((select count(*)::int from public.ratings where revealed_at is not null), 2, 'both revealed');
 select is(pg_temp.agg('U-DRV') || ' ' || pg_temp.agg('U-ACC'), '1:2.00 1:5.00', 'both averages follow');
-select is(pg_temp.result_as('U-DRV', 'select to_jsonb(count(*)) from public.ratings'), '2'::jsonb,
-  'each side now reads both');
+select matches(pg_temp.run_as('U-DRV', 'select count(*) from public.ratings'), '^42501:',
+  'nor a single rating once both are revealed');
+select matches(pg_temp.run_as('U-ACC', 'select count(*) from public.ratings'), '^42501:',
+  'the other side neither');
 select is((select array_agg(p.code) from public.notifications as n join tests.personas as p on p.user_id = n.user_id
   where n.type = 'rating.revealed'), array['U-ACC'], 'the first rater is told in the app; the second has the answer');
 select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'given' -> 0 ->> 'stars', '5',
   'the export has what the member gave');
-select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": 2.00}'::jsonb,
-  'and of what was received only the total');
+select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": null}'::jsonb,
+  'and of what was received no average below ratings.min_for_average: it would say that person''s stars');
+update public.app_settings set value = '1'::jsonb where key = 'ratings.min_for_average';
+select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 1, "average": null}'::jsonb,
+  'nor at a minimum of one: the received average moves only three ratings at a time');
+update public.app_settings set value = '3'::jsonb where key = 'ratings.min_for_average';
 
 select matches(pg_temp.run_as('U-ACC', $q$select public.submit_rating('a3300000-0000-4000-8000-000000000001',
   5::smallint, '{{punctual,friendly}}'::text[], gen_random_uuid())$q$), '^PT400:invalid_input:.*tags',

@@ -63,9 +63,28 @@ None of this has a device or staging run recorded here; the proofs are database,
 
 ## People safety outside the console
 
-- The app has a help page with a support contact and no emergency feature. It makes no promise of a response to an emergency.
+- With the extras off, the app has a help page with a support contact and shows no emergency feature (the Emergency screen below is built and switched off). It makes no promise of a response to an emergency.
 - Serious cases (threats, harassment as a possible offence) belong to USJ's own procedure, outside the app. That procedure, the moderators' names and the response times are for USJ to set.
 
 Closed reports and their evidence, and ended sanctions, are deleted after 12 months by the nightly job (`90-retention-reports.test.sql`); an open report, open contest or held chat keeps what it needs.
 
-TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI); ratings (X4 mini-gate); Urgence screen (X5 mini-gate).
+## Emergency screen (X5, switched off)
+
+Behind `features.urgence`. Design: 05 M50, 08 §23 row X5. Not run on a phone or iOS.
+
+- **Calls.** Police 112, Red Cross 140, Civil Defence 125, from the setting `urgence.numbers`. A trigger keeps 112 first, at most 8 numbers, each with an https source and a "checked on" date, and refuses deleting or renaming the row (`supabase/migrations/20261225347000_b79_urgence.sql`; `87-urgence.test.sql`). A tap hands a `tel:` link to the dialler; the app dials nothing.
+- **Share trip details.** `get_trip_share_card` answers the driver, or a passenger with a confirmed or boarded seat, of a scheduled, boarding or running trip; never across a block. A passenger's text names the driver, a driver's lists the passengers' full names; both give place labels, times and a short reference, and with `features.vehicles` on the car and plate. No coordinate and no link. The member sends it through the phone's share sheet to whoever they choose; CoUSJ sends nothing and cannot recall it.
+- **On the phone.** The card is held in memory only and dropped at sign-out or when the server refuses it; the flag and numbers are kept so the screen opens without a network (`apps/mobile/src/features/emergency/`, component tests in its `__tests__/`).
+- **No monitoring.** The screen says "CoUSJ does not monitor trips. In danger, call 112." Nothing on it files a report or tells staff.
+
+## Ratings (X4, switched off)
+
+Behind `features.ratings`. Design: 08 §13.5 and §23 row X4. Not run on a phone.
+
+- Only the driver and the passenger of a completed seat, once each, within `ratings.window` (7 days), and not across a block (`84-ratings.test.sql`).
+- Double-blind: a rating counts only once both have rated; a one-sided rating stays hidden. No member reads a single rating, the one they gave included: they read only their own totals, moved by three or more ratings at once, with a live count (02 §6.9.1).
+- Stars and fixed positive tags only, no free text. After 1 or 2 stars the app offers a report, which follows the Reports section above with the source `rating`.
+- Others see an average only from 3 revealed ratings, moving by at least three at a time (`96-card-ratings.test.sql`), and counts of late cancellations, no-shows and late arrivals over 12 months. Two of a group of three may come from one person.
+- Nothing is automatic: no rating or count blocks, hides or sanctions anyone. Staff see a member's average, count and tags on the member page, not single ratings (`88-console-ratings.test.sql`).
+
+TODO(docs): the harassment escalation path to USJ's procedure and moderator service levels (with STI).

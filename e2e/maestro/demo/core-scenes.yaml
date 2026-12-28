@@ -7,19 +7,26 @@
 # DEMO_DAY is the next Monday; on a seeded holiday it is published as a one-day trip (DEMO_WEEKLY=no), since a weekly
 # one would skip it.
 # It must reach DS-07 between 10 and about 35 minutes after the reset: before, today's trip has not left and Arrived is
-# refused; after, the job closes it. The scenes are not tagged: a flow nobody has run must not count as their
-# coverage. A retry may not fit the lane's job limit after a full 40-minute attempt. DS-02 passes only with the seed's
-# own Kaslik point: the estimated drive is about 20 s inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
+# refused; after, the job closes it. A retry may not fit the lane's job limit after a full 40-minute attempt. DS-02 passes only with the seed's
+# own Kaslik point: the estimated drive is about 5 minutes inside the promise. It does not start on a Monday or Wednesday before 08:05 Beirut, or after 23:00.
 # Not proven here: DS-04's "no late line". The lane has no route server, and on its estimated drive Maya's stop breaks
 # the 08:05 promise, so "Accept anyway?" is answered if it shows.
 #
 # Left to the hand run, because one device cannot do it: the lock-screen pushes (DS-04), the passenger watching the car
 # move (DS-07), both phones at once, the navigation app (DS-07), and DS-08's console half (e2e/console moderation.spec,
 # on its own data).
-# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 27 Dec 2026. Android only.
+# Passed on an emulator on 27 Dec 2026 (API 34, run 52053347303; API 36, run 52059501039). Never run on a phone.
+# Android only. Its film stops after 12 minutes, so it is kept as no scene's clip (maestro-run).
 appId: app.cousj.dev
 tags:
   - demo-chain
+  - scene:DS-02
+  - scene:DS-03
+  - scene:DS-04
+  - scene:DS-05
+  - scene:DS-06
+  - scene:DS-07
+  - scene:DS-08
 ---
 - assertTrue:
     condition: ${typeof DEMO_DAY !== 'undefined' && !!DEMO_DAY && !!DEMO_WEEKLY && !!DEMO_WED}
@@ -92,7 +99,7 @@ tags:
     env:
       FIELD: 'publish-leave-at'
       HOUR: '07'
-      MINUTE: '25'
+      MINUTE: '20'
 - runFlow:
     file: ../common/set-time.yaml
     env:
@@ -126,7 +133,7 @@ tags:
     visible:
       id: 'publish-review-action'
     timeout: 30000
-- assertVisible: 'Leave 07:25 · at CST by 08:05'
+- assertVisible: 'Leave 07:20 · at CST by 08:05'
 - runFlow:
     when:
       true: ${DEMO_WEEKLY == 'yes'}
@@ -333,7 +340,7 @@ tags:
     visible:
       id: 'conversation-screen'
     timeout: 30000
-- assertVisible: '.*, to CST 07:25'
+- assertVisible: '.*, to CST 07:20'
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Hi Karim, I will be at the Kaslik exit, by the bus stop.'

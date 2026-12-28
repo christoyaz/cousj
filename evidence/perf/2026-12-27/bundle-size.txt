@@ -1,0 +1,7 @@
+# App JavaScript size: pnpm mobile:bundle on main 864ea893c, Sun 27 Dec 2026 (cloud machine, Linux)
+
+$ node tools/expo.ts staging export --platform android --output-dir ../../node_modules/.cache/mobile-export && node tools/checks/bundle-budget.ts mobile
+› android bundles (1):
+_expo/static/js/android/entry-fd5b48cc8e4f6e2fc839896a933eb044.hbc (8.2MB)
+bundle-budget: mobile {"js_bundle_bytes":8217598}
+warning: mobile js_bundle_bytes: 8217598 B is over the 6000000 B budget of design 05 §16

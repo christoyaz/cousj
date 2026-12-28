@@ -284,8 +284,20 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_list_my_consents_
     reason: by design (03 §1.1, §4.10; 05 M59), a member reads their own consents through this SECURITY DEFINER RPC since each purpose's current text version comes from private helpers no client may call; the caller is an active or suspended auth.uid() and not one being deleted, only the caller's own rows are read, proved by 50-privacy-consents and the generated matrix (B43 part a)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_get_wallet_summary_
+    reason: by design (03 §1.1, §4.11), a member reads their own test wallet through this SECURITY DEFINER RPC since no client role may touch the wallet schema; the caller is auth.uid(), not being deleted, and only their own rows are read, proved by 115-wallet-reads and the generated matrix (B83)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_wallet_holds_
+    reason: by design (03 §1.1, §4.11), a member reads their own test wallet through this SECURITY DEFINER RPC since no client role may touch the wallet schema; the caller is auth.uid(), not being deleted, and only their own rows are read, proved by 115-wallet-reads and the generated matrix (B83)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_list_wallet_history_p_cursor bigint
+    reason: by design (03 §1.1, §4.11), a member reads their own test wallet through this SECURITY DEFINER RPC since no client role may touch the wallet schema; the caller is auth.uid(), not being deleted, and only their own rows are read, proved by 115-wallet-reads and the generated matrix (B83)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_list_reports_p_filter jsonb, p_cursor text, p_limit integer
     reason: the report queue (06 §9.3, §10); it begins with private.require_staff('moderator') (a live staff role, good standing, aal2 MFA), so any other caller gets forbidden or mfa_required, and it returns labels and chips only, never the note, the evidence or an e-mail, proved by supabase/tests/database/52-admin-report-reads.test.sql (B40)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_get_report_photo_p_report_id uuid
+    reason: the object name of the photo a report kept (06 §9.3); it begins with private.require_staff('moderator'), refuses a party to the report as admin_get_report does and writes one report.view audit row, proved by supabase/tests/database/97-report-photo.test.sql (B59)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_get_report_p_report_id uuid
     reason: one report with its frozen evidence snapshot (06 §9.3, §10); it begins with private.require_staff('moderator'), reads no live message and writes one report.view audit row per call, proved by the same pgTAP file (B40)
@@ -367,6 +379,9 @@ allow:
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_list_settings_p_group text
     reason: the settings list (06 §9.9, §9.10); it begins with private.require_staff('moderator') (MFA, good standing), a moderator gets the rules groups only and any other group is forbidden, proved by supabase/tests/database/70-admin-settings.test.sql (B45)
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_set_wallet_enabled_p_enabled boolean, p_reason text, p_confirm_text text
+    reason: the wallet kill switch (06 §9.15, 03 §3.19); it begins with private.require_staff('admin'), a 10 to 500 character reason and a step-up SSO, asks the typed words, locks the settings row and audits wallet.kill_switch_on or _off, proved by supabase/tests/database/116-wallet-kill-switch.test.sql (B87)
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_update_settings_p_changes jsonb, p_reason text
     reason: the settings save (06 §9.9, §11); it begins with private.require_staff('admin') and a 10 to 500 character reason, a wallet or auth.* key also needs a step-up SSO, whole or nothing, audited per key, proved by supabase/tests/database/70-admin-settings.test.sql (B45)
@@ -521,6 +536,15 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_search_places_p_query text
     reason: place-name search (05 M17, review-log X7-5); it begins with private.assert_active_member, refuses while features.place_search is off, rate-limits each member and returns only public place names, areas and points, never a campus gate, proved by supabase/tests/database/90-place-search.test.sql (B94)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_list_vehicle_reviews_
+    reason: the console's car review list (06 §9.13, B59); it begins with private.require_staff('moderator'), returns no plate and leaves out the caller's own car, proved by supabase/tests/database/95-car-review.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_decide_vehicle_review_p_vehicle_id uuid, p_vehicle_model_id bigint, p_model_year integer, p_decision text, p_reason text, p_category text
+    reason: decides a car review (06 §9.13, B59); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses the caller's own car and writes one vehicle_review.decide audit row, proved by supabase/tests/database/95-car-review.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_remove_content_p_kind text, p_target_id uuid, p_reason text, p_user_message text, p_report_ids uuid[], p_client_request_id uuid
+    reason: removes a member's photo (06 §9.3, B59); it begins with private.require_staff('moderator'), takes a reason of 10 to 500 characters, refuses an involved party and a staff target to a moderator, and writes one moderation.remove_content audit row, proved by supabase/tests/database/94-remove-photo.test.sql
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_get_photo_path_p_member_id uuid, p_trip_id uuid
     reason: by design (review-log X1-9), get-media-url asks with the member's own token which photo name it may sign; the caller is auth.uid(), only self, a ride context or a findable trip of the owner answers, every look-up is counted, proved by supabase/tests/database/93-photo-read.test.sql (B58)
   - name: authenticated_security_definer_function_executable
@@ -530,8 +554,14 @@ allow:
     cache_key: authenticated_security_definer_function_executable_public_set_instant_booking_p_instant boolean, p_trip_id uuid, p_series_id uuid
     reason: by design (03 §1.1, review-log X7-1), a driver turns instant booking on or off for their own trip or weekly trip through this SECURITY DEFINER RPC since trips and trip_series have no client write; the caller is auth.uid(), an active member who owns the row, with a current driver attestation to turn it on, proved by supabase/tests/database/105-instant-booking-settings.test.sql (B90)
   - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_begin_book_quote_p_trip_id uuid
+    reason: by design (03 §4.3, review-log X7-1), a passenger starts the quote for booking an instant trip through this SECURITY DEFINER RPC; the caller is auth.uid(), an active member not blocked from the driver, and it returns only their own id and the trip's, proved by supabase/tests/database/106-book-quote.test.sql (B90)
+  - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_get_pricing_settings_
     reason: by design (06 §9.12), an admin reads the full cost, who wrote each version and why, which members are not granted; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql
+  - name: authenticated_security_definer_function_executable
+    cache_key: authenticated_security_definer_function_executable_public_admin_preview_seat_share_p_body jsonb, p_sample jsonb
+    reason: by design (06 §9.12), an admin prices a sample trip under unpublished rules and reads the legal ceiling, which members are not granted; it saves no rule and each call is audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/117-price-preview.test.sql
   - name: authenticated_security_definer_function_executable
     cache_key: authenticated_security_definer_function_executable_public_admin_publish_pricing_settings_p_body jsonb, p_expected_version integer, p_reason text
     reason: by design (06 §9.12), an admin publishes a version of the cost-share rules since no table has a client write, with a reason, audited; SECURITY DEFINER behind private.require_staff('admin') with MFA, proved by supabase/tests/database/100-pricing-rules.test.sql

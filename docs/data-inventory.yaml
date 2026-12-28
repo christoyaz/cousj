@@ -616,7 +616,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the photo is replaced or removed, else the account lifetime
+    retention: "until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it"
     retention_job: the profiles_queue_photo trigger queues the object; the media job deletes it (B58)
     on_account_deletion: delete
     tag: X1
@@ -627,7 +627,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -638,7 +638,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -649,7 +649,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -660,7 +660,7 @@ entries:
     source: system
     visible_to: [system]
     legal_basis: membership
-    retention: until the object is deleted, within minutes
+    retention: until the object is deleted, within minutes, or after the last report naming it is deleted
     retention_job: the media job removes the row once the object is gone (B58)
     on_account_deletion: delete
     tag: X1
@@ -5111,7 +5111,7 @@ entries:
     purpose: 'the ratings key'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: while the accounts exist
     retention_job: none (the links are unlinked by svc.delete_account)
@@ -5122,7 +5122,7 @@ entries:
     purpose: 'the completed seat that is rated'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5133,7 +5133,7 @@ entries:
     purpose: 'the trip of that seat'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5144,7 +5144,7 @@ entries:
     purpose: 'who rated; unlinked when that account is deleted'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5155,7 +5155,7 @@ entries:
     purpose: 'who was rated; unlinked when that account is deleted'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: while the accounts exist
     retention_job: none (the links are unlinked by svc.delete_account)
@@ -5166,7 +5166,7 @@ entries:
     purpose: 'whether the rated member drove or rode'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: while the accounts exist
     retention_job: none (the links are unlinked by svc.delete_account)
@@ -5177,7 +5177,7 @@ entries:
     purpose: 'one to five stars'
     sensitivity: S
     source: member
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: while the accounts exist
     retention_job: none (the links are unlinked by svc.delete_account)
@@ -5188,7 +5188,7 @@ entries:
     purpose: 'the positive tags picked'
     sensitivity: S
     source: member
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: while the accounts exist
     retention_job: none (the links are unlinked by svc.delete_account)
@@ -5199,7 +5199,7 @@ entries:
     purpose: 'until when the other side may still rate'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5210,7 +5210,7 @@ entries:
     purpose: 'when both sides had rated'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5221,7 +5221,7 @@ entries:
     purpose: 'when the rating was given'
     sensitivity: S
     source: system
-    visible_to: [the rater, the ratee once revealed]
+    visible_to: [no member (totals only, 27 Dec 2026)]
     legal_basis: membership
     retention: 12 months after the ride
     retention_job: private.job_pseudonymise_history
@@ -5232,7 +5232,7 @@ entries:
     purpose: 'the average over revealed ratings'
     sensitivity: S
     source: system
-    visible_to: [staff through console reads, the export]
+    visible_to: [staff through console reads]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -5254,7 +5254,8 @@ entries:
     purpose: 'the average other members see, over revealed ratings in groups of at least three'
     sensitivity: S
     source: system
-    visible_to: [members in a ride context through get_person_card]
+    visible_to:
+      [members in a ride context through get_person_card, the member's own summary and export]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -5265,7 +5266,19 @@ entries:
     purpose: 'how many revealed ratings that average covers'
     sensitivity: S
     source: system
-    visible_to: [members in a ride context through get_person_card]
+    visible_to:
+      [members in a ride context through get_person_card, the member's own summary and export]
+    legal_basis: membership
+    retention: account lifetime
+    retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
+    on_account_deletion: delete
+    tag: P1
+  - table: public.profile_private
+    column: public_rating_tags
+    purpose: 'how many of each tag the ratings behind that average carry'
+    sensitivity: S
+    source: system
+    visible_to: [the member, through get_my_rating_summary]
     legal_basis: membership
     retention: account lifetime
     retention_job: svc.delete_account (the cascade from auth.users through profiles, Core)
@@ -6327,7 +6340,7 @@ entries:
     tag: Core
   - table: public.reports
     column: evidence
-    purpose: 'the frozen server-built snapshot (06 §9.3 v1): the target card, the trip with role labels, up to 50 messages, the request note; no address, coordinate or plate'
+    purpose: "the frozen server-built snapshot (06 §9.3 v1): the target card, the trip with role labels, up to 50 messages, the request note, the name of the reported member's photo (whose object is kept while the report is); no address, coordinate or plate"
     sensitivity: S
     source: system
     visible_to: [staff through audited RPCs (admin_get_report in B40)]
@@ -7933,6 +7946,55 @@ entries:
     on_account_deletion: delete
     tag: X1
   - table: public.vehicles
+    column: review_status
+    purpose: 'whether the car waits for a review or what was decided, for the price'
+    sensitivity: M
+    source: system
+    visible_to:
+      [
+        'self (the owner, in the data export)',
+        'moderators and admins (admin_list_vehicle_reviews, admin_decide_vehicle_review)',
+      ]
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
+    column: review_reasons
+    purpose: 'why the car is reviewed'
+    sensitivity: M
+    source: system
+    visible_to:
+      ['self (the owner, in the data export)', 'moderators and admins (admin_list_vehicle_reviews)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
+    column: reviewed_by
+    purpose: 'who decided the review'
+    sensitivity: M
+    source: system
+    visible_to: ['nobody through the API']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: set_null
+    tag: X3
+  - table: public.vehicles
+    column: reviewed_at
+    purpose: 'when the review was decided'
+    sensitivity: M
+    source: system
+    visible_to: ['self (the owner, in the data export)']
+    legal_basis: membership
+    retention: 'while the car is listed, then 12 months after archived_at (02 §10.1)'
+    retention_job: 'private.job_privacy_retention, its retention_vehicles sub-step (B57): the row deleted 12 months after archived_at'
+    on_account_deletion: delete
+    tag: X3
+  - table: public.vehicles
     column: model_year
     purpose: 'the model year'
     sensitivity: M
@@ -8307,7 +8369,7 @@ entries:
     purpose: "the driver's choice of how the seat is priced"
     sensitivity: M
     source: member
-    visible_to: [system]
+    visible_to: ['self (the driver)', 'the export']
     legal_basis: membership
     retention: 'kept with the trip (02 §6.3.3)'
     retention_job: 'none'
@@ -8329,7 +8391,7 @@ entries:
     purpose: "the driver's lower price per seat, in cents"
     sensitivity: M
     source: member
-    visible_to: [system]
+    visible_to: ['self (the driver)', 'the export']
     legal_basis: membership
     retention: 'kept with the trip (02 §6.3.3)'
     retention_job: 'none'
@@ -8395,7 +8457,7 @@ entries:
     purpose: 'the price per seat the passenger was shown, in cents'
     sensitivity: M
     source: derived
-    visible_to: [system]
+    visible_to: ['self (the passenger)', 'the export']
     legal_basis: membership
     retention: 'kept with the request (02 §6.4.3)'
     retention_job: 'none'

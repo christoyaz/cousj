@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
 import { extrasSql } from './seed-extras.ts';
+import { impactSql } from './seed-impact.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
@@ -687,6 +688,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(marksSql(plan, now));
   out.push(ratingsSql(plan, now));
   out.push(extrasSql(plan, now));
+  out.push(impactSql(plan, now));
   return out.join('\n');
 }
 

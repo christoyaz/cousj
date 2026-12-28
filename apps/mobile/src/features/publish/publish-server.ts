@@ -64,6 +64,7 @@ export function tripInput(
     seats: form.seats,
     routeQuoteId: quoteId,
     ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
+    ...(form.price ? { priceChoice: form.price } : {}),
     clientRequestId,
   };
 }
@@ -90,6 +91,7 @@ export function seriesInput(
     seats: form.seats,
     routeQuoteId: quoteId,
     ...(form.vehicleId ? { vehicleId: form.vehicleId } : {}),
+    ...(form.price ? { priceChoice: form.price } : {}),
     clientRequestId,
     repeat: {
       weekdays: [isoWeekday(day)],
