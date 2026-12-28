@@ -15,6 +15,9 @@ tags:
     env:
       PERSONA_USERNAME: rana.nassar
       DAY: ${SEARCH_DAY}
+      # The saved window is the half hour ending here; the seed's T1 is promised for 08:10.
+      ARRIVE_HOUR: '08'
+      ARRIVE_MINUTE: '15'
 - assertVisible:
     id: 'results.row.0'
 - tapOn: 'Alert me about new matches'
@@ -44,7 +47,7 @@ tags:
     id: 'home.bell'
 - extendedWaitUntil:
     visible:
-      id: 'inbox.list'
+      id: 'inbox.route'
     timeout: 30000
 - extendedWaitUntil:
     visible: '.*A ride matches your saved ride.*'

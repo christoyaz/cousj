@@ -394,6 +394,29 @@ describe('what a flow is given', () => {
   });
 });
 
+describe('e7-02 and the seed', () => {
+  // A saved ride's window is the half hour that ends at the searched arrival time (find/saved-search.ts), and the
+  // matching job takes only a trip promised inside it. The search itself is wider, so results alone prove nothing.
+  it('saves a window that holds the arrival of the seed T1', async () => {
+    const flow = readFileSync(join(repoRoot, 'e2e/maestro/find/saved-search-alert.yaml'), 'utf8');
+    const asked = /ARRIVE_HOUR: '(\d\d)'\n\s+ARRIVE_MINUTE: '(\d\d)'/u.exec(flow);
+    const end = Number(asked?.[1]) * 60 + Number(asked?.[2]);
+    const { demoPlan } = await import('../seed/seed.ts');
+    const t1 = demoPlan(new Date('2026-12-28T09:00:00Z')).trips.find((trip) => trip.key === 'T1');
+    const [hour, minute] = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Beirut',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .format(new Date(t1?.latestArrivalAt ?? 0))
+      .split(':')
+      .map(Number);
+    const arrives = (hour ?? 0) * 60 + (minute ?? 0);
+    expect(arrives).toBeGreaterThanOrEqual(end - 30);
+    expect(arrives).toBeLessThanOrEqual(end);
+  });
+});
+
 describe('the font scale of the device', () => {
   it('is 1.0 unless the run names another, which the runner puts back after the large-text flow', () => {
     expect(parseArgs(['--suite', 'core']).fontScale).toBe('1.0');
