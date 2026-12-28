@@ -965,7 +965,7 @@ Switching it back on affects new acceptances only.
 | `saved_search.match` (X7) | the passenger | P | `push.saved_search` | normal |
 | Staff events: section 06 §12 owns them (`staff.report_new`, `staff.report_escalated`, `staff.contest_new`, `staff.admin_granted`, X3 `staff.fuel_price_pending`, X6 `staff.release_blocked`, `staff.wallet_invariants_red`) | staff, never the involved ones | P (digest, at most one per 10 min per type) | `push.staff` | normal |
 
-*As built (Mon 28 Dec 2026, B84):* `wallet.hold_created` is emitted by the booking's hold trigger, in app only, and only when money was held.
+*As built (Mon 28 Dec 2026, B84):* `wallet.hold_created` is emitted by the booking's hold trigger, in app only, and only when money was held. The one who acts is never told (§1.7), so a passenger who accepts an invite gets no notice.
 
 *Amended Sat 28 Nov 2026 (B25): the staff list above lacks `staff.fuel_price_failed`, which 06 §9.12 (S0-139) sends to every admin when a fetched fuel price fails the hard checks; it is an X3 staff event like `staff.fuel_price_pending`, with the same recipient rule, push digest and key. 06 §12's own table does not list it yet either. Like every `staff.*` type, the app opens the inbox for it (05 §11).*
 

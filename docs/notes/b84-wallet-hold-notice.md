@@ -2,7 +2,8 @@
 
 ### Added
 
-- B84: a passenger is told in the app when their share of a seat is set aside (behind `wallet.enabled`, off).
+- B84: a passenger is told in the app when their share of a seat is set aside by the driver's
+  accept (behind `wallet.enabled`, off).
 
 ## AI-USAGE
 
