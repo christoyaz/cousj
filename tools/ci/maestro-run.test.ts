@@ -217,6 +217,7 @@ describe('what a flow is given', () => {
 
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.
   it.each([
+    ['e1/photo-and-car.yaml', 'features.vehicles'],
     ['e4/double-blind.yaml', 'features.ratings'],
     ['e5/emergency.yaml', 'features.urgence'],
   ])('%s runs with %s switched on, after the reset', (flow, key) => {
@@ -228,6 +229,10 @@ describe('what a flow is given', () => {
   it('gives the two-persona rating flow a cleared browser and the longer limit', () => {
     expect(flowEnv('e4/double-blind.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
     expect(flowTimeoutMs('e4/double-blind.yaml')).toBe(900_000);
+  });
+
+  it('gives the three-sign-in car flow the longer limit', () => {
+    expect(flowTimeoutMs('e1/photo-and-car.yaml')).toBe(900_000);
   });
 
   // find-02 and find-03 need a pin no seed holds: Rana posts it through the app's own RPC, on T1 for the driver who

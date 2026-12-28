@@ -1,0 +1,125 @@
+# e1-01 (05 §19.2, M30, M46, M47; demo script DS-X1-1): the car part only. Karim adds a car from the model list and puts
+# it on their seeded ride (T1); Maya, who has a seat on it, sees the car and its plate; Léa, whose request still waits,
+# sees the car without the plate. One flow, three personas: the app is cleared and the next one signs in with
+# CLEAR_CHROME=yes (an emulator only: it deletes all of Chrome's data).
+# SAFETY: the plate is a sentinel `X` plate. Type no real one.
+# State it needs: the local stack; `pnpm demo:reset --target local --today-in 220`; then, on the LOCAL database only,
+# features.vehicles on (psql: update public.app_settings set value = 'true' where key = 'features.vehicles';). The
+# Android lane does both itself (tools/ci/maestro-run.ts flowSql).
+# Not covered: the photo (B58, its screens are not built), the person card, editing or removing a car, a car that is not
+# in the list.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026. Android only.
+appId: app.cousj.dev
+tags:
+  - car
+  - e1-01
+  - scene:DS-X1-1
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn: 'Profile.*'
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-myCars'
+    timeout: 30000
+- tapOn:
+    id: 'profile-row-myCars'
+# The seed gives nobody a car.
+- extendedWaitUntil:
+    visible:
+      id: 'my-cars.empty'
+    timeout: 30000
+- tapOn: 'Add a car'
+- extendedWaitUntil:
+    visible:
+      id: 'car-form'
+    timeout: 30000
+- tapOn: 'Make or model'
+- inputText: 'Picanto'
+- hideKeyboard
+- extendedWaitUntil:
+    visible: 'Kia Picanto 1.2 AT.*'
+    timeout: 30000
+- tapOn: 'Kia Picanto 1.2 AT.*'
+- scrollUntilVisible:
+    element: 'Year'
+- tapOn: 'Year'
+- inputText: '2026'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'White'
+- tapOn: 'White'
+- scrollUntilVisible:
+    element: 'Plate'
+- tapOn: 'Plate'
+- inputText: 'X123456'
+- hideKeyboard
+- takeScreenshot: e1-01-form
+- scrollUntilVisible:
+    element: 'Save'
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: '.*X 123456.*'
+    timeout: 30000
+- takeScreenshot: e1-01-my-cars
+# The seeded ride has no car yet: the edit screen offers the new one.
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      WAIT_ID: 'trip.driver.sheet'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.edit'
+    timeout: 30000
+- tapOn:
+    id: 'trip.driver.edit'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.edit'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'Kia Picanto.* · White'
+    timeout: 30000
+- tapOn: 'Kia Picanto.* · White'
+- takeScreenshot: e1-01-edit
+- tapOn:
+    id: 'trip.edit.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 60000
+- assertNotVisible:
+    id: 'trip.edit.refusal'
+# Maya has a seat: the car and its plate.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+      CLEAR_CHROME: 'yes'
+- runFlow: ../common/open-trip.yaml
+- scrollUntilVisible:
+    element:
+      id: 'trip.car'
+    timeout: 30000
+- assertVisible:
+    id: 'trip.car'
+    text: 'White Kia Picanto.* · X 123456'
+- takeScreenshot: e1-01-booked
+# Léa only asked: the car, and no plate.
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'lea.azar'
+      CLEAR_CHROME: 'yes'
+- runFlow: ../common/open-trip.yaml
+- scrollUntilVisible:
+    element:
+      id: 'trip.car'
+    timeout: 30000
+- assertVisible:
+    id: 'trip.car'
+    text: 'White Kia Picanto[^·]*'
+- assertNotVisible: '.*123456.*'
+- takeScreenshot: e1-01-asked
