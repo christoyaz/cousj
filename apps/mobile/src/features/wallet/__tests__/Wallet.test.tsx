@@ -3,6 +3,7 @@
 import type * as ApiClient from '@cousj/api-client';
 import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { ProfileScreen } from '../../profile/screens/ProfileScreen';
 import { useWalletRow } from '../queries';
 import { HistoryRoute, HoldsRoute, WalletRoute } from '../screens/routes';
 
@@ -274,5 +275,21 @@ describe("Profile's wallet row", () => {
     await refocus();
     await act(async () => {});
     expect(result.current).toEqual({ balanceMinor: 2000 });
+  });
+
+  it('is drawn under Your rides with the balance', async () => {
+    const onOpen = jest.fn();
+    await show(
+      <ProfileScreen
+        fullName="Maya Khoury"
+        verified={false}
+        faculty={null}
+        onOpen={onOpen}
+        onSignOut={jest.fn()}
+        wallet={{ balanceMinor: 2000 }}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: /Wallet.*\$20\.00 \(test\)/ }));
+    expect(onOpen).toHaveBeenCalledWith('wallet');
   });
 });

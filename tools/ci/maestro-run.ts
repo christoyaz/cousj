@@ -212,6 +212,22 @@ end
 $$;
 `;
 
+// e3-01: both price switches on, and a car for Karim. A block, so a seed with no such driver or model fails the step
+// instead of running the flow with no car.
+const PRICE_SQL = `update public.app_settings set value = 'true' where key in ('features.vehicles', 'features.pricing');
+do $$
+begin
+  insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, is_default)
+  select u.id, m.id, 2026, 'grey', 'X123', true
+  from auth.users as u, public.vehicle_models as m
+  where u.email = 'karim.haddad@net.demo.usj.test' and m.slug = 'ademe-kia-picanto-ice-1.2-at-2026';
+  if not found then
+    raise exception 'the seed has no driver or model for the price flow';
+  end if;
+end
+$$;
+`;
+
 /**
  * find-02 and find-03 need a request pin that no seed holds: Rana posts one, through create_passenger_request as
  * herself, for the CST and at the arrival day and time of the given trip of Karim. For find-02 that trip is T1 (to
@@ -270,6 +286,7 @@ $$;
  * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
+  if (file === 'e3/price-lower-free.yaml') return PRICE_SQL;
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
   // Dated back (resetArgs), the trip is already due to be closed by the job, which would leave no late mark.
   if (file === 'tripday/late-arrival.yaml') return "select cron.unschedule('auto-close');\n";
@@ -305,6 +322,7 @@ create trigger e2e_publish_after_save after insert on public.saved_searches
 `;
 
 const FLOW_FLAGS: Record<string, string> = {
+  'e1/photo-and-car.yaml': 'features.vehicles',
   'e4/double-blind.yaml': 'features.ratings',
   'e5/emergency.yaml': 'features.urgence',
 };
@@ -334,6 +352,7 @@ export function flowTimeoutMs(file: string): number {
   return [
     'find/campus-separation.yaml',
     'requests/auto-withdraw.yaml',
+    'e1/photo-and-car.yaml',
     'e4/double-blind.yaml',
     'find/post-pin-invited.yaml',
     'tripday/absent.yaml',

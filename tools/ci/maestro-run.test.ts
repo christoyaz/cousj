@@ -227,6 +227,7 @@ describe('what a flow is given', () => {
 
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.
   it.each([
+    ['e1/photo-and-car.yaml', 'features.vehicles'],
     ['e4/double-blind.yaml', 'features.ratings'],
     ['e5/emergency.yaml', 'features.urgence'],
   ])('%s runs with %s switched on, after the reset', (flow, key) => {
@@ -235,9 +236,26 @@ describe('what a flow is given', () => {
     );
   });
 
+  // e3-01 needs both price switches and a driver with a car; the demo seed gives Karim none yet.
+  it('switches prices and cars on for the price flow, and gives the driver a car', () => {
+    const sql = flowSql('e3/price-lower-free.yaml') ?? '';
+    for (const part of [
+      "where key in ('features.vehicles', 'features.pricing')",
+      'insert into public.vehicles',
+      "where u.email = 'karim.haddad@net.demo.usj.test'",
+      "m.slug = 'ademe-kia-picanto-ice-1.2-at-2026'",
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+  });
+
   it('gives the two-persona rating flow a cleared browser and the longer limit', () => {
     expect(flowEnv('e4/double-blind.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
     expect(flowTimeoutMs('e4/double-blind.yaml')).toBe(900_000);
+  });
+
+  it('gives the three-sign-in car flow the longer limit', () => {
+    expect(flowTimeoutMs('e1/photo-and-car.yaml')).toBe(900_000);
   });
 
   // find-02 and find-03 need a pin no seed holds: Rana posts it through the app's own RPC, on T1 for the driver who
