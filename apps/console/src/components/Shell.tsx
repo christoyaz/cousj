@@ -30,6 +30,7 @@ const SECTIONS = [
   { to: '/calendar', label: tk('console.calendar.title') },
   { to: '/staff', label: tk('console.staff.title'), admin: true },
   { to: '/pricing', label: tk('console.pricing.sections'), admin: true },
+  { to: '/wallet', label: tk('console.wallet.title'), admin: true },
   { to: '/stats', label: tk('console.stats.title'), flag: 'admin_stats' },
   { to: '/rules', label: tk('console.rules.title') },
   { to: '/audit', label: tk('console.auditLog.title'), admin: true },
