@@ -18,6 +18,7 @@ import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { useImpactRow } from '../../impact';
 import { signOutHere } from '../../restricted';
 import { useMyVehicles } from '../../vehicles';
+import { useWalletRow } from '../../wallet';
 // From its own file, not the ratings index.
 import { useRatingSummary } from '../../ratings/useRatingSummary';
 import { useMyProfile } from '../queries';
@@ -35,6 +36,7 @@ const PATHS: Record<ProfileDestination, string> = {
   editProfile: '/profile/edit',
   ratings: '/profile/ratings',
   impact: '/profile/impact',
+  wallet: '/wallet',
   privacyCentre: '/privacy',
   blockedMembers: '/profile/blocked',
   myReports: '/profile/reports',
@@ -50,6 +52,7 @@ export function ProfileTab() {
   const { t } = useTranslation();
   const profile = useMyProfile();
   const impact = useImpactRow();
+  const wallet = useWalletRow();
   const { state } = profile;
   const cars = useMyVehicles();
   const summary = useRatingSummary().query;
@@ -97,6 +100,7 @@ export function ProfileTab() {
         showCars={cars.state.status === 'ready'}
         ratings={ratings}
         impact={impact ?? undefined}
+        wallet={wallet ?? undefined}
       />
     );
   } else {

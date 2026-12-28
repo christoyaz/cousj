@@ -1198,6 +1198,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Shows** balance, **Available** and **Held**, **Top up**, **Withdraw**, **Held amounts** (→ M54, count), **History** (→ M55, last 3 entries), a "Limits" row ("Balance up to $3,000 · incoming up to $10,000 a month, the legal maximum (BDL 13790 Art. 35)").
 - **Accept** available + held = balance on screen for every seeded fixture.
 - *As built Sun 27 Dec 2026 (B83):* the balance card, the held line (opens M54), a History button and the last three entries by week, and History (M55) with every movement, a page at a time. Not built: Top up, Withdraw, the entry page (M55b), History's filters and the limits.
+- *As built Mon 28 Dec 2026 (B83):* Profile's row "Wallet" under Your rides opens M51 and shows the balance (held money included). It is there only for a member who has a test wallet, while `features.wallet` is on.
 
 #### M52 · Top up · X6 and M53 · Top-up status · X6
 - **Amended (S0-132, Fri 16 Oct 2026)** "How much?" with three large amount tiles ($5, $10, $20; rounded rectangles, navy when selected), "Other amount" text button, the headroom line, Continue in a bottom bar.
