@@ -357,6 +357,7 @@ export function PublishRouteScreen({
       <ActionBar
         primary={{
           label: t('common.next'),
+          icon: 'action.next',
           onPress: onNext,
           disabled: !canLeaveRouteStep(form, issues) || noCampus || quotePending,
         }}

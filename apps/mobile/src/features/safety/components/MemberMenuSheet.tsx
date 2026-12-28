@@ -23,7 +23,6 @@ export function MemberMenuSheet({ personName, onReport, onClose }: MemberMenuShe
     <View
       testID="member-menu"
       style={{
-        paddingTop: theme.space['2'],
         paddingBottom: theme.space['3'],
         gap: theme.space['3'],
       }}

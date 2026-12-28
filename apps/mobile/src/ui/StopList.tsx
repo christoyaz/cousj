@@ -92,6 +92,7 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
   const theme = useAppTheme();
   const { t } = useTranslation();
   const NODE = 24; // 07 §5.4
+  const TIME_WIDTH = 44;
   const muted = theme.colors.onSurfaceVariant;
 
   const rowOf = (stop: StopEntry) => {
@@ -207,15 +208,27 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
                 <View style={{ flex: 1, width: 2, backgroundColor: theme.colors.primary }} />
               )}
             </View>
-            {stop.at === undefined ? null : (
-              <AppText
-                role="sectionTitle"
-                accessibilityRole="text"
-                style={{ fontVariant: ['tabular-nums'] }}
-              >
-                {formatTime(stop.at)}
-              </AppText>
-            )}
+            {/* A time column on every row, so the labels start on one line (the M26 board); the time is
+                centred with the node and the column grows with the text size. */}
+            <View
+              testID={`${testID}-row-${String(at)}-time`}
+              style={{
+                minWidth: TIME_WIDTH,
+                minHeight: NODE,
+                alignSelf: 'flex-start',
+                justifyContent: 'center',
+              }}
+            >
+              {stop.at === undefined ? null : (
+                <AppText
+                  role="sectionTitle"
+                  accessibilityRole="text"
+                  style={{ fontVariant: ['tabular-nums'], color: theme.colors.primary }}
+                >
+                  {formatTime(stop.at)}
+                </AppText>
+              )}
+            </View>
             <View style={{ flex: 1, paddingBottom: theme.space['3'] }}>
               <AppText role="body">{row.label}</AppText>
               {row.line === undefined ? null : (
@@ -247,8 +260,8 @@ export function StopList({ stops, promise, testID = 'stop-list' }: StopListProps
           style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
           testID={`${testID}-promise`}
         >
-          <AppIcon name="promise.ok" size="sm" color="onSurfaceVariant" />
-          <AppText role="secondary" style={{ color: muted, flexShrink: 1 }}>
+          <AppIcon name="promise.ok" size="md" color="onSurfaceVariant" />
+          <AppText role="body" style={{ color: theme.colors.onSurface, flexShrink: 1 }}>
             {t('promise.line', { campus: promise.campus, time: formatTime(promise.at) })}
           </AppText>
         </View>

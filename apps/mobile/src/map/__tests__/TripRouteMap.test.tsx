@@ -40,3 +40,10 @@ describe('TripRouteMap', () => {
     expect('onSelectArea' in props).toBe(false);
   });
 });
+
+describe('TripRouteMap attribution (issue 1418, find-22)', () => {
+  it('keeps the credit 8 dp above the sheet', async () => {
+    await render(<TripRouteMap data={data} sheetHeight={200} />);
+    expect(mockRoute.mock.calls.at(-1)?.[0]?.attributionBottom).toBe(208);
+  });
+});

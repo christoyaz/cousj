@@ -155,7 +155,12 @@ export function PublishSeatsScreen({
         )}
       </View>
       <ActionBar
-        primary={{ label: t('common.next'), onPress: onNext, disabled: carsLoading }}
+        primary={{
+          label: t('common.next'),
+          icon: 'action.next',
+          onPress: onNext,
+          disabled: carsLoading,
+        }}
         testID="publish-seats-action"
       />
     </View>

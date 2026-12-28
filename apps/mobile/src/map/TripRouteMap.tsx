@@ -1,6 +1,7 @@
 // The fixed route map behind M26's and M23's sheet (05 §4.9; JD1): RouteMap fed with a trip's map data, framed
 // inside the part of the screen the sheet leaves free (its height is the bottom padding). It fills its parent,
 // under the sheet, and is hidden from screen readers like every map.
+import { tokens } from '@cousj/design-tokens';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import type { PinArea } from './pin-areas';
@@ -47,7 +48,8 @@ export function TripRouteMap({
         {...(requestAreas === undefined ? {} : { requestAreas })}
         {...(onSelectArea === undefined ? {} : { onSelectArea })}
         padding={padding}
-        attributionBottom={sheetHeight}
+        // 8 dp above the sheet, not on its edge.
+        attributionBottom={sheetHeight + tokens.space['2']}
         testID="trip.map"
       />
     </View>

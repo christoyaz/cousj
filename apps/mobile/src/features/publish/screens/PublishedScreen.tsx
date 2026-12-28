@@ -105,6 +105,7 @@ export function PublishedScreen({
           <AppButton
             size="lg"
             label={t('publish.done.findPassengers')}
+            icon="action.findPassengers"
             onPress={onFindPassengers}
             testID="published-find"
           />

@@ -459,6 +459,7 @@ export function PinPickerScreen({
             testID="pin.action"
             primary={{
               label: t('pin.confirm'),
+              icon: 'action.confirmPoint',
               onPress: onConfirm,
               disabled: check.status === 'error',
               loading: confirming || check.status === 'checking',
@@ -466,7 +467,11 @@ export function PinPickerScreen({
           />
         }
       >
-        <View style={{ paddingHorizontal: edge, gap: theme.space['3'] }}>
+        {/* Set off from the peek, so nothing of it shows above the bar at the small height (publish-pin-10). */}
+        <View
+          testID="pin-tools"
+          style={{ paddingHorizontal: edge, paddingTop: theme.space['2'], gap: theme.space['3'] }}
+        >
           {locationNotice === 'off' && onOpenSettings && onCloseNotice ? (
             <PermissionState
               kind="location"
