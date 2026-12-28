@@ -2,7 +2,7 @@
 // fictitious.
 import { screen } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
-import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { Dimensions, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { tokens } from '@cousj/design-tokens';
 import { glyphOf } from '../test/glyph';
 import { renderWithI18n } from '../test/render';
@@ -36,6 +36,26 @@ describe('Welcome (M02)', () => {
     expect(screen.getByRole('header').props['textBreakStrategy']).toBe('balanced');
     expect(style(screen.getByTestId('welcome.column'))).not.toHaveProperty('justifyContent');
     expect(screen.getByTestId('welcome.lead', hidden)).toBeOnTheScreen();
+  });
+
+  it('takes room from above the logo when the text is large', async () => {
+    const at = (fontScale: number) =>
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
+    const lead = async () => {
+      const view = await renderWithI18n(
+        <WelcomeScreen state={{ kind: 'ready' }} onSignIn={noop} onHelp={noop} />,
+      );
+      const { height } = style(screen.getByTestId('welcome.lead', hidden));
+      await view.unmount();
+      return Number(height);
+    };
+    at(1);
+    const normal = await lead();
+    at(2);
+    expect(await lead()).toBeLessThan(normal);
+    jest.restoreAllMocks();
   });
 
   it('draws the members-only line small, and an error message larger', async () => {
@@ -94,6 +114,7 @@ describe('Notifications (M43)', () => {
     await renderWithI18n(
       <NotificationRow icon="time" title={TITLE} time="07:40" unread={false} onPress={noop} />,
     );
+    expect(screen.getByTestId('notification-row-title').props['numberOfLines']).toBe(2);
     expect(screen.getByTestId('notification-row-headline')).toHaveTextContent(
       /Request accepted.*07:40/,
     );

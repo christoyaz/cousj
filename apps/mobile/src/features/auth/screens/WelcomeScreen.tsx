@@ -58,8 +58,10 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
   const brand = useBrandStyle('headline');
-  // The column starts 180 dp down an 800 dp board (M02), less on a shorter screen.
-  const lead = Math.round((useWindowDimensions().height * 180) / 800);
+  // The logo sits 180 dp down an 800 dp board (M02), status bar included; less on a shorter screen, and large
+  // text takes its room from here (a scroll view cannot shrink a child).
+  const { height, fontScale } = useWindowDimensions();
+  const lead = Math.max(0, Math.round((height * 180) / 800 / Math.max(1, fontScale)) - top);
   const page = { flex: 1, backgroundColor: theme.colors.surface };
   const cancelled =
     state.kind === 'ready' && state.notice === 'cancelled' ? t('errors.auth.cancelled') : null;
@@ -99,8 +101,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
       }}
     >
       <View testID="welcome.column" style={{ flexGrow: 1 }}>
-        {/* Gives way first when large text needs the room. */}
-        <View testID="welcome.lead" style={{ height: lead, flexShrink: 1 }} />
+        <View testID="welcome.lead" style={{ height: lead }} />
         <Image
           source={logo}
           resizeMode="contain"
@@ -122,7 +123,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
           {t('auth.welcome.headline')}
         </Text>
         {state.kind === 'refused' || state.kind === 'offline' ? (
-          <View style={{ height: theme.space['6'] }} />
+          <View style={{ height: theme.space['7'] }} />
         ) : null}
         {state.kind === 'refused' ? (
           <StatusStrip
@@ -135,7 +136,14 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
         {state.kind === 'offline' ? (
           <StatusStrip kind="neutral" text={t('states.offline.short')} testID="welcome.message" />
         ) : null}
-        <View style={{ gap: theme.space['3'], marginTop: theme.space['7'] }}>
+        <View
+          style={{
+            gap: theme.space['3'],
+            // Under a strip the button sits closer (M02 refused: 32 dp above the strip, 16 below).
+            marginTop:
+              theme.space[state.kind === 'refused' || state.kind === 'offline' ? '4' : '7'],
+          }}
+        >
           <AppButton
             icon="signIn"
             label={t('auth.welcome.button')}

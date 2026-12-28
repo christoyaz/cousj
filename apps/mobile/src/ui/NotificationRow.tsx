@@ -116,7 +116,8 @@ export function NotificationRow({
           >
             <AppText
               role={unread ? 'cardTitle' : 'body'}
-              numberOfLines={1}
+              // Alone beside the time it takes a second line, so large text does not cut it.
+              numberOfLines={description === undefined ? 2 : 1}
               testID={`${testID}-title`}
               style={{ color: theme.colors.onSurface, flex: 1 }}
             >

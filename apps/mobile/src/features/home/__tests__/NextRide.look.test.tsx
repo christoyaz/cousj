@@ -2,7 +2,7 @@
 // status line is plain grey with a clock; a trip driven says "Driving", with a divider and a group mark. The names,
 // places and times are fictitious.
 import { screen } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../../test/render';
 import { NextRide, type NextRideProps } from '../components/NextRide';
 
@@ -98,5 +98,22 @@ describe('a trip driven', () => {
       '2026-12-15T05:15:00Z',
     );
     expect(screen.getByText('Tomorrow · Driving from CST Mar Roukoz')).toBeOnTheScreen();
+  });
+});
+
+describe('the line of a ride not yet started', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('is still said aloud, on both phones', async () => {
+    const said: string[] = [];
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation((words) => void said.push(words));
+    await draw(riding, '2026-12-16T05:15:00Z');
+    expect(said).toEqual(["Ride hasn't started yet"]);
+    expect(screen.getByTestId('home.nextRide.status').props['accessibilityLiveRegion']).toBe(
+      'polite',
+    );
   });
 });

@@ -50,7 +50,8 @@ export function NextRide({
   const status = offline ? 'none' : rideStatusLine(next, clock);
   // Said only when the card with that line is drawn.
   const drawn = next.side !== 'riding' || next.driver !== null;
-  useAnnounce(drawn && status === 'live' ? t('tripday.live') : null);
+  const said = status === 'live' ? t('tripday.live') : t('tripday.pending');
+  useAnnounce(drawn && status !== 'none' ? said : null);
   if (next.side === 'riding' && next.driver === null) return null;
   const departs = new Date(next.departsAt);
   const campus = next.campus.shortName;
@@ -130,6 +131,7 @@ export function NextRide({
             {status === 'pending' ? (
               <View
                 accessible
+                accessibilityLiveRegion="polite"
                 testID="home.nextRide.status"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
               >
