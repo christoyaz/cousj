@@ -435,3 +435,8 @@ describe('ToAnswerCard: reliability', () => {
     expect(screen.queryByText(/no-shows/u)).toBeNull();
   });
 });
+
+it('sets a request card’s avatar at the top, beside the name (M13)', async () => {
+  await renderWithI18n(<SentCard item={PIN} onAction={jest.fn()} busy={false} />);
+  expect(screen.getByTestId('requests.member')).toHaveStyle({ alignItems: 'flex-start' });
+});
