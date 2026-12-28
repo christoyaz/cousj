@@ -213,6 +213,7 @@ export function CarFormScreen({
                   search(text, yearText);
                 }}
                 maxLength={60}
+                counter={false}
                 readOnly={saving}
               />
               {results.map((found) => {
@@ -295,6 +296,7 @@ export function CarFormScreen({
             value={yearText}
             keyboardType="number-pad"
             maxLength={4}
+            counter={false}
             readOnly={saving}
             onChangeText={(text) => {
               setYearText(text);
@@ -329,6 +331,7 @@ export function CarFormScreen({
             label={t('vehicles.form.plate')}
             value={plateText}
             maxLength={12}
+            counter={false}
             readOnly={saving}
             onChangeText={setPlateText}
             helper={t('vehicles.form.plate.help')}

@@ -169,7 +169,6 @@ export function ThreadFallback({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
           testID="conversation-back"
         />
       </View>

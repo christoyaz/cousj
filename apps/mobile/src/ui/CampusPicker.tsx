@@ -66,10 +66,12 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase().trim();
 }
 
-/** The paddings of a style, whatever their side: the room Paper gives its input, the icons' room included. */
-function paddingsOf(style: StyleProp<TextStyle>): TextStyle {
+/** The paddings and margins of a style: the room Paper gives its input, the icons' room included (a margin). */
+function insetsOf(style: StyleProp<TextStyle>): TextStyle {
   return Object.fromEntries(
-    Object.entries(StyleSheet.flatten(style) ?? {}).filter(([key]) => key.startsWith('padding')),
+    Object.entries(StyleSheet.flatten(style) ?? {}).filter(([key]) =>
+      /^(padding|margin)/u.test(key),
+    ),
   );
 }
 
@@ -264,7 +266,7 @@ export function CampusPicker({
           contentStyle={{ minHeight: theme.size.touchMin }}
           // Android wraps the field's own placeholder and the field cuts its second line (320 dp, font
           // 2.0): that one is not drawn, and this one, on one line in the input's own box, is (Paper's
-          // input style, so its paddings, the icon's room included; `body` is Paper's bodyLarge).
+          // input style, so its insets, the icon's room included; `body` is Paper's bodyLarge).
           placeholderTextColor="transparent"
           render={(input) => (
             <View style={{ flexGrow: 1 }}>
@@ -274,7 +276,7 @@ export function CampusPicker({
                   pointerEvents="none"
                   style={[
                     { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 },
-                    paddingsOf(input.style as StyleProp<TextStyle>),
+                    insetsOf(input.style as StyleProp<TextStyle>),
                     { justifyContent: 'center' },
                   ]}
                 >
