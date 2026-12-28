@@ -1,4 +1,4 @@
-// B84, X6 (design 03 §3.19, §5 RC-19; 09 T-W-11; 08 PT-WAL-05): the wallet's two races, with two sessions on the local
+// B84, X6 (design 03 §3.19, §5 RC-19; 09 T-W-11): the wallet's two races, with two sessions on the local
 // database. A hold in flight and the kill switch wait for each other, whichever comes first; and two holds that the
 // balance covers only once leave one. The hold is private.wallet_hold, what the booking's trigger runs. Fictitious
 // members (ids b84a0000-…), removed before and after. Needs the local stack.
@@ -180,6 +180,13 @@ describe('B84 the wallet races', () => {
 
   beforeAll(() => {
     wasOn = owner(`select value::text from public.app_settings where key = 'wallet.enabled';`);
+    // Switching off returns every open hold, so this never runs beside money that is not its own.
+    const others = owner(
+      `select count(*) from wallet.wallet_holds as h where h.status <> 'settled' and h.payer_id::text not ${OURS};`,
+    );
+    if (wasOn !== 'false' || others !== '0') {
+      throw new Error('run this on a reset local database: paid rides are on, or a hold is open');
+    }
   });
   beforeEach(() => {
     cleanUp();
@@ -219,7 +226,7 @@ describe('B84 the wallet races', () => {
     expect(holds()).toBe('none');
   });
 
-  it('two holds that the balance covers once leave one (PT-WAL-05)', async () => {
+  it('two holds that the balance covers once leave one (no overdraft, 03 §3.19)', async () => {
     psql(`select private.wallet_seed('${PASSENGER}');
       select private.post_journal('admin_adjust', 'race:' || gen_random_uuid()::text, 'adjustment', '${PASSENGER}',
         jsonb_build_array(

@@ -6,6 +6,6 @@
 
 ## AI-USAGE
 
-| Date            | Step | What was done                                                                                 |
-| --------------- | ---- | --------------------------------------------------------------------------------------------- |
-| Mon 28 Dec 2026 | B84  | Cloud thread (Claude Sonnet): the wallet's two race tests (T-W-11, PT-WAL-05); critique Opus. |
+| Date            | Step | What was done                                                                                           |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------- |
+| Mon 28 Dec 2026 | B84  | Cloud thread (Claude Sonnet): the wallet's two race tests (T-W-11 and the double spend); critique Opus. |
