@@ -174,6 +174,8 @@ describe('the iPhone flows', () => {
       "typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'";
     expect(commands?.commands).toEqual([
       { evalScript: '${output.passwordReached = false}' },
+      // Held in a variable: the selector check reads a username written in a selector as text of the app.
+      { evalScript: `\${output.username = ${user}}` },
       {
         runFlow: {
           when: { visible: 'Done' },
@@ -199,8 +201,8 @@ describe('the iPhone flows', () => {
       },
       // The probe: were the username field still the one typed into, it would no longer read the username.
       { inputText: 'qz' },
-      { assertVisible: `\${${user}}` },
-      { assertNotVisible: `\${(${user}) + 'qz.*'}` },
+      { assertVisible: '${output.username}' },
+      { assertNotVisible: "${output.username + 'qz.*'}" },
       { eraseText: 10 },
     ]);
     // The password comes after that block, and nowhere before it.
