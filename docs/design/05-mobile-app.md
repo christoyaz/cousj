@@ -1591,6 +1591,7 @@ Publishing, requests, accepts, edits, cancellations, reports, blocks, wallet ope
 - The chat and arrival queues become durable in the same store (replayed at next launch with the original keys).
 - Cleared on sign-out, on trip completion, and 24 h after the trip.
 - *As built Thu 24 Dec 2026 (B96):* no TanStack persister (the app has no TanStack Query). The cards are written through `LargeSecureStore` with the member's id, and removed by the sign-out, by any `SIGNED_OUT` and at start once past.
+- *As built Mon 28 Dec 2026 (B96):* a trip's page that says the ride is off (the trip or the seat cancelled, ended or no longer shown to the member) takes it off its card at once, and a hidden name goes with it; a page never adds a card.
 
 ---
 
