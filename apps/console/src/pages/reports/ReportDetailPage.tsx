@@ -21,7 +21,7 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from './labels';
+import { REPORT_STATUS_ICON, REPORT_STATUS_TONE } from './labels';
 import { DecidePanel, TakeRelease } from './ReportActions';
 import { EvidenceMessages } from './EvidenceMessages';
 import { ReportConversationPanel } from './ReportConversation';
@@ -137,6 +137,7 @@ function Detail({ d, now, back }: { d: ReportDetail; now: Date; back: ReactNode 
           </span>
           <StatusBadge
             tone={REPORT_STATUS_TONE[d.status]}
+            icon={REPORT_STATUS_ICON[d.status]}
             label={t(`console.reports.status.${d.status}`)}
           />
         </div>
@@ -213,6 +214,7 @@ function Detail({ d, now, back }: { d: ReportDetail; now: Date; back: ReactNode 
                       </Link>
                       <StatusBadge
                         tone={REPORT_STATUS_TONE[r.status]}
+                        icon={REPORT_STATUS_ICON[r.status]}
                         label={t(`console.reports.status.${r.status}`)}
                       />
                       <DateTime at={r.createdAt} now={now} />
