@@ -1,6 +1,6 @@
 // One seat's cost share for a trip not yet published (preview_seat_share; 05 M20, x3-pricing-impact §4.2). Cost
 // sharing off and a failed read give nothing: publishing never waits on it.
-import { previewSeatShare, type SeatShare } from '@cousj/api-client';
+import { previewSeatShare, type SeatPreview } from '@cousj/api-client';
 import { useEffect, useState } from 'react';
 import { getSupabase } from '../../lib/supabase';
 
@@ -10,10 +10,10 @@ export function useSeatPreview(
   routeQuoteId: string | null,
   vehicleId: string | null,
   departureAt: string | null,
-): SeatShare | null {
+): SeatPreview | null {
   // What the amount is for, the quote aside: a re-asked quote is the same trip, so its amount stays up meanwhile.
   const trip = `${vehicleId}|${departureAt}`;
-  const [read, setRead] = useState<{ trip: string; share: SeatShare | null } | null>(null);
+  const [read, setRead] = useState<{ trip: string; share: SeatPreview | null } | null>(null);
 
   useEffect(() => {
     if (routeQuoteId === null || departureAt === null) return undefined;

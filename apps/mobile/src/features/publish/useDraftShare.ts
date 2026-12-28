@@ -1,6 +1,6 @@
 // One seat's cost share for the draft, as M19 and M20 show it (x3-pricing-impact §4.2): the draft's quote, car and
 // the departure the publish sends. Nothing while cost sharing is off, the read fails or the car is not yet known.
-import type { SeatShare } from '@cousj/api-client';
+import type { SeatPreview } from '@cousj/api-client';
 import { useState } from 'react';
 import { useSeatPreview } from '../cost-share';
 import type { useMyVehicles } from '../vehicles';
@@ -14,7 +14,7 @@ export function useDraftShare(
   quote: ReturnType<typeof usePublishDraft>['quote'],
   myCars: ReturnType<typeof useMyVehicles>['state'],
   now: Date,
-): SeatShare | null {
+): SeatPreview | null {
   // Held while Publish asks a new quote, as the route is: the same trip is not read again meanwhile.
   const [heldQuote, setHeldQuote] = useState<string | null>(null);
   if (quote.status === 'ready' && quote.quote.quoteId !== heldQuote) {

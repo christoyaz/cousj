@@ -457,7 +457,8 @@ describe('M19 wired', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'How is this calculated?' }));
     expect(screen.getByText('Zephyrine Moulin 2021')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    // The page's own back arrow has the same name; the sheet's button comes last.
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
     expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 

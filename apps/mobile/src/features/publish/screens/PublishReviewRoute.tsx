@@ -74,7 +74,10 @@ export function PublishReviewRoute() {
   const noCarAtAll =
     !chosenCar &&
     (myCars.status === 'off' || (myCars.status === 'ready' && myCars.cars.length === 0));
-  const wanted = publishChoice(form.price, pricing, noCarAtAll);
+  const suggested = useDraftShare(form, quote, myCars, now);
+  // The server refuses a shared cost for a rejected car, as for no car: its driver rides free.
+  const rejected = suggested?.unavailable === 'vehicle_rejected';
+  const wanted = publishChoice(form.price, rejected ? 'on' : pricing, noCarAtAll || rejected);
   // Held by value, so the publish below is not rebuilt on every draw.
   const mode = wanted?.mode;
   const cap = wanted?.mode === 'lowered' ? wanted.capMinor : null;
@@ -165,7 +168,6 @@ export function PublishReviewRoute() {
   const campus = listed ?? heldCampus;
 
   const firstDay = repeatFirstDay(form, now, DEFAULT_PUBLISH_RULES);
-  const suggested = useDraftShare(form, quote, myCars, now);
   // A free ride says so even where the suggestion could not be read.
   const share =
     suggested !== null
