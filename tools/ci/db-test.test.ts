@@ -1,7 +1,7 @@
 // pnpm db:test: pgTAP runs while the local database's pg_cron launches nothing (27 Dec: a truncate in
 // 83-price-tables deadlocked, 40P01, most likely with a scheduled job). The jobs stay as they are in cron.job.
 import { describe, expect, it, vi } from 'vitest';
-import { dbTest, PAUSE_SQL, RESTORE_SQL, type Run } from './db-test.ts';
+import { dbTest, PAUSE_SQL, RESTORE_SQL, type Run, withSettingsCheck } from './db-test.ts';
 
 function recorder(result: Run | Error, pause?: Error) {
   const calls: string[] = [];
@@ -65,5 +65,31 @@ describe('db-test', () => {
       /pg_reload_conf\(\);[\s\S]*application_name = 'pg_cron' and state = 'active'/,
     );
     expect(PAUSE_SQL).toContain('raise warning');
+  });
+});
+
+describe('withSettingsCheck (the settings reference matches the freshly reset database)', () => {
+  it('checks before a full run, and fails it on a stale page even when pgTAP passes', () => {
+    const calls: string[] = [];
+    const check = (): number => (calls.push('check'), 1);
+    const tests = (): number => (calls.push('tests'), 0);
+    expect(withSettingsCheck([], check, tests)).toBe(1);
+    expect(calls).toEqual(['check', 'tests']);
+  });
+
+  it('keeps the suite’s failure when the page is current', () => {
+    expect(
+      withSettingsCheck(
+        [],
+        () => 0,
+        () => 2,
+      ),
+    ).toBe(2);
+  });
+
+  it('leaves a run of chosen files alone', () => {
+    const check = vi.fn(() => 1);
+    expect(withSettingsCheck(['supabase/tests/x.test.sql'], check, () => 0)).toBe(0);
+    expect(check).not.toHaveBeenCalled();
   });
 });
