@@ -70,7 +70,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   const cancelTrip = useCancelTrip();
   const endSeries = useEndSeries();
   const series = useTripSeries(trip.id, cancelling);
-  // X6: the cancel sheets say passengers are refunded only while paid rides are on.
+  // X6: the trip's cancel sheet speaks of held money only while paid rides are on.
   const paidRides = usePaidRides();
   const [scope, setScope] = useState<CancelScope>('occurrence');
   const [seriesLate, setSeriesLate] = useState(false);
@@ -221,7 +221,6 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
       />
       <DriverCancelSheet
         visible={removeOpen}
-        walletOn={paidRides}
         passenger={removing?.name}
         terms={removeTerms.query}
         submitting={removePassenger.submitting}

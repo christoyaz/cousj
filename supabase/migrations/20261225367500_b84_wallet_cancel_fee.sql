@@ -1,5 +1,5 @@
--- B84, extra X6 (design 03 §4.6; 05 M31): a passenger about to cancel late is told the fee, when money is held for
--- the seat. Without a hold there is no fee and the answer is unchanged. Read only.
+-- B84, extra X6 (design 03 §4.6; 05 M31): a passenger about to cancel late is told the most the fee can be, when
+-- money is held for the seat. Without a hold there is no fee and the answer is unchanged. Read only.
 --
 -- replaces: public.get_cancel_terms 20261225342600
 create or replace function public.get_cancel_terms(p_booking_id uuid default null, p_trip_id uuid default null,
@@ -55,16 +55,14 @@ begin
       v_live := 1;
     else
       v_reason := private.passenger_cancel_terms(v, v_trip, v_now);
-      -- X6: only money held for this seat can be taken. The same sum private.wallet_share takes at settlement:
-      -- the booking's late percentage of its price with today's roster, to the lower 5 cents.
-      if v_reason = 'late' and exists (select 1 from wallet.wallet_holds as h
-          where h.booking_id = v.id and h.status <> 'settled') then
-        select pg_catalog.div(least(v.price_locked_minor, q.amount_minor)
-            * private.booking_rule(v, 'cancel.passenger_late_fee_pct'), 500) * 5
+      -- X6: only money held for this seat can be taken, and the answer is the most that can be: the booking's late
+      -- percentage of what is held, to the lower 5 cents. The settlement takes its percentage of the price with the
+      -- roster at the cancel, never more than was locked (private.wallet_share), so the fee shown is never passed.
+      if v_reason = 'late' then
+        select pg_catalog.div(h.held_minor * private.booking_rule(v, 'cancel.passenger_late_fee_pct'), 500) * 5
           into v_fee
-        from private.seat_price(v.trip_id, 1 + (select count(*)::integer from public.bookings as b
-          where b.trip_id = v.trip_id and b.id <> v.id and b.confirmed_at <= v_now and b.cancelled_at is null
-            and b.driver_no_show_reported_at is null and b.absent_marked_at is null), v_now, v.id) as q;
+        from wallet.wallet_holds as h
+        where h.booking_id = v.id and h.status <> 'settled';
       end if;
     end if;
   else
@@ -96,4 +94,4 @@ $$;
 revoke all on function public.get_cancel_terms(uuid, uuid, text) from public, anon, service_role;
 grant execute on function public.get_cancel_terms(uuid, uuid, text) to authenticated;
 comment on function public.get_cancel_terms(uuid, uuid, text) is
-  'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only. B37: weekly adds the seat the cancel would end. B84: fee_minor is the late fee taken from held money.';
+  'B36, 03 §4.6: the cancel terms (free, why, late, the reason needed) for the passenger or the driver; read only. B37: weekly adds the seat the cancel would end. B84: fee_minor is the most the late fee can take from held money.';

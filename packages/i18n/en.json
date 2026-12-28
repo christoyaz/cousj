@@ -2248,8 +2248,8 @@
   "trip.cancel.driver.reasonText": "Add a few words (optional)",
   "trip.cancel.driver.reasonText.helper": "Shown to your passengers.",
   "trip.cancel.driver.refund_zero": "No passenger has a seat on this trip.",
-  "trip.cancel.driver.refund_one": "{{count}} passenger will be told and fully refunded.",
-  "trip.cancel.driver.refund_other": "{{count}} passengers will be told and fully refunded.",
+  "trip.cancel.driver.refund_one": "{{count}} passenger will be told. Any money held for the seat is returned.",
+  "trip.cancel.driver.refund_other": "{{count}} passengers will be told. Any money held for their seats is returned.",
   "trip.cancel.driver.scope": "Which trips",
   "trip.cancel.driver.scope.one": "Only {{date}}",
   "trip.cancel.driver.scope.series": "Every {{weekdays}} from now on",
@@ -2818,5 +2818,5 @@
   "wallet.kind.adjustment": "Adjustment by staff",
   "wallet.kind.reversal": "Correction",
   "wallet.kind.other": "Wallet change",
-  "trip.cancel.seat.late.fee": "Departure is less than 2 hours away, so a late cancellation fee of {{fee}} applies. {{name}} will be notified."
+  "trip.cancel.seat.late.fee": "Departure is less than 2 hours away, so a late cancellation fee of up to {{fee}} applies. {{name}} will be notified."
 }

@@ -121,7 +121,7 @@ describe('PassengerCancelSheet with money held (X6)', () => {
       />,
     );
     const line =
-      'Departure is less than 2 hours away, so a late cancellation fee of $0.80 (test) applies. Karim Haddad will be notified.';
+      'Departure is less than 2 hours away, so a late cancellation fee of up to $0.80 (test) applies. Karim Haddad will be notified.';
     expect(screen.getByText(line)).toBeOnTheScreen();
     expect(screen.getByText(/TEST MODE/)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: `Cancel my seat: ${line}` })).toBeOnTheScreen();

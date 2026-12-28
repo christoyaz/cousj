@@ -1,5 +1,5 @@
 // M31 for the driver (05 M31, S0-67, S0-111; B36 part 4c): a confirmation sheet over the trip, "Cancel your
-// trip?", how many passengers will be told (the server's passengers_affected; "and fully refunded" only with the wallet), and on a
+// trip?", how many passengers will be told (the server's passengers_affected; the held money line only with the wallet), and on a
 // late cancel the late line and a required reason (Car problem, Illness, Emergency, Schedule change, Other) with
 // an optional text of at most 140 characters. Cancel trip (filled red, its name repeating the consequence) over
 // Keep my trip. The terms are the server's: until they come, and when they could not be read, Cancel trip
@@ -71,7 +71,7 @@ const show = (next: DriverCancelSheetProps) => host.show?.(next);
 // Without the wallet (X6 off, the default) there is no money to give back: the sheet only says who is told
 // (copy-notes conflict 21, S0-58). The refund sentence is the wallet's, shown only when `walletOn`.
 const NOTICE_2 = '2 passengers will be told.';
-const REFUND_2 = '2 passengers will be told and fully refunded.';
+const REFUND_2 = '2 passengers will be told. Any money held for their seats is returned.';
 const LATE = 'This counts as a late cancellation on your record.';
 
 describe('DriverCancelSheet (M31, the driver)', () => {

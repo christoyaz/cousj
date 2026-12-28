@@ -84,7 +84,7 @@ const labels = () =>
   screen.getAllByTestId('sheet').map((s) => s.props.accessibilityLabel as string);
 
 describe('DriverTripPage sheets', () => {
-  it('tells both sheets when paid rides are on (X6)', async () => {
+  it("tells the trip's cancel sheet when paid rides are on (X6)", async () => {
     mockPaid = true;
     await renderWithI18n(
       <DriverTripPage
@@ -94,7 +94,7 @@ describe('DriverTripPage sheets', () => {
         onClosed={jest.fn()}
       />,
     );
-    expect(labels()).toEqual(['false|trip|paid', 'false|trip|paid']);
+    expect(labels()).toEqual(['false|trip|paid', 'false|trip']);
     mockPaid = false;
   });
 

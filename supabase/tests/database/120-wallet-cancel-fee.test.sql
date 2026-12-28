@@ -1,11 +1,11 @@
--- B84 (design 03 §2, §4.6; 05 M31): a late cancel's fee is told before the member cancels, when money is held for
--- the seat, and is the same number the settlement takes. The trip and car of 114: the seat beside one other rider is
+-- B84 (design 03 §2, §4.6; 05 M31): the most a late cancel can take is told before the member cancels, when money
+-- is held for the seat, and the settlement never takes more. The trip and car of 114: the seat beside one other rider is
 -- held at 200, so the fee is 100.
 -- Pretend money. Fictitious people; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(6);
+select plan(8);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -70,7 +70,17 @@ savepoint booked;
 select lives_ok($$ select public.cancel_booking(pg_temp.seat(), 'occurrence', true) $$, 'the passenger cancels late');
 select private.job_release_due(now() + interval '3 days');
 select is((select released_minor from wallet.wallet_holds where booking_id = pg_temp.seat()), 100::bigint,
-  'and the settlement takes that same amount');
+  'with the same riders, the settlement takes that amount');
+rollback to savepoint booked;
+-- Another rider leaves while the sheet is open: each share is dearer, but never past what was shown.
+set local session_replication_role = replica;
+update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() - interval '1 minute'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and id <> pg_temp.seat() and status = 'confirmed';
+set local session_replication_role = origin;
+select lives_ok($$ select public.cancel_booking(pg_temp.seat(), 'occurrence', true) $$, 'cancels after the roster shrank');
+select private.job_release_due(now() + interval '3 days');
+select is((select released_minor <= 100 from wallet.wallet_holds where booking_id = pg_temp.seat()), true,
+  'no more than the fee shown is taken');
 rollback to savepoint booked;
 select pg_temp.leave_in('3 days');
 select is(pg_temp.terms(), 'window/-', 'in time, no fee');
