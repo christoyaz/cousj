@@ -13,11 +13,11 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## X1 · Profile photo and car details
 
-Two flags: `features.vehicles` (cars) and `features.photos` (photos), both off and read-only, so turning cars on cannot open photos. Not run on a phone. The gate record is [G-X1](../gates/G-X1.md), the feature card [FS-26](../fs/FS-26-x1-profile-photo-and-car-details.md).
+Two flags: `features.vehicles` (cars) and `features.photos` (photos), both off. An admin can switch cars on from the console; photos stay read-only, so turning cars on cannot open them. Not run on a phone. The gate record is [G-X1](../gates/G-X1.md), the feature card [FS-26](../fs/FS-26-x1-profile-photo-and-car-details.md).
 
 - **Cars.** Tables, calls, the My cars and car form screens, the car at publish and on Edit trip, the car on ride screens and the emergency share, the masked plate on the console, and the review of a car saved as a category (console Car review page).
 - **Photos, server and console only.** A private bucket with no client policy; `media-upload` strips metadata and re-encodes (at most 2 MiB, 10 a day); `get-media-url` signs a 10-minute link for who may see it; `media-sweep` removes objects no profile or report holds; a report keeps the reported photo, which staff can show and remove.
-- **Not built.** The app's photo screens (M45 and the photo in ride contexts), the loader of the full car-model list, and the migrations that open the two flags.
+- **Not built.** The app's photo screens (M45 and the photo in ride contexts), and the migration that opens `features.photos`. The car-model list (from ADEME) is loaded.
 
 Design: 05 (M45 to M47), 08 §6.9, 04 §7.
 

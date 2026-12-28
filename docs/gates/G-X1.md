@@ -17,15 +17,15 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## The card's checks
 
-| #   | Check                                                    | State | Evidence or what it waits for                                                                                                    |
-| --- | -------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | G-Q passed; `deps/g-x1` merged                           | OPEN  | G-Q is a draft. No `evidence/deps/g-x1.md`.                                                                                      |
-| 1   | The photo and the car appear only in ride contexts       | OPEN  | Server rules are GREEN (below). Car in the app: CODE. Photo in the app: not built, so this cannot be shown.                      |
-| 2   | Core suite green                                         | OPEN  | One full `core` run passed on `main` at `ed90a59ca` (below). It is not a run of the gate's commit, and it ran with the flag off. |
-| 3   | `features.vehicles` and `features.photos` ON in staging  | OPEN  | Off and not editable: no migration opens the switch. Waits for the photo screen, the privacy notice and the student's yes.       |
-| 4   | UG, TD, SD (and FS) sections                             | OPEN  | Parts only (table below).                                                                                                        |
-| 5   | Clip                                                     | OPEN  | The flow `e1-01` (`e1/photo-and-car.yaml`, design 05 §19.2) is not written. No run shows the car or the photo.                   |
-| 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Note below; the choice is the student's.                                                                                         |
+| #   | Check                                                    | State | Evidence or what it waits for                                                                                                                               |
+| --- | -------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | G-Q passed; `deps/g-x1` merged                           | OPEN  | G-Q is a draft. No `evidence/deps/g-x1.md`.                                                                                                                 |
+| 1   | The photo and the car appear only in ride contexts       | OPEN  | Server rules are GREEN (below). Car in the app: CODE. Photo in the app: not built, so this cannot be shown.                                                 |
+| 2   | Core suite green                                         | OPEN  | One full `core` run passed on `main` at `ed90a59ca` (below). It is not a run of the gate's commit, and it ran with the flag off.                            |
+| 3   | `features.vehicles` and `features.photos` ON in staging  | OPEN  | Both off. Since Mon 28 Dec an admin can switch the cars on (`20261225367400`); photos stay not editable. Cars wait for the privacy notice and the go-ahead. |
+| 4   | UG, TD, SD (and FS) sections                             | OPEN  | Parts only (table below).                                                                                                                                   |
+| 5   | Clip                                                     | OPEN  | The flow `e1-01` (`e1/photo-and-car.yaml`, design 05 §19.2) is not written. No run shows the car or the photo.                                              |
+| 6   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Note below; the choice is the student's.                                                                                                                    |
 
 ## The gate level (R4)
 
@@ -69,7 +69,7 @@ Since the table above: moderator removal of a photo (#1306), a report keeping th
 | 4   | Playwright and axe for the console part; the `vehicles.spec` question (design 06)                                                                                                          | a thread                                        |
 | 5   | A loader for the model seed, run on staging by the deploy path                                                                                                                             | a thread                                        |
 | 6   | PT-STO-01 to 03 (list the bucket, fetch without a link, upload a JPEG with GPS and check none stays), and their rows in `security/pt-coverage.yaml`; the upload through the test WAF (B58) | a thread                                        |
-| 7   | A migration that makes `features.vehicles` editable, with its pgTAP                                                                                                                        | a thread                                        |
+| 7   | A migration that makes `features.vehicles` editable, with its pgTAP                                                                                                                        | DONE                                            |
 | 8   | `e1-01` written and run on the emulator, photo and car parts; DS-X1-1's seed                                                                                                               | a thread                                        |
 | 9   | The M46 and M47 boards from the built screens, with `X` plates (X1-13)                                                                                                                     | a thread                                        |
 | 10  | Docs (table below)                                                                                                                                                                         | a thread                                        |
@@ -112,7 +112,7 @@ The in-app line `photo.explainer` (08 §20.8) says the photo is "shown only to m
 
 ## Remaining work (informational)
 
-- Left for X1: the photo screen and its ride contexts, the seed loader, the flag switch, the flow, the docs.
+- Left for X1: the photo screen and its ride contexts, the flow, the docs. (The model seed is loaded and the car switch can be turned since Mon 28 Dec.)
 - Left after X1: the other gates and B98–B114, against the submission of Thu 14 Jan 2027. The vehicle review queue (C13) is built (#1344).
 
 ## What the student would sign
