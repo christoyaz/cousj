@@ -4,7 +4,6 @@
 import type { CampusPoint, Home } from '@cousj/api-client';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import type { Ref } from 'react';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import type { HomeFocusQuery } from '../home-focus';
@@ -87,7 +86,6 @@ let mockAttributionBottom: number | undefined;
 let mockOnLoadState: ((state: 'loaded' | 'failed') => void) | undefined;
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   return {
     CampusesMap: ({
       campuses,
