@@ -9,4 +9,4 @@
 | Date            | Step | What was done                                                                                       |
 | --------------- | ---- | --------------------------------------------------------------------------------------------------- |
 | Sun 27 Dec 2026 | B18b | Cloud thread (Claude Sonnet): wrote the badge tests, then the shared parts of the console's look B. |
-| Mon 28 Dec 2026 | B18  | Claude (Sonnet) put the audit trail on a card and built the four sidebar points of the PC manager   |
+| Mon 28 Dec 2026 | B18  | Claude (Sonnet) put the audit trail on a card and built the four sidebar review points.             |
