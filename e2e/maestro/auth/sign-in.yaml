@@ -16,11 +16,13 @@ tags:
 ---
 - runFlow: ../common/start-dev-client.yaml
 - assertVisible: 'Carpool with the USJ community'
-- assertVisible: 'Only USJ members can see and offer rides.'
+# At large text the line is below the button, past the first view; at the usual size nothing scrolls.
+- scrollUntilVisible:
+    element: 'Only USJ members can see and offer rides.'
 - takeScreenshot: auth-01-welcome
 - runFlow: ../common/sign-in.yaml
 - assertVisible:
-    id: 'home'
+    id: 'home-page'
 - assertNotVisible:
     id: 'welcome.page'
 # No role is shown on Home (CLAUDE.md app rules).

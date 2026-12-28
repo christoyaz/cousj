@@ -8,6 +8,7 @@ import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { StatusChip, type StatusInk } from './StatusChip';
+import { androidFace } from '../test/android-face';
 
 const { ext, sys } = tokens.color;
 const CONFIRMED = 'Confirmed';
@@ -54,7 +55,11 @@ describe('StatusChip (07 §5.7)', () => {
           ? { fontSize: 15, lineHeight: 20, fontWeight: '600' }
           : { fontSize: 14, lineHeight: 20, fontWeight: '500' },
       );
-      expect(screen.getByText(CONFIRMED)).toHaveStyle({ fontSize, lineHeight, fontWeight });
+      expect(screen.getByText(CONFIRMED)).toHaveStyle({
+        fontSize,
+        lineHeight,
+        ...androidFace(fontWeight, os),
+      });
       expect(screen.queryByRole('header')).toBeNull();
     },
   );

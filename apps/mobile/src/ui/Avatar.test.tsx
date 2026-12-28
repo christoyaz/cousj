@@ -2,7 +2,7 @@
 // 32 / 40 / 64 dp; it sits beside the name, so the screen reader skips it.
 import { tokens } from '@cousj/design-tokens';
 import { isHiddenFromAccessibility, screen } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { Dimensions, Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { Avatar, initials } from './Avatar';
 
@@ -35,6 +35,23 @@ describe('Avatar (07 §5.13)', () => {
     });
     expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
       color: sys.onPrimaryContainer,
+    });
+  });
+
+  it('draws the initials in the medium family on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
+      fontFamily: 'sans-serif-medium',
+      fontWeight: 'normal',
+    });
+    jest.restoreAllMocks();
+  });
+
+  it("leaves the initials at Paper's regular weight on iOS", async () => {
+    await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
+      fontWeight: '400',
     });
   });
 

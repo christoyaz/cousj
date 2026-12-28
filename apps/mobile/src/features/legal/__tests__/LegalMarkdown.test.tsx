@@ -92,6 +92,16 @@ describe('LegalMarkdown: M66 renderer', () => {
     });
   });
 
+  it('draws its bold span in the medium family on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<LegalMarkdown bodyMd={BODY} />);
+    expect(screen.getByText('bold words')).toHaveStyle({
+      fontFamily: 'sans-serif-medium',
+      fontWeight: 'normal',
+    });
+    jest.restoreAllMocks();
+  });
+
   it('draws each bullet as a readable item behind a decorative dot', async () => {
     await renderWithI18n(<LegalMarkdown bodyMd={BODY} />);
     for (const item of ['First fixture item', 'Second fixture item']) {

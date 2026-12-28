@@ -57,7 +57,8 @@ describe('CountBadge (07 §5.7)', () => {
     expect(screen.getByText('3')).toHaveStyle({
       minHeight: 16,
       fontSize: tokens.font.role.chip.android.fontSize,
-      fontWeight: tokens.font.role.chip.android.fontWeight,
+      fontFamily: 'sans-serif-medium',
+      fontWeight: 'normal',
     });
   });
 
