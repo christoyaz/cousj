@@ -160,7 +160,7 @@ tags:
           end: '80%,50%'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # The Trips tab lists the new trip: its day's section holds a row that leaves at the chosen time (12:00 is free on the
 # seed: Karim's own trips leave at 07:05, 07:20, 07:30 and 17:30), and the campus is the one asked for.

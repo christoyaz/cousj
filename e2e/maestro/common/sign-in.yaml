@@ -115,7 +115,7 @@ appId: app.cousj.dev
 # Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
 - extendedWaitUntil:
     visible:
-      id: 'charter|home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'charter|home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 90000
 - runFlow:
     when:
@@ -134,7 +134,7 @@ appId: app.cousj.dev
 # faculty chip is taken by pattern; the campus chip by its name, CST by default).
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'about-you-screen|home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -153,7 +153,7 @@ appId: app.cousj.dev
 # The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 # At large text "Got it" is below the fold of the sheet.
 - runFlow:
@@ -173,5 +173,5 @@ appId: app.cousj.dev
           id: 'home.howItWorks.gotIt'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
