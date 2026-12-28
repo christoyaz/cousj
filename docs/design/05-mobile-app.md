@@ -534,6 +534,7 @@ Built on React Native Paper components themed from the design tokens (section 07
 
 - **Environment ribbon** (development, e2e, staging): a thin bar at the top of every screen, part of the layout (never overlapping content): "STAGING · fictitious data". Production has none.
 - **TEST MODE banner** (X6, whenever the server reports `wallet_provider = 'mock'`): "TEST MODE: fictitious money. No real payment happens." on every wallet screen, the request sheet, the cancel sheet and wrap-up when amounts appear; not dismissible; every amount suffixed "(test)" (research 10 §4.11).
+- *As built Mon 28 Dec 2026 (B84):* the request sheet (M27) shows the banner, the available balance and a warning when it does not cover the price, only while paid rides are on, the member has a test wallet and a price is drawn.
 
 ### 4.8 Test IDs
 

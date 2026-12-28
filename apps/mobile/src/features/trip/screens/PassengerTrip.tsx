@@ -51,6 +51,7 @@ import { RequestSeatSheet, type RequestStop } from './RequestSeatSheet';
 import { TripChangeSheet } from './TripChangeSheet';
 import { prospectStops, type ProspectStops } from '../prospect-stops';
 import { TripCostShare } from '../../cost-share';
+import { SeatWalletNote } from '../../wallet';
 import { TripCar } from '../../vehicles';
 import { TripDetailSheet, type TripDetailSheetProps } from './TripDetailSheet';
 
@@ -375,8 +376,11 @@ export function PassengerTrip({
   const requestSeat = useRequestSeat();
   /** The amount M27 draws, sent with the request; a dearer one is refused and read again (x3 §3.3). */
   const shownShare = useRef<number | undefined>(undefined);
+  // Also as state: the wallet's lines under the price read it while the sheet is drawn.
+  const [askShare, setAskShare] = useState<number | undefined>(undefined);
   const onShownShare = useCallback((minor: number | undefined) => {
     shownShare.current = minor;
+    setAskShare(minor);
   }, []);
   const [shareRevision, setShareRevision] = useState(0);
   const withdrawRequest = useWithdrawRequest();
@@ -759,7 +763,17 @@ export function PassengerTrip({
             weeklyOn={shown.weeklyOn}
             weeklyPreset={prospect?.weekly === true}
             cost={
-              <TripCostShare tripId={tripId} ask onShown={onShownShare} revision={shareRevision} />
+              <Fragment>
+                <TripCostShare
+                  tripId={tripId}
+                  ask
+                  onShown={onShownShare}
+                  revision={shareRevision}
+                />
+                {askShare === undefined || askShare <= 0 ? null : (
+                  <SeatWalletNote priceMinor={askShare} />
+                )}
+              </Fragment>
             }
             onSubmit={onSubmit}
             onClose={() => setAsking(false)}

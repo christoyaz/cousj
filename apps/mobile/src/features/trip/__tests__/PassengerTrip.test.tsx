@@ -121,9 +121,15 @@ const mockPriceRead = jest.fn(() => Promise.resolve({ data: [] as unknown[], err
 const mockCarRead = jest.fn(() => Promise.resolve({ data: { car: null }, error: null }));
 jest.mock('@cousj/api-client', () => ({
   ...jest.requireActual<object>('@cousj/api-client'),
+  getFeatureFlag: () => Promise.resolve({ data: true, error: null }),
+  getWalletSummary: () => mockWalletRead(),
   getTripVehicle: () => mockCarRead(),
   getTripPrices: () => mockPriceRead(),
 }));
+
+// The test wallet's lines under the price: no wallet unless a test gives one.
+const noWallet = { eligible: false, paidRides: false, availableMinor: 0, heldMinor: 0 };
+const mockWalletRead = jest.fn(() => Promise.resolve({ data: noWallet, error: null }));
 
 const TRIP = '7a1d0c3e-5b2f-4c1a-9e8d-1f2a3b4c5d6e';
 const CAMPUS = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
@@ -314,6 +320,36 @@ describe('PassengerTrip (M26, a passenger)', () => {
     );
     await fireEvent.press(screen.getByTestId('trip.action-primary'));
     expect(await screen.findByText('at most US$1.65 (locked when accepted)')).toBeOnTheScreen();
+    mockPriceRead.mockResolvedValue({ data: [], error: null });
+  });
+
+  it("M27 says test mode and the wallet's balance under the price (X6)", async () => {
+    const priced = {
+      tripId: TRIP,
+      state: 'priced',
+      perSeatMinor: 165,
+      perSeatLbp: null,
+      lockedMinor: null,
+      finalMinor: null,
+    };
+    mockPriceRead.mockResolvedValue({ data: [priced], error: null });
+    mockWalletRead.mockResolvedValueOnce({
+      data: { eligible: true, paidRides: true, availableMinor: 2000, heldMinor: 0 },
+      error: null,
+    });
+    searched();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    expect(await screen.findByText(/\$20\.00 \(test\) available/u)).toBeOnTheScreen();
+    expect(screen.getByText(/TEST MODE/u)).toBeOnTheScreen();
     mockPriceRead.mockResolvedValue({ data: [], error: null });
   });
 

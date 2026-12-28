@@ -2817,5 +2817,6 @@
   "wallet.kind.lateRefund": "Late arrival refund",
   "wallet.kind.adjustment": "Adjustment by staff",
   "wallet.kind.reversal": "Correction",
-  "wallet.kind.other": "Wallet change"
+  "wallet.kind.other": "Wallet change",
+  "wallet.seat.available": "{{value}} available. The price is set aside when the driver accepts."
 }
