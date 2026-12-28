@@ -62,7 +62,7 @@ function Line({ tone, text }: { tone: LineTone; text: string }) {
       {tone === 'ok' ? <AppIcon name="status.ok" size="sm" color="success" /> : null}
       {tone === 'late' ? <AppIcon name="promise.risk" size="sm" color="error" /> : null}
       {tone === 'bad' ? <AppIcon name="status.error" size="sm" color="error" /> : null}
-      <AppText role="body" style={{ flexShrink: 1, color: ink }}>
+      <AppText role="secondary" style={{ flexShrink: 1, color: ink }}>
         {text}
       </AppText>
     </View>
@@ -89,11 +89,13 @@ export function WrapUpSheet({
   // The dispute whose withdrawal waits for a second tap: it cannot be undone (one contest per mark, ever).
   const [confirming, setConfirming] = useState<string | null>(null);
   const title = view === null ? fallbackTitle : t(view.title.key, view.title.params);
+  // The campus's code is what fits the title; a screen reader still says its name.
+  const spoken = view?.title.spoken === undefined ? title : t(view.title.key, view.title.spoken);
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   return (
     <ScrollView
       testID="wrapup"
-      accessibilityLabel={title}
+      accessibilityLabel={spoken}
       style={{ backgroundColor: theme.colors.surface }}
       contentContainerStyle={{
         paddingHorizontal: tokens.layout.gutter,
@@ -102,7 +104,7 @@ export function WrapUpSheet({
       }}
     >
       {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
-      <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
+      <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={spoken}>
         <AppText role="screenTitle" accessibilityRole="none" style={{ textAlign: 'auto' }}>
           {title}
         </AppText>
@@ -210,7 +212,7 @@ export function WrapUpSheet({
           testID="wrapup.rate"
         />
       ))}
-      <AppButton label={t('common.done')} onPress={onDone} testID="wrapup.done" />
+      <AppButton size="lg" label={t('common.done')} onPress={onDone} testID="wrapup.done" />
     </ScrollView>
   );
 }
