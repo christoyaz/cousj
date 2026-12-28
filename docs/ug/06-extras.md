@@ -2,9 +2,9 @@
 
 > Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Wed 23 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
 
-The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except ratings and the Emergency screen, described below ahead of their checks.
+The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except ratings, the Emergency screen and the comforts, described below ahead of their checks.
 
-> **Status.** On `main` on Sat 26 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. The wallet and the other comforts are not built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; section 6.7 (comforts) on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -49,9 +49,19 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 **CoUSJ does not monitor trips** and calls nobody for you.
 
+## 6.7 Comforts (switched off)
+
+None of these is switched on, and none has been tried on a phone. This section was written on Mon 28 Dec 2026 from the code and its English strings.
+
+- **Saved rides.** Under your search results, **Alert me about new matches** saves the ride. You can keep up to 5, and see or delete them in **Saved rides**. You are told at most once a day for each one when a new trip matches.
+- **Notification types.** In **Settings**, the **Notification types** row opens a page with a switch for requests and invites, messages, trip changes and cancellations, reminders, and saved rides. Switching one off stops the phone notification; the notice still appears in the app. Safety and account notices always come through.
+- **Place search.** On the pin screen, **Search for a place** moves the map to a landmark, meeting point or highway exit. You still choose the exact point yourself.
+- **Offline trip card.** If you have opened **Trips** within 24 hours of a ride and the app then cannot reach the server, Home shows **Your next ride** with the names, the pickup place and the times. It says when it was saved, because it may be out of date. It is removed when you sign out. Home stops showing it shortly after the ride, and the copy on the phone is deleted later.
+- **Group chat.** The driver and the passengers with a seat can write in one chat for the trip, beside the one-to-one chats. Its members see your name and your messages, except someone you have blocked or who has blocked you. You can report a message.
+
 ## How each section will be written
 
-The other extras' sections go here when they ship; 6.4 and 6.5 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
+The other extras' sections go here when they ship; 6.4, 6.5 and 6.7 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
 
 Until then, the money-related questions members ask are answered in chapter 09.
 

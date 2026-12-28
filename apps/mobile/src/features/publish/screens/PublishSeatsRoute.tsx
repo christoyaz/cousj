@@ -63,6 +63,8 @@ export function PublishSeatsRoute() {
         <PriceSheet
           visible={choosing}
           suggestedMinor={share.perSeatMinor}
+          share={share}
+          car={state.status === 'ready' ? (car ?? null) : null}
           price={price}
           onChoose={(next) => {
             dispatch({ type: 'price', price: next });

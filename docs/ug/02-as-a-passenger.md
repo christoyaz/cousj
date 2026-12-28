@@ -17,7 +17,7 @@ CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver alr
 
 Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to move the pin; the plus and minus buttons zoom, so you never need to drag. The sheet below says where you are in one sentence ("near Kaslik, 22 minutes to the campus"). **Use my location** places the pin near you once; the app keeps only the pin you confirm, never your location history. If location is off you can still tap the map or pick a common spot; on Android, **Use my location** also offers to turn location services on. Choose a nearby corner or a landmark, not your front door: your driver and the people in the car see the exact point, but people searching see only an approximate area. Tap **Confirm this point**. If you saved a **Home** point (chapter 01), a search for a ride to a campus starts from it.
 
-> **Built on `main`:** the campus step, the pin page, the day and time fields, the **Every week** switch, the search. **Not built yet:** Saved rides (an extra, off).
+> **Built on `main`:** the campus step, the pin page, the day and time fields, the **Every week** switch, the search. **Switched off:** Saved rides (an extra, [section 6.7](06-extras.md)).
 >
 > **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
 
