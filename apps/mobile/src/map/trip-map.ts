@@ -99,7 +99,8 @@ export function bookedTripMap(page: PassengerTrip): TripMapData | null {
 
 /**
  * M23's rows, or one row for a prospect on M26: the selected row's route and start, my searched point, and the
- * campus (any row tells it). With nothing selected, only those two. Null when no row gives the campus.
+ * campus (any row tells it, else `campusPoint`, so the map stays with no match: S0-94). With nothing selected, only
+ * those two. Null when neither gives the campus.
  */
 export function searchTripMap(
   trips: readonly SearchTrip[],
@@ -107,13 +108,14 @@ export function searchTripMap(
   code: string,
   mine: LatLng,
   chipOf: (trip: SearchTrip) => string | undefined = () => undefined,
+  campusPoint?: LatLng,
 ): TripMapData | null {
   const end = (trip: SearchTrip, kind: 'origin' | 'destination') =>
     at(trip.stops.flatMap((s) => (s.type === 'end' && s.kind === kind ? [s.point] : []))[0]);
   const selected = trips.find((t) => t.tripId === selectedTripId);
-  const campusAt = trips
-    .map((t) => end(t, campusKind(t.direction)))
-    .find((point) => point !== undefined);
+  const campusAt =
+    trips.map((t) => end(t, campusKind(t.direction))).find((point) => point !== undefined) ??
+    campusPoint;
   // The other drivers: their line and a circle at their end away from the campus (07 §5.3), with their chip.
   const others = trips.flatMap((trip) => {
     if (trip === selected) return [];
