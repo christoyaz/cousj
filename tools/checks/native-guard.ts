@@ -237,11 +237,11 @@ function exportedProblems(env: string, pkg: string, components: XmlElement[]): s
   return components.flatMap((el) => {
     const name = el.getAttributeNS(ANDROID, 'name') ?? '';
     const exported = el.getAttributeNS(ANDROID, 'exported');
-    // Android 12 refuses a filtered component that does not say; counted as open all the same.
-    const open =
-      exported === 'true' ||
-      (!el.hasAttributeNS(ANDROID, 'exported') &&
-        el.getElementsByTagName('intent-filter').length > 0);
+    // Closed only when it says "false": aapt2 also reads TRUE, and a resource can resolve to true. Android 12
+    // refuses a filtered component that does not say; counted as open all the same.
+    const open = el.hasAttributeNS(ANDROID, 'exported')
+      ? exported !== 'false'
+      : el.getElementsByTagName('intent-filter').length > 0;
     const permission = EXPORTED_BEHIND.get(name);
     const listed =
       (el.tagName === 'activity' && name === `${pkg}.MainActivity`) ||

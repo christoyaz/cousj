@@ -339,7 +339,7 @@ rows:
     status: proven
     proof:
       - tools/pentest/rate/pt-rate-auth.int.test.ts
-    note: 'A burst of token refreshes from one address meets 429 and another address is still answered, on a second sign-in server with the production compose’s client-address header. The burst against the staging edge stays in the staging self-pentest (B99).'
+    note: 'A burst of token refreshes from one address meets 429 and another address is still answered, on a second sign-in server with the production compose’s client-address header. The limit is lowered to one for the test, so this proves the mechanism and not the production number. The burst against the staging edge stays in the staging self-pentest (B99).'
   - id: PT-RATE-05
     area: Limits
     status: partial
@@ -348,11 +348,11 @@ rows:
     note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically, and Auth counts by the one client-address header (PT-RATE-04). The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; passed on staging 26 Dec 2026, evidence/pentest/2026-12-26/pt-rate-05.md). Still owed: the address in Auth's audit row, behind Caddy."
   - id: PT-RATE-06
     area: Limits
-    status: proven
+    status: partial
     proof:
       - tools/checks/caddyfile.test.ts
       - tools/ci/compose-smoke.test.ts
-    note: 'compose-smoke installs the production compose on an empty runner and asks the edge as two clients behind a trusted source: separate buckets. It runs in GitHub Actions only; green on main on 26 Dec 2026 (run 51969627621). The unit test here holds how its answers are judged.'
+    note: 'compose-smoke installs the production compose on an empty runner and asks the edge as two clients behind a trusted source: separate buckets. It runs in GitHub Actions only; green on main on 26 Dec 2026 (run 51969627621). The unit test here holds how its answers are judged. Still owed: that each client has its own address in the sign-in audit (08 §14.3).'
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
@@ -578,7 +578,7 @@ rows:
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
       - supabase/tests/database/81-audit-catalogue.test.sql
-    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row. The report and contest queues (the parties by name, no note, evidence or message text) and the trail of one report are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row. The report and contest queues (the parties by name, no note, evidence or message text) the trail of one report and the car review queue (owners by name) are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
   - id: PT-MOD-04
     area: Moderation
     status: proven

@@ -289,6 +289,16 @@ describe('mergedManifestProblems: exported components and backup (PT-MOB-04, PT-
     ],
     ['an allowed receiver without its permission', receiver(FIREBASE, ''), FIREBASE],
     ['an allowed receiver with another permission', receiver(PROFILE, C2DM), PROFILE],
+    [
+      'an export written in capitals',
+      '<service android:name="com.lib.Loud" android:exported="TRUE" />',
+      'com.lib.Loud',
+    ],
+    [
+      'an export left to a resource',
+      '<service android:name="com.lib.Ref" android:exported="@bool/open" />',
+      'com.lib.Ref',
+    ],
   ])('refuses %s that a library exports', (_what, component, name) => {
     expect(withComponents(launcher + component)).toEqual([
       `staging: the merged release manifest exports ${name} to other apps, which PT-MOB-04 does not list`,
