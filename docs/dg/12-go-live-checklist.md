@@ -103,7 +103,7 @@ Every extra is off as seeded. Before one is switched on in production, its gate 
 - **X1:** cars and photos have separate switches. Photos need `media-upload`, `get-media-url` and `media-sweep` deployed and the app's photo screens, which are not built. The car-model list is loaded by a migration (2026 models only).
 - **X3:** needs IPT's permission (7.1 above), a contact address in the reader's User-Agent, an approved fuel price and exchange rate, and the legal answer in 5.1.
 - **X6:** `features.wallet` is read-only; `wallet.enabled` has its own server call and no console page. It stays off in production (6.1).
-- **X7:** each comfort has its own switch; those of saved rides, group chat and instant booking are still read-only.
+- **X7:** each comfort has its own switch; those of group chat and instant booking are still read-only.
 
 ## Verification
 
