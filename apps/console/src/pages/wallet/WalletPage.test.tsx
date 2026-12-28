@@ -1,11 +1,14 @@
 // C15 Wallet (design 06 §9.15), the off switch only: admin turns paid rides off with a reason and the typed words.
 // Queried by role and name (09 §4.10); the server's answers are faked at the client.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsoleClient } from '../../api/client';
 import { ConsoleClientProvider } from '../../api/client-context';
+import { AuthContext } from '../../auth/AuthProvider';
+import { signInHeld } from '../../auth/sign-in-hold';
+import { fakeAuth } from '../../auth/test-auth';
 import { consoleI18n } from '../../i18n';
 import { WalletPage } from './WalletPage';
 
@@ -22,7 +25,7 @@ function setup({
 }: {
   enabled?: boolean;
   read?: (reads: number) => Answer | Promise<Answer>;
-  write?: () => Answer;
+  write?: (signal: AbortSignal, attempt: number) => Answer | Promise<Answer>;
 } = {}) {
   const writes: unknown[] = [];
   let reads = 0;
@@ -41,15 +44,16 @@ function setup({
   });
   const client = {
     rpc: (name: string, args: unknown) => ({
-      abortSignal: () => {
+      abortSignal: (signal: AbortSignal) => {
         if (name === 'admin_list_settings') {
           reads += 1;
           return Promise.resolve(read?.(reads) ?? ok([row()]));
         }
         writes.push(args);
-        const answer = write();
-        if (answer.error === null) on = false;
-        return Promise.resolve(answer);
+        return Promise.resolve(write(signal, writes.length)).then((answer) => {
+          if (answer.error === null) on = false;
+          return answer;
+        });
       },
     }),
   } as unknown as ConsoleClient;
@@ -58,9 +62,11 @@ function setup({
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <I18nextProvider i18n={consoleI18n}>
-        <ConsoleClientProvider client={client}>
-          <WalletPage />
-        </ConsoleClientProvider>
+        <AuthContext.Provider value={fakeAuth()}>
+          <ConsoleClientProvider client={client}>
+            <WalletPage />
+          </ConsoleClientProvider>
+        </AuthContext.Provider>
       </I18nextProvider>
     </QueryClientProvider>,
   );
@@ -69,7 +75,7 @@ function setup({
 
 const turnOff = () => screen.getByRole('button', { name: t('console.wallet.off.button') });
 
-function confirmOff() {
+function fillOff() {
   fireEvent.click(turnOff());
   const dialog = within(screen.getByRole('dialog', { name: t('console.wallet.off.title') }));
   const confirm = dialog.getByRole('button', { name: t('console.wallet.off.confirm') });
@@ -83,10 +89,15 @@ function confirmOff() {
     }),
     { target: { value: 'PAID RIDES OFF' } },
   );
-  fireEvent.click(confirm);
+  return confirm;
 }
 
-afterEach(cleanup);
+const confirmOff = () => fireEvent.click(fillOff());
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('the wallet page', () => {
   it('says it is test money and whether paid rides are on', async () => {
@@ -164,6 +175,83 @@ describe('the wallet page', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText(t('console.wallet.off.done', { count: 2 }))).toBeTruthy();
     expect(screen.queryByText(t('console.wallet.state.on'))).toBeNull();
+  });
+
+  const given = () => ok({ enabled: false, holds_returned: 2, version: 3 });
+  const failed = { data: null, error: { message: 'boom' }, status: 500 };
+
+  it('sends one call however fast Confirm is pressed twice', async () => {
+    const { writes } = setup();
+    await screen.findByText(t('console.wallet.state.on'));
+    const go = fillOff();
+    // Both clicks land before the page draws again, so the button is not yet disabled for the second.
+    act(() => {
+      go.click();
+      go.click();
+    });
+    await screen.findByText(t('console.wallet.off.done', { count: 2 }));
+    expect(writes).toHaveLength(1);
+  });
+
+  it('can be confirmed again after a refusal', async () => {
+    const { writes } = setup({ write: (_, attempt) => (attempt === 1 ? failed : given()) });
+    await screen.findByText(t('console.wallet.state.on'));
+    const go = fillOff();
+    fireEvent.click(go);
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    fireEvent.click(go);
+    expect(await screen.findByText(t('console.wallet.off.done', { count: 2 }))).toBeTruthy();
+    expect(writes).toHaveLength(2);
+  });
+
+  it('gives up on a call with no answer after 15 seconds, and the dialog works again', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    setup({
+      write: (signal) =>
+        new Promise<Answer>((resolve) => {
+          signal.addEventListener('abort', () =>
+            resolve({ data: null, error: { message: 'aborted' }, status: 0 }),
+          );
+        }),
+    });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    const dialog = screen.getByRole('dialog');
+    const cancel = within(dialog).getByRole('button', { name: t('console.reason.cancel') });
+    await waitFor(() => expect(cancel).toHaveProperty('disabled', true));
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    act(() => limit.abort());
+    await waitFor(() => expect(cancel).toHaveProperty('disabled', false));
+    expect(within(dialog).getByRole('alert')).toBeTruthy();
+  });
+
+  it('asks for the second factor inside the dialog and holds the page', async () => {
+    setup({
+      write: () => ({
+        data: null,
+        error: { code: 'PT401', message: 'mfa_required' },
+        status: 401,
+      }),
+    });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    const dialog = screen.getByRole('dialog');
+    expect(
+      await within(dialog).findByRole('textbox', { name: t('console.stepup.code') }),
+    ).toBeTruthy();
+    expect(signInHeld()).toBe(true);
+  });
+
+  it('drops the given back line if paid rides are on again', async () => {
+    const onRow = () => ok([{ ...stateRow, value: true }]);
+    setup({ read: onRow });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText(t('console.wallet.state.on'))).toBeTruthy();
+    expect(screen.queryByText(t('console.wallet.off.done', { count: 2 }))).toBeNull();
   });
 
   it('keeps the dialog and says why when the server refuses', async () => {

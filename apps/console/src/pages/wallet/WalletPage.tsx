@@ -77,7 +77,8 @@ export function WalletPage() {
         <p>{state.data ? t('console.wallet.state.on') : t('console.wallet.state.off')}</p>
       )}
       {state.isError ? <ErrorMessage code={codeOf(state.error)} reference={reference} /> : null}
-      {off.data === undefined ? null : (
+      {/* Not once the state says they are on again. */}
+      {off.data === undefined || (state.data === true && !state.isError) ? null : (
         <p role="status">{t('console.wallet.off.done', { count: off.data.holdsReturned })}</p>
       )}
       <div>
