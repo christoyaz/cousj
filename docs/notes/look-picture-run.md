@@ -1,12 +1,12 @@
 # B30 — list H of issue 1418: seen on the joined pictures
 
-Look only, first part: items 1, 7, 9 and the medium "Offer a ride" of item 10. Not seen on a device.
+Look only, first part: items 1, 7, 8, 9 and the medium "Offer a ride" of item 10. Not seen on a device.
 
 ## CHANGELOG
 
 ### Changed
 
-- Home draws no zoom buttons over its map; "You're booked" shows a check; Welcome allows for the environment ribbon.
+- Home draws no zoom buttons over its map; "You're booked" shows a check; Welcome allows for the environment ribbon; a wrapped map credit stays clear of the rounded corner.
 
 ## AI-USAGE
 
