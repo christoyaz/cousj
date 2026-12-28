@@ -82,7 +82,7 @@ To pass the gate (the switch does not wait for these, by the student's answer of
 
 ## What the student would sign
 
-The privacy notice wording for ratings (a legal text), and then the gate: ratings and counts ship, on in staging, double-blind as tested, each open line above green or accepted with a reason, and the choice of the next extra or Phase 5.
+The privacy notice wording for ratings was approved on 28 Dec (PR 1248). Left to sign is the gate: ratings and counts ship, on in staging, double-blind as tested, each open line above green or accepted with a reason, and the choice of the next extra or Phase 5.
 
 ## Remaining work (informational, stop rule 3)
 
