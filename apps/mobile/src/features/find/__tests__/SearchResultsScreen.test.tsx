@@ -8,6 +8,7 @@ import { StyleSheet, AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { renderWithI18n } from '../../../test/render';
+import { textStyle } from '../../../ui/AppText';
 import {
   SearchResultsScreen,
   type SearchResult,
@@ -170,6 +171,15 @@ describe('SearchResultsScreen (M23)', () => {
     await show({ onPostRequest: undefined });
     expect(screen.queryByRole('button', { name: 'Post my request' })).toBeNull();
     expect(cardNames()).toEqual([FIRST_CARD, SECOND_CARD]);
+  });
+
+  it('writes the count in the cardTitle role (M23 board)', async () => {
+    await show();
+    const { fontSize, lineHeight } = textStyle('cardTitle', 'ios');
+    expect(screen.getByRole('header', { name: /drivers going/ })).toHaveStyle({
+      fontSize,
+      lineHeight,
+    });
   });
 
   it('has Post my request in the bar, with results', async () => {

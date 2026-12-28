@@ -404,7 +404,13 @@ function Times({ onPress, name, hint, ripple, children }: TimesProps) {
   const pad = tokens.layout.cardPadding;
   if (onPress === undefined) {
     return (
-      <View accessible accessibilityRole="text" accessibilityLabel={name} style={{ padding: pad }}>
+      // The sheet's title or strip is above it, not a box edge, so less room on top (the M26 boards).
+      <View
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={name}
+        style={{ padding: pad, paddingTop: theme.space['2'] }}
+      >
         {children}
       </View>
     );

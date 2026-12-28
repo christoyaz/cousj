@@ -181,7 +181,7 @@ export function SearchResultsScreen({
   const edge = tokens.layout.gutter;
   const heading = (
     <AppText
-      role="sectionTitle"
+      role="cardTitle"
       accessibilityRole="header"
       accessibilityLiveRegion="polite"
       style={{ color: theme.colors.onSurface }}
@@ -229,7 +229,11 @@ export function SearchResultsScreen({
           <View testID="results.sheet-bar-inset" style={{ height: bottom + theme.space['4'] }} />
         ) : (
           <ActionBar
-            primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}
+            primary={{
+              label: t('find.results.postRequest'),
+              onPress: onPostRequest,
+              icon: 'post',
+            }}
             text={
               onAlertMe === undefined
                 ? undefined

@@ -15,8 +15,7 @@
 // by "…" when the text is too large for it, and the field keeps the whole label as its name (the device run
 // of B30: Android wrapped its own placeholder at 320 dp and font 2.0, and the 56 dp field cut the second
 // line; decided by Claude, Wed 2 Dec 2026, the growing field left as the student's question).
-// Waiting for the student, so not built: the rows' leading marks of the S6-WhereTo board: the tokens have
-// the `campus` icon but no `history` icon name for a recent row and no 36 dp mark size.
+// Each row leads with the S6-WhereTo board's mark (issue 1418): history for a recent campus, else the campus.
 import type { Database } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { useState, useEffect, type ReactNode } from 'react';
@@ -140,6 +139,27 @@ export function CampusPicker({
       {text}
     </AppText>
   );
+  // The S6-WhereTo board's leading marks, decorative: the row's name says which group it is in.
+  const mark = (kind: 'history' | 'campus') => (
+    <View
+      testID={`${testID}-mark-${kind}`}
+      {...hiddenFromAccessibility}
+      style={{
+        width: tokens.size.listMark,
+        height: tokens.size.listMark,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: kind === 'history' ? theme.radius.full : theme.radius.sm,
+        backgroundColor: kind === 'history' ? theme.colors.elevation.level3 : theme.colors.primary,
+      }}
+    >
+      <AppIcon
+        name={kind}
+        size="stripLarge"
+        color={kind === 'history' ? 'onSurfaceVariant' : 'onPrimary'}
+      />
+    </View>
+  );
   const row = (campus: CampusOption, group: 'recent' | 'all') => (
     <TouchableRipple
       key={`${group}-${campus.id}`}
@@ -163,17 +183,28 @@ export function CampusPicker({
       <View
         style={{
           flex: 1,
-          justifyContent: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.space['3'],
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: theme.colors.outlineVariant,
         }}
       >
-        <AppText role="cardTitle" numberOfLines={2} style={{ color: theme.colors.onSurface }}>
-          {campus.short_name}
-        </AppText>
-        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-          {campus.address}
-        </AppText>
+        {mark(group === 'recent' ? 'history' : 'campus')}
+        <View
+          style={{
+            flex: 1,
+            alignSelf: 'stretch',
+            justifyContent: 'center',
+          }}
+        >
+          <AppText role="body" numberOfLines={2} style={{ color: theme.colors.onSurface }}>
+            {campus.short_name}
+          </AppText>
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {campus.address}
+          </AppText>
+        </View>
       </View>
     </TouchableRipple>
   );
