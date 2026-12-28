@@ -10,7 +10,7 @@
 // that centres it, and the chip role's iOS dynamicTypeRamp (B05b pass 2); the width floor grows with the
 // scaled line, so a one-digit badge stays a circle (pass 2 round 2). A card takes no name: its words are
 // its name (WCAG 2.5.3). On Android the red badge's number grows to 1.5 × at most, as the Android tab labels
-// do: at Android 200 % "9+" wrapped into a tall pill (B05b large text). 07 §3.3 did not list badges among
+// do (1.2 on a tab icon, issue 1418): at Android 200 % "9+" wrapped into a tall pill (B05b large text). 07 §3.3 did not list badges among
 // its capped places; the student kept the cap on Wed 9 Dec 2026 and 07 §3.3 now lists it (decisions log Tue
 // 1 Dec 2026). iOS and a card's words are not capped. The cap does not keep the badge off its icon: that is
 // the tab bar's anchor.

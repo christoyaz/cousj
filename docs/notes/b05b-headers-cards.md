@@ -12,6 +12,15 @@ edges and a 22 sp number (day-safety-18, without the divider or the seat disc); 
 (home-auth-18); the tab badge's text grows to 1.2 at most (requests-chat-21); the car form's fields show no
 counter (day-safety-28). Not yet seen on a phone.
 
+Card shadow, stepper, outlined button height and headings change on iOS too (shared parts, meant).
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                | Recorded in full |
+| --------------- | ---- | ----------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Mon 28 Dec 2026 | B05b | Decided by Claude, from issue 1418: cards cast no shadow; Requests and Chats headings are card titles (07 §5.5, §5.13). | issue 1418       |
+| Mon 28 Dec 2026 | B05b | Decided by Claude, from issue 1418: the badge on a tab icon grows to 1.2 at most, not 1.5 (07 §3.3).                    | issue 1418       |
+
 ## CHANGELOG
 
 ### Fixed

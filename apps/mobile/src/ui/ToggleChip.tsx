@@ -41,7 +41,9 @@ export function ToggleChip({
     ? theme.colors.onSurfaceDisabled
     : checked
       ? theme.colors.onSecondaryContainer
-      : theme.colors.onSurface;
+      : Platform.OS === 'ios'
+        ? theme.colors.onSurfaceVariant
+        : theme.colors.onSurface;
   const edge = checked ? theme.colors.secondaryContainer : theme.colors.outline;
   // Disabled, a checked chip is greyed whole, 07 §3.8: the check at 38 % like the label, the fill at 12 %
   // (the retro review of #81, B01b).

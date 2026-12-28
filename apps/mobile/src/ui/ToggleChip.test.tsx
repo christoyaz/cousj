@@ -30,7 +30,7 @@ describe('ToggleChip (05 §4.6)', () => {
       borderColor: sys.outline,
       borderRadius: tokens.radius.full,
     });
-    expect(screen.getByText(LABEL)).toHaveStyle({ color: sys.onSurface });
+    expect(screen.getByText(LABEL)).toHaveStyle({ color: sys.onSurfaceVariant });
   });
 
   it('toggles on a press: checked, the check shown, in the selected tint', async () => {
@@ -82,6 +82,11 @@ describe('ToggleChip (05 §4.6)', () => {
     await renderWithI18n(<Chip label={long} />);
     expect(screen.getByText(long).props.numberOfLines).toBeUndefined();
     expect(chip(long)).toBeOnTheScreen();
+  });
+
+  it('draws its label in the chip role', async () => {
+    await renderWithI18n(<Chip />);
+    expect(screen.getByText(LABEL)).toHaveStyle({ fontSize: tokens.font.role.chip.ios.fontSize });
   });
 });
 
