@@ -86,6 +86,8 @@ export function AppButton({
   };
   const content: ViewStyle = {
     minHeight: size === 'lg' ? theme.size.buttonLg : theme.size.buttonMd,
+    // The outlined button's edges lie over its height, so it stands as tall as the filled one.
+    marginVertical: -(surface.borderWidth ?? 0),
     minWidth: theme.size.touchMin,
     flexDirection: 'row',
     alignItems: 'center',

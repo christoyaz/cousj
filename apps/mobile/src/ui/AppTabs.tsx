@@ -40,7 +40,7 @@ function TabIcon({ tab, focused, count }: { tab: TabSpec; focused: boolean; coun
         color={focused ? 'onSecondaryContainer' : 'onSurfaceVariant'}
       />
       <View style={{ position: 'absolute', top: -theme.space['1'], start: theme.space['3'] }}>
-        <CountBadge count={count} testID={`${tabTestID(tab)}.badge`} />
+        <CountBadge count={count} maxScale={1.2} testID={`${tabTestID(tab)}.badge`} />
       </View>
     </View>
   );
@@ -81,6 +81,7 @@ export function AppTabs({ counts, behindSheet = false }: AppTabsProps) {
             labeled
             style={{ backgroundColor: theme.colors.elevation.level2 }}
             activeIndicatorStyle={{ backgroundColor: theme.colors.secondaryContainer }}
+            activeColor={theme.colors.onSecondaryContainer}
             inactiveColor={theme.colors.onSurfaceVariant}
             renderLabel={({ route, color }) => (
               <TabLabel text={t(tabSpec(route.name).label)} color={color} />

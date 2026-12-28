@@ -14,8 +14,14 @@ export function TabStack() {
       screenOptions={{
         headerLargeTitleEnabled: true,
         headerLargeTitleStyle: { color: theme.colors.onSurface },
-        headerTitleStyle: { color: ios ? theme.colors.onSurface : theme.colors.primary },
-        ...(ios ? {} : { headerStyle: { backgroundColor: theme.colors.surface } }),
+        // Android's stopgap until AppTopBar: Material's 24 sp regular title on a flat bar (07 §5.12).
+        ...(ios
+          ? { headerTitleStyle: { color: theme.colors.onSurface } }
+          : {
+              headerTitleStyle: { color: theme.colors.primary, fontSize: 24, fontWeight: '400' },
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: theme.colors.surface },
+            }),
         contentStyle: { backgroundColor: theme.colors.background },
       }}
     />
