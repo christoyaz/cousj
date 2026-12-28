@@ -326,7 +326,7 @@ rows:
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/83-search-flags.test.sql
-    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list; and the test does not take one member over the threshold by scanning.'
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list (none on main on 28 Dec 2026); and the test does not take one member over the threshold by scanning.'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -481,7 +481,8 @@ rows:
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: "Malformed payloads give 4xx with no SQL or stack, and a refusal of search-trips or trip-quote carries a request id. PostgREST's own hints can name a function or column; that is not asserted away (a gap), and PostgREST sends no request id."
+      - tools/checks/caddyfile.test.ts
+    note: "Malformed payloads give 4xx with no SQL or stack. On a host every answer carries the request id the edge makes, PostgREST's included (the Caddyfile check); locally a refusal of search-trips or trip-quote carries one. Still open: PostgREST's own error for an unknown function or column can suggest a real one, which PostgREST has no setting to stop; the names are already public in this repository. The catalogue asks for generic errors, so this row stays partial."
   # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
   - id: PT-MOB-01
     area: Mobile
