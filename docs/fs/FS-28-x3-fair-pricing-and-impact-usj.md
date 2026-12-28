@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-**Switched off.** `features.pricing` is seeded `false` and nothing has made it editable, so nobody can turn it on. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
+**Switched off.** `features.pricing` is seeded `false`. An admin can turn it on since B71; it stays off until the conditions in G-X3 are met. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
 
 - A trip shares its cost only when the driver names a car that was not rejected, so it also needs the car details ([FS-26](FS-26-x1-profile-photo-and-car-details.md)).
 - A seat needs an approved fuel price (or an electricity price for an electric car) and an exchange rate. Without them it is free.

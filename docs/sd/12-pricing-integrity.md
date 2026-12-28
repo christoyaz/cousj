@@ -6,7 +6,7 @@
 
 The design of the extra (server-only computation, a legal ceiling, a price locked at acceptance) is [08 §11](../design/08-security-privacy.md). The rules that keep the service a carpool and not a taxi (08 §11.1) concern trips and requests, not prices: a passenger only joins a trip a driver has published, or accepts a driver's invite to it.
 
-**Fair pricing (X3) is largely built and switched off** (`features.pricing`, not editable), on Mon 28 Dec 2026. Nothing here has been run on staging.
+**Fair pricing (X3) is largely built and switched off** (`features.pricing`, which an admin can turn on, off as shipped), on Mon 28 Dec 2026. Nothing here has been run on staging.
 
 | Threat                                      | Control                                                                                                                                                                                                    | Evidence                                                                                                                                                                                                                       |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
