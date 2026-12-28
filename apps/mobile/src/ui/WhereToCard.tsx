@@ -82,9 +82,15 @@ export function WhereToCard({
           </AppText>
         </View>
       </TouchableRipple>
+      {/* 12 dp above the line and 6 below, with the card's own 8 dp gap (M11). */}
       <View
         {...hiddenFromAccessibility}
-        style={{ height: 1, backgroundColor: theme.colors.outlineVariant }}
+        style={{
+          height: 1,
+          backgroundColor: theme.colors.outlineVariant,
+          marginTop: theme.space['1'],
+          marginBottom: -theme.space['1'] / 2,
+        }}
       />
       <TouchableRipple
         onPress={onOffer}
@@ -98,12 +104,19 @@ export function WhereToCard({
           paddingVertical: theme.space['1'],
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['4'] }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: (theme.space['3'] + theme.space['4']) / 2, // 14 dp (M11)
+          }}
+        >
           <View
+            testID="home.offerRide.mark"
             {...hiddenFromAccessibility}
             style={{
-              width: theme.size.avatarMd,
-              height: theme.size.avatarMd,
+              width: theme.space['7'] + theme.space['1'], // 36 dp (M11)
+              height: theme.space['7'] + theme.space['1'],
               borderRadius: theme.radius.full,
               backgroundColor: theme.colors.primaryContainer,
               alignItems: 'center',
