@@ -894,6 +894,8 @@ on_exit() {
   log "the deploy of $sha failed"
   host_restore || log 'the previous host scripts and timers could not all be restored'
   if [[ "$console_installed" == 1 ]]; then
+    # console-previous becomes the failed console: the next deploy builds, so it is replaced by a good one.
+    rm -f "$COUSJ_ROOT/console-record"
     (console_swap "$COUSJ_ROOT/console-previous") || log 'the previous console could not be put back: run console-rollback'
   fi
   if [[ "$www_installed" == 1 ]]; then

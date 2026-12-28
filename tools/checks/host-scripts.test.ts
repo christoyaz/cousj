@@ -4882,6 +4882,29 @@ describe(
       expect(index(c.live)).toBe('<html>A</html>\n');
     });
 
+    it('builds after a failure that came after the console went live, so console-previous is never a failed one', () => {
+      const c = deployedA();
+      const pages = Object.fromEntries(
+        ['charter/index.html', 'index.html', 'privacy/index.html', 'site.css'].map((name) => [
+          `www/${name}`,
+          'x\n',
+        ]),
+      );
+      const b = c.repo.commit('B', { ...pages, 'apps/console/src/main.tsx': 'two\n' });
+      writeFileSync(join(c.h.root, 'legal-fails'), 'x');
+      const failed = c.deploy(b);
+      expect(failed.status, failed.out).toBe(1);
+      expect(builds(c)).toBe(2);
+      expect(index(c.live)).toBe('<html>A</html>\n');
+      const back = c.repo.commit('C', {
+        ...Object.fromEntries(Object.keys(pages).map((path) => [path, null])),
+        'apps/console/src/main.tsx': CONSOLE_INPUTS['apps/console/src/main.tsx'] ?? '',
+      });
+      expect(c.deploy(back).status).toBe(0);
+      expect(builds(c)).toBe(3);
+      expect(index(join(c.h.root, 'console-previous'))).toBe('<html>A</html>\n');
+    });
+
     it('records nothing for a deploy that failed, so the next one builds', () => {
       const c = deployedA();
       const b = c.repo.commit('B', { 'apps/console/src/main.tsx': 'two\n' });
