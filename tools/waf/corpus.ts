@@ -202,6 +202,20 @@ export const CALLS: readonly Call[] = [
     p_decision_no: '12/2026',
     p_reason: 'The price the ministry published this week',
   }),
+  // The other two staff price entries take the same kind of source link.
+  rpc('admin_set_electricity_price', {
+    p_period_month: '2026-12-01',
+    p_tier: 'low',
+    p_price_lbp_per_kwh: 9_000,
+    p_source_url: 'https://prices.example.test/electricity/2026-12',
+    p_reason: 'The tariff published for this month',
+  }),
+  rpc('admin_set_fx_rate', {
+    p_rate: 89_500,
+    p_effective_on: '2026-12-01',
+    p_source_url: 'https://rates.example.test/2026-12-01',
+    p_reason: 'The rate published for this day',
+  }),
   // The driver app's arrival times call (packages/api-client/src/eta-live.ts): no Referer, as a phone sends none.
   {
     name: 'eta live',
