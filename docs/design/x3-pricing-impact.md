@@ -276,7 +276,7 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sun 27 Dec 2026 (B71), data export:* the file carries `price_mode` and `price_cap_minor` of the member's trips and weekly rides, `price_seen_minor` of their requests, and `price_locked_minor` and `price_final_minor` of their own seats. A driver's file holds no passenger's amount. The file holds what is stored, so until the flag has been on these show 0, null or `auto`.
 
-*As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has no such link: `preview_seat_share` gives the amount only.
+*As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has the link too: it swaps to the receipt built from `preview_seat_share`'s breakdown, which names no source for the fuel price, so that line has no date. A driver whose car was rejected publishes as `free`, the one mode the server takes.
 
 *As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
 
