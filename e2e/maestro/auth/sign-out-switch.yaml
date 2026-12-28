@@ -45,6 +45,11 @@ tags:
     visible: 'Do you want to log out\?'
     timeout: 60000
 - tapOn: 'Logout'
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
+    timeout: 60000
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
@@ -88,6 +93,11 @@ tags:
     visible: 'Do you want to log out\?'
     timeout: 60000
 - tapOn: 'Logout'
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
+    timeout: 60000
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'

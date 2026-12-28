@@ -10,6 +10,10 @@ tags:
   - scene:DS-01
 ---
 - runFlow: ../common/start-dev-client.yaml
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 - runFlow:
