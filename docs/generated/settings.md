@@ -25,7 +25,7 @@ Keys: 133.
 | `cancel.driver_reason_max_chars` | `140` | integer, 1 to 1000000 | member | no | Core | The longest reason a driver may type when cancelling. Fixed. |
 | `cancel.grace_after_accept_min` | `0` | integer, minutes, 0 to 525600 | member | yes | Core | The minutes after being accepted during which a passenger's cancellation is never late. Applies to seats accepted after the change. |
 | `cancel.passenger_late_before` | `2` | integer, hours, 0 to 8760 | member | yes | Core | A passenger who cancels closer to departure than this cancels late. Applies to seats accepted after the change. |
-| `cancel.passenger_late_fee_pct` | `50` | integer, percent, 0 to 100 | member | yes | X6 | The share of the seat amount kept when a passenger cancels late (wallet only). Nothing uses it yet. |
+| `cancel.passenger_late_fee_pct` | `50` | integer, percent, 0 to 100 | member | yes | X6 | The share of the seat amount kept when a passenger cancels late (wallet only). Applies to seats accepted after the change. |
 | `chat.max_chars` | `1000` | integer, 1 to 1000000 | member | yes | Core | The longest chat message, in characters. Never more than 1,000, whatever is set here. |
 | `chat.max_per_minute` | `30` | integer, 1 to 1000000 | staff | yes | Core | The most messages one member may send in one chat in a minute. |
 | `chat.purge_after_trip` | `30` | integer, days, 1 to 365 | staff | no | Core | The days after a trip when its chat messages are deleted, unless a report or dispute keeps them longer. Fixed. |
@@ -53,9 +53,9 @@ Keys: 133.
 | `invite.max_detour_growth_s` | `300` | integer, seconds, 0 to 604800 | staff | yes | Core | If the detour grows by more than this after an invitation is sent, the invitation is out of date. |
 | `invite.max_pending_per_passenger` | `5` | integer, 1 to 1000000 | staff | yes | Core | The most unanswered invitations one passenger may hold. |
 | `invite.max_pending_per_trip` | `8` | integer, 1 to 1000000 | staff | yes | Core | The most unanswered invitations one trip may have. |
-| `late.full_refund_after_s` | `900` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving at the campus later than this is recorded in the full-refund level instead of the half-refund level. No money moves yet (wallet only). |
+| `late.full_refund_after_s` | `900` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving at the campus later than this is recorded in the full-refund level instead of the half-refund level (wallet only). Applies to seats accepted after the change. |
 | `late.grace_s` | `300` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving within this of the promised time is not late. Under five minutes counts as five minutes. |
-| `late.half_refund_pct` | `50` | integer, percent, 0 to 100 | member | yes | Core | The share refunded when a driver is late but below the full-refund level (wallet only). Nothing uses it yet. |
+| `late.half_refund_pct` | `50` | integer, percent, 0 to 100 | member | yes | Core | The share refunded when a driver is late but below the full-refund level (wallet only). Applies to seats accepted after the change. |
 | `late.reevaluate_window` | `15` | integer, minutes, 1 to 525600 | member | yes | Core | How long after the first arrival report a more reliable one may replace it. |
 | `limits.blocks_per_day` | `50` | integer, 1 to 1000000 | staff | yes | Core | The most members one account may block in a day. |
 | `limits.consents_per_day` | `20` | integer, 1 to 1000000 | staff | yes | Core | The most times one account may give a consent in a day. Withdrawing consent is never limited. |
@@ -101,11 +101,11 @@ Keys: 133.
 | `pin.max_open_per_passenger` | `5` | integer, 1 to 1000000 | staff | yes | Core | The most open pins one passenger may have. |
 | `pin.nearby_places_radius_m` | `1500` | integer, metres, 1 to 20000 | staff | yes | Core | How far from a pin nearby named places are suggested. |
 | `profile` | `"standard"` | string: standard, demo | member | yes | Core | The timing profile. Demo relaxes the check between the publishing lead time and the request cut-off; it shortens no waiting time yet, and is refused in production. |
-| `ratings.min_for_average` | `3` | integer, 1 to 1000000 | member | yes | X4 | The fewest ratings before an average is shown. Nothing uses it yet. |
+| `ratings.min_for_average` | `3` | integer, 1 to 1000000 | member | yes | X4 | The fewest ratings before an average is shown. |
 | `ratings.prompt_after_arrival` | `30` | integer, minutes, 0 to 525600 | member | yes | X4 | How long after arrival a member is asked to rate, once ratings are on. |
 | `ratings.window` | `7` | integer, days, 1 to 366 | member | yes | X4 | How long after a trip a rating can be given, once ratings are on. |
-| `release.t1_window` | `60` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held after a normal arrival (wallet only). Nothing uses it yet. |
-| `release.t2_window` | `1440` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held when the arrival looks doubtful, was closed automatically or has a pending late mark (wallet only). Nothing uses it yet. |
+| `release.t1_window` | `60` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held after a normal arrival that the passenger did not confirm (wallet only). |
+| `release.t2_window` | `1440` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held when the passenger did not confirm and the arrival was closed automatically, was flagged, or came from neither the driver's tap nor the geofence (wallet only). |
 | `reliability.window` | `12` | integer, months, 1 to 12 | staff | no | Core | The months over which reliability is counted. Fixed. |
 | `request.decline_cooldown_days` | `7` | integer, days, 0 to 30 | staff | yes | Core | The days after a refusal during which the two members may not send each other a request or an invitation, on any trip. |
 | `request.expiry_before_departure` | `15` | integer, minutes, 1 to 525600 | staff | yes | Core | An unanswered request expires this long before departure. |
@@ -135,7 +135,7 @@ Keys: 133.
 | `urgence.numbers` | `[{"label":"Police","number":"112","service":"Internal Security Forces","checked_on":"2026-09-26","source_url":"https://www.isf.gov.lb/en"},{"label":"Red Cross","number":"140","service":"Lebanese Red Cross ambulance","checked_on":"2026-09-26","source_url":"https://www.redcross.org.lb/get-in-touch/"},{"label":"Civil Defence","number":"125","service":"Lebanese Civil Defence","checked_on":"2026-09-26","source_url":"https://civildefense.gov.lb/"}]` | array | member | yes | X5 | The emergency numbers offered to members, 112 first. Each needs its source page and the date it was checked. |
 | `visibility.departure_pin_before_acceptance` | `"exact"` | string: exact | staff | yes | Core | How precisely a driver's departure point is shown before a request is accepted. Exact is the only choice, and nothing reads it yet. |
 | `visibility.stops_before_acceptance` | `"area"` | string: exact, snapped, area | staff | yes | Core | How precisely other riders' stops are shown before a request is accepted. |
-| `wallet.enabled` | `false` | boolean | member | no | X6 | The on or off switch for the test-mode wallet. It cannot be changed here, and nothing uses it yet. |
+| `wallet.enabled` | `false` | boolean | member | no | X6 | The on or off switch for the test-mode wallet. It cannot be changed here; the Wallet page can turn it off. |
 | `wallet.legal.max_balance_minor` | `300000` | integer, minor, 0 to 100000000 | member | no | X6 | The legal ceiling on a balance, in cents. Fixed. |
 | `wallet.legal.max_inflow_month_minor` | `1000000` | integer, minor, 0 to 100000000 | member | no | X6 | The legal ceiling on money received in a month, in cents. Fixed. |
 | `wallet.max_balance_minor` | `300000` | integer, minor, 0 to 100000000 | member | yes | X6 | The highest balance an account may hold, in cents. Nothing uses it yet. |
