@@ -1642,7 +1642,9 @@ describe('deploy.sh: the whole run, with a stub Docker (01 §5.4.5)', { timeout:
     expect(second).toBeGreaterThan(first);
     const third = stdin.indexOf('select private.publish_demo_privacy_v3();');
     expect(third).toBeGreaterThan(second);
-    expect(stdin.indexOf('select private.publish_demo_privacy_v4();')).toBeGreaterThan(third);
+    const fourth = stdin.indexOf('select private.publish_demo_privacy_v4();');
+    expect(fourth).toBeGreaterThan(third);
+    expect(stdin.indexOf('select private.publish_demo_privacy_v5();')).toBeGreaterThan(fourth);
   });
 
   // The app opens the provider this setting names (01 §6.2); it is seeded keycloak, which production refuses.
