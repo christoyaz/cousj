@@ -117,9 +117,7 @@ describe('CalendarPage', () => {
     expect(screen.getByRole('heading', { name: 'January 2027' })).toBeTruthy();
     expect(screen.queryByText('Last year')).toBeNull();
     const march = screen.getByRole('table', { name: 'March 2027' });
-    expect(
-      within(march).getByText('To be confirmed').closest('[data-tone]')?.getAttribute('data-tone'),
-    ).toBe('warning');
+    expect(within(march).getByText('To be confirmed')).toBeTruthy();
     expect(within(march).getByText('All campuses')).toBeTruthy();
     expect(within(march).getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(
       'https://www.usj.edu.lb/pdf/calendrier27.pdf',

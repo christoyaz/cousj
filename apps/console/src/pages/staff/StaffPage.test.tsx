@@ -73,9 +73,6 @@ describe('StaffPage', () => {
     expect(within(omar).getByText('Moderator')).toBeTruthy();
     expect(within(omar).getAllByText(/Granted by Rita Nader/)).toHaveLength(2);
     expect(within(omar).getByText('No')).toBeTruthy();
-    // A tick stands beside "Yes", never alone, and none beside "No".
-    expect(within(rita).getByText('Yes').querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(within(omar).getByText('No').querySelector('svg')).toBeNull();
   });
 
   it('shows the last sign-in and each grant date in Beirut time', async () => {

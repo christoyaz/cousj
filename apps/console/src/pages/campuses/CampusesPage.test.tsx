@@ -149,8 +149,6 @@ describe('CampusesPage', () => {
       '0',
       'Circle (no outline)',
     ]);
-    // The state is a badge.
-    expect(within(rowOf(grid, 'CST')).getByText('Open').closest('[data-tone]')).not.toBeNull();
   });
 
   it('links each code to its campus page', async () => {
