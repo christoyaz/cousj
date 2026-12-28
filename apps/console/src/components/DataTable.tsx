@@ -91,11 +91,11 @@ export function DataTable<Row>({
 
   return (
     <div className="grid gap-3">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-lg bg-card shadow-card">
         <table aria-busy={query.isPending} className="w-full border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead>
-            <tr className="border-b border-border">
+            <tr className="border-b border-border bg-page text-xs text-muted-foreground">
               {columns.map((column) => (
                 <th key={column.id} scope="col" className="px-3 py-2 text-start font-semibold">
                   {column.header}

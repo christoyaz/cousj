@@ -38,6 +38,7 @@ import {
 
 export type { DecideMember };
 import { categoryChoice, statusLabel, stepLabel } from './labels';
+import { CHOICE, RADIO } from '../look';
 
 // What a staff member may sanction from here: ban, deleting and unknown states are refused by the server too.
 const SANCTIONABLE = ['active', 'suspended'];
@@ -232,8 +233,9 @@ export function DecideControls({
           <fieldset className="grid gap-1">
             <legend className="font-medium">{t('console.sanctions.step.legend')}</legend>
             {SANCTION_ACTIONS.map((value) => (
-              <label key={value} className="flex min-h-12 items-center gap-3">
+              <label key={value} className={CHOICE}>
                 <input
+                  className={RADIO}
                   type="radio"
                   name="sanction-step"
                   value={value}

@@ -27,6 +27,8 @@ export interface AppTabsProps {
 export interface TabSpec {
   /** The route's name under `(app)/(tabs)` (05 §3.2). */
   name: TabName;
+  /** 05 §4.8's `<screen>.<element>` form, by the tab's name and not its route file; the phone flows tap it. */
+  testID: string;
   icon: TabIcon;
   /** The label's key. */
   label: string;
@@ -35,26 +37,29 @@ export interface TabSpec {
 }
 
 export const TABS: readonly TabSpec[] = [
-  { name: 'index', icon: 'tab.home', label: tk('tabs.home') },
+  { name: 'index', testID: 'tabs.home', icon: 'tab.home', label: tk('tabs.home') },
   {
     name: 'trips',
+    testID: 'tabs.trips',
     icon: 'tab.trips',
     label: tk('tabs.trips'),
     badgeLabel: tk('tabs.trips.badge.a11y'),
   },
   {
     name: 'requests',
+    testID: 'tabs.requests',
     icon: 'tab.requests',
     label: tk('tabs.requests'),
     badgeLabel: tk('tabs.requests.badge.a11y'),
   },
   {
     name: 'chats',
+    testID: 'tabs.chats',
     icon: 'tab.chats',
     label: tk('tabs.chats'),
     badgeLabel: tk('tabs.chats.badge.a11y'),
   },
-  { name: 'profile', icon: 'tab.profile', label: tk('tabs.profile') },
+  { name: 'profile', testID: 'tabs.profile', icon: 'tab.profile', label: tk('tabs.profile') },
 ];
 
 /** No count yet: the counts come with the inbox and the lists (B25's later parts). */
@@ -67,9 +72,8 @@ export function tabSpec(name: string): TabSpec {
   return tab;
 }
 
-/** The tab's test ID in 05 §4.8's `<screen>.<element>` form: its name, not its route file (`tabs.home`). */
 export function tabTestID(tab: TabSpec): string {
-  return `tabs.${tab.name === 'index' ? 'home' : tab.name}`;
+  return tab.testID;
 }
 
 /** The tab's count, 0 for a tab with no badge and never below 0. */

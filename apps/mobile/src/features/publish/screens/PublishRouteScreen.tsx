@@ -16,6 +16,7 @@ import { tokens } from '@cousj/design-tokens';
 import type { TFunction } from 'i18next';
 import { useEffect, useState, type Dispatch } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -155,6 +156,7 @@ export function PublishRouteScreen({
   choosingCampus: held,
   onChoosingCampus,
 }: PublishRouteScreenProps) {
+  const { bottom } = useSafeAreaInsets();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
@@ -203,6 +205,7 @@ export function PublishRouteScreen({
             key="campuses"
             keyboardShouldPersistTaps="handled"
             testID="publish-campus-scroll"
+            contentContainerStyle={{ paddingBottom: bottom }}
           >
             <CampusPicker
               campuses={campuses}

@@ -51,6 +51,7 @@ export function LiveConsentSheet({
       ? { label: t('common.tryAgain'), onPress: onRetry }
       : {
           label: t('live.consent.accept'),
+          icon: 'locate' as const,
           onPress: () => {
             if (text.status === 'ready') onAccept(text.version);
           },

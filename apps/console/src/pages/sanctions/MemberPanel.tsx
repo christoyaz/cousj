@@ -13,6 +13,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
 import { DecideControls } from './DecideControls';
 import { statusLabel } from './labels';
+import { CARD } from '../look';
 
 export function MemberPanel({
   userId,
@@ -79,7 +80,7 @@ export function MemberPanel({
           reference={reference}
         />
       ) : null}
-      <section aria-label={t('console.sanctions.member.title')} className="grid gap-2">
+      <section aria-label={t('console.sanctions.member.title')} className={`grid gap-2 ${CARD}`}>
         <h2 className="text-lg font-semibold">{member.data.display_name}</h2>
         <p>
           {t('console.sanctions.member.account', {
@@ -98,17 +99,19 @@ export function MemberPanel({
           </Button>
         </div>
       </section>
-      <DecideControls
-        member={{
-          userId,
-          displayName: member.data.display_name,
-          accountStatus: member.data.account_status,
-          activeActionId: member.data.active_action_id,
-          staffTarget: member.data.staff_roles.length > 0,
-        }}
-        reportIds={reportIds}
-        onApplied={onApplied}
-      />
+      <div className={`${CARD} has-[>:empty]:hidden`}>
+        <DecideControls
+          member={{
+            userId,
+            displayName: member.data.display_name,
+            accountStatus: member.data.account_status,
+            activeActionId: member.data.active_action_id,
+            staffTarget: member.data.staff_roles.length > 0,
+          }}
+          reportIds={reportIds}
+          onApplied={onApplied}
+        />
+      </div>
     </div>
   );
 }
