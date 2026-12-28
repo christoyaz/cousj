@@ -1,6 +1,6 @@
 -- B97: the X7 extras that are built may be switched from the console (design 03 §1.6; 06 §9.10): each ships editable
 -- and still off, and only an admin turns it on or off. Group chat, instant booking and
--- saved rides stay read-only until what they owe is done. Fictitious people only; everything rolls back.
+-- saved rides is switched by 118-saved-rides-switch-on. Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
@@ -49,8 +49,8 @@ select is(
   4, 'the four ship editable, still off, at version 1 (06 §9.10)');
 select is(
   (select count(*)::int from public.app_settings as s
-   where s.key in ('features.group_chat', 'features.instant_booking', 'features.saved_searches') and not s.editable and s.value = 'false'::jsonb),
-  3, 'group chat, instant booking and saved rides stay read-only and off');
+   where s.key in ('features.group_chat', 'features.instant_booking') and not s.editable and s.value = 'false'::jsonb),
+  2, 'group chat and instant booking stay read-only and off');
 select is(pg_temp.run_as('MOD', pg_temp.switch(true, 1)), 'PT403:forbidden', 'a moderator may not turn them on');
 select is(pg_temp.on_count(), 0, 'all still off');
 select is(pg_temp.run_as('ADM', pg_temp.switch(true, 1)), 'ok', 'an admin turns them on');
