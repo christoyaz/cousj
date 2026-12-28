@@ -111,6 +111,7 @@ select private.publish_demo_privacy_v2();
 select private.publish_demo_privacy_v3();
 select private.publish_demo_privacy_v4();
 select private.publish_demo_privacy_v5();
+select private.publish_demo_privacy_v6();
 `;
 
 /* v8 ignore next -- @preserve */
