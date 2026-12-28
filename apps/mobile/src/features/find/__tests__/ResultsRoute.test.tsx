@@ -184,6 +184,8 @@ describe('ResultsRoute (M23 wired)', () => {
       args: [],
     });
     await renderWithI18n(<ResultsRoute />);
+    // One match opens at peek, its driver row only: the card and its price show from half up.
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByText('US$1.65')).toBeOnTheScreen();
   });
 
