@@ -1,6 +1,6 @@
 # 05 · Authorization
 
-> Sources: 08 §24 (chapter 5); 08 §6, §7; `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` (⚙ by `security/rls-gen.ts --docs`, 09 §9.3). Written at: B51 (core), B106 (complete).
+> Sources: 08 §24 (chapter 5); 08 §6, §7; `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` (⚙ by `tools/docs/rls.ts` and `tools/docs/rpc.ts`; 09 §9.3 names `security/rls-gen.ts --docs`). Written at: B51 (core), B106 (complete).
 >
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
@@ -36,9 +36,9 @@ Two files are the source of truth for who may do what:
 - [`security/rls-matrix.yaml`](../../security/rls-matrix.yaml): per table and column, which fictitious persona reads which rows, and the Realtime topics;
 - [`security/rpc-matrix.yaml`](../../security/rpc-matrix.yaml): per function, who is allowed and which error everyone else gets.
 
-`security/rls-gen.ts` turns them into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
+`security/rls-gen.ts` turns the table and function rows into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`); who receives on a topic is tested by hand-written files (`supabase/tests/database/12-realtime`, `35-conversation-topic`, `49-live-topic`, `64-trip-participant`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. No generator writes a run's results. CI runs the tests made from both matrices in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
+A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. No generator writes a run's results. CI runs the generated and the hand-written database tests in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
 
 Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 
