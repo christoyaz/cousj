@@ -7,7 +7,7 @@ done.
 
 ### Changed
 
-- The publish review, the published page the pin picker and the list of matching passengers look as the approved boards draw them.
+- The publish review, the published page, the pin picker and the list of matching passengers look as the approved boards draw them.
 
 ## AI-USAGE
 
