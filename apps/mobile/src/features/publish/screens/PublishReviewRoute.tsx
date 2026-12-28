@@ -76,7 +76,10 @@ export function PublishReviewRoute() {
     (myCars.status === 'off' || (myCars.status === 'ready' && myCars.cars.length === 0));
   const suggested = useDraftShare(form, quote, myCars, now);
   // The server refuses a shared cost for a rejected car, as for no car: its driver rides free.
-  const rejected = suggested?.unavailable === 'vehicle_rejected';
+  // The preview may be slow, fail, or be older than the rejection: a refused publish says it of the car too.
+  const [refusedCar, setRefusedCar] = useState<string | null>(null);
+  const barred = refusedCar !== null && refusedCar === (form.vehicleId ?? null);
+  const rejected = barred || suggested?.unavailable === 'vehicle_rejected';
   const wanted = publishChoice(form.price, rejected ? 'on' : pricing, noCarAtAll || rejected);
   // Held by value, so the publish below is not rebuilt on every draw.
   const mode = wanted?.mode;
@@ -146,7 +149,10 @@ export function PublishReviewRoute() {
   // The refusal's sentence stays while the snackbar fades out.
   const [refusal, setRefusal] = useState<AppError | null>(null);
   const failed = state.step === 'failed' ? state.error : null;
-  if (failed !== null && failed !== refusal) setRefusal(failed);
+  if (failed !== null && failed !== refusal) {
+    setRefusal(failed);
+    if (failed.code === 'vehicle_required') setRefusedCar(form.vehicleId ?? null);
+  }
   const shown = refusal === null ? null : publishErrorText(refusal, REF);
   useEffect(() => {
     if (failed !== null && isCampusClosed(failed)) retryCampuses();
@@ -172,7 +178,7 @@ export function PublishReviewRoute() {
   const share =
     suggested !== null
       ? chosenShare(suggested, choice)
-      : pricing === 'on' && choice?.mode === 'free'
+      : (pricing === 'on' || barred) && choice?.mode === 'free'
         ? { state: 'free' as const, perSeatMinor: 0, perSeatLbp: 0 }
         : null;
   const cost =

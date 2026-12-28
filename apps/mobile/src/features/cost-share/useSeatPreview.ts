@@ -10,9 +10,11 @@ export function useSeatPreview(
   routeQuoteId: string | null,
   vehicleId: string | null,
   departureAt: string | null,
+  /** The car's model and year: an edit keeps the car's id and changes its figure. */
+  carModel = '',
 ): SeatPreview | null {
   // What the amount is for, the quote aside: a re-asked quote is the same trip, so its amount stays up meanwhile.
-  const trip = `${vehicleId}|${departureAt}`;
+  const trip = `${vehicleId}|${carModel}|${departureAt}`;
   const [read, setRead] = useState<{ trip: string; share: SeatPreview | null } | null>(null);
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export function useSeatPreview(
       )
       .then((result) => {
         if (live && result.error === null) {
-          setRead({ trip: `${vehicleId}|${departureAt}`, share: result.data.share });
+          setRead({ trip: `${vehicleId}|${carModel}|${departureAt}`, share: result.data.share });
         }
       })
       .catch(() => undefined)
@@ -36,7 +38,7 @@ export function useSeatPreview(
       clearTimeout(timer);
       abort.abort();
     };
-  }, [routeQuoteId, vehicleId, departureAt]);
+  }, [routeQuoteId, vehicleId, departureAt, carModel]);
 
   return read?.trip === trip ? read.share : null;
 }
