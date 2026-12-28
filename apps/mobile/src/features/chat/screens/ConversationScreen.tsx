@@ -156,6 +156,7 @@ export function ConversationScreen({
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={follow.onContentSizeChange}
+        onLayout={follow.onLayout}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           follow.onScroll(event);
           if (older === 'more' && event.nativeEvent.contentOffset.y < EDGE) onLoadOlder?.();
@@ -260,6 +261,10 @@ function useFollow(messages: readonly ChatMessage[], scroll: React.RefObject<Scr
       const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
       offset.current = contentOffset.y;
       atBottom.current = contentSize.height - contentOffset.y - layoutMeasurement.height < EDGE;
+    },
+    // The keyboard makes the thread shorter: at the bottom, it stays at the bottom.
+    onLayout: () => {
+      if (atBottom.current) scroll.current?.scrollToEnd({ animated: false });
     },
     onContentSizeChange: (_width: number, next: number) => {
       const grown = next - height.current;

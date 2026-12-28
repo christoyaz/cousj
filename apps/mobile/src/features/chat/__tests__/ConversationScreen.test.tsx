@@ -451,3 +451,15 @@ describe('ConversationScreen under the ribbon', () => {
     draw.mockRestore();
   });
 });
+
+it('keeps the newest message in view when the thread gets shorter, as under the keyboard', async () => {
+  const scrollToEnd = jest
+    .spyOn(ScrollView.prototype, 'scrollToEnd')
+    .mockImplementation(() => undefined);
+  await renderWithI18n(<ConversationScreen {...props()} />);
+  await fireEvent(screen.getByTestId('conversation-thread'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 200 } },
+  });
+  expect(scrollToEnd).toHaveBeenCalled();
+  scrollToEnd.mockRestore();
+});
