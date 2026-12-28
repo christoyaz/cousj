@@ -3,6 +3,8 @@
 // route card, the day chips (today and the 7 days after it), the time of the direction ("Arrive at
 // {{campus}} by" or "Leave {{campus}} at") and Search, off until campus, point, day and time are set. Fed by
 // props and the form state; the campuses, the point and the clock are fictitious.
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { useReducer } from 'react';
 import type { CampusOption } from '../../../ui';
@@ -70,6 +72,19 @@ function scrollOf(element: ReturnType<typeof screen.getByTestId>) {
 }
 
 describe('WhereToScreen (M22)', () => {
+  // With three-button navigation the system's buttons lie over the list's end (PR 1305).
+  it('ends the campus list above the system bar', async () => {
+    const metrics = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, bottom: 48 } }}>
+        <Screen initial={initialFindForm(NOW)} />
+      </SafeAreaProvider>,
+    );
+    let node = screen.getByTestId('find.campus.CXA').parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    const style = node?.props['contentContainerStyle'] as { paddingBottom?: number } | undefined;
+    expect(style?.paddingBottom).toBe(48);
+  });
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
   it('opens on the campus step with no campus: the search, Recent and All campuses, no Search', async () => {

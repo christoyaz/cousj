@@ -101,5 +101,5 @@ tags:
     timeout: 90000
 - assertVisible: 'Your account is being deleted'
 - assertNotVisible:
-    id: 'home'
+    id: 'home-page'
 - takeScreenshot: priv-03-scheduled

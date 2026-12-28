@@ -43,7 +43,7 @@ tags:
     id: 'charter-continue'
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks.gotIt'
+      id: 'about-you-screen|home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -65,7 +65,7 @@ tags:
       - tapOn: 'Continue'
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks.gotIt'
+      id: 'home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -76,5 +76,5 @@ tags:
           id: 'home.howItWorks.gotIt'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000

@@ -12,6 +12,7 @@
 import { tokens } from '@cousj/design-tokens';
 import { useState, type Dispatch, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -65,6 +66,7 @@ export function WhereToScreen({
   const choosingCampus = held ?? own;
   const onChoosingCampus = onHeld ?? setOwn;
   const theme = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
   const campus = campuses.find((row) => row.id === form.campusId);
 
@@ -72,7 +74,11 @@ export function WhereToScreen({
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
         {/* Keyed apart from the form's: React would else keep one scroll view, scrolled where the list was. */}
-        <ScrollView key="campuses" keyboardShouldPersistTaps="handled">
+        <ScrollView
+          key="campuses"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: bottom }}
+        >
           <CampusPicker
             campuses={campuses}
             recentIds={recentCampusIds}

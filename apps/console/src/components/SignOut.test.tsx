@@ -11,6 +11,7 @@ import { STAFF_CALL_TIMEOUT_MS, AuthContext } from '../auth/AuthProvider';
 import { fakeAuth } from '../auth/test-auth';
 import { PublicConfigGate } from '../boot/PublicConfigGate';
 import { consoleI18n } from '../i18n';
+import type { AppEnv } from '../config';
 import { endSessionUrl, SignOut } from './SignOut';
 
 const t = consoleI18n.t.bind(consoleI18n);
@@ -43,11 +44,12 @@ async function mount(
   urls: { keycloak?: string; azure?: string },
   endLocal: () => Promise<void> = () => Promise.resolve(),
   provider: PublicConfig['provider'] = 'keycloak',
+  appEnv: AppEnv = 'production',
 ) {
   const end = vi.fn(endLocal);
   const router = createMemoryRouter(
     [
-      { path: '/', element: <SignOut idpEndSessionUrls={urls} /> },
+      { path: '/', element: <SignOut idpEndSessionUrls={urls} appEnv={appEnv} /> },
       { path: '*', element: <Where /> },
     ],
     { initialEntries: ['/'] },
@@ -75,6 +77,21 @@ describe('Sign out in the top bar', () => {
   it('shows the staff member by name next to the button', async () => {
     await mount({});
     expect(screen.getByText('Lina Fares')).toBeTruthy();
+  });
+
+  it('puts the role and the environment under the name, beside an icon button (look B)', async () => {
+    const { button } = await mount({}, undefined, 'keycloak', 'staging');
+    expect(screen.getByText('Moderator')).toBeTruthy();
+    expect(screen.getByText('STAGING')).toBeTruthy();
+    expect(screen.getByText('LF').getAttribute('aria-hidden')).toBe('true');
+    expect(button.textContent).toBe('');
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows no environment in production', async () => {
+    await mount({});
+    expect(screen.queryByText('STAGING')).toBeNull();
+    expect(screen.queryByText('LOCAL')).toBeNull();
   });
 
   it('ends the session with the reason signed_out, then goes to the provider’s end-session URL', async () => {

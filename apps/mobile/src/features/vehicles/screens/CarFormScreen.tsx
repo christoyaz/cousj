@@ -179,7 +179,9 @@ export function CarFormScreen({
         accessibilityElementsHidden={asking}
         importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
       >
+        {/* Keyed by step: React would else keep the list's scroll position for the shorter form. */}
         <ScrollView
+          key={choice.kind === 'none' ? 'search' : 'form'}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
         >

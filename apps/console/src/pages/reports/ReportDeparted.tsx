@@ -16,6 +16,7 @@ import { Button } from '../../components/ui/Button';
 import { CallFailed, useReadAfterFailure } from '../sanctions/decide-shared';
 import { CALL_LIMIT_MS, useRefresh } from './ReportActions';
 import { useFocusWhen } from './use-focus-when';
+import { CARD, CHOICE, RADIO } from '../look';
 
 const STEPS = ['warn', 'suspend_7d', 'suspend_30d'] as const;
 type Step = (typeof STEPS)[number];
@@ -105,7 +106,7 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
         : t('console.reports.departed.record');
 
   return (
-    <section aria-labelledby={titleId} className="grid gap-4 rounded-md border border-border p-4">
+    <section aria-labelledby={titleId} className={`grid gap-4 ${CARD}`}>
       <h2 id={titleId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.departed.title')}
       </h2>
@@ -120,8 +121,9 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
           <fieldset className="grid gap-1">
             <legend className="font-medium">{t('console.reports.departed.choice')}</legend>
             {STEPS.map((value) => (
-              <label key={value} className="flex min-h-12 items-center gap-3">
+              <label key={value} className={CHOICE}>
                 <input
+                  className={RADIO}
                   type="radio"
                   name="departed-step"
                   value={value}

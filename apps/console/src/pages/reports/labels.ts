@@ -2,6 +2,7 @@
 // and the words of a quick message.
 import type { ReportStatus } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
+import { CircleArrowUp, CircleCheck, CircleDot, CircleX, Eye, type LucideIcon } from 'lucide-react';
 import type { StatusTone } from '../../components/StatusBadge';
 
 export const REPORT_STATUS_TONE: Record<ReportStatus, StatusTone> = {
@@ -10,6 +11,14 @@ export const REPORT_STATUS_TONE: Record<ReportStatus, StatusTone> = {
   escalated: 'error',
   actioned: 'success',
   dismissed: 'neutral',
+};
+
+export const REPORT_STATUS_ICON: Record<ReportStatus, LucideIcon> = {
+  open: CircleDot,
+  in_review: Eye,
+  escalated: CircleArrowUp,
+  actioned: CircleCheck,
+  dismissed: CircleX,
 };
 
 // A quick reply is stored as its code (02 messages.quick_reply_code); staff read its words. The sender's side of the

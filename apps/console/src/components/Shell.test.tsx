@@ -164,6 +164,17 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(within(banner).queryByText('STAGING')).toBeNull();
   });
 
+  it('keeps the sections, then Sign out at their foot, in the bar that names the product (look B)', async () => {
+    await renderAt('/');
+    const bar = screen.getByRole('banner');
+    const nav = within(bar).getByRole('navigation', { name: 'Console sections' });
+    const out = within(bar).getByRole('button', { name: 'Sign out' });
+    expect(nav.compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
   it('has the navigation and the main content landmarks', async () => {
     await renderAt('/');
     expect(screen.getByRole('navigation', { name: 'Console sections' })).toBeTruthy();
