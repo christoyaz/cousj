@@ -8,7 +8,7 @@ const ADMIN = {
   display_name: 'Joseph Chahine',
   roles: ['admin'],
 };
-const CST = '00000000-0000-4000-8000-0000000000c2';
+const CST = '00000000-0000-4000-8000-0000000000c9';
 
 const STATS = {
   from: '2027-03-01',
@@ -17,15 +17,15 @@ const STATS = {
   members: {
     total: 41,
     new: 3,
-    active: 'hidden',
-    active_drivers: 'hidden',
+    active: 12,
+    active_drivers: 6,
     by_role: { student: 30, teacher: 11, psg: 0, unset: 0 },
   },
-  trips: { published: 9, completed: 8, cancelled_by_driver: 'hidden', cancelled_late: 0 },
+  trips: { published: 9, completed: 8, cancelled_by_driver: 1, cancelled_late: 0 },
   seats: { offered: 30, booked: 11, fill_rate: 37 },
   requests: { created: 6, accepted: 5, declined: 0, expired: 0, withdrawn: 0 },
   reliability: { late_cancel: '<5', no_show: 0, late_arrival: 0 },
-  reports: { opened: '<5', closed: 0, median_first_action_h: null },
+  reports: { opened: 2, closed: 0, median_first_action_h: null },
   sanctions: { warn: 0, suspend: 0, ban: 0 },
   impact: {
     since: '2026-09-01',
@@ -40,13 +40,13 @@ const STATS = {
       active: true,
       active_members: 'hidden',
       active_drivers: 'hidden',
-      published: 9,
-      completed: 8,
+      published: 'hidden',
+      completed: 'hidden',
       cancelled_by_driver: 'hidden',
-      cancelled_late: 0,
-      seats_offered: 30,
-      seats_booked: 11,
-      requests_created: 6,
+      cancelled_late: 'hidden',
+      seats_offered: 'hidden',
+      seats_booked: 'hidden',
+      requests_created: 'hidden',
       reports_opened: 'hidden',
     },
   ],

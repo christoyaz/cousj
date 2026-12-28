@@ -81,6 +81,8 @@ test('a held fuel table is approved, then the rules are published', async ({ pag
     .getByRole('textbox', { name: en('console.reason.label') })
     .fill('Matches the published page');
   await dialog.getByRole('button', { name: en('console.fuel.approve.confirm') }).click();
+  // Closed only once the server answered; until then the page behind is hidden from role queries.
+  await expect(dialog).toBeHidden();
   await expect(approve).toHaveCount(0);
   expect(calls.find((call) => call.name === 'admin_approve_fuel_price')?.args).toEqual({
     p_fuel_price_id: 2,
