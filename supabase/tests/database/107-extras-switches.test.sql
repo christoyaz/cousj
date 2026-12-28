@@ -1,6 +1,6 @@
 -- B97: the X7 extras that are built may be switched from the console (design 03 §1.6; 06 §9.10): each ships editable
--- and still off, and only an admin turns it on or off. Group chat, instant booking and
--- saved rides is switched by 118-saved-rides-switch-on. Fictitious people only; everything rolls back.
+-- and still off, and only an admin turns it on or off. Group chat and instant booking stay read-only; saved rides is
+-- in 118-saved-rides-switch-on. Fictitious people only; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
