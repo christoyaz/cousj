@@ -15,19 +15,23 @@ jest.mock('../screens/DriverCancelSheet', () => {
     DriverCancelSheet: ({
       visible,
       passenger,
+      walletOn,
       onKeep,
     }: {
       visible: boolean;
       passenger?: string;
+      walletOn?: boolean;
       onKeep: () => void;
     }) =>
       createElement(View, {
         testID: 'sheet',
-        accessibilityLabel: `${String(visible)}|${passenger ?? 'trip'}`,
+        accessibilityLabel: `${String(visible)}|${passenger ?? 'trip'}${walletOn ? '|paid' : ''}`,
         onPointerDown: onKeep,
       }),
   };
 });
+let mockPaid = false;
+jest.mock('../../wallet/usePaidRides', () => ({ usePaidRides: () => mockPaid }));
 jest.mock('../trip-writes', () => ({
   useCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
   useBookingCancelTerms: () => ({ query: { status: 'loading' }, refetch: jest.fn() }),
@@ -80,6 +84,20 @@ const labels = () =>
   screen.getAllByTestId('sheet').map((s) => s.props.accessibilityLabel as string);
 
 describe('DriverTripPage sheets', () => {
+  it('tells both sheets when paid rides are on (X6)', async () => {
+    mockPaid = true;
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    expect(labels()).toEqual(['false|trip|paid', 'false|trip|paid']);
+    mockPaid = false;
+  });
+
   it('opens the removal sheet for the passenger, and keeps its wording after Keep passenger', async () => {
     await renderWithI18n(
       <DriverTripPage

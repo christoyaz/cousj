@@ -112,3 +112,28 @@ describe('PassengerCancelSheet (M31, the passenger)', () => {
     expect(screen.getByText('Something went wrong. Try again.')).toBeOnTheScreen();
   });
 });
+
+describe('PassengerCancelSheet with money held (X6)', () => {
+  it('says test mode and the fee on a late cancel', async () => {
+    await renderWithI18n(
+      <PassengerCancelSheet
+        {...props({ terms: { status: 'ready', terms: { ...late, feeMinor: 80 } } })}
+      />,
+    );
+    const line =
+      'Departure is less than 2 hours away, so a late cancellation fee of $0.80 (test) applies. Karim Haddad will be notified.';
+    expect(screen.getByText(line)).toBeOnTheScreen();
+    expect(screen.getByText(/TEST MODE/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: `Cancel my seat: ${line}` })).toBeOnTheScreen();
+  });
+
+  it('shows neither on a late cancel with nothing to pay', async () => {
+    await renderWithI18n(
+      <PassengerCancelSheet
+        {...props({ terms: { status: 'ready', terms: { ...late, feeMinor: 0 } } })}
+      />,
+    );
+    expect(screen.getByText(LATE)).toBeOnTheScreen();
+    expect(screen.queryByText(/TEST MODE/)).toBeNull();
+  });
+});

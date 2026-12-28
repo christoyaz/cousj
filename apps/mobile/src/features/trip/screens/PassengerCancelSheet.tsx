@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
+import { usd } from '../../cost-share';
 import { AppText, ConfirmSheet, StatusStrip, ToggleChip } from '../../../ui';
 import type { TermsQuery, WeeklyQuery } from '../trip-writes';
 
@@ -54,8 +55,15 @@ export function PassengerCancelSheet({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const ready = terms.status === 'ready' ? terms.terms : null;
-  const late =
-    ready?.countsAsLate === true ? t('trip.cancel.seat.late', { name: driverName }) : null;
+  // X6: an amount only when the server holds money for this seat, and then the TEST MODE strip comes first (05 M31).
+  const fee = ready?.countsAsLate === true ? (ready.feeMinor ?? 0) : 0;
+  let late: string | null = null;
+  if (fee > 0) {
+    const amount = t('wallet.amount', { value: `$${usd(fee)}` });
+    late = t('trip.cancel.seat.late.fee', { fee: amount, name: driverName });
+  } else if (ready?.countsAsLate === true) {
+    late = t('trip.cancel.seat.late', { name: driverName });
+  }
   const failure = terms.status === 'error' ? errorText(terms.error, REF) : null;
   const weeklyFailure = weeklyRead.status === 'error' ? errorText(weeklyRead.error, REF) : null;
   const known = weeklyRead.status === 'none' || weeklyRead.status === 'ready';
@@ -69,6 +77,7 @@ export function PassengerCancelSheet({
       title={t('trip.cancel.seat.title')}
       content={
         <View style={{ gap: theme.space['3'] }}>
+          {fee > 0 ? <StatusStrip kind="test" text={t('wallet.testBanner')} /> : null}
           {weekly === undefined ? null : (
             <View
               accessibilityRole="radiogroup"

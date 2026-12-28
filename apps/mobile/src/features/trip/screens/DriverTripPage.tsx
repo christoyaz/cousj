@@ -29,6 +29,7 @@ import { DriverCancelSheet, type CancelScope } from './DriverCancelSheet';
 import { DriverTripSheet } from './DriverTripSheet';
 import { opensTripDay } from '../../home/trip-day-entry';
 import { useNow } from '../useNow';
+import { usePaidRides } from '../../wallet/usePaidRides';
 
 const REF = 'M31';
 /** The refusal that means the terms shown are no longer the server's (cancel_trip, B36 part 1). */
@@ -69,6 +70,8 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
   const cancelTrip = useCancelTrip();
   const endSeries = useEndSeries();
   const series = useTripSeries(trip.id, cancelling);
+  // X6: the cancel sheets say passengers are refunded only while paid rides are on.
+  const paidRides = usePaidRides();
   const [scope, setScope] = useState<CancelScope>('occurrence');
   const [seriesLate, setSeriesLate] = useState(false);
   const weekdays = formatWeekdays(series?.weekdays ?? null);
@@ -206,6 +209,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
       </View>
       <DriverCancelSheet
         visible={cancelling}
+        walletOn={paidRides}
         terms={terms.query}
         weekly={weekly}
         seriesLate={seriesLate}
@@ -217,6 +221,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
       />
       <DriverCancelSheet
         visible={removeOpen}
+        walletOn={paidRides}
         passenger={removing?.name}
         terms={removeTerms.query}
         submitting={removePassenger.submitting}
