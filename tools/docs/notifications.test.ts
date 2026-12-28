@@ -43,6 +43,7 @@ describe('latestCatalogue', () => {
       sql(rows).replaceAll('private.push_catalogue', '"private"."push_catalogue"'),
       sql(rows).replace('function private', 'function  private').replace('$$;', '  $$;'),
       'drop function private.push_catalogue(text);',
+      `${sql(rows)}\ndrop function private.push_catalogue(text);`,
     ])
       expect(() =>
         latestCatalogue([
