@@ -91,7 +91,7 @@ export function ConversationRow({
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.space['3'],
-          paddingVertical: theme.space['3'],
+          paddingVertical: theme.space['5'], // about 90 dp a row (M14)
           borderBottomWidth: 1,
           // The board's line is #ECECF2, which is no token: outlineVariant, as NotificationRow's.
           borderBottomColor: theme.colors.outlineVariant,
