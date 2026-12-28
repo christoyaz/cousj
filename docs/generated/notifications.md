@@ -6,7 +6,7 @@ with the English texts of `packages/i18n/en.json`. A type listed here is one the
 sends it yet. An event writes an inbox row, except to the person who caused it or, for most types, to someone
 who blocked them; a push is also queued only for a type with a lock-screen text, and a member’s settings or a
 pending account deletion can stop the push. The inbox title shown is the one without names or dates: the app
-uses a fuller one where it has them. The lock-screen line is the generic one: for most types, where the trip is
+uses a fuller one where it has them, or a more exact one for some outcomes. The lock-screen line is the generic one: for most types, where the trip is
 known, a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.
 
 Events: 72, of which 59 with a push.

@@ -9,7 +9,7 @@ const DEFINITION = /create (?:or replace )?function private\.push_catalogue\([\s
 
 // Any statement that makes, changes or drops the function, however it is written.
 const CHANGE =
-  /\b(?:create|alter|drop)\b[^;(]*?\bfunction\s+(?:if\s+exists\s+)?(?:"?private"?\s*\.\s*)?"?push_catalogue\b/i;
+  /\b(?:create|alter|drop)\b[^;(]*?\bfunction\s+(?:if\s+exists\s+)?(?:"?private"?\s*\.\s*)?"?push_catalogue\b/gi;
 const uncommented = (sql: string): string => sql.replace(/\/\*[\s\S]*?\*\/|--[^\n]*/g, '');
 
 export type Migration = { name: string; sql: string };
@@ -19,9 +19,11 @@ export type Catalogue = { migration: string; events: Event[] };
 export function latestCatalogue(migrations: Migration[]): Catalogue {
   for (const { name, sql } of [...migrations].sort((a, b) => (a.name < b.name ? 1 : -1))) {
     const code = uncommented(sql);
-    if (!CHANGE.test(code)) continue;
-    const body = code.match(DEFINITION)?.at(-1);
-    if (body === undefined)
+    const changes = code.match(CHANGE)?.length ?? 0;
+    if (changes === 0) continue;
+    const definitions = code.match(DEFINITION) ?? [];
+    const body = definitions.at(-1);
+    if (body === undefined || definitions.length !== changes)
       throw new Error(`${name}: changes private.push_catalogue in a way this cannot read`);
     const values = body.slice(body.indexOf('(values'), body.lastIndexOf(') as c ('));
     const events = [
@@ -64,7 +66,7 @@ export function renderNotifications(catalogue: Catalogue, texts: Record<string, 
       'sends it yet. An event writes an inbox row, except to the person who caused it or, for most types, to someone',
       'who blocked them; a push is also queued only for a type with a lock-screen text, and a member’s settings or a',
       'pending account deletion can stop the push. The inbox title shown is the one without names or dates: the app',
-      'uses a fuller one where it has them. The lock-screen line is the generic one: for most types, where the trip is',
+      'uses a fuller one where it has them, or a more exact one for some outcomes. The lock-screen line is the generic one: for most types, where the trip is',
       'known, a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.',
       '',
       `Events: ${String(catalogue.events.length)}, of which ${String(pushed)} with a push.`,
