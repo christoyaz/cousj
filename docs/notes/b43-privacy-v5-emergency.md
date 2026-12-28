@@ -6,7 +6,7 @@ Version 5 of the demo privacy notice: emergency (B43).
 
 ### Changed
 
-- B43: the demo privacy notice (version 5, staging and local) now says what the emergency screen and Share trip details do.
+- B43: the demo privacy notice (version 5, staging and local) now says what the emergency screen and Share trip details do, and that savings estimates are recorded.
 
 ## AI-USAGE
 
