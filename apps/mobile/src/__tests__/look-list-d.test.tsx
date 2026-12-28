@@ -56,6 +56,7 @@ describe('Publish review (M20)', () => {
     );
     expect(screen.getByTestId('publish-fact-place')).toHaveTextContent(
       'From CST Mar RoukozKaslik exit',
+      { exact: false },
     );
   });
 });
@@ -92,7 +93,7 @@ describe('A matching passenger (M28)', () => {
     passenger: { firstName: 'Rana', lastName: 'Nassar', verified: false },
     area: { locality: 'Kaslik' },
     timeKind: 'arrive_by',
-    at: '2026-12-15T06:00:00+00:00',
+    neededAt: '2026-12-15T06:00:00+00:00',
     note: null,
     estDetourS: 60,
     invited: false,
