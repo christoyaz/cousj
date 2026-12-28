@@ -1,6 +1,6 @@
 // M31 for the driver (05 M31, S0-67, S0-111; B36 part 4c): ConfirmSheet over the trip. "Cancel your trip?" (no
 // date: the sheet opens from the trip page, S0-111b), then "{{n}} passengers will be told." from the server's
-// passengers_affected, with " and fully refunded" only when the wallet is on (X6, S0-58, copy-notes conflict 21:
+// passengers_affected, with the held money line only while paid rides are on (X6, S0-58, copy-notes conflict 21:
 // without it no money moves, so the sheet promises no refund); on a late cancel the late line ("This counts as a late cancellation on
 // your record.") and, when the terms ask for one, a required reason (Car problem · Illness · Emergency · Schedule
 // change · Other, one radio group) with an optional text of at most 140 characters, shown to the passengers
