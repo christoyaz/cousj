@@ -6,7 +6,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
+- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), `features.vehicles` ([`20261225367400_b57_vehicles_switch.sql`](../../supabase/migrations/20261225367400_b57_vehicles_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
 - One more flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
@@ -17,7 +17,7 @@ Two flags: `features.vehicles` (cars) and `features.photos` (photos), both off. 
 
 - **Cars.** Tables, calls, the My cars and car form screens, the car at publish and on Edit trip, the car on ride screens and the emergency share, the masked plate on the console, and the review of a car saved as a category (console Car review page).
 - **Photos, server and console only.** A private bucket with no client policy; `media-upload` strips metadata and re-encodes (at most 2 MiB, 10 a day); `get-media-url` signs a 10-minute link for who may see it; `media-sweep` removes objects no profile or report holds; a report keeps the reported photo, which staff can show and remove.
-- **Not built.** The app's photo screens (M45 and the photo in ride contexts), and the migration that opens `features.photos`. The car-model list (from ADEME) is loaded.
+- **Not built.** The app's photo screens (M45 and the photo in ride contexts), and the migration that opens `features.photos`. The car-model list (from ADEME) is loaded; its sourced models are all of model year 2026, so an older car takes a category, which a moderator reviews.
 
 Design: 05 (M45 to M47), 08 §6.9, 04 §7.
 

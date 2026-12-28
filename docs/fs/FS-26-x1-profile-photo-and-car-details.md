@@ -23,7 +23,7 @@
 
 - Cars need `features.vehicles` on, photos `features.photos` on. Both are seeded off. An admin can switch cars on from the console; no migration has made photos editable. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
 - The caller is an active member (onboarded; not suspended, banned or scheduled for deletion, except as `private.assert_active_member` allows).
-- The car list holds the eight category rows only. The full model list is not seeded (review-log X1-14), so a search finds no real model yet.
+- The car list holds the eight category rows and the ADEME models (review-log X1-14). Those are all of model year 2026, so an older car takes a category, which a moderator reviews.
 
 <!-- /hand:preconditions -->
 

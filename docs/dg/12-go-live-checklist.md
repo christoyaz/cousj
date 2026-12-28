@@ -100,7 +100,7 @@ The wallet is fictitious in this project: integer minor units, an append-only le
 
 Every extra is off as seeded. Before one is switched on in production, its gate in [docs/gates](../gates/README.md) is passed or its open lines accepted, and the privacy notice covers what it stores.
 
-- **X1:** cars and photos have separate switches. Photos need `media-upload`, `get-media-url` and `media-sweep` deployed and the app's photo screens, which are not built. The full car-model list is not loaded by any deploy step.
+- **X1:** cars and photos have separate switches. Photos need `media-upload`, `get-media-url` and `media-sweep` deployed and the app's photo screens, which are not built. The car-model list is loaded by a migration (2026 models only).
 - **X3:** needs IPT's permission (7.1 above), a contact address in the reader's User-Agent, an approved fuel price and exchange rate, and the legal answer in 5.1.
 - **X7:** each comfort has its own switch; those of saved rides, group chat and instant booking are still read-only.
 

@@ -7,7 +7,7 @@
 | Extra page (design 06 §9.12–§9.17)       | State            |
 | ---------------------------------------- | ---------------- |
 | Cost sharing (pricing)                   | Built, admins    |
-| Vehicle review                           | Not built yet    |
+| Vehicle review                           | Built, off       |
 | Stats and Impact USJ                     | Stats built, off |
 | Wallet: overview, limits and kill switch | Not built yet    |
 | Wallet: disputes and blocked releases    | Not built yet    |
