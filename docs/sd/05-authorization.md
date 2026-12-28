@@ -38,7 +38,7 @@ Two files are the source of truth for who may do what:
 
 `security/rls-gen.ts` turns them into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The design also asks for a rendered copy of both matrices and their results in this chapter. That is **not built**, and no result figures are pasted here.
+A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. No generator writes a run's results. CI runs the tests made from both matrices in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
 
 Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 
@@ -117,5 +117,3 @@ Server messages carry identifiers and states, not message text or positions. Tes
 ## Storage
 
 A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. The private `avatars` bucket (extra 1, off) has no client policy: `media-upload` writes a member's own photo, and `get-media-url` signs a 10-minute link for who may see it.
-
-TODO(docs): generated permission matrix and matrix results, B106.
