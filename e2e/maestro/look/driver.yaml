@@ -18,7 +18,8 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M11-home-driver
-- tapOn: 'Trips.*'
+- tapOn:
+    id: 'tabs.trips'
 - extendedWaitUntil:
     visible:
       id: 'trips\.row\..*'
@@ -37,7 +38,8 @@ tags:
     timeout: 5000
 - takeScreenshot: M26-driver
 - pressKey: back
-- tapOn: 'Requests.*'
+- tapOn:
+    id: 'tabs.requests'
 - extendedWaitUntil:
     visible: 'Jad Tannous, Asks for a seat.*'
     timeout: 30000
@@ -52,7 +54,8 @@ tags:
     timeout: 5000
 - takeScreenshot: M29-request
 - pressKey: back
-- tapOn: 'Home.*'
+- tapOn:
+    id: 'tabs.home'
 - extendedWaitUntil:
     visible:
       id: 'home.offerRide'
