@@ -26,11 +26,11 @@ The extras are seven optional features that come after the core loop. Each one i
 
 Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctual_, _Safe driving_, _Friendly_, _Clean car_; a passenger: _Punctual_, _Friendly_), and tap **Done**. **Skip** leaves it for later. There is no written comment, and each ride is rated once. If either of you has blocked the other, the ride cannot be rated.
 
-**Counted once both have rated.** "Your rating stays hidden until … rates you too (or ratings close in 7 days)." If only one of you rates, it never counts. After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
+**Counted once both have rated.** "Your rating stays hidden until … rates you too. If they do not within 7 days of the ride, it is never shown." If only one of you rates, it never counts. After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
 
-**Your figures.** **Profile**, **Ratings & reliability** shows how many ratings you have, your average (after 3 ratings), how often each tag was picked, and your late cancellations, no-shows and late arrivals. The count is up to date; the average and the tags change only after at least 3 new ratings.
+**Your figures.** **Profile**, **Ratings & reliability** shows how many ratings you have, after 3 ratings your average and how often each tag was picked, and your late cancellations, no-shows and late arrivals. The count is up to date; the average and the tags change only after at least 3 new ratings.
 
-**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. Nobody you rate sees your stars or tags on their own: members see only totals. With few rides, someone may still guess from how the totals change. **Download my data** (chapter 05) lists the ratings you gave. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
+**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. Others see the same average as you; the number of ratings beside it changes only with that average, so it can be behind yours. Nobody you rate sees your stars or tags on their own: members see only totals. With few rides, someone may still guess from how the totals change. **Download my data** (chapter 05) lists the ratings you gave. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
 
 ## 6.5 Emergency screen
 

@@ -45,7 +45,7 @@ Alternative flows:
 
 <!-- hand:rules -->
 
-- Double-blind: the rated person can read a rating only once it is revealed.
+- Double-blind: a rating counts only once it is revealed, and no member reads a single rating, only totals.
 - One rating per rater per seat, within `ratings.window` (7 days) of the seat's completion.
 - A passenger can be tagged only Punctual or Friendly; a driver also Safe driving or Clean car.
 - A member's own average appears from `ratings.min_for_average` (3) revealed ratings.
