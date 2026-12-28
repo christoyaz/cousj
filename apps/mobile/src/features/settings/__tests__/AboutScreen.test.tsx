@@ -39,7 +39,7 @@ const AI_USE =
 
 /** ADEME's licence asks for the source and the date of its data (tools/data/sources/ademe-cars.source.json). */
 const CAR_DATA =
-  'Car consumption figures: ADEME Car Labelling, Licence Ouverte 2.0, data of 15 December 2026, adjusted by CoUSJ.';
+  'Consumption figures of the listed car models: ADEME Car Labelling, Licence Ouverte 2.0, data of 15 December 2026, adjusted by CoUSJ.';
 
 describe('AboutScreen (M66b): version, build, commit, environment, map credits, licences, Back', () => {
   beforeEach(() => {

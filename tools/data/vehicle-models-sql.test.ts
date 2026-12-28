@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseCsv } from './build-vehicle-models.ts';
 import { vehicleModelsSql } from './vehicle-models-sql.ts';
 
 const root = join(import.meta.dirname, '../..');
@@ -23,5 +24,16 @@ describe('the car-model migration', () => {
     expect(sql).toContain("('a', 'O''Neill', null),");
     expect(sql).toContain("where m.slug = 'b' and t.slug = 'a';");
     expect(sql).not.toContain('alias_of)');
+  });
+});
+
+describe('the seed file', () => {
+  // The picker shows make, model, variant and years only (M46): two rows alike there leave a member guessing
+  // between two consumption figures.
+  it('has no two models that look alike in the picker', () => {
+    const looks = parseCsv(read('supabase/seed/vehicle_models.csv'), ',').map((r) =>
+      [r['make'], r['model'], r['variant'], r['model_year_from']].join(' '),
+    );
+    expect(looks.filter((look, i) => looks.indexOf(look) !== i)).toEqual([]);
   });
 });

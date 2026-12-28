@@ -2178,7 +2178,7 @@
   "settings.about.aiUse": "Built with AI assistance: Claude Code, as the AI pair, wrote design, code, tests and documents, and other AI tools reviewed changes.",
   "settings.about.authors": "Made by {{names}}",
   "settings.about.build": "Build",
-  "settings.about.carData": "Car consumption figures: ADEME Car Labelling, Licence Ouverte 2.0, data of 15 December 2026, adjusted by CoUSJ.",
+  "settings.about.carData": "Consumption figures of the listed car models: ADEME Car Labelling, Licence Ouverte 2.0, data of 15 December 2026, adjusted by CoUSJ.",
   "settings.about.commit": "Commit",
   "settings.about.environment": "Environment",
   "settings.about.library": "{{name}} · {{licence}}",
