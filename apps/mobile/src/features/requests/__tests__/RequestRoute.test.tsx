@@ -274,6 +274,7 @@ describe('RequestRoute (M29)', () => {
     expect(last).toMatchObject({
       routeParts: [expect.any(Array)],
       requestPin: { lat: 33.9, lng: 35.58 },
+      attributionBottom: 36, // above the sheet's 28 dp over the map
       campus: { code: 'CST' },
     });
     expect(last?.previewRoute).toHaveLength(3);

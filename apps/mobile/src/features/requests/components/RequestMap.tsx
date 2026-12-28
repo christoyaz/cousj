@@ -34,6 +34,8 @@ export function RequestMap({ data }: { data: RequestMapData }) {
         {...(preview === undefined ? {} : { previewRoute: preview })}
         {...(pin === undefined ? {} : { requestPin: pin })}
         padding={framing(top + MARGIN + theme.size.touchMin, MARGIN + theme.radius.xl)}
+        // The credit stays above the sheet, which covers the map's foot (07 §5.3).
+        attributionBottom={theme.radius.xl + theme.space['2']}
         testID="request.map"
       />
     </View>
