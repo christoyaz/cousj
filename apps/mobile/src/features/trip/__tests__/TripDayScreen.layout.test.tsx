@@ -1,6 +1,7 @@
 // M36's driver sheet as the boards draw it (issue 1418, day-safety-2, 3 and 4): the next stop with its passenger's
 // name over the place, the later stops as the same numbered rows, dividers and the campus mark. Fictitious personas.
 import type { DriverTrip, TripStop } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { textStyle } from '../../../ui/AppText';
@@ -113,7 +114,7 @@ describe('TripDayScreen, the driver sheet as the M36 boards draw it', () => {
     const [surface] = screen.getByTestId('tripday.here-box').children;
     if (surface === undefined || typeof surface === 'string') throw new Error('no surface');
     const { style } = surface.props as { style: object };
-    expect(StyleSheet.flatten(style)).toMatchObject({ borderWidth: 1 });
+    expect(StyleSheet.flatten(style)).toMatchObject({ backgroundColor: tokens.color.sys.surface });
   });
 
   it('draws each later stop with its number, the passenger, and the place with the time', async () => {
