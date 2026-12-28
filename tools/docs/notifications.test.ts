@@ -16,6 +16,7 @@ const texts = {
   'notifications.request.created.title.plain': 'New seat request',
   'notifications.report.closed.title': 'Your report is closed',
   'push.request': 'You have a new ride request',
+  'push.title.request': 'Ride request',
 };
 
 describe('latestCatalogue', () => {
@@ -32,6 +33,35 @@ describe('latestCatalogue', () => {
   it('refuses a row it cannot read, instead of leaving it out', () => {
     const odd = sql("('a.b', 'push.request', 'high'),\n    ('c.d', null, 'high')");
     expect(() => latestCatalogue([{ name: '1.sql', sql: odd }])).toThrow('1 of 2');
+  });
+
+  it('refuses a newer change it cannot read, instead of showing an older list', () => {
+    for (const newer of [
+      sql(rows)
+        .replace('create or replace function', 'CREATE OR REPLACE FUNCTION')
+        .replaceAll('$$', '$f$'),
+      sql(rows).replaceAll('private.push_catalogue', '"private"."push_catalogue"'),
+      sql(rows).replace('function private', 'function  private').replace('$$;', '  $$;'),
+      'drop function private.push_catalogue(text);',
+    ])
+      expect(() =>
+        latestCatalogue([
+          { name: '1.sql', sql: sql(rows) },
+          { name: '2.sql', sql: newer },
+        ]),
+      ).toThrow('2.sql');
+  });
+
+  it('reads a row written with a space, and leaves out a commented one', () => {
+    const found = latestCatalogue([
+      {
+        name: '1.sql',
+        sql: sql(
+          "( 'a.b', '', 'normal'),\n    -- ('gone.event', '', 'normal'),\n    ('c.d', '', 'low')",
+        ),
+      },
+    ]);
+    expect(found.events.map((event) => event.event)).toEqual(['a.b', 'c.d']);
   });
 
   it('refuses when no migration defines it', () => {
@@ -53,13 +83,13 @@ describe('renderNotifications (09 §9.3)', () => {
 
   it('shows the inbox title that needs no value, the lock-screen text and the priority', () => {
     expect(line('| `request.created`')).toBe(
-      '| `request.created` | New seat request | You have a new ride request | high |',
+      '| `request.created` | New seat request | Ride request | You have a new ride request | high |',
     );
   });
 
   it('shows an event with no push as inbox only', () => {
     expect(line('| `report.closed`')).toBe(
-      '| `report.closed` | Your report is closed | — (inbox only) | — |',
+      '| `report.closed` | Your report is closed | — (inbox only) | — | — |',
     );
   });
 
@@ -70,6 +100,10 @@ describe('renderNotifications (09 §9.3)', () => {
     const noPush: Record<string, string> = { ...texts };
     delete noPush['push.request'];
     expect(() => renderNotifications(catalogue, noPush)).toThrow('push.request');
+  });
+
+  it('says who gets no inbox row', () => {
+    expect(text).toContain('except to the person who caused it');
   });
 
   it('renders the repository’s own catalogue', () => {
