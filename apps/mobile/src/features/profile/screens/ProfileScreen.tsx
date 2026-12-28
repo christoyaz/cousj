@@ -12,7 +12,9 @@ import { tk } from '@cousj/i18n';
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { usd } from '../../cost-share';
 import { co2Amount, type ImpactRow } from '../../impact';
+import type { WalletRow } from '../../wallet';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, ListRow, VerifiedBadge } from '../../../ui';
 import { OfflineNotice } from '../../connection';
@@ -21,6 +23,7 @@ export type ProfileDestination =
   | 'editProfile'
   | 'ratings'
   | 'impact'
+  | 'wallet'
   | 'privacyCentre'
   | 'blockedMembers'
   | 'myReports'
@@ -44,6 +47,8 @@ export interface ProfileScreenProps {
   ratings?: boolean;
   /** "Your impact" (X3); left out while features.pricing is not on: no row (S-FLAG). */
   impact?: ImpactRow;
+  /** The test wallet (X6); left out while features.wallet is off or the member has none. */
+  wallet?: WalletRow;
 }
 
 interface Row {
@@ -67,6 +72,7 @@ export function ProfileScreen({
   showCars = false,
   ratings = false,
   impact,
+  wallet,
 }: ProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -77,7 +83,7 @@ export function ProfileScreen({
     co2 = t(CO2_ROW[unit], { value });
   }
   const groups: { title: string; rows: Row[] }[] = [
-    ...(showCars || ratings || impact !== undefined
+    ...(showCars || ratings || wallet !== undefined || impact !== undefined
       ? [
           {
             title: t('profile.section.rides'),
@@ -97,6 +103,18 @@ export function ProfileScreen({
                       destination: 'ratings' as const,
                       title: t('profile.row.ratings'),
                       icon: 'rating.off' as const,
+                    },
+                  ]
+                : []),
+              ...(wallet !== undefined
+                ? [
+                    {
+                      destination: 'wallet' as const,
+                      title: t('profile.row.wallet'),
+                      icon: 'wallet' as const,
+                      supporting: t('profile.row.wallet.balance', {
+                        value: `$${usd(wallet.balanceMinor)}`,
+                      }),
                     },
                   ]
                 : []),
