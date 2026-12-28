@@ -26,8 +26,6 @@ import { statusLabel } from '../sanctions/labels';
 import { GrantRole } from './GrantRole';
 import { roleLabel } from './labels';
 import { isStaffRole, type RoleChange } from './roleChange';
-import { Check } from 'lucide-react';
-import { CARD, CELL, HEAD_ROW, TABLE_CARD } from '../look';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
 const CALL_LIMIT_MS = 20_000;
@@ -159,7 +157,12 @@ export function StaffPage() {
     <div className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t('console.staff.title')}</h1>
       {done === null ? null : (
-        <p ref={doneLine} tabIndex={-1} role="status" className={CARD}>
+        <p
+          ref={doneLine}
+          tabIndex={-1}
+          role="status"
+          className="rounded-md border border-border p-4"
+        >
           {done}
         </p>
       )}
@@ -213,13 +216,13 @@ function StaffTable({
 }) {
   const { t } = useTranslation();
   return (
-    <div className={TABLE_CARD}>
-      <table className="w-full border-collapse text-start text-sm">
+    <div className="overflow-x-auto">
+      <table className="w-full max-w-5xl border-collapse text-start">
         <caption className="sr-only">{t('console.staff.caption')}</caption>
         <thead>
-          <tr className={HEAD_ROW}>
+          <tr className="border-b border-border">
             {(['name', 'account', 'roles', 'signIn', 'mfa'] as const).map((column) => (
-              <th key={column} scope="col" className={`${CELL} text-start`}>
+              <th key={column} scope="col" className="p-2 text-start">
                 {t(`console.staff.col.${column}`)}
               </th>
             ))}
@@ -227,15 +230,15 @@ function StaffTable({
         </thead>
         <tbody>
           {staff.map((member) => (
-            <tr key={member.user_id} className="border-b border-border">
-              <th scope="row" className={`${CELL} text-start font-medium`}>
+            <tr key={member.user_id} className="border-b border-border align-top">
+              <th scope="row" className="p-2 text-start font-medium">
                 {member.display_name}
               </th>
-              <td className={CELL}>{statusLabel(t, member.account_status)}</td>
-              <td className={CELL}>
+              <td className="p-2">{statusLabel(t, member.account_status)}</td>
+              <td className="p-2">
                 <ul className="grid gap-2">
                   {member.roles.map((role) => (
-                    <li key={role.role} className="flex flex-wrap items-center gap-x-3">
+                    <li key={role.role} className="grid">
                       <span className="font-medium">{roleLabel(t, role.role)}</span>
                       {isStaffRole(role.role) ? (
                         <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
@@ -252,22 +255,15 @@ function StaffTable({
                   ))}
                 </ul>
               </td>
-              <td className={CELL}>
+              <td className="p-2">
                 {member.last_sign_in_at === null ? (
                   t('console.staff.neverSignedIn')
                 ) : (
                   <DateTime at={member.last_sign_in_at} />
                 )}
               </td>
-              <td className={CELL}>
-                {member.mfa_enrolled ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Check aria-hidden="true" className="size-4 text-success" />
-                    {t('console.staff.mfa.yes')}
-                  </span>
-                ) : (
-                  <span>{t('console.staff.mfa.no')}</span>
-                )}
+              <td className="p-2">
+                {member.mfa_enrolled ? t('console.staff.mfa.yes') : t('console.staff.mfa.no')}
               </td>
             </tr>
           ))}

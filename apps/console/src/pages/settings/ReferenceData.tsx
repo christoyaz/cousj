@@ -26,7 +26,6 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input, Textarea } from '../../components/ui/Field';
 import { unanswered } from '../campuses/lost';
-import { CARD, CELL, HEAD_ROW, TABLE_CARD } from '../look';
 
 const CALL_LIMIT_MS = 15_000;
 // A version is <prefix>@v<number>, the prefix fixed by the kind (the server refuses any other).
@@ -174,13 +173,13 @@ function Faculties() {
           <p role="status">{t('console.settings.loading')}</p>
         )
       ) : (
-        <div className={TABLE_CARD}>
+        <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
             <caption className="sr-only">{t('console.reference.faculties')}</caption>
             <thead>
-              <tr className={HEAD_ROW}>
+              <tr>
                 {(['code', 'name', 'kind', 'offered', 'sort', 'actions'] as const).map((column) => (
-                  <th key={column} scope="col" className={`${CELL} text-start`}>
+                  <th key={column} scope="col" className="p-2 text-start">
                     {t(`console.reference.column.${column}`)}
                   </th>
                 ))}
@@ -189,14 +188,14 @@ function Faculties() {
             <tbody>
               {query.data.map((row) => (
                 <tr key={row.code} className="border-t border-border">
-                  <td className={CELL}>{row.code}</td>
-                  <td className={CELL}>{row.name}</td>
-                  <td className={CELL}>{t(`console.reference.kind.${row.kind}`)}</td>
-                  <td className={CELL}>
+                  <td className="p-2">{row.code}</td>
+                  <td className="p-2">{row.name}</td>
+                  <td className="p-2">{t(`console.reference.kind.${row.kind}`)}</td>
+                  <td className="p-2">
                     {row.active ? t('console.reference.yes') : t('console.reference.no')}
                   </td>
-                  <td className={CELL}>{row.sort}</td>
-                  <td className={CELL}>
+                  <td className="p-2">{row.sort}</td>
+                  <td className="p-2">
                     <Button variant="outline" disabled={editing !== null} onClick={() => open(row)}>
                       {t('console.reference.edit', { code: row.code })}
                     </Button>
@@ -215,7 +214,7 @@ function Faculties() {
         </div>
       ) : (
         <form
-          className={`grid gap-3 md:grid-cols-2 ${CARD}`}
+          className="grid gap-3 md:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (ready) {
@@ -379,13 +378,13 @@ function LegalTexts() {
           <p role="status">{t('console.settings.loading')}</p>
         )
       ) : (
-        <div className={TABLE_CARD}>
+        <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
             <caption className="sr-only">{t('console.reference.legal')}</caption>
             <thead>
-              <tr className={HEAD_ROW}>
+              <tr>
                 {(['text', 'version', 'title', 'published'] as const).map((column) => (
-                  <th key={column} scope="col" className={`${CELL} text-start`}>
+                  <th key={column} scope="col" className="p-2 text-start">
                     {t(`console.reference.column.${column}`)}
                   </th>
                 ))}
@@ -394,10 +393,10 @@ function LegalTexts() {
             <tbody>
               {query.data.map((row) => (
                 <tr key={`${row.kind} ${row.version}`} className="border-t border-border">
-                  <td className={CELL}>{t(`console.reference.document.${row.kind}`)}</td>
-                  <td className={CELL}>{row.version}</td>
-                  <td className={CELL}>{row.title}</td>
-                  <td className={CELL}>
+                  <td className="p-2">{t(`console.reference.document.${row.kind}`)}</td>
+                  <td className="p-2">{row.version}</td>
+                  <td className="p-2">{row.title}</td>
+                  <td className="p-2">
                     {row.published_at === null ? (
                       t('console.reference.draft')
                     ) : (
@@ -411,7 +410,7 @@ function LegalTexts() {
         </div>
       )}
       <form
-        className={`grid gap-3 ${CARD}`}
+        className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (ready) {

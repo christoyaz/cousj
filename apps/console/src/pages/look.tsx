@@ -26,10 +26,3 @@ export function BackLink({ to, label }: { to: string; label: string }) {
     </Link>
   );
 }
-
-/** A plain table (one the DataTable does not draw): the same white card and grey header row. */
-export const TABLE_CARD = 'overflow-x-auto rounded-lg bg-card shadow-card';
-export const HEAD_ROW = 'border-b border-border bg-page text-xs text-muted-foreground';
-export const CELL = 'px-4 py-2';
-/** The title with the page's main action or its filters on the same line. */
-export const TITLE_ROW = 'flex flex-wrap items-end justify-between gap-4';
