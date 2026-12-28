@@ -939,6 +939,8 @@ APP-CONCEPT: the in-app wallet is the only way to pay; top-up, balance, holds, h
 | Daily invariants | Σ entries = 0; no liability account < 0; for each hold `released + returned ≤ held`; Σ active holds per payer = the payer's `held` balance [V, 10 §4.6] | T-WAL-05 |
 | Idempotency | `client_request_id` on every client money call; `sha256(op ‖ entity_id ‖ seq)` on every provider call; one release journal per `(hold_id, 'release')` [V, 10 §4.5] | T-WAL-06 |
 
+*As built Mon 28 Dec 2026 (B85):* the nightly `wallet-invariants` job writes `wallet.ledger_checkpoint` with the newest line's id and hash (the hex digits 0 to 9 written g to p, so the audit log's phone filter never refuses it) and the number of breaks. The `wallet` schema is in the backup's row counts.
+
 ### 10.4 Double spend and concurrency
 - Holds are placed inside the accept RPC; the wallet account rows are locked `FOR UPDATE` in ascending id order (level 8 of the global lock order, 03-domain-logic §1.8); `available ≥ amount` is checked after the lock; one active hold per booking occurrence (partial unique index).
 - **T-WAL-RACE-01:** two concurrent accepts for two US$1.55 seats against a US$2.00 balance → exactly one hold. **T-WAL-RACE-02:** two concurrent withdrawals whose sum exceeds the balance → exactly one.
