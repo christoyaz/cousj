@@ -16,14 +16,14 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - **The flag** (`CLAUDE.md`): each comfort's flag stays OFF until this gate passes. Turning it on in staging is a step of the gate, done by an admin in the console (09 §5, settings), never by a migration that sets the value.
 - **The plan of Sun 27 Dec** (PC manager on the student's delegation; note `decisions-27dec-plan`, PR 1307, open when this was written): extras stay off until the test sessions of Tue 29 and Wed 30 Dec are over; from Thu 31 Dec, only if the core is green, they go on in this order: emergency and ratings, comforts, car and photo, group chat, price, wallet. The core suite runs again after each batch, and a red batch goes off again. The same note keeps each extra's gate, privacy wording and sign-off. With G-Q not passed, switching on before the gate passes needs the student to accept the open lines with a reason.
 
-The comforts and their flags: saved rides (`features.saved_searches`), notification switches (`features.notification_preferences`), place search (`features.place_search`), admin statistics (`features.admin_stats`), offline trip card (`features.offline_card`), group chat (`features.group_chat`, its own section below) and instant booking (`features.instant_booking`, last section). All are seeded `false` (`20261113100000_b11b_private_helpers.sql`; `admin_stats` in `20261225353500_b95_admin_stats.sql`). The rows of `admin_stats`, `notification_preferences`, `offline_card`, `place_search` (#1326) and saved rides (28 Dec) are editable and still off; group chat and instant booking are not. Review-log X7-8, as amended 24 Dec, says the B97 gate migration makes the flags editable **and turns them on**. This page proposes that it only make them editable, so each batch can go on and off in the console; that departs from X7-8 and needs a dated amendment first.
+The comforts and their flags: saved rides (`features.saved_searches`), notification switches (`features.notification_preferences`), place search (`features.place_search`), admin statistics (`features.admin_stats`), offline trip card (`features.offline_card`), group chat (`features.group_chat`, its own section below) and instant booking (`features.instant_booking`, last section). All are seeded `false` (`20261113100000_b11b_private_helpers.sql`; `admin_stats` in `20261225353500_b95_admin_stats.sql`). The rows of `admin_stats`, `notification_preferences`, `offline_card`, `place_search` (#1326) and saved rides (28 Dec) are editable and still off; group chat and instant booking are not. Review-log X7-8, amended 24 Dec and again 27 Dec, covers the gate migration and the switches. The student answered on 27 Dec that extras may go on, on staging only, with gate lines open, once the core is solid; the open lines below stay open and unticked.
 
 ## The card's checks
 
 | #   | Check (B89, B97)                   | State | Evidence or what it waits for                                                                  |
 | --- | ---------------------------------- | ----- | ---------------------------------------------------------------------------------------------- |
 | 1   | B89: design pass                   | GREEN | Signed by Claude under the student's delegation, Tue 15 Dec (`docs/design/review-log.md`, X7). |
-| 2   | Each comfort's flag ON in staging  | OPEN  | All off and not editable; no gate migration.                                                   |
+| 2   | Each comfort's flag ON in staging  | OPEN  | All off. Five are editable on the console; group chat and instant booking are not (28 Dec).    |
 | 5   | Clip                               | OPEN  | No `e7` flow exists under `e2e/maestro/`, so there is nothing to record.                       |
 | 6   | Dependency pass `deps/g-x7`        | OPEN  | No `evidence/deps/g-x7.md`.                                                                    |
 | 7   | Remaining-work note and the choice | OPEN  | Below; the choice is the student's.                                                            |
@@ -44,13 +44,13 @@ The comforts and their flags: saved rides (`features.saved_searches`), notificat
 
 - **Proven:** pgTAP `104-group-chat` and `105-group-messages` (roster, block and join filters, the topic); `group-chat.test.tsx` and `shared-thread.test.tsx`; the test WAF passes a group line (PR 1295). Other PRs: 1253, 1281, 1290.
 - **Not proven:** no test over a live Realtime socket or penetration test of the group topic; no flow; never run on a phone.
-- **Not built on `main`:** reporting a group line (PR 1301, the database part, open; the app side is left). A join is seen by riders already in the group only on the next message, notification, rejoin or return.
+- **Not built on `main`:** A join is seen by riders already in the group only on the next message, notification, rejoin or return. Reporting a group line is built (PRs 1301, 1357).
 - **Accepted:** a blocked member's app receives a new line's id and can read nothing from it.
 - **Order:** the plan switches group chat on after car and photo, apart from the other comforts; the pause order puts it after instant booking and wallet. B97's card covers it, so switching it on later leaves this gate open for it, or the student accepts the gate without it.
 
 ## Instant booking (B90)
 
-**Started, not finished, and off; not part of the first comfort batch.** On `main`: the driver's choice is stored and set (PR 1274, pgTAP `105-instant-booking-settings`; `set_instant_booking`). PR 1292 (the passenger's quote) was open. Not built: the `request-ride` Edge Function, "Book now" (M27), the M19 switch, the `e7-03` flow. The plan builds it after the wallet and pauses it first.
+**Started, not finished, and off; not part of the first comfort batch.** On `main`: the driver's choice is stored and set (PR 1274, pgTAP `105-instant-booking-settings`; `set_instant_booking`). The passenger's quote is in the database (PR 1292, merged). Not built: the `request-ride` Edge Function, "Book now" (M27), the M19 switch, the `e7-03` flow. The plan builds it after the wallet and pauses it first.
 
 ## The gate level (R4)
 
@@ -89,11 +89,11 @@ The comforts and their flags: saved rides (`features.saved_searches`), notificat
 | 2   | A flow or a `stats.spec` for the Stats page against the seed                                                                                       | a thread          |
 | 5   | Offline card: the card's removal rules (note b96-offline-card-screen); the durable chat queue; the car on the card                                 | a thread          |
 | 6   | Check that the demo town names serve place search (B94)                                                                                            | a thread          |
-| 7   | Group chat: a test over a live Realtime socket of access after a roster change; the group-line report finished (PR 1301, then the app side)        | a thread          |
+| 7   | Group chat: a test over a live Realtime socket of access after a roster change                                                                     | a thread          |
 | 8   | X7 cases in the attack script, and its run; the 08 §23 row checked line by line                                                                    | a thread          |
-| 9   | The B97 gate migration (rows editable, still `false`), with a dated amendment of review-log X7-8, which has it turn the flags on                   | a thread          |
+| 9   | The rest of the B97 gate migration: group chat and instant booking editable once finished                                                          | a thread          |
 | 10  | A way to run the `core` suite with the comforts' flags on, and that run green                                                                      | a thread          |
-| 11  | FS-32 written, TD 11 X7 brought up to date, SD 06 and 13 text, UG chapter 06 sections once on                                                      | a thread          |
+| 11  | FS-32, TD 11 X7 and UG 06 section 6.7 (being written by the documents thread); SD 06 and 13 text and screenshots                                   | a thread          |
 | 12  | The next privacy notice wording for the comforts, checked against the code                                                                         | a thread          |
 | 13  | `deps/g-x7` with `evidence/deps/g-x7.md`                                                                                                           | a thread          |
 | 14  | Instant booking: the rest of B90 and `e7-03` (after the wallet)                                                                                    | a thread          |
