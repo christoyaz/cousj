@@ -12,6 +12,7 @@ import { PassengerPinRow } from '../features/trip/screens/PassengerPinRow';
 import { ListRow } from '../ui/ListRow';
 
 const noop = () => undefined;
+const PLACE = 'Kaslik exit';
 const os = Platform.OS as 'ios' | 'android';
 const style = (node: { props: Record<string, unknown> }) =>
   StyleSheet.flatten(node.props['style'] as ViewStyle & TextStyle);
@@ -115,7 +116,7 @@ describe('A row that centres the map (M17)', () => {
   it('can drop its chevron and draw a divider under itself', async () => {
     const chevron = await glyphOf('chevron.next');
     await renderWithI18n(
-      <ListRow title="Kaslik exit" chevron={false} divider testID="row" onPress={noop} />,
+      <ListRow title={PLACE} chevron={false} divider testID="row" onPress={noop} />,
     );
     expect(screen.queryByText(chevron, hidden)).toBeNull();
     expect(style(screen.getByTestId('row'))).toMatchObject({ borderBottomWidth: 1 });
