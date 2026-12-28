@@ -61,6 +61,12 @@ export function NotificationRow({
     .join(', ');
   const secondary = { color: theme.colors.onSurfaceVariant };
 
+  // Times use tabular figures (07 §3.3).
+  const clock = (
+    <AppText role="secondary" style={[secondary, { fontVariant: ['tabular-nums'] }]}>
+      {time}
+    </AppText>
+  );
   return (
     <TouchableRipple
       onPress={onPress}
@@ -103,27 +109,29 @@ export function NotificationRow({
           <AppIcon name={icon} color={goodNews ? 'success' : 'onSurface'} />
         </View>
         <View style={{ flex: 1, gap: theme.space['1'] }}>
-          <AppText
-            role={unread ? 'cardTitle' : 'body'}
-            numberOfLines={1}
-            testID={`${testID}-title`}
-            style={{ color: theme.colors.onSurface }}
+          {/* With no second line the time ends the title's, so the row does not look half empty (M43). */}
+          <View
+            testID={`${testID}-headline`}
+            style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space['2'] }}
           >
-            {title}
-          </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space['2'] }}>
-            {description === undefined ? (
-              <View style={{ flex: 1 }} />
-            ) : (
+            <AppText
+              role={unread ? 'cardTitle' : 'body'}
+              numberOfLines={1}
+              testID={`${testID}-title`}
+              style={{ color: theme.colors.onSurface, flex: 1 }}
+            >
+              {title}
+            </AppText>
+            {description === undefined ? clock : null}
+          </View>
+          {description === undefined ? null : (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.space['2'] }}>
               <AppText role="secondary" numberOfLines={1} style={[secondary, { flex: 1 }]}>
                 {description}
               </AppText>
-            )}
-            {/* Times use tabular figures (07 §3.3). */}
-            <AppText role="secondary" style={[secondary, { fontVariant: ['tabular-nums'] }]}>
-              {time}
-            </AppText>
-          </View>
+              {clock}
+            </View>
+          )}
           {message === undefined ? null : (
             <AppText role="secondary" style={secondary}>
               {message}

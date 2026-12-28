@@ -105,11 +105,15 @@ export function DriverAttestationScreen({
         </View>
         <View style={{ paddingHorizontal: gutter, gap: theme.space['3'] }}>
           <Fact
-            icon="privacy"
+            icon="noDocuments"
             text={t('profile.driver.noDocuments')}
             testID="driver-fact-documents"
           />
-          <Fact icon="locate" text={t('profile.driver.position')} testID="driver-fact-position" />
+          <Fact
+            icon="positionRing"
+            text={t('profile.driver.position')}
+            testID="driver-fact-position"
+          />
         </View>
       </ScrollView>
       <View
