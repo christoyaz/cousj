@@ -5,7 +5,7 @@
 // a 1 dp outline; on, the secondaryContainer tint with an 18 dp check. The pill is 32 dp high at least and
 // grows with its label, which wraps; the hitSlop makes the target 48 dp. As a radio (DateChips, B28) it is one
 // choice of a group, read as a radio that reports checked and selected when chosen, neither when not (B36).
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { useAppTheme } from '../theme/theme';
 import { AppIcon } from './AppIcon';
@@ -41,7 +41,7 @@ export function ToggleChip({
     ? theme.colors.onSurfaceDisabled
     : checked
       ? theme.colors.onSecondaryContainer
-      : theme.colors.onSurfaceVariant;
+      : theme.colors.onSurface;
   const edge = checked ? theme.colors.secondaryContainer : theme.colors.outline;
   // Disabled, a checked chip is greyed whole, 07 §3.8: the check at 38 % like the label, the fill at 12 %
   // (the retro review of #81, B01b).
@@ -104,7 +104,11 @@ export function ToggleChip({
             }}
           />
         )}
-        <AppText role="chip" style={{ color: ink, flexShrink: 1, textAlign: 'auto' }}>
+        <AppText
+          // Android's chip label is 14/20 medium (the M16 board); iOS keeps its chip style.
+          role={Platform.OS === 'ios' ? 'chip' : 'buttonText'}
+          style={{ color: ink, flexShrink: 1, textAlign: 'auto' }}
+        >
           {label}
         </AppText>
       </View>

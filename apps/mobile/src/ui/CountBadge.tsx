@@ -31,6 +31,8 @@ const RED_CAP_ANDROID = 1.5;
 interface CountBadgeBase {
   count: number;
   testID?: string;
+  /** A lower cap on the text's scale, where the badge sits on an icon (the tab bar). */
+  maxScale?: number;
 }
 
 export type CountBadgeProps = CountBadgeBase &
@@ -61,7 +63,7 @@ export function CountBadge(props: CountBadgeProps) {
   // grows and the badge with it.
   const line = chip.lineHeight ?? size;
   const padding = Math.max(0, (size - line) / 2);
-  const cap = red && !ios ? RED_CAP_ANDROID : undefined;
+  const cap = props.maxScale ?? (red && !ios ? RED_CAP_ANDROID : undefined);
   const scale = cap === undefined ? fontScale : Math.min(fontScale, cap);
   const words = red ? undefined : t('common.count.requests', { count });
   // A card's name is its words, whatever a caller passes.

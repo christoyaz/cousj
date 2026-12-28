@@ -1,5 +1,6 @@
 // ToggleChip (05 §4.6; 07 §5.7): a chip that is on or off, with checkbox semantics: read as a checkbox,
 // checked or not. Its label wraps and is never cut; its target is 48 dp.
+import { Platform } from 'react-native';
 import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
@@ -29,7 +30,7 @@ describe('ToggleChip (05 §4.6)', () => {
       borderColor: sys.outline,
       borderRadius: tokens.radius.full,
     });
-    expect(screen.getByText(LABEL)).toHaveStyle({ color: sys.onSurfaceVariant });
+    expect(screen.getByText(LABEL)).toHaveStyle({ color: sys.onSurface });
   });
 
   it('toggles on a press: checked, the check shown, in the selected tint', async () => {
@@ -82,11 +83,6 @@ describe('ToggleChip (05 §4.6)', () => {
     expect(screen.getByText(long).props.numberOfLines).toBeUndefined();
     expect(chip(long)).toBeOnTheScreen();
   });
-
-  it('draws its label in the chip role', async () => {
-    await renderWithI18n(<Chip />);
-    expect(screen.getByText(LABEL)).toHaveStyle({ fontSize: tokens.font.role.chip.ios.fontSize });
-  });
 });
 
 // One choice of a group (B28's DateChips, B36's M12 filter): read as a radio, and the chosen one says
@@ -112,5 +108,16 @@ describe('ToggleChip as a radio', () => {
   it('a checkbox chip says nothing of "selected"', async () => {
     await renderWithI18n(<Chip initial />);
     expect(chip()).not.toBeSelected();
+  });
+
+  it('writes its label 14/20 medium in the text colour (issue 1418, publish-pin-15)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<ToggleChip label={LABEL} checked={false} onChange={jest.fn()} />);
+    expect(screen.getByText(LABEL)).toHaveStyle({
+      fontSize: 14,
+      lineHeight: 20,
+      color: tokens.color.sys.onSurface,
+    });
+    jest.restoreAllMocks();
   });
 });

@@ -40,7 +40,7 @@ function TabIcon({ tab, focused, count }: { tab: TabSpec; focused: boolean; coun
         color={focused ? 'onSecondaryContainer' : 'onSurfaceVariant'}
       />
       <View style={{ position: 'absolute', top: -theme.space['1'], start: theme.space['3'] }}>
-        <CountBadge count={count} testID={`${tabTestID(tab)}.badge`} />
+        <CountBadge count={count} maxScale={1.2} testID={`${tabTestID(tab)}.badge`} />
       </View>
     </View>
   );
