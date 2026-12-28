@@ -2064,7 +2064,7 @@
   "settings.features.offline_card.help": "Turns the offline trip card on or off. After it is turned off, a saved card can stay on a phone until its next successful trips read. Keep it off until the extras are signed off.",
   "settings.features.photos.help": "Will turn on profile photos. Not available yet, and it cannot be changed here.",
   "settings.features.place_search.help": "Shows or hides place search on the pin screen. Keep it off until the extras are signed off.",
-  "settings.features.pricing.help": "Will turn on the cost-share calculation. Not available yet, and it cannot be changed here.",
+  "settings.features.pricing.help": "Shows or hides cost-share amounts in the app. Keep it off until the new privacy notice is published and it is signed off.",
   "settings.features.ratings.help": "Shows or hides ratings and reliability counts in the app. Keep it off until the new privacy notice is published and it is signed off.",
   "settings.features.saved_searches.help": "Will turn on saved searches. Not available yet, and it cannot be changed here.",
   "settings.features.urgence.help": "Shows or hides the Emergency screen and its buttons in the app. Keep it off until it is signed off.",
