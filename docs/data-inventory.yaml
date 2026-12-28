@@ -390,6 +390,39 @@ entries:
     retention_job: none
     on_account_deletion: not_personal
     tag: P1
+  - table: private.host_status
+    column: name
+    purpose: which fact the row holds
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: until the next backup replaces it
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.host_status
+    column: at
+    purpose: when the host reported it
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: until the next backup replaces it
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
+  - table: private.host_status
+    column: pct
+    purpose: the data disk's share in use
+    sensitivity: X
+    source: system
+    visible_to: [admins]
+    legal_basis: legal
+    retention: until the next backup replaces it
+    retention_job: none
+    on_account_deletion: not_personal
+    tag: P1
   - table: private.job_runs
     column: id
     purpose: the run

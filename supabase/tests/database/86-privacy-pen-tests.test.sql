@@ -63,7 +63,7 @@ select set_eq(
     'public.push_tokens', 'public.data_exports', 'private.storage_deletions', 'private.rate_limit_counters', 'private.pickup_codes',
     'private.banned_subjects', 'public.app_settings', 'public.holidays', 'public.legal_documents',
     'private.series_trip_times',
-    'private.canary', 'private.job_runs', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places', 'private.place_names',
+    'private.canary', 'private.job_runs', 'private.host_status', 'private.route_cache', 'private.impact_steps', 'public.faculties', 'public.places', 'private.place_names',
     'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates', 'public.pricing_settings',
     'private.audit_checkpoints', 'private.audit_bridges',
     'wallet.wallet_accounts', 'wallet.wallet_journals', 'wallet.wallet_ledger', 'wallet.wallet_holds'],
