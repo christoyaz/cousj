@@ -8,7 +8,8 @@
 # Android lane does both itself (tools/ci/maestro-run.ts flowSql).
 # Not covered: the photo (B58, its screens are not built), the person card, editing or removing a car, a car that is not
 # in the list.
-# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026. Android only.
+# NOT PASSED YET: run 52250511279 (28 Dec 2026, API 34) failed after Save, step not known; the form's checks are there to
+# name it. Ids and strings were read from the code. Android only.
 appId: app.cousj.dev
 tags:
   - car
@@ -41,11 +42,14 @@ tags:
     visible: 'Kia Picanto 1.2 AT.*'
     timeout: 30000
 - tapOn: 'Kia Picanto 1.2 AT.*'
+# Each step of the form is checked where it happens: the run's log alone then names the one that failed.
+- assertVisible: 'Change the model'
 - scrollUntilVisible:
     element: 'Year'
 - tapOn: 'Year'
 - inputText: '2026'
 - hideKeyboard
+- assertVisible: '2026'
 - scrollUntilVisible:
     element: 'White'
 - tapOn: 'White'
@@ -54,10 +58,20 @@ tags:
 - tapOn: 'Plate'
 - inputText: 'X123456'
 - hideKeyboard
+- assertVisible: 'X123456'
 - takeScreenshot: e1-01-form
 - scrollUntilVisible:
     element: 'Save'
+# Save stays off until the model, the year, the colour and the plate are all in.
+- assertVisible:
+    text: 'Save'
+    enabled: true
 - tapOn: 'Save'
+# A save the server takes closes the form; a refused one stays on it, with its error line.
+- extendedWaitUntil:
+    notVisible:
+      id: 'car-form'
+    timeout: 30000
 - extendedWaitUntil:
     visible: '.*X 123456.*'
     timeout: 30000
