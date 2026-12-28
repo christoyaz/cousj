@@ -1,10 +1,9 @@
 // B96: a trip's page that says a ride is off takes it off the saved card at once, without waiting for the next read
 // of My trips (note b96-offline-card-screen). A page never adds a card.
-import type { DriverTrip, MyTrip, PassengerTrip, RequesterTrip } from '@cousj/api-client';
+import type { DriverTrip, PassengerTrip, RequesterTrip } from '@cousj/api-client';
 import { readOfflineCards, writeOfflineCards } from '../card-store';
 import type { OfflineCard } from '../card';
 import { applyTripPage } from '../page';
-import { saveOfflineCards, type SavePorts } from '../save';
 
 jest.mock('../../../lib/large-secure-store', () => ({ LargeSecureStore: class {} }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => ({}) }));
@@ -164,69 +163,5 @@ describe('applyTripPage', () => {
       departsAt: departureAt,
       latestArrivalAt: departureAt,
     });
-  });
-
-  it('is not undone by a save that was already reading', async () => {
-    const { ports, read } = await setup();
-    let answer: (trip: PassengerTrip) => void = () => undefined;
-    let asked: () => void = () => undefined;
-    const reading = new Promise<void>((resolve) => (asked = resolve));
-    const slow: SavePorts = {
-      ...ports,
-      enabled: () => Promise.resolve(true),
-      trip: () => {
-        asked();
-        return new Promise<PassengerTrip>((resolve) => (answer = resolve));
-      },
-    };
-    const row = {
-      side: 'riding',
-      tripId: 'a',
-      status: 'confirmed',
-      tripStatus: 'scheduled',
-      driver: null,
-      departsAt: base.departsAt,
-      latestArrivalAt: null,
-      direction: 'from_campus',
-      campus: { shortName: 'CXA North Hill' },
-    } as unknown as MyTrip;
-    const save = saveOfflineCards([row], 'riding', NOW, slow);
-    await reading;
-    await applyTripPage('a', 'gone', NOW, ports);
-    answer(passengerPage());
-    await save;
-    expect(ids(await read())).toEqual(['b']);
-  });
-
-  it('still lets that save make a new card when the page said the ride is on', async () => {
-    const { ports, read } = await setup([]);
-    let answer: (trip: PassengerTrip) => void = () => undefined;
-    let asked: () => void = () => undefined;
-    const reading = new Promise<void>((resolve) => (asked = resolve));
-    const slow: SavePorts = {
-      ...ports,
-      enabled: () => Promise.resolve(true),
-      trip: () => {
-        asked();
-        return new Promise<PassengerTrip>((resolve) => (answer = resolve));
-      },
-    };
-    const row = {
-      side: 'riding',
-      tripId: 'a',
-      status: 'confirmed',
-      tripStatus: 'scheduled',
-      driver: null,
-      departsAt: base.departsAt,
-      latestArrivalAt: null,
-      direction: 'from_campus',
-      campus: { shortName: 'CXA North Hill' },
-    } as unknown as MyTrip;
-    const save = saveOfflineCards([row], 'riding', NOW, slow);
-    await reading;
-    await applyTripPage('a', passengerPage(), NOW, ports);
-    answer(passengerPage());
-    await save;
-    expect(ids(await read())).toEqual(['a']);
   });
 });

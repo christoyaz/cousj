@@ -5,7 +5,6 @@ import type { DriverTrip, PassengerTrip, RequesterTrip } from '@cousj/api-client
 import { getSupabase } from '../../lib/supabase';
 import { driverNameOf, OVER, passengersOf, type OfflineCard } from './card';
 import { updateOfflineCards, type CardStore } from './card-store';
-import { pageApplied } from './save';
 
 export interface PagePorts {
   /** The signed-in member's id, or null. */
@@ -70,7 +69,6 @@ export async function applyTripPage(
       now,
       (held) => {
         const off = isOff(page);
-        pageApplied(tripId, off);
         const next = held.flatMap((card) => {
           if (card.tripId !== tripId) return [card];
           // `off` covers 'gone' and a requester's page; the tests of both are for the type.

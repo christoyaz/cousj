@@ -4,7 +4,8 @@ B96 (X7): the offline trip card follows what a trip's page says, without waiting
 (`features.offline_card` stays off).
 
 Still so: a cancel or block the member has not seen on any page or on My trips stays on the card while the phone is
-offline, and a flag switched off removes saved cards only at the next read of My trips.
+offline; a My trips read already under way when the page answers can put a cancelled ride back until the next
+read; and a flag switched off removes saved cards only at the next read of My trips.
 
 ## CHANGELOG
 
