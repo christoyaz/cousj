@@ -8,7 +8,7 @@
 
 In scope: the mobile app, the staff console, the database with its functions and policies, the Edge Functions, the deployment files and the build pipeline. Out of scope: USJ's Microsoft tenant, USJ's network and WAF, the phone's operating system, and the third-party map applications the app can hand a route to.
 
-Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Money and photos are not built. Pricing, ratings and vehicles are built in part or whole and switched off.
+Version 1 covers trips between a member's area and one USJ campus. A passenger joins a trip a driver already makes. Real money is not handled. Pricing, ratings, vehicles, the test wallet and the server side of photos are built in part or whole and switched off.
 
 ## Components
 

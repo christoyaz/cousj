@@ -2,9 +2,9 @@
 
 > Sources: 09 §9.2 (User guide, chapter 06); APP-CONCEPT (Phase 4); 05 (M50, M57, the settings rows); `docs/features.yaml`; the settings seeded in the database on `main` on Wed 23 Dec 2026. Written at: each extra's mini-gate (B60, B67, B73, B77, B80, B88, B97; `BUILD-STEPS.md` §7), B109 (complete).
 
-The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except ratings, the Emergency screen and the comforts, described below ahead of their checks.
+The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except car details, the cost share, ratings, the Emergency screen and the comforts, described below ahead of their checks.
 
-> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), **Your impact** (the app does not show a seat price yet), ratings and the Emergency screen. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; section 6.7 (comforts) on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), the cost share and **Your impact**, ratings and the Emergency screen. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; sections 6.1, 6.3 and 6.7 on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -17,6 +17,21 @@ The extras are seven optional features that come after the core loop. Each one i
 | X5  | Emergency screen                | One tap from the trip pages and Settings: call 112, 140 or 125, work offline, and share the trip details. It does not monitor trips (chapter 05)                                                                                                                                                                                             | `features.urgence`                                                                                                                                                  |
 | X6  | Wallet, in test mode            | A practice wallet: top up, hold on accept, release on arrival, and the money rules for late cancellations, no-shows and late arrivals. **Every wallet screen reads « MODE TEST »**: no real money moves, there is no card field, and USJ never holds a balance                                                                               | `features.wallet`                                                                                                                                                   |
 | X7  | Comforts                        | Instant booking, "Saved rides" alerts, group chat, a switch per kind of notification, place-name search and an offline copy of your next trip                                                                                                                                                                                                | `features.instant_booking`, `features.saved_searches`, `features.group_chat`, `features.notification_preferences`, `features.place_search`, `features.offline_card` |
+
+## 6.1 Car details (switched off)
+
+Not switched on, and not tried on a phone. Written on Mon 28 Dec 2026 from the code and its English strings. The profile photo cannot be added in the app yet.
+
+- **Your cars.** **My cars** on your Profile holds up to 3 cars: model (or a category if yours is not listed), year, colour and plate. One is the default.
+- **Who sees the car.** People on your ride see the colour and model. Your full plate is shown to passengers with a confirmed seat, until one hour after the trip, and is in the trip details you or they choose to share. Moderators see it masked.
+
+## 6.3 Cost share and Your impact (switched off)
+
+Not switched on, and not tried on a phone. Written on Mon 28 Dec 2026.
+
+- **What you pay.** An amount per seat, worked out by CoUSJ from the distance and the fuel price. A passenger sees "at most" that amount; it is locked when you are accepted and can only go down. **How is this calculated?** shows the figures. No payment is made in the app.
+- **Drivers.** You can lower the amount or make the ride free, never raise it. You need a car on your Profile to share the cost.
+- **Your impact.** An estimate of the distance, fuel, CO₂ and money saved by the rides you took as a passenger.
 
 ## 6.4 Ratings and reliability
 
@@ -61,7 +76,7 @@ None of these is switched on, and none has been tried on a phone. This section w
 
 ## How each section will be written
 
-The other extras' sections go here when they ship; 6.4, 6.5 and 6.7 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
+The other extras' sections go here when they ship; 6.1, 6.3 to 6.5 and 6.7 get their screenshots and a check on a phone at their gate. Sections are numbered 6.1 to 6.7 in the order above, with the same status box as chapters 01 to 05 and screenshots from its Maestro flow. Each section will say where the extra shows up in the app, what a member can do with it, and what it costs a member (nothing, for every extra: no money is charged by CoUSJ, and the wallet is a test).
 
 Until then, the money-related questions members ask are answered in chapter 09.
 

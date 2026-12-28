@@ -12,6 +12,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - **As planned in x3-pricing-impact §7.3:** B69 to B72 on `main`; a migration makes `features.pricing` editable and an admin turns it on in staging; G1 and G2 reproduced on staging with `admin_preview_seat_share`; `e3-01`; C12 and C13 under Playwright and axe.
 - **Order** (09 §10.2 and §10.8): G-Q ([G-Q.md](G-Q.md)) is passed before any extra starts, and the gates are taken in order. B68 depends on B67, so G-X1 and G-X2 come first; G-X2 has no record and the traffic adapter (B64) is not built.
 - **The gate level** (R4, 09 §4.8, "every phase gate and mini-gate"): the table below; every line green, or accepted with a reason.
+- **The student's answer of Sun 27 Dec** (about 20:10): once the core is solid, extras may go on, on staging only, even with some lines here open. The open lines stay written here and are not ticked; a real fault still blocks a switch.
 - **Dependency pass** (S0-163): `deps/g-x3`, recorded in `evidence/deps/g-x3.md`, merged before the gate.
 - **Flag:** off until this gate passes (`CLAUDE.md`). The plan of 27 Dec puts price fifth in the order of switching on, from Thu 31 Dec, only if the core is green. That order does not replace this gate.
 

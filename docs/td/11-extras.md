@@ -13,7 +13,13 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## X1 · Profile photo and car details
 
-Flag `features.vehicles`. Partly built (B57, the console part of B59), switched off: the car tables and the eight category rows, the car calls, the My cars and Car form screens, the choice of car at publish, changing a ride's car on Edit trip, the car on the passenger's trip page, trip day and driver's card, the car in the emergency share details, and the cars (masked plate) on the console's member page. Not run on a phone. Not built: the full model list, the profile photo (B58: no upload, column or screen), photo removal in the console, and the vehicle review queue (with X3). The mini-gate record is [G-X1](../gates/G-X1.md). Design: 05 (M45 to M47), 08 §6.9, 04 §7.
+Two flags: `features.vehicles` (cars) and `features.photos` (photos), both off and read-only, so turning cars on cannot open photos. Not run on a phone. The gate record is [G-X1](../gates/G-X1.md), the feature card [FS-26](../fs/FS-26-x1-profile-photo-and-car-details.md).
+
+- **Cars.** Tables, calls, the My cars and car form screens, the car at publish and on Edit trip, the car on ride screens and the emergency share, the masked plate on the console, and the review of a car saved as a category (console Car review page).
+- **Photos, server and console only.** A private bucket with no client policy; `media-upload` strips metadata and re-encodes (at most 2 MiB, 10 a day); `get-media-url` signs a 10-minute link for who may see it; `media-sweep` removes objects no profile or report holds; a report keeps the reported photo, which staff can show and remove.
+- **Not built.** The app's photo screens (M45 and the photo in ride contexts), the loader of the full car-model list, and the migrations that open the two flags.
+
+Design: 05 (M45 to M47), 08 §6.9, 04 §7.
 
 ## X2 · Traffic provider
 
@@ -21,7 +27,14 @@ The code always uses the `none` provider (the setting `traffic.provider` does no
 
 ## X3 · Fair pricing and Impact USJ
 
-Flag `features.pricing`. Partly built (B69, B70, B72), switched off: price tables and rules, the fuel price reader with its hourly job and a manual entry call, the seat price formula and price columns, the price choice at publish (database), Impact records and totals, and the Your impact screen. Not built: the other admin calls and the console price page, prices on trip edits, invites, acceptance, renewal and settlement, and the money figures of Impact. Design: 04 §7 and §8.
+Flag `features.pricing`, off and read-only. Largely built (B69 to B72), switched off, not run on a phone or staging; the gate record is [G-X3](../gates/G-X3.md), the feature card [FS-28](../fs/FS-28-x3-fair-pricing-and-impact-usj.md).
+
+- **Price data.** Fuel, electricity, exchange-rate and rule tables; the hourly reader of IPT's page (idle while the flag is off), manual entry and approval ([`20261225348100_b69_price_tables.sql`](../../supabase/migrations/20261225348100_b69_price_tables.sql), [`20261225349200_b69_fuel_price_job.sql`](../../supabase/migrations/20261225349200_b69_fuel_price_job.sql)).
+- **Amounts.** One server formula; publish choice, lock at acceptance, edits that only lower, settlement when the trip stops ([`20261225349300_b70_seat_price.sql`](../../supabase/migrations/20261225349300_b70_seat_price.sql), [`20261225351700_b70_settlement.sql`](../../supabase/migrations/20261225351700_b70_settlement.sql)). The request refuses a dearer amount than shown ([`20261225365000_b71_request_price.sql`](../../supabase/migrations/20261225365000_b71_request_price.sql)).
+- **Screens.** Amounts on publish, search, the trip page, requests and Trips; "How is this calculated?"; Your impact; the console's pricing and Car review pages.
+- **Impact.** One record per completed seat and USJ totals ([`20261225349400_b72_impact_records.sql`](../../supabase/migrations/20261225349400_b72_impact_records.sql)).
+
+Not built: the switch that lets an admin turn it on, the phone flow and browser tests, and the price attack tests. Design: 04 §7 and §8.
 
 ## X4 · Double-blind ratings and reliability counts on ride cards
 
