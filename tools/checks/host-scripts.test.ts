@@ -5,6 +5,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
+  cpSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -4289,6 +4290,7 @@ describe(
             ...REALTIME_STUB,
             ...STORAGE_STUB,
             ...AUTH_STUB,
+            'if [[ "$1" == stats ]]; then [[ -e "$COUSJ_ROOT/stats" ]] || exit 1; cat "$COUSJ_ROOT/stats"; exit 0; fi',
             'echo "docker $*" >> "$COUSJ_ROOT/calls.log"',
             // The deploy's question for the latest published privacy notice and charter (B43): the lines in
             // $COUSJ_ROOT/legal-versions, or nothing.
@@ -4308,6 +4310,7 @@ describe(
         calls: () => (existsSync(h.log) ? readFileSync(h.log, 'utf8') : ''),
       };
     }
+    const record = (c: { h: Host }): string => join(c.h.root, 'console-record');
     const files = (dir: string): string[] =>
       existsSync(dir) ? readdirSync(dir, { recursive: true }).map(String).sort() : [];
     const index = (dir: string): string => readFileSync(join(dir, 'index.html'), 'utf8');
@@ -4736,6 +4739,225 @@ describe(
       expect(c.calls()).not.toContain('pg_dump');
       writeFileSync(meminfo, 'MemTotal: 8000000 kB\nMemAvailable: 4194304 kB\n');
       expect(c.deploy(a, { COUSJ_MEMINFO: meminfo }).status).toBe(0);
+    });
+
+    /** The files of a release that decide the console's build (issue 1439), as the fixture repository holds them. */
+    const CONSOLE_INPUTS: Record<string, string> = {
+      'apps/console/src/main.tsx': 'export {};\n',
+      'apps/mobile/assets/map/cousj-light.json': '{}\n',
+      'packages/api-client/src/index.ts': 'export {};\n',
+      'patches/one.patch': 'patch\n',
+      'package.json': '{}\n',
+      'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      'pnpm-workspace.yaml': 'packages: []\n',
+      'tsconfig.base.json': '{}\n',
+    };
+    const builds = (c: ReturnType<typeof consoleHost>): number =>
+      c.calls().split('--name cousj-console-build').length - 1;
+    /** A console host with release A (with the build's inputs) already deployed. */
+    function deployedA(): ReturnType<typeof consoleHost> {
+      const c = consoleHost();
+      expect(c.deploy(c.repo.commit('A', CONSOLE_INPUTS)).status).toBe(0);
+      expect(builds(c)).toBe(1);
+      return c;
+    }
+
+    it('keeps the live console when its inputs are byte for byte the same, and still writes config.js (issue 1439)', () => {
+      const c = deployedA();
+      writeFileSync(join(c.live, 'config.js'), 'stale\n');
+      const meminfo = join(c.h.root, 'meminfo');
+      writeFileSync(meminfo, 'MemTotal: 8000000 kB\nMemAvailable: 1048576 kB\n');
+      const run = c.deploy(c.repo.commit('B'), { COUSJ_MEMINFO: meminfo });
+      expect(run.status, run.out).toBe(0);
+      expect(run.out).toContain('console unchanged');
+      expect(builds(c)).toBe(1);
+      expect(index(c.live)).toBe('<html>A</html>\n');
+      expect(readFileSync(join(c.live, 'config.js'), 'utf8')).toContain('__COUSJ_CONFIG__');
+      expect(existsSync(join(c.h.root, 'console-incoming', 'index.html'))).toBe(false);
+    });
+
+    it.each([
+      ...Object.keys(CONSOLE_INPUTS),
+      'apps/console/a-new-file.ts',
+      'infra/compose/images.lock',
+    ])('builds again when %s differs', (path) => {
+      const c = deployedA();
+      const body =
+        path === 'infra/compose/images.lock'
+          ? `${NODE_IMAGE.replace(/1{64}/, '2'.repeat(64))}\n`
+          : 'changed\n';
+      const run = c.deploy(c.repo.commit('B', { [path]: body }));
+      expect(run.status, run.out).toBe(0);
+      expect(builds(c)).toBe(2);
+      expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('builds again when an input is removed, or the build settings differ', () => {
+      const c = deployedA();
+      expect(c.deploy(c.repo.commit('B', { 'patches/one.patch': null })).status).toBe(0);
+      expect(builds(c)).toBe(2);
+      const d = c.repo.commit('C');
+      expect(c.deploy(d, { COUSJ_CONSOLE_BUILD_HEAP_MB: '1400' }).status).toBe(0);
+      expect(builds(c)).toBe(3);
+    });
+
+    it.each([
+      [
+        'there is no record',
+        (c: ReturnType<typeof consoleHost>) => {
+          rmSync(record(c));
+        },
+      ],
+      [
+        'the record is damaged',
+        (c: ReturnType<typeof consoleHost>) => {
+          writeFileSync(record(c), 'x\n');
+        },
+      ],
+      [
+        'the record is empty',
+        (c: ReturnType<typeof consoleHost>) => {
+          writeFileSync(record(c), '');
+        },
+      ],
+      [
+        'a live file was changed',
+        (c: ReturnType<typeof consoleHost>) => {
+          writeFileSync(join(c.live, 'index.html'), 'other\n');
+        },
+      ],
+      [
+        'a live file was added',
+        (c: ReturnType<typeof consoleHost>) => {
+          writeFileSync(join(c.live, 'extra.js'), 'x\n');
+        },
+      ],
+      [
+        'a live file is gone',
+        (c: ReturnType<typeof consoleHost>) => {
+          rmSync(join(c.live, 'assets', 's.bin'));
+        },
+      ],
+    ])('builds again when %s', (_name, damage) => {
+      const c = deployedA();
+      damage(c);
+      const run = c.deploy(c.repo.commit('B'));
+      expect(run.status, run.out).toBe(0);
+      expect(builds(c)).toBe(2);
+      expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('a rollback after kept builds still puts the previous console back, and a failed smoke test leaves it', () => {
+      const c = deployedA();
+      const b = c.repo.commit('B', { 'apps/console/src/main.tsx': 'two\n' });
+      expect(c.deploy(b).status).toBe(0);
+      expect(c.deploy(c.repo.commit('C')).status).toBe(0);
+      expect(builds(c)).toBe(2);
+      const d = c.repo.commit('D');
+      writeFileSync(join(c.h.root, 'smoke-fails'), `${d}\n`);
+      expect(c.deploy(d).status).toBe(1);
+      expect(index(c.live)).toBe('<html>B</html>\n');
+      expect(c.h.run('deploy.sh', ['console-rollback']).status).toBe(0);
+      expect(index(c.live)).toBe('<html>A</html>\n');
+    });
+
+    it('records nothing for a deploy that failed, so the next one builds', () => {
+      const c = deployedA();
+      const b = c.repo.commit('B', { 'apps/console/src/main.tsx': 'two\n' });
+      writeFileSync(join(c.h.root, 'smoke-fails'), `${b}\n`);
+      expect(c.deploy(b).status).toBe(1);
+      rmSync(join(c.h.root, 'smoke-fails'));
+      expect(c.deploy(b).status).toBe(0);
+      expect(builds(c)).toBe(3);
+      expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('builds again when the deploy script itself differs', () => {
+      const c = deployedA();
+      const copy = mkdtempSync(join(tmpdir(), 'cousj-scripts-'));
+      cpSync(SCRIPTS, copy, { recursive: true });
+      appendFileSync(join(copy, 'deploy.sh'), '\n# changed\n');
+      const run = c.h.run(relative(SCRIPTS, join(copy, 'deploy.sh')), [c.repo.commit('B')], {
+        COUSJ_REPO_URL: c.repo.dir,
+      });
+      expect(run.status, run.out).toBe(0);
+      expect(builds(c)).toBe(2);
+    });
+
+    it('a refused build lists available and total memory and the five largest containers, names and MB only', () => {
+      const c = consoleHost();
+      const stats = [
+        'cousj-a\t100MiB / 7.6GiB',
+        'cousj-b\t2GiB / 7.6GiB',
+        'cousj-c\t512MiB / 1GiB',
+        'cousj-d\t900kB / 7.6GiB',
+        'cousj-e\t300MiB / 7.6GiB',
+        'cousj-f\t50MiB / 7.6GiB',
+        'cousj-g\t1.5GiB / 7.6GiB',
+      ];
+      writeFileSync(join(c.h.root, 'stats'), `${stats.join('\n')}\n`);
+      const meminfo = join(c.h.root, 'meminfo');
+      writeFileSync(meminfo, 'MemTotal: 8192000 kB\nMemAvailable: 1048576 kB\n');
+      const run = c.deploy(c.repo.commit('A', CONSOLE_INPUTS), { COUSJ_MEMINFO: meminfo });
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('not enough memory');
+      expect(run.out).toContain('memory: 1024 MB available of 8000 MB');
+      const listed = [...run.out.matchAll(/container (\S+): (\d+) MB/g)].map(
+        (m) => `${m[1] ?? ''} ${m[2] ?? ''}`,
+      );
+      expect(listed).toEqual([
+        'cousj-b 2048',
+        'cousj-g 1536',
+        'cousj-c 512',
+        'cousj-e 300',
+        'cousj-a 100',
+      ]);
+      expect(c.calls()).not.toContain('docker run');
+    });
+
+    it('a refused build still refuses, and says so, when the containers cannot be read', () => {
+      const c = consoleHost();
+      const meminfo = join(c.h.root, 'meminfo');
+      writeFileSync(meminfo, 'MemTotal: 8192000 kB\nMemAvailable: 1048576 kB\n');
+      const run = c.deploy(c.repo.commit('A'), { COUSJ_MEMINFO: meminfo });
+      expect(run.status).toBe(1);
+      expect(run.out).toContain('the containers’ memory could not be read');
+      expect(run.out).toContain('not enough memory');
+    });
+
+    it('lists every folder the console imports from outside its own (a missed one would keep a stale build)', () => {
+      const listed = [
+        ...(
+          /^CONSOLE_INPUTS_NEEDED=\(([^)]*)\)$/m.exec(read('infra/scripts/deploy.sh'))?.[1] ?? ''
+        ).split(' '),
+      ];
+      expect(listed).toContain('apps/console');
+      const top = join(repoRoot, 'apps/console');
+      const outside: string[] = [];
+      let seen = 0;
+      // What a build reads: the sources, the build's scripts and its settings, not the tests' own.
+      const built = ['src', 'scripts']
+        .flatMap((folder) =>
+          readdirSync(join(top, folder), { recursive: true }).map(
+            (name) => `${folder}/${String(name)}`,
+          ),
+        )
+        .concat('vite.config.ts', 'index.html', 'tsconfig.json')
+        .filter((name) => /\.(tsx?|mjs|css|json|html)$/.test(name) && !/\.test\.tsx?$/.test(name));
+      for (const name of built) {
+        for (const [, path] of readFileSync(join(top, name), 'utf8').matchAll(
+          /["'((](\.\.\/[^"'()\s]*)/g,
+        )) {
+          const target = relative(repoRoot, join(top, dirname(name), path ?? ''));
+          // console-strings.ts names the repository's root, then reads folders under apps/console and packages.
+          if (name === 'src/console-strings.ts' && target === '') continue;
+          seen += 1;
+          if (!listed.some((input) => target === input || target.startsWith(`${input}/`)))
+            outside.push(`${name}: ${target}`);
+        }
+      }
+      expect(seen).toBeGreaterThan(0);
+      expect(outside).toEqual([]);
     });
 
     it('refuses a build with a link in it, a linked dist folder or no index.html, and a release that pins no node image', () => {
