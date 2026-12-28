@@ -37,6 +37,10 @@ const BACK_GLYPH = '\u{f004d}';
 const AI_USE =
   'Built with AI assistance: Claude Code, as the AI pair, wrote design, code, tests and documents, and other AI tools reviewed changes.';
 
+/** ADEME's licence asks for the source and the date of its data (tools/data/sources/ademe-cars.source.json). */
+const CAR_DATA =
+  'Car consumption figures: ADEME Car Labelling, Licence Ouverte 2.0, data of 15 December 2026, adjusted by CoUSJ.';
+
 describe('AboutScreen (M66b): version, build, commit, environment, map credits, licences, Back', () => {
   beforeEach(() => {
     Object.assign(mockInfo, {
@@ -119,6 +123,7 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       'Map credits',
       'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
       'Map style adapted from OSM Liberty (CC BY 4.0)',
+      CAR_DATA,
       'Open-source licences',
       AI_USE,
       'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
@@ -141,6 +146,11 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       screen.getByRole('link', { name: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap' }),
     ).toBeOnTheScreen();
     expect(screen.getByText('Map style adapted from OSM Liberty (CC BY 4.0)')).toBeOnTheScreen();
+  });
+
+  it("credits the car figures' source and its date (Licence Ouverte 2.0)", async () => {
+    await renderWithI18n(<AboutScreen />);
+    expect(screen.getByText(CAR_DATA)).toBeOnTheScreen();
   });
 
   it('says that AI was used to build it (05 M66b, the AI-use line)', async () => {
