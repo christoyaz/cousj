@@ -71,6 +71,9 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M22-choose-campus-publish
+- scrollUntilVisible:
+    element:
+      id: 'publish-campus.CST'
 - tapOn:
     id: 'publish-campus.CST'
 - extendedWaitUntil:

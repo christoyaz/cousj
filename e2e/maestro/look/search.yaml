@@ -29,6 +29,9 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M22-choose-campus
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CST'
 - tapOn:
     id: 'find.campus.CST'
 - extendedWaitUntil:
