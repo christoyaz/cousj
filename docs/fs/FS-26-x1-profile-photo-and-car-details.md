@@ -21,7 +21,7 @@
 
 **Switched off.** Cars are built. Of the profile photo only the server and console side is built (B58, B59): **the app has no photo screen**, so a member cannot add one. This card describes what is on `main` on Mon 28 Dec 2026, none of it run on a phone.
 
-- Cars need `features.vehicles` on, photos `features.photos` on. Both are seeded off and no migration has made them editable, so today nobody can turn them on. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
+- Cars need `features.vehicles` on, photos `features.photos` on. Both are seeded off. An admin can switch cars on from the console; no migration has made photos editable. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
 - The caller is an active member (onboarded; not suspended, banned or scheduled for deletion, except as `private.assert_active_member` allows).
 - The car list holds the eight category rows only. The full model list is not seeded (review-log X1-14), so a search finds no real model yet.
 
