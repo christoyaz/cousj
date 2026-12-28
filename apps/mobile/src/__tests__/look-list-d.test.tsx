@@ -9,6 +9,7 @@ import { PublishReviewScreen } from '../features/publish/screens/PublishReviewSc
 import { PublishedScreen } from '../features/publish/screens/PublishedScreen';
 import type { PublishForm } from '../features/publish/form';
 import { PassengerPinRow } from '../features/trip/screens/PassengerPinRow';
+import { ListRow } from '../ui/ListRow';
 
 const noop = () => undefined;
 const os = Platform.OS as 'ios' | 'android';
@@ -107,5 +108,16 @@ describe('A matching passenger (M28)', () => {
       tokens.color.ext.chatBubbleTheirs,
     );
     expect(style(screen.getByTestId('row-detour'))).toMatchObject({ marginStart: 'auto' });
+  });
+});
+
+describe('A row that centres the map (M17)', () => {
+  it('can drop its chevron and draw a divider under itself', async () => {
+    const chevron = await glyphOf('chevron.next');
+    await renderWithI18n(
+      <ListRow title="Kaslik exit" chevron={false} divider testID="row" onPress={noop} />,
+    );
+    expect(screen.queryByText(chevron, hidden)).toBeNull();
+    expect(style(screen.getByTestId('row'))).toMatchObject({ borderBottomWidth: 1 });
   });
 });
