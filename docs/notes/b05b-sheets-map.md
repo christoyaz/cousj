@@ -2,7 +2,8 @@
 
 Issue 1418 list A, batch 2, look only: sheet handle and title (system-9, 10), sheet shadow (find-21), keyboard
 strip (requests-chat-6), button icons (publish-pin-11), pin picker peek (publish-pin-10), stop list columns and
-promise line (find-17, 18), map credit above the sheet (find-22). Not yet seen on a phone. Still open in list A:
+promise line (find-17, 18), map credit above the sheet (find-22), the neutral shade behind sheets (H-6; the
+token now holds design 07's value). Not yet seen on a phone. Still open in list A:
 route framing (publish-pin-7), map controls (find-16), floating round buttons (system-7), small top bar (find-6),
 row dividers (day-safety-22) and the lows.
 

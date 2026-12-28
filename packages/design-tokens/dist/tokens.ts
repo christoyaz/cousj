@@ -33,7 +33,7 @@ export const tokens = {
       "inversePrimary": "#BCC2FF",
       "shadow": "#000000",
       "scrim": "#000000",
-      "backdrop": "rgba(17,26,85,0.40)",
+      "backdrop": "rgba(47,48,56,0.40)",
       "elevation": {
         "level0": "transparent",
         "level1": "#F6F7F9",
