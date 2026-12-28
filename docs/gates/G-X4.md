@@ -28,7 +28,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 | 5   | `e4-01` passes                                                                       | CODE  | Passed on the Android emulator on `main` at `8b48fb03c`, 27 Dec ([run 52150889970](https://github.com/christoyaz/cousj/actions/runs/52150889970)). That is before #1372. No phone run.                                                                                                                                        |
 | 6   | Core suite green                                                                     | CODE  | Suite `core+ratings` passed, both parts, on `main` at `7729b2ca9`, 27 Dec ([run 52135899507](https://github.com/christoyaz/cousj/actions/runs/52135899507), reported by the PC manager on PR 1305). That is before #1372, so it is run once more on the gate's commit.                                                        |
 | 7   | `features.ratings` ON in staging                                                     | OPEN  | Off. Editable on the console (`20261225350200_b77_ratings_switch.sql`, pgTAP `98-ratings-switch-on`). Waits for privacy notice version 5 to be published there, and for the PC manager's go.                                                                                                                                  |
-| 8   | Docs (UG, TD, SD)                                                                    | OPEN  | FS-29, the TD 11 section, SD 06 and SD 13 have their ratings text; UG 06.4 is written without screenshots (they wait for the flag). The generator still prints a stub for FS-29's permissions and data tables.                                                                                                                |
+| 8   | Docs (UG, TD, SD)                                                                    | OPEN  | SD 06 and 13, FS-29 with hand-written permissions and data tables, TD 11 and UG 06 section 6.4 are written (PRs 1313, 1372, 1373). Still owed: the guide's screenshots.                                                                                                                                                       |
 | 9   | Clip                                                                                 | OPEN  | Run 52150889970 has a video (artifact `android-scenes-34-full-portrait-light-1.0-1`, kept until 27 Mar 2027), made before #1372. No clip is accepted or kept outside GitHub.                                                                                                                                                  |
 | 10  | Dependency pass `deps/g-x4`                                                          | OPEN  | No `evidence/deps/g-x4.md`.                                                                                                                                                                                                                                                                                                   |
 | 11  | Remaining-work note and the choice                                                   | OPEN  | Below; the choice is the student's.                                                                                                                                                                                                                                                                                           |
@@ -55,19 +55,24 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 ## What is missing
 
 Done on 28 Dec: #1372 is on `main` and deployed to staging (`deploy-staging` succeeded at `f931b5654`), and each
-[Ratings] sentence of notice v5 was checked against the code. All match. One is wider than the screens: search
+[Ratings] sentence of notice v5 was checked against the code. One is wider than the screens: search
 results and waiting requests send the average to the app, which draws it on the profile card only. One reads two
 ways: "you never see ... the ones you gave" is true of the app, while the data download does list them, as a later
 sentence of the notice says.
 
+The PC manager reported on 28 Dec, 02:57 Beirut, that one ratings sentence of the approved notice is wrong and
+that its correction goes to the student. Until then ratings stay off and nothing is published. The same message: by
+the student's answer of 27 Dec extras go on, on staging only, with gate lines open, once the core is solid, emergency
+first; a real fault still blocks a switch. The open lines here stay open, unticked.
+
 To switch ratings on for staging:
 
-| #   | Item                                                          | Who            |
-| --- | ------------------------------------------------------------- | -------------- |
-| 1   | Run `core+ratings` and `e4-01` once more on `main` with #1372 | the PC manager |
-| 2   | Publish privacy notice v5, ratings sentences only, on staging | the PC manager |
-| 3   | Give the go, after emergency (X5) and once the core is solid  | the PC manager |
-| 4   | Turn on `features.ratings` on the console                     | the PC manager |
+| #   | Item                                                               | Who            |
+| --- | ------------------------------------------------------------------ | -------------- |
+| 1   | Run `core+ratings` and `e4-01` once more on `main` with #1372      | the PC manager |
+| 2   | Publish v5's ratings sentences, once the corrected one is approved | the PC manager |
+| 3   | Give the go, after emergency (X5) and once the core is solid       | the PC manager |
+| 4   | Turn on `features.ratings` on the console                          | the PC manager |
 
 To pass the gate (the switch does not wait for these, by the student's answer of 27 Dec):
 
@@ -78,7 +83,7 @@ To pass the gate (the switch does not wait for these, by the student's answer of
 | 7   | A clip kept from a run with #1372                                     | a thread          |
 | 8   | `deps/g-x4`, after the full demo run                                  | a thread          |
 | 9   | The gate level (R4) lines above that are still OPEN                   | as named there    |
-| 10  | G-Q and G-X3 first, or the order waived with a reason                 | the student       |
+| 10  | G-Q and G-X3 before this gate passes (not before the staging switch)  | the student       |
 
 ## What the student would sign
 
