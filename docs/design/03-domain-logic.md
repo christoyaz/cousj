@@ -470,6 +470,7 @@ end loop;
 - A trip edit keeps pending requests pending, recomputes `expires_at` from the new departure and notifies the requester (`trip.edited`). `price_seen_minor` is never raised.
 - A full trip keeps pending requests pending (a seat may free up); an accept then fails with `seat_unavailable`.
 - If the passenger's balance fell below the price between the request and the acceptance (X6), `accept_ride_request` **returns** `{"outcome": "insufficient_funds"}`, the request stays pending, and both sides are told (`request.needs_funds`: "the passenger must top up before the driver can accept"). A paid request can only be created with `available ≥ price_seen_minor` (research 10 §4.4 precheck), so this is rare.
+  *(As built Mon 28 Dec 2026, B84: the accept returns it as written, telling the passenger of a request and the driver of an invite; whoever pressed Accept reads it on screen. The paid request's own `available ≥ price_seen_minor` check is not built yet.)*
 
 ### 3.5 Booking (`bookings.status`)
 

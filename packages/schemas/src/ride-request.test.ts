@@ -272,6 +272,12 @@ describe('parseRideRequestAccepted', () => {
     });
   });
 
+  it('reads a short test wallet as an outcome (03 §3.4; X6)', () => {
+    expect(parseRideRequestAccepted({ outcome: 'insufficient_funds' })).toEqual({
+      outcome: 'insufficient_funds',
+    });
+  });
+
   it('keeps a locked price as integer minor units (X3), never a fraction or a negative', () => {
     const accepted = { outcome: 'accepted', booking_id: BOOKING };
     expect(parseRideRequestAccepted({ ...accepted, price_locked_minor: 4500 })).toEqual({

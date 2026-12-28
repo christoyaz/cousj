@@ -170,6 +170,10 @@ export function RequestRoute() {
       ) {
         return result.error;
       }
+      // The passenger is short of their share: the request stays to answer (03 §3.4; X6).
+      if (result.ok && result.outcome === 'insufficient_funds') {
+        return { code: 'insufficient_funds', params: {} };
+      }
       if (result.ok && result.outcome === 'accepted') {
         // The page is left for the trip: say what happened (05 §14 4.1.3).
         AccessibilityInfo.announceForAccessibilityWithOptions(

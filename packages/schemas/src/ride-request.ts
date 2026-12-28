@@ -79,6 +79,8 @@ export type RideRequestAccepted =
   | { outcome: 'accepted'; bookingId: string; priceLockedMinor: number | null }
   | { outcome: 'expired' }
   | { outcome: 'unavailable' }
+  /** The passenger's test wallet cannot cover their share (03 §3.4; X6): the request stays pending. */
+  | { outcome: 'insufficient_funds' }
   /** An invite whose fresh quote grew the detour or newly breaks the promise (03 DL-13): it expired, the driver is told. */
   | { outcome: 'invite_stale' };
 
@@ -230,6 +232,7 @@ const accepted = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('expired') }),
   z.object({ outcome: z.literal('unavailable') }),
   z.object({ outcome: z.literal('invite_stale') }),
+  z.object({ outcome: z.literal('insufficient_funds') }),
 ]);
 
 export function parseRideRequestAccepted(answer: unknown): RideRequestAccepted | null {

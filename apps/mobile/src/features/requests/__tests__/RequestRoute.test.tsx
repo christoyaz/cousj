@@ -465,6 +465,16 @@ describe('RequestRoute (M29)', () => {
     expect(screen.getByRole('button', { name: 'Decline' })).toBeOnTheScreen();
   });
 
+  it('a passenger short of their share is said, and the request stays to answer (X6)', async () => {
+    mockRespond = reads(DETAIL, () => ok({ outcome: 'insufficient_funds' }));
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await readyAccept());
+    expect(await screen.findByText(/test wallet balance is too low/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeOnTheScreen();
+    expect(rendered.getPathname()).toBe(`/request/${REQUEST_ID}`);
+  });
+
   it.each([
     ['accepted', { ...DETAIL, status: 'accepted', decided_at: '2026-12-17T04:00:00+00:00' }],
     ['expired', { ...DETAIL, status: 'expired', decided_at: '2026-12-17T04:00:00+00:00' }],

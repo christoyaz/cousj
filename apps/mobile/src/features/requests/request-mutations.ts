@@ -12,10 +12,10 @@ import { appError, useWrite } from '../trip';
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
 const failed = { ok: false, error: UNKNOWN } as const;
 
-/** accept_ride_request's outcome: the booking, or why the request is closed (an outcome, not an error: 03 §1.3). */
+/** accept_ride_request's outcome: the booking, or why there is none (an outcome, not an error: 03 §1.3). */
 export type AcceptResult =
   | { ok: true; outcome: 'accepted'; bookingId: string }
-  | { ok: true; outcome: 'expired' | 'unavailable' | 'invite_stale' }
+  | { ok: true; outcome: 'expired' | 'unavailable' | 'invite_stale' | 'insufficient_funds' }
   | { ok: false; error: AppError };
 export type DeclineResult =
   { ok: true; status: RideRequestDeclined['status'] } | { ok: false; error: AppError };
