@@ -15,5 +15,5 @@ One record per gate, `docs/gates/<gate>.md` (for example `docs/gates/G-Q.md`). E
 | G-FREEZE              | B110                              | only P0 fixes after it, each with a written reason                                                               | `v1.0.0-rc.1`        | its `<gate>.md`                                         |
 | G-SUBMIT              | B114                              | the package sent                                                                                                 | `v1.0.0`             | its `<gate>.md`                                         |
 
-Tags are created by the student (09 §7.1). No gate has passed yet: the first is G-F at B22. [G-Q.md](G-Q.md) is a draft for B55, [G-X1.md](G-X1.md) for B60, [G-X3.md](G-X3.md) for B73, [G-X4.md](G-X4.md) for B77,
+Tags are created by the student (09 §7.1). Note, Mon 28 Dec 2026: only `rc.1` and `v1.0.0` are ever tagged (the project owner, Tue 15 Dec 2026), so where a gate page or design 09 names another tag (`v0.1.0` and the like), no tag is made and the student's recorded yes is the sign-off. No gate has passed yet: the first is G-F at B22. [G-Q.md](G-Q.md) is a draft for B55, [G-X1.md](G-X1.md) for B60, [G-X3.md](G-X3.md) for B73, [G-X4.md](G-X4.md) for B77,
 [G-X5.md](G-X5.md) for B80, [G-X6.md](G-X6.md) for B88 and [G-X7.md](G-X7.md) for B97.
