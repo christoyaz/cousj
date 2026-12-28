@@ -8611,7 +8611,7 @@ entries:
     purpose: 'available, held, pending withdrawal or a system account'
     sensitivity: F
     source: system
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the account"
     retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
@@ -8633,7 +8633,7 @@ entries:
     purpose: 'the pretend money on the account, in cents'
     sensitivity: F
     source: derived
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the account"
     retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
@@ -8710,7 +8710,7 @@ entries:
     purpose: 'what the movement is (hold, release and so on)'
     sensitivity: F
     source: system
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the account"
     retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
@@ -8820,7 +8820,7 @@ entries:
     purpose: 'the pretend money moved, in cents, signed'
     sensitivity: F
     source: derived
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the account"
     retention_job: 'svc.delete_account (deleting the profile sets wallet_accounts.owner_id to null through the profiles foreign key; the books are kept)'
@@ -8864,7 +8864,7 @@ entries:
     purpose: 'when it was written'
     sensitivity: M
     source: system
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the account"
     retention_job: none
@@ -8886,7 +8886,7 @@ entries:
     purpose: 'the booked seat the money is for'
     sensitivity: P
     source: system
-    visible_to: [system]
+    visible_to: [self (the payer), 'the driver once settled', system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
@@ -8930,7 +8930,7 @@ entries:
     purpose: 'the pretend money set aside, in cents'
     sensitivity: F
     source: derived
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
@@ -8941,7 +8941,7 @@ entries:
     purpose: 'what the driver got, in cents'
     sensitivity: F
     source: derived
-    visible_to: [system]
+    visible_to: [self (the payer), 'the driver once settled', system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
@@ -8952,7 +8952,7 @@ entries:
     purpose: 'what went back to the passenger, in cents'
     sensitivity: F
     source: derived
-    visible_to: [system]
+    visible_to: [self, system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
@@ -8963,7 +8963,7 @@ entries:
     purpose: 'held, scheduled, disputed, blocked or settled'
     sensitivity: F
     source: system
-    visible_to: [system]
+    visible_to: [self (the payer), 'the driver once settled', system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: 'svc.delete_account (deleting the profile sets payer_id and payee_id to null through the profiles foreign keys; the books are kept)'
@@ -9029,7 +9029,7 @@ entries:
     purpose: 'when the money moved'
     sensitivity: M
     source: system
-    visible_to: [system]
+    visible_to: [self (the payer), 'the driver once settled', system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: none
@@ -9040,7 +9040,7 @@ entries:
     purpose: 'when it was set aside'
     sensitivity: M
     source: system
-    visible_to: [system]
+    visible_to: [self (the payer), 'the driver once settled', system]
     legal_basis: membership
     retention: "kept with the books; a deleted member's id is taken off the hold"
     retention_job: none
