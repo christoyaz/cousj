@@ -133,7 +133,7 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
       {broken ? <ErrorMessage code="unknown" reference={reference} /> : null}
       {remove.isSuccess || gone ? (
         <p ref={removedLine} tabIndex={-1} role="status">
-          {t(gone ? 'console.reports.photo.none' : 'console.reports.photo.removed')}
+          {gone ? t('console.reports.photo.none') : t('console.reports.photo.removed')}
         </p>
       ) : null}
       {asking || gone || remove.error === null ? null : (
