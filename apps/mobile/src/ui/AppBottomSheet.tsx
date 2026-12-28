@@ -6,7 +6,7 @@
 // line is the bar's own top edge. The handle is the button (S0-93: no chevron): a 48 dp row around the grabber
 // that steps peek → half → full → peek, named "Show more", or "Show less" at full. Dragging still works.
 // `enableDynamicSizing` is off so the snap points stay three (the open point of B27's S0-66 bullet). Top
-// corners: 28 dp (`radius.xl`); the iPhone's 34 pt and the sheet's upward shadow have no token yet (open).
+// corners: 28 dp (`radius.xl`); the iPhone's 34 pt has no token yet (open).
 import BottomSheet, {
   BottomSheetFlatList,
   BottomSheetScrollView,
@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { UP_SHADOW } from './up-shadow';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
@@ -246,6 +247,7 @@ export function AppBottomSheet({
           backgroundColor: theme.colors.surface,
           borderTopStartRadius: theme.radius.xl,
           borderTopEndRadius: theme.radius.xl,
+          boxShadow: UP_SHADOW,
         }}
         accessible={false}
       >

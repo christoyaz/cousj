@@ -5,6 +5,7 @@
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 import { useAppTheme } from '../../theme/theme';
+import { AppText } from '../../ui';
 
 export function TabStack() {
   const theme = useAppTheme();
@@ -18,7 +19,13 @@ export function TabStack() {
         ...(ios
           ? { headerTitleStyle: { color: theme.colors.onSurface } }
           : {
-              headerTitleStyle: { color: theme.colors.primary, fontSize: 24, fontWeight: '400' },
+              headerTitleStyle: { color: theme.colors.primary },
+              // Our own text: the phone drew the toolbar's title in medium whatever its style said.
+              headerTitle: ({ children }: { children: string }) => (
+                <AppText role="screenTitleLarge" style={{ color: theme.colors.primary }}>
+                  {children}
+                </AppText>
+              ),
               headerShadowVisible: false,
               headerStyle: { backgroundColor: theme.colors.surface },
             }),

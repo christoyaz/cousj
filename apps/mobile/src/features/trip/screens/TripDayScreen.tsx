@@ -278,7 +278,7 @@ function TripDayView({
           stops={stops}
           chips={chips}
           campus={{ at: campusAt, code: trip.campus.code }}
-          attributionBottom={sheetHeight}
+          attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />
       ) : null}
