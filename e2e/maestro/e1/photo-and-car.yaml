@@ -61,12 +61,15 @@ tags:
 - assertVisible: 'X123456'
 - takeScreenshot: e1-01-form
 - scrollUntilVisible:
-    element: 'Save'
-# Save stays off until the model, the year, the colour and the plate are all in.
+    element:
+      id: 'action-bar-primary'
+# Save stays off until the model, the year, the colour and the plate are all in. By id: the word inside the button is its
+# own view and always reads enabled.
 - assertVisible:
-    text: 'Save'
+    id: 'action-bar-primary'
     enabled: true
-- tapOn: 'Save'
+- tapOn:
+    id: 'action-bar-primary'
 # A save the server takes closes the form; a refused one stays on it, with its error line.
 - extendedWaitUntil:
     notVisible:
