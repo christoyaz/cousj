@@ -20,12 +20,14 @@ import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
   AppButton,
+  AppIcon,
   AppIconButton,
   AppText,
   SectionHeader,
   StatusStrip,
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
+import { Divider } from '../../../ui/Divider';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
 import { OfflineNotice } from '../../connection';
@@ -112,6 +114,88 @@ export function TripDayScreen(props: TripDayScreenProps) {
         }}
         onCancel={() => setOpen(false)}
       />
+    </>
+  );
+}
+
+/** A passenger's stop by its number, as the map draws it (S0-113); it grows with the text. */
+function StopNumber({ n }: { n: number }) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  return (
+    <View
+      accessible
+      accessibilityLabel={t('tripday.row.noTime', { n })}
+      style={{
+        minWidth: theme.space['6'],
+        minHeight: theme.space['6'],
+        paddingHorizontal: theme.space['1'],
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: theme.radius.full,
+        borderWidth: 2,
+        borderColor: theme.colors.primary,
+      }}
+    >
+      <AppText role="chip" style={{ color: theme.colors.primary }}>
+        {String(n)}
+      </AppText>
+    </View>
+  );
+}
+
+/** A later stop: the same numbered row as the next one, read as one sentence, under a line. */
+function LaterStop({
+  n,
+  riders,
+  place,
+  line,
+  spoken,
+}: {
+  n: number | null;
+  riders: readonly { name: string; verified: boolean }[];
+  /** The stop's label, the title when nobody is named. */
+  place: string;
+  /** The place and the time. */
+  line: string;
+  /** The number and the planned time, for a screen reader. */
+  spoken: string;
+}) {
+  const theme = useAppTheme();
+  const { t } = useTranslation();
+  const named = riders.map((r) => (r.verified ? `${r.name}, ${t('common.verified')}` : r.name));
+  return (
+    <>
+      <Divider />
+      <View
+        accessible
+        accessibilityLabel={[...named, place, spoken].filter((part) => part !== '').join(', ')}
+        style={{
+          minHeight: theme.size.touchMin,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.space['3'],
+        }}
+      >
+        {n === null ? null : <StopNumber n={n} />}
+        <View style={{ flex: 1 }}>
+          {riders.map((rider) => (
+            <View
+              key={rider.name}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}
+            >
+              <AppText role="cardTitle" style={{ flexShrink: 1 }}>
+                {rider.name}
+              </AppText>
+              <VerifiedBadge verified={rider.verified} variant="inline" decorative />
+            </View>
+          ))}
+          {riders.length === 0 ? <AppText role="cardTitle">{place}</AppText> : null}
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {riders.length === 0 ? spoken : line}
+          </AppText>
+        </View>
+      </View>
     </>
   );
 }
@@ -214,6 +298,20 @@ function TripDayView({
         : trip.direction === 'to_campus'
           ? t('tripday.campus.to.noPromise', { campus, time: campusTime })
           : t('tripday.campus.from', { campus, time: campusTime });
+  // Who is picked up (or dropped) at a stop, by full name with the mark: the seats still in the car or to come.
+  const ridersAt = (seq: number) =>
+    trip.seats.flatMap((seat) =>
+      seat.pickupSeq === seq &&
+      (seat.status === 'confirmed' || seat.status === 'boarded') &&
+      seat.rider !== null
+        ? [
+            {
+              name: `${seat.rider.firstName} ${seat.rider.lastName}`,
+              verified: seat.rider.verified,
+            },
+          ]
+        : [],
+    );
   const rowLine = (stop: DayStop) => {
     const at = time(stop);
     if (stop.n === null) return at === null ? '' : t('tripday.row.dropoff', { time: at });
@@ -347,58 +445,58 @@ function TripDayView({
                   accessible
                   accessibilityLabel={t('tripday.next.a11y', { time: time(next.stop) ?? '' })}
                 >
-                  <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                  <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
                     {t('tripday.next', { time: time(next.stop) ?? '' })}
                   </AppText>
                 </View>
-                <AppText role="cardTitle">{next.stop.label}</AppText>
-                {next.rider === null ? null : (
-                  <View
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}
-                  >
-                    {next.stop.n === null ? null : (
-                      // the number of the passenger's stop, as the map draws it (S0-113); it grows with the text
-                      <View
-                        accessible
-                        accessibilityLabel={t('tripday.row.noTime', { n: next.stop.n })}
-                        style={{
-                          minWidth: theme.space['6'],
-                          minHeight: theme.space['6'],
-                          paddingHorizontal: theme.space['1'],
-                          marginEnd: theme.space['1'],
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: theme.radius.full,
-                          borderWidth: 2,
-                          borderColor: theme.colors.primary,
-                        }}
-                      >
-                        <AppText role="chip" style={{ color: theme.colors.primary }}>
-                          {String(next.stop.n)}
+                {/* The number, then the passenger over the place (S8-TripDay); the place alone with no seat. */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+                  {next.rider === null || next.stop.n === null ? null : (
+                    <StopNumber n={next.stop.n} />
+                  )}
+                  <View style={{ flex: 1 }}>
+                    {next.rider === null ? (
+                      <AppText role="cardTitle">{next.stop.label}</AppText>
+                    ) : (
+                      <>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: theme.space['1'],
+                          }}
+                        >
+                          <AppText
+                            role="cardTitle"
+                            accessibilityLabel={
+                              next.rider.verified
+                                ? `${next.rider.name}, ${t('common.verified')}`
+                                : next.rider.name
+                            }
+                            style={{ flexShrink: 1 }}
+                            testID="tripday.rider"
+                          >
+                            {next.rider.name}
+                          </AppText>
+                          <VerifiedBadge
+                            verified={next.rider.verified}
+                            variant="inline"
+                            decorative
+                          />
+                        </View>
+                        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                          {next.stop.label}
                         </AppText>
-                      </View>
+                      </>
                     )}
-                    <AppText
-                      role="body"
-                      accessibilityLabel={
-                        next.rider.verified
-                          ? `${next.rider.name}, ${t('common.verified')}`
-                          : next.rider.name
-                      }
-                      style={{ flexShrink: 1 }}
-                      testID="tripday.rider"
-                    >
-                      {next.rider.name}
-                    </AppText>
-                    <VerifiedBadge verified={next.rider.verified} variant="inline" decorative />
                   </View>
-                )}
+                </View>
                 {next.here === 'none' ? null : (
                   <View style={{ flexDirection: 'row', gap: theme.space['3'] }}>
                     <View style={{ flex: 1 }}>
                       <AppButton
                         label={next.here === 'done' ? t('tripday.here.sent') : t('tripday.here')}
-                        variant="secondary"
+                        variant="tertiary"
                         disabled={next.here !== 'ready' || actions.busy}
                         onPress={() => next.bookingId !== null && actions.here(next.bookingId)}
                         testID="tripday.here"
@@ -468,19 +566,52 @@ function TripDayView({
             <>
               <SectionHeader title={t('tripday.others')} />
               {day.later.map((stop) => (
-                <View key={stop.seq} accessible style={{ minHeight: theme.size.touchMin }}>
-                  <AppText role="body">{stop.label}</AppText>
-                  <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                    {rowLine(stop)}
-                  </AppText>
-                </View>
+                <LaterStop
+                  key={stop.seq}
+                  n={stop.n}
+                  riders={ridersAt(stop.seq)}
+                  place={stop.label}
+                  line={
+                    time(stop) === null
+                      ? stop.label
+                      : t('tripday.row.at', { place: stop.label, time: time(stop) ?? '' })
+                  }
+                  spoken={rowLine(stop)}
+                />
               ))}
             </>
           )}
           {day.campus === null ? null : (
-            <View accessible style={{ minHeight: theme.size.touchMin }}>
-              <AppText role="body">{campusLine}</AppText>
-            </View>
+            <>
+              <Divider />
+              <View
+                accessible
+                style={{
+                  minHeight: theme.size.touchMin,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space['3'],
+                }}
+              >
+                <View
+                  testID="tripday.campus-mark"
+                  {...hiddenFromAccessibility}
+                  style={{
+                    width: theme.size.iconMd,
+                    height: theme.size.iconMd,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: theme.radius.sm,
+                    backgroundColor: theme.colors.primary,
+                  }}
+                >
+                  <AppIcon name="campus" size="sm" color="onPrimary" />
+                </View>
+                <AppText role="secondary" style={{ flex: 1 }}>
+                  {campusLine}
+                </AppText>
+              </View>
+            </>
           )}
           {day.bar === 'navigate' || day.bar === 'start_running' ? (
             // A running trip can be ended (also one the clock started and the driver has not tapped yet) (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
