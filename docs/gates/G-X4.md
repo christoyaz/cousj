@@ -86,7 +86,7 @@ The privacy notice wording for ratings (a legal text), and then the gate: rating
 
 ## Remaining work (informational, stop rule 3)
 
-No extra has passed its gate. Still being built: X1, X3, X6 and X7; X4 and X5 are built and wait for their gates. X2, traffic only, waits for the student's answer. Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page.
+No extra has passed its gate. Still being built: X1, X3, X6 and X7; X4 and X5 are built and wait for their gates. X2 is only the "See live traffic" button to Google Maps (the student, 27 Dec). Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page.
 
 ## Sign-off (the student)
 
