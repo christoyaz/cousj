@@ -12,6 +12,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { CALL_LIMIT_MS, useRefresh } from './ReportActions';
+import { CARD } from '../look';
 
 const SCOPES = ['occurrence', 'series_future'] as const;
 type Scope = (typeof SCOPES)[number];
@@ -69,7 +70,7 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
       />
     );
   return (
-    <section aria-labelledby={titleId} className="grid gap-4 rounded-md border border-border p-4">
+    <section aria-labelledby={titleId} className={`grid gap-4 ${CARD}`}>
       <h2 id={titleId} className="text-lg font-semibold">
         {t('console.reports.safety.title')}
       </h2>

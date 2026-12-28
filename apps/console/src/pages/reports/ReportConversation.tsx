@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/Button';
 import { words } from './labels';
 import { failureCode, useRemoveMessage } from './remove-message';
 import { CALL_LIMIT_MS } from './ReportActions';
+import { bubble, bubbleSide } from './bubbles';
 
 export function ReportConversationPanel({
   d,
@@ -106,7 +107,7 @@ export function ReportConversationPanel({
     );
 
   return (
-    <section aria-labelledby={titleId} className="grid gap-2 rounded-md border border-border p-4">
+    <section aria-labelledby={titleId} className="grid gap-2 border-b border-border pb-4">
       <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.conversation.title')}
       </h2>
@@ -183,12 +184,12 @@ function Message({
   const { t } = useTranslation();
   const bodyId = useId();
   return (
-    <li className="grid gap-1 rounded-md border border-border p-2">
+    <li className={`grid max-w-prose gap-1 ${bubbleSide(m.sender)}`}>
       <span className="text-sm text-muted-foreground">
         {t(`console.reports.sender.${m.sender}`)} <DateTime at={m.sentAt} />
         {m.removed ? ` (${t('console.reports.conversation.removed')})` : ''}
       </span>
-      <span id={bodyId} className="max-w-prose whitespace-pre-wrap">
+      <span id={bodyId} className={bubble(m.sender)}>
         {words(t, m.quickReply, m.body)}
       </span>
       {onRemove === null ? null : (

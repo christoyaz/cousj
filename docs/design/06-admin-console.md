@@ -537,6 +537,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 
 **Detail (`/reports/:id`):** `admin_get_report(id)` (audit `report.view`).
 - **Amended (S0-136, Fri 16 Oct 2026)** the detail page has two columns: the blocks Header, Report, Evidence snapshot (messages drawn as chat bubbles), Related and Audit trail on the left; on the right a sticky **Decide** panel holding the Actions as a plain radio list (no helper lines; S0-136b: "all these small grey text remove them"; Target history moves to the left column under Related), the reason field (10–500), the optional message to the member, and one confirm button named after the choice; the `ReasonDialog` opens only for the typed confirmation (ban). C04 contest detail uses the same layout.
+- *As built Mon 28 Dec 2026 (look B):* the title line is the back arrow, the category, "· about" with the member's name, the status badge, and Take or Release at the end; the Report block has no separate status row. Member search hits are rows on one card with the member's initials.
 | Block | Content |
 |---|---|
 | Header | category, source, status, age, assignee, "Take" / "Release" buttons |

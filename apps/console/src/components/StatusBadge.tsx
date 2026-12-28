@@ -1,6 +1,13 @@
 // The status badge (design 06 §8.2): one tint and one icon per state and the caller's translated label, so a
 // state is never told by colour alone (09 DoD X2). The colours are the token variables of tokens.css (07 §10).
-import { Circle, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import {
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
@@ -20,8 +27,17 @@ const TONE_ICONS = {
   error: CircleAlert,
 } satisfies Record<StatusTone, unknown>;
 
-export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }) {
-  const Icon = TONE_ICONS[tone];
+export function StatusBadge({
+  tone,
+  label,
+  icon,
+}: {
+  tone: StatusTone;
+  label: string;
+  /** A state with its own drawing takes it in place of its tone's. */
+  icon?: LucideIcon | undefined;
+}) {
+  const Icon = icon ?? TONE_ICONS[tone];
   return (
     <span
       data-tone={tone}
