@@ -101,7 +101,7 @@ describe('renderRlsMatrix (09 §9.3, SD chapter 5)', () => {
     for (const defaults of [
       { deny_writes: true, svc: 'denied' },
       { deny_writes: true, anon: 'denied' },
-    ])
+    ] as const)
       expect(() => renderRlsMatrix({ ...matrix, defaults })).toThrow('anon');
   });
 
