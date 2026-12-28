@@ -2077,7 +2077,7 @@ Common setup: `launchApp` with `clearState: true`; `setPermissions` pre-grants o
 | e6-01 | `e6/top-up-hold-release.yaml` | X6 | A + i | X6 gate + nightly | $20 via the Mock page in the system browser; request; hold visible; release after the demo window |
 | e6-02 | `e6/late-cancel-split.yaml` | X6 | A | X6 gate | 50 % split shown before confirming and in history |
 | e6-03 | `e6/withdraw-step-up.yaml` | X6 | A | X6 gate | withdrawal requires a fresh sign-in; completed status |
-| e7-01 | `e7/offline-card.yaml` | X7 | A | X7 gate | airplane mode after a refresh: the card opens; a queued message arrives after relaunch |
+| e7-01 | `e7/offline-card.yaml` | X7 | A | X7 gate | airplane mode after a refresh: the card opens; a queued message arrives after relaunch. *As built Mon 28 Dec 2026: `offline/trip-card.yaml` covers the card only (the durable chat queue is not built), not yet run* |
 | e7-02 | `e7/saved-search-alert.yaml` | X7 | A | X7 gate | save; scripted driver publishes; notification opens results |
 | e7-03 | `e7/instant-booking.yaml` | X7 | A | X7 gate | Book now → booked without driver action |
 
