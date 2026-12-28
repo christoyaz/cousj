@@ -14,6 +14,7 @@ import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { failureCode } from './remove-message';
 import { CALL_LIMIT_MS } from './ReportActions';
+import { useFocusWhen } from './use-focus-when';
 
 const OPEN = new Set(['open', 'in_review', 'escalated']);
 
@@ -25,6 +26,10 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
   const [reference] = useState(() => crypto.randomUUID().slice(0, 8));
   const [asking, setAsking] = useState(false);
   const inFlight = useRef(false);
+  // The server says there is nothing to remove, on a report that would still take a removal.
+  const [gone, setGone] = useState(false);
+  // The link came but the picture did not (it lapses after 10 minutes).
+  const [broken, setBroken] = useState(false);
 
   const show = useMutation({
     gcTime: 0,
@@ -46,16 +51,23 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
           AbortSignal.timeout(CALL_LIMIT_MS),
         ),
       ),
-    onSuccess: () => {
-      setAsking(false);
-      // The removal writes an audit row, which the trail below the page shows.
-      void queryClient.invalidateQueries({ queryKey: ['report', d.id, 'audit'] });
-    },
+    onSuccess: () => setAsking(false),
     // Another staff member acted first: the report is read again so the buttons follow.
-    onError: (error) => {
+    onError: async (error) => {
       const code = failureCode(error);
-      if (code === 'invalid_state' || code === 'forbidden') {
-        void queryClient.invalidateQueries({ queryKey: ['report', d.id], exact: true });
+      if (code !== 'invalid_state' && code !== 'forbidden') return;
+      try {
+        await queryClient.invalidateQueries(
+          { queryKey: ['report', d.id], exact: true },
+          { throwOnError: true },
+        );
+      } catch {
+        return;
+      }
+      const status = queryClient.getQueryData<ReportDetail>(['report', d.id])?.status;
+      if (code === 'invalid_state' && (status === 'in_review' || status === 'escalated')) {
+        setGone(true);
+        setAsking(false);
       }
     },
     onSettled: () => {
@@ -63,25 +75,41 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
     },
   });
 
+  const image = useFocusWhen<HTMLImageElement>(show.data !== undefined);
+  const removedLine = useFocusWhen<HTMLParagraphElement>(remove.isSuccess || gone);
+
   if (staff === undefined || staff === null || staff.flags['photos'] !== true) return null;
   if (!OPEN.has(d.status)) return null;
   const target = d.target;
   const mayRemove =
     target !== null &&
     !remove.isSuccess &&
+    !gone &&
     (d.status === 'in_review' || (d.status === 'escalated' && staff.admin));
   if (asking && !mayRemove) setAsking(false);
 
+  const name = target?.displayName ?? d.evidence?.target?.displayName ?? '';
+  const ask = () => {
+    setBroken(false);
+    show.mutate();
+  };
+
   return (
     <div className="grid justify-items-start gap-2">
-      {show.data === undefined ? (
-        <Button variant="outline" onClick={() => show.mutate()} disabled={show.isPending}>
+      {show.data === undefined || broken ? (
+        <Button variant="outline" onClick={ask} disabled={show.isPending}>
           {t('console.reports.photo.show')}
         </Button>
       ) : (
         <img
+          ref={image}
+          tabIndex={-1}
+          onError={() => {
+            setBroken(true);
+            show.reset();
+          }}
           src={show.data.url}
-          alt={t('console.reports.photo.alt', { name: target?.displayName ?? '' })}
+          alt={t('console.reports.photo.alt', { name })}
           referrerPolicy="no-referrer"
           className="max-h-80 max-w-full rounded-md border border-border"
         />
@@ -101,8 +129,13 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
           {t('console.reports.photo.remove')}
         </Button>
       ) : null}
-      {remove.isSuccess ? <p role="status">{t('console.reports.photo.removed')}</p> : null}
-      {asking || remove.error === null ? null : (
+      {broken ? <ErrorMessage code="unknown" reference={reference} /> : null}
+      {remove.isSuccess || gone ? (
+        <p ref={removedLine} tabIndex={-1} role="status">
+          {t(gone ? 'console.reports.photo.none' : 'console.reports.photo.removed')}
+        </p>
+      ) : null}
+      {asking || gone || remove.error === null ? null : (
         <ErrorMessage code={failureCode(remove.error)} reference={reference} />
       )}
       <ReasonDialog
@@ -113,6 +146,7 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
         title={t('console.reports.photo.removeTitle')}
         confirmLabel={t('console.reports.photo.remove')}
         pending={remove.isPending}
+        allowUserMessage
         consequence={
           <div className="grid gap-1">
             <p>{t('console.reports.photo.consequence')}</p>

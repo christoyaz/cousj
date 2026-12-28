@@ -829,6 +829,7 @@
   "console.reports.photo.removeTitle": "Remove this member’s photo?",
   "console.reports.photo.consequence": "This removes the member’s current profile photo, which may not be the one kept with this report. The member is told. It cannot be undone.",
   "console.reports.photo.removed": "Photo removed.",
+  "console.reports.photo.none": "The member has no photo to remove.",
   "console.reports.conversation.title": "Full conversation",
   "console.reports.conversation.truncated": "Only the newest 500 messages are shown.",
   "console.reports.conversation.view": "View full conversation",

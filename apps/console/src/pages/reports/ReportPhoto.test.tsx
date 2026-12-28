@@ -1,5 +1,5 @@
 // The reported photo on a report (design 06 §9.3, B59): shown on demand, and removed with a reason. Fictitious ids.
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ReportDetailPage } from './ReportDetailPage';
 import {
@@ -112,6 +112,24 @@ describe('the reported photo', () => {
     expect(image.getAttribute('src')).toBe(URL_);
     expect(image.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(invoked).toEqual([['get-media-url', { kind: 'report_photo', report_id: ID }]]);
+    await waitFor(() => expect(document.activeElement).toBe(image));
+  });
+
+  it('offers to ask again when the picture does not load', async () => {
+    setup();
+    fireEvent.click(await within(await evidence()).findByRole('button', SHOW));
+    fireEvent.error(await screen.findByRole('img'));
+    expect(await within(await evidence()).findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(within(await evidence()).getByRole('button', SHOW)).toBeTruthy();
+  });
+
+  it('stops offering removal when the member has no photo now', async () => {
+    setup({ remove: () => refused('invalid_state', 409) });
+    await confirmRemoval();
+    expect(await screen.findByText('The member has no photo to remove.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', REMOVE)).toBeNull();
   });
 
   it('says why when there is no link', async () => {
@@ -146,20 +164,26 @@ describe('the reported photo', () => {
     else expect(within(region).queryByRole('button', REMOVE)).toBeNull();
   });
 
-  async function confirmRemoval() {
+  async function confirmRemoval(message?: string) {
     fireEvent.click(await within(await evidence()).findByRole('button', REMOVE));
     const dialog = await screen.findByRole('dialog', { name: 'Remove this member’s photo?' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: /Reason/ }), {
       target: { value: REASON },
     });
+    if (message !== undefined) {
+      fireEvent.change(within(dialog).getByRole('textbox', { name: /Message to the member/ }), {
+        target: { value: message },
+      });
+    }
     fireEvent.click(within(dialog).getByRole('button', REMOVE));
     return dialog;
   }
 
   it('removes it with a reason, naming this report', async () => {
     const { calls } = setup();
-    await confirmRemoval();
-    expect(await screen.findByText('Photo removed.')).toBeTruthy();
+    await confirmRemoval('Please use your own face.');
+    const done = await screen.findByText('Photo removed.');
+    await waitFor(() => expect(document.activeElement).toBe(done));
     expect(screen.queryByRole('button', REMOVE)).toBeNull();
     const sent = calls.filter((c) => c.name === 'admin_remove_content');
     expect(sent).toHaveLength(1);
@@ -168,6 +192,7 @@ describe('the reported photo', () => {
       p_target_id: MAYA.user_id,
       p_reason: REASON,
       p_report_ids: [ID],
+      p_user_message: 'Please use your own face.',
     });
   });
 
