@@ -1,7 +1,6 @@
 # B30 — list E of issue 1418: requests, seat request and chats
 
-Look only. The boards are M13, M14, M27, M29 and M42. No device has run it. Not in this change: the request page's
-sheet shape and Back button (requests-chat-3, which goes with requests-chat-2 of list G).
+Look only. The boards are M13, M14, M27, M29 and M42. No device has run it.
 It also sets the initials size by circle, an item of list A. List A's 56 dp Android field (publish-pin-14) is not
 done: the field's library draws its own box, and the change needs a picture from a phone.
 
