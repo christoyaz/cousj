@@ -55,7 +55,7 @@
 | Flags | the seven `features.*` above, default `false` |
 | Saved rides per member | at most 5; saving the same ride again adds nothing |
 | Saved-ride alert | at most one a day for each saved ride; only for a trip the member's own search would show |
-| Statistics | totals only; in a breakdown by role or kind, and in every figure once one campus is picked, a count from 1 to 4 shows as "< 5"; in the campus table such figures and the related ones show as hidden. With two or more open campuses, the totals for all campuses are exact. 366 days at most |
+| Statistics | totals only; in the breakdowns by role or kind, a count from 1 to 4 shows as "< 5" (a larger role count beside it shows as hidden, or the role split is left out). For one campus, picked or in the campus table, once any campus has such a count, that figure and the related ones show as hidden for every campus. With two or more open campuses, the totals for all campuses are exact. 366 days at most |
 | Offline card | sealed on the phone like the session; holds names, place labels, times, the trip id, campus, direction, when it was saved and the member's own id; no coordinates and no other member's id |
 | Offline card removal | on sign-out; at the next read of Trips after the flag is off; no longer readable 24 hours after the trip left, and deleted at the next app start or save |
 | Group chat | members on the two sides of a block see neither each other nor each other's lines; the one-to-one chat rules (limits, community rules, read-only); a member reads from their newest join and never a line across a block |
