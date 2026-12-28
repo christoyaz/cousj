@@ -83,7 +83,7 @@ Column grants apply to every `authenticated` user, staff included; staff-only fi
 | `private.peak_windows_ok(p jsonb)` | at most 6 rush-hour windows, each start before its end, no overlap in one day (§6.11.6) |
 | `private.params_ok(p jsonb)` | a flat JSON object ≤ 2 kB whose values are strings, numbers or booleans |
 | `private.search_key(a text, b text)` | `lower(unaccent(a ‖ ' ' ‖ b))` through an immutable wrapper, for trigram indexes |
-| `private.plate_hint(p text)` | `'•• ' ‖ right(regexp_replace(p, '\s', '', 'g'), 2)` |
+| `private.plate_hint(p text)` | `'•• ' ‖ right(regexp_replace(p, '[^0-9]', '', 'g'), 2)` *(as built Mon 28 Dec 2026, B59: digits only, so the letter never shows)* |
 
 ---
 
