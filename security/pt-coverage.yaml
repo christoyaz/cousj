@@ -152,11 +152,11 @@ rows:
     note: No client write of driver, seats or campus.
   - id: PT-BOPLA-03
     area: Properties
-    status: partial
+    status: proven
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, both forms of the sixth (refine), eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: get-media-url, which answers with a signed link to a member photo. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason, as the caller own data or a published text), search-trips and five of the six trip-quote modes through the running functions, both forms of the sixth (refine), eta-live, export-my-data and get-media-url through their own handlers over the live database (routing stubbed). Refusals are scanned as a member the ids are not about: each swept RPC but get_my_profile, and a call that names another member, trip, booking, request, conversation, series or dispute gets past its other argument checks (live session, vehicle and series-booking ids are random, passenger-request ids left empty); trip-quote, get-media-url and eta-live too. Refusals a member meets on their own rides are not scanned. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: proven
@@ -326,7 +326,7 @@ rows:
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/83-search-flags.test.sql
-    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list; and the test does not take one member over the threshold by scanning.'
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list (none on main on 28 Dec 2026); and the test does not take one member over the threshold by scanning.'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -364,12 +364,12 @@ rows:
     note: 'Every text parameter of every member-callable function, staff ones included, over PostgREST (a new one fails the run until it is attacked), with the SQL metacharacter strings reaching it, and each string field of the member Edge Function bodies: no 5xx, no SQL in the answer, schema (in the first run, the public rows) unchanged. Where a success uses its state up, only the three SQL strings and the filter string are sent. Filter syntax in table reads is PT-INJ-03; that no SQL is built from a string is also held by the sql-conventions check.'
   - id: PT-INJ-02
     area: Injection
-    status: partial
+    status: proven
     proof:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/pentest/inj/pt-inj-state.int.test.ts
       - tools/pentest/inj/pt-inj-staff.int.test.ts
-    note: 'Every jsonb parameter of a member-callable function gets the strings inside one key or list item and reaches its checks with them, save report_arrival.p_evidence, where they sit under a key the function does not know. Its other keys do not get them, and arguments of other types (numbers, ids, times, id lists) are refused by their type and are not attacked here. Log lines are PT-INJ-04.'
+    note: 'Every text and jsonb argument of every member-callable function gets the strings and reaches its checks with them; every other argument (numbers, ids, times, id lists) gets them too and is refused; so does each known key of report_arrival.p_evidence, read from the database. No 5xx, no SQL or stack, no public row changed. Log lines are PT-INJ-04.'
   - id: PT-INJ-03
     area: Injection
     status: proven
@@ -387,14 +387,16 @@ rows:
     area: XSS
     status: partial
     proof:
+      - supabase/tests/security/pt-xss-01.test.sql
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a name with markup arriving from the identity provider (the catalogue asks for an IdP fixture), and other screens that draw the same texts are not each tested.'
+    note: 'The provider side: a name with markup planted where the sign-in service stores it is provisioned and read back as the same text (the member reads it back with get_my_profile). Not run: a fixture account at the identity provider with such a name, which the catalogue asks for and which the committed realm would also give the staging sign-in. The lint bans innerHTML and dangerouslySetInnerHTML. Component tests show markup drawn as text for a message (ChatBubble), a name (person route), a request note (RequestDetailScreen), a pin note (PassengerPinRow) and a stop label (StopList); this list cites only .ts and .sql tests, so those .tsx files are named here. Other screens that draw the same texts are not each tested.'
   - id: PT-XSS-02
     area: XSS
     status: partial
     proof:
+      - supabase/tests/security/pt-xss-01.test.sql
       - tools/ci/eslint-config.test.ts
-    note: 'The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: markup arriving from the identity provider and rendered end to end in a browser.'
+    note: 'A name with markup is stored as the same text (the member own read; no staff read of it is tested). The lint bans raw HTML in the console. Component tests show member-written text drawn as text: a report note, trip note, request note, message and stop label (ReportDetailPage), a contest note (ContestDetailPage), names (UsersPage), audit rows (AuditTrail, AuditPage), and an error never shows what the server sent (ErrorMessage); this list cites only .ts and .sql tests, so those .tsx files are named here. Not run: a fixture account at the identity provider with such a name, and the console in a real browser.'
   - id: PT-XSS-03
     area: XSS
     status: proven
@@ -437,7 +439,7 @@ rows:
       - tools/pentest/priv/pt-priv-02.int.test.ts
       - supabase/tests/database/80-account-deletion-request.test.sql
       - supabase/tests/database/87-deletion-coverage.test.sql
-    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers trips, drives one that somebody rides (notes edited once), cancels one with a reason, sends an invite with a note, contests a no-show, rides a seat and holds one not yet started, and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched, as text, for the planted words, points and identifiers, right after the request, after the job and the export sweep, a month later and 14 months later (every report closed by staff, the nightly retention job). Also a keyed one-way code of the identity stays while a report is open, which the search cannot see (pgTAP 86). This extension found one fault, fixed since (PR 1228): the other driver's trip route kept the exact pickup of a seat the member rode until the 30-day location step. Not tested: an edit of a trip's place name or point, a late-arrival contest, weekly trips and seats, a suspended or banned member, a car, ratings, the delete screen (no device) and backups. Trips are moved back in time by SQL, and routes are straight-line estimates (no OSRM on this stack), which pass exactly through each point."
+    note: "A deletion asked through the API and completed by its job, for a member who files a report, is reported, offers trips, drives one that somebody rides (notes edited once), cancels one with a reason, sends an invite with a note, contests a no-show, rides a seat and holds one not yet started, keeps a car, rates a ride and is rated, offers a weekly commute, and asks for an export: every column of the app, sign-in, Storage and broadcast tables is searched, as text, for the planted words, points and identifiers, right after the request, after the job and the export sweep, a month later and 14 months later (every report closed by staff, the nightly retention job). Also a keyed one-way code of the identity stays while a report is open, which the search cannot see (pgTAP 86). This extension found one fault, fixed since (PR 1228): the other driver's trip route kept the exact pickup of a seat the member rode until the 30-day location step. Not tested: an edit of a trip's place name or point, a late-arrival contest, a weekly seat held as a passenger, a suspended or banned member, the delete screen (no device) and backups. Trips are moved back in time by SQL, and routes are straight-line estimates (no OSRM on this stack), which pass exactly through each point."
   - id: PT-PRIV-03
     area: Privacy
     status: proven
@@ -479,7 +481,8 @@ rows:
     status: partial
     proof:
       - tools/pentest/err/pt-err.int.test.ts
-    note: "Malformed payloads give 4xx with no SQL or stack, and a refusal of search-trips or trip-quote carries a request id. PostgREST's own hints can name a function or column; that is not asserted away (a gap), and PostgREST sends no request id."
+      - tools/checks/caddyfile.test.ts
+    note: "Malformed payloads give 4xx with no SQL or stack. On a host every answer carries the request id the edge makes, PostgREST's included (the Caddyfile check); locally a refusal of search-trips or trip-quote carries one. Still open: PostgREST's own error for an unknown function or column can suggest a real one. A host's pinned PostgREST 14.18 has no setting to stop it; version 16 has client-error-verbosity, but its minimal form also drops the details and hint the app reads. The names are already public in this repository. The catalogue asks for generic errors, so this row stays partial."
   # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
   - id: PT-MOB-01
     area: Mobile
@@ -641,19 +644,20 @@ rows:
     note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
   - id: PT-EF-01
     area: Edge Functions
-    status: partial
+    status: proven
     proof:
       - tools/pentest/ef/pt-ef-01.int.test.ts
+      - tools/pentest/ef/pt-ef-01-internal.int.test.ts
       - supabase/functions/export-my-data/export.test.ts
       - supabase/functions/_shared/internal-auth.test.ts
       - supabase/functions/_shared/internal-handler.test.ts
       - supabase/functions/ops-health/health.test.ts
-    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'
+    note: "Live, the member functions refuse tokens nobody signed, and those that take JSON refuse a user id in the body (the photo upload takes a file only; its Deno test). The functions no member calls have no secret on this stack, so the handler each serves is run with a made-up one and refuses every caller but the signed wake or its own token (notify-dispatch and push-receipts share one handler, run here with a stand-in job, and their index files are read for the wiring). The export function answers only under `pnpm dev:up`, not under CI's bare start: its own checks are in its Deno test."
   # ---- PT-PHONE (08 §25.4) ------------------------------------------------------------------------------------
   - id: PT-PHONE-01
     area: Phone numbers
-    status: partial
+    status: proven
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/database/32-profile.test.sql
-    note: 'No phone number in the text of any success answer the PT-BOPLA-03 sweep reads (a Lebanese mobile as the app reads one, or an international number written with + or 00): searches, requests, invites, chat, trip day, the writes of the demo path, both forms of refine, live arrival and the export file. Not read: refusal bodies (apart from two), numbers sent as numbers, and get-media-url (a signed link to a photo); media-upload answers with a flag only. An RPC the sweep leaves out answers with the caller own data or a published text, and no column of ours is meant for a phone number (checked by name). A member can still type a number into a chat message; the app warns them, which this row does not measure.'
+    note: 'No phone number in any answer the PT-BOPLA-03 sweep reads, as text or as a whole number (a Lebanese mobile as the app reads one, or an international number written with + or 00): searches, requests, invites, chat, trip day, the writes of the demo path, both forms of refine, live arrival, the export file, the photo link and the refusals to a member the ids are not about. No column of ours is meant for a phone number (checked by name). A member can still type a number into a chat message; the app warns them, which this row does not measure.'

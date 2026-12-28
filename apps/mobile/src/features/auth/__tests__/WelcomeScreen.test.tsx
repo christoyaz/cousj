@@ -1,8 +1,14 @@
 // M02, the sign-in page (05 M02 as amended by S0-73, S0-74, S0-75, S0-76), and M03's "Signing you in…"
 // screen (S0-73), as pure screens: each state draws what the boards draw, by role and name; the sign-in
 // button is the one way in; every word is the catalogue's; USJ membership is plain text, never a badge.
-import { fireEvent, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet, type ImageStyle } from 'react-native';
+import en from '@cousj/i18n/en.json';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet, type ImageStyle, type ViewStyle } from 'react-native';
+import { I18nextProvider } from 'react-i18next';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
+import { createI18n } from '../../../lib/i18n';
+import { AppThemeProvider } from '../../../theme/AppThemeProvider';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { cousjTheme } from '../../../theme/theme';
@@ -36,6 +42,28 @@ const drawn = (logo: { props: { style?: unknown } }) =>
   StyleSheet.flatten([{ width: 1024, height: 408 }, logo.props.style as ImageStyle]);
 
 describe('WelcomeScreen (M02)', () => {
+  // Android 11 run 52243235896: at font 2.0 on the small profile the sign-in button started under the
+  // three-button bar, where a tap on its lower half is the Home button. The scroll area ends above the bar.
+  it('keeps the scroll area above the system bar, not only its content', async () => {
+    const safe = safeArea.initialWindowMetrics;
+    const i18n = await createI18n(en);
+    await render(
+      <SafeAreaProvider initialMetrics={{ ...safe, insets: { ...safe.insets, bottom: 48 } }}>
+        <AppThemeProvider>
+          <I18nextProvider i18n={i18n}>
+            <WelcomeScreen state={{ kind: 'ready' }} onSignIn={jest.fn()} onHelp={jest.fn()} />
+          </I18nextProvider>
+        </AppThemeProvider>
+      </SafeAreaProvider>,
+    );
+    const page = screen.getByTestId('welcome.page');
+    const { paddingBottom } = StyleSheet.flatten(page.props['contentContainerStyle'] as ViewStyle);
+    expect(paddingBottom ?? 0).toBe(0);
+    let around = page.parent;
+    while (around !== null && around.type !== 'View') around = around.parent;
+    expect(around).toHaveStyle({ paddingBottom: 48 });
+  });
+
   it('draws the logo 200 wide on the device, not at the picture’s own size', async () => {
     await draw({ kind: 'ready' });
     const box = drawn(screen.getByRole('image', { name: 'Université Saint-Joseph de Beyrouth' }));
