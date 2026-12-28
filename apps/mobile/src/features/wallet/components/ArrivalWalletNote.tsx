@@ -17,7 +17,10 @@ export function ArrivalWalletNote({
   revision,
 }: {
   tripId: string;
-  /** The result the sheet shows: a new one (a contest sent, withdrawn or decided) reads the holds again. */
+  /**
+   * The result the sheet shows: a new one reads the holds again. That is a contest sent, withdrawn or decided,
+   * and the host's clock tick, so a hold settled meanwhile goes away too.
+   */
   revision?: unknown;
 }) {
   const theme = useAppTheme();
