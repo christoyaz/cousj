@@ -305,6 +305,17 @@ describe('mergedManifestProblems: exported components and backup (PT-MOB-04, PT-
     ]);
   });
 
+  it("refuses a permission the merge declares in another package's name", () => {
+    const declared = merged(
+      `<permission android:name="${C2DM}" android:protectionLevel="normal" />`,
+      'android:usesCleartextTraffic="false"',
+      launcher + receiver(FIREBASE, C2DM),
+    );
+    expect(mergedManifestProblems('staging', declared)).toEqual([
+      `staging: the merged release manifest declares ${C2DM}, a permission outside the app's own name`,
+    ]);
+  });
+
   it.each([['android:allowBackup="true"'], ['']])(
     'refuses a merge that leaves Android backup on (%s)',
     (backup) => {

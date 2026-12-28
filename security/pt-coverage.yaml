@@ -322,11 +322,11 @@ rows:
     note: 'The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.'
   - id: PT-RATE-02
     area: Limits
-    status: proven
+    status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/83-search-flags.test.sql
-    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). No console page shows that list yet.'
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list; and the test does not take one member over the threshold by scanning.'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -578,7 +578,7 @@ rows:
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
       - supabase/tests/database/81-audit-catalogue.test.sql
-    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row. The report and contest queues (the parties by name, no note, evidence or message text) the trail of one report and the car review queue (owners by name) are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row. The report and contest queues (the parties by name, no note, evidence or message text) the trail of one report, the car review queue (owners by name) and the staff list are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
   - id: PT-MOD-04
     area: Moderation
     status: proven

@@ -295,6 +295,16 @@ export function mergedManifestProblems(env: string, text: string | null): string
   if (application?.getAttributeNS(ANDROID, 'allowBackup') !== 'false') {
     problems.push(`${env}: the merged release manifest does not set android:allowBackup="false"`);
   }
+  // A permission declared here under another's name (Play services' SEND) would be ours to weaken where its owner
+  // is absent, and a receiver behind it open to any app.
+  for (const el of elements('permission')) {
+    const name = el.getAttributeNS(ANDROID, 'name') ?? '';
+    if (pkg === '' || !name.startsWith(`${pkg}.`)) {
+      problems.push(
+        `${env}: the merged release manifest declares ${name}, a permission outside the app's own name`,
+      );
+    }
+  }
   problems.push(...exportedProblems(env, pkg, COMPONENTS.flatMap(elements)));
   return problems;
 }
