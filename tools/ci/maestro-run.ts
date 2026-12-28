@@ -285,6 +285,7 @@ export function flowSql(file: string): string | undefined {
 }
 
 const FLOW_FLAGS: Record<string, string> = {
+  'e1/photo-and-car.yaml': 'features.vehicles',
   'e4/double-blind.yaml': 'features.ratings',
   'e5/emergency.yaml': 'features.urgence',
 };
@@ -314,6 +315,7 @@ export function flowTimeoutMs(file: string): number {
   return [
     'find/campus-separation.yaml',
     'requests/auto-withdraw.yaml',
+    'e1/photo-and-car.yaml',
     'e4/double-blind.yaml',
     'find/post-pin-invited.yaml',
     'tripday/absent.yaml',
