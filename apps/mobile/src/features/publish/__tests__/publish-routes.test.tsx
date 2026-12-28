@@ -11,7 +11,7 @@
 // wrong (B28 fixes): a publish whose answer was lost, a campus closed meanwhile, a refused or failed quote, no
 // campus yet and a campus list that cannot be read.
 import type { Campus, LegalDocument } from '@cousj/api-client';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 import {
   createElement,
@@ -457,8 +457,9 @@ describe('M19 wired', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'How is this calculated?' }));
     expect(screen.getByText('Zephyrine Moulin 2021')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    // The page's own back arrow has the same name; the sheet's button comes last.
-    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+    // The page's own back arrow has the same name.
+    const sheet = within(screen.getByTestId('publish-price-sheet'));
+    await fireEvent.press(sheet.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'Done' })).toBeOnTheScreen();
   });
 

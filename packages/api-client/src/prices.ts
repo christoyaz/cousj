@@ -5,7 +5,6 @@ import {
   parseTripPriceBreakdown,
   parseTripPrices,
   type SeatPreview,
-  type SeatShare,
   type TripPrice,
   type TripPriceBreakdown,
 } from '@cousj/schemas';

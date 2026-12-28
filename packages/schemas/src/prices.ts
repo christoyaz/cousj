@@ -169,9 +169,7 @@ export function parseSeatShare(answer: unknown): { share: SeatPreview | null } |
     share: {
       ...readShare(parsed.data),
       ...(why === undefined ? {} : { unavailable: why }),
-      ...(b?.distance_m === undefined
-        ? {}
-        : { passengers: b.passengers ?? 1, working: readWorking(b) }),
+      ...(b?.distance_m === undefined ? {} : { passengers: b.passengers, working: readWorking(b) }),
     },
   };
 }
