@@ -95,6 +95,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'wallet',
+          lazy: async () => ({
+            Component: (await import('./pages/wallet/WalletPage')).WalletPage,
+          }),
+        },
+        {
           path: 'calendar',
           lazy: async () => ({
             Component: (await import('./pages/calendar/CalendarPage')).CalendarPage,

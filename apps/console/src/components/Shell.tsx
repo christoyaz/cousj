@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ const SECTIONS = [
   { to: '/calendar', label: tk('console.calendar.title'), icon: CalendarDays },
   { to: '/staff', label: tk('console.staff.title'), icon: ShieldCheck, admin: true },
   { to: '/pricing', label: tk('console.pricing.sections'), icon: Fuel, admin: true },
+  { to: '/wallet', label: tk('console.wallet.title'), icon: Wallet, admin: true },
   { to: '/stats', label: tk('console.stats.title'), icon: ChartColumn, flag: 'admin_stats' },
   { to: '/rules', label: tk('console.rules.title'), icon: SlidersHorizontal },
   { to: '/audit', label: tk('console.auditLog.title'), icon: History, admin: true },

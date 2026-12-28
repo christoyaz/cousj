@@ -903,6 +903,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 - Card: state ON/OFF, since when, by whom, reason.
 - **Turn off:** `ReasonDialog` with the preview from `admin_wallet_overview()` ("N active holds totalling $X will be returned; bookings continue as free rides; withdrawals stay open") and typed confirmation `PAID RIDES OFF` → `admin_set_wallet_enabled(false, reason, confirm_text)`. Effects (domain/wallet sections): every open hold returned through the state machine; no new hold, no top-up; withdrawals still possible.
 - **Turn on:** typed confirmation `PAID RIDES ON`; refused while invariants are red (`invalid_input`, `rule: invariants_red`), while `features.pricing` is off (`rule: pricing_off`) or while `features.wallet` is off (`rule: wallet_off`). *(As built, B87, Sun 27 Dec 2026.)*
+- *As built, first console part (B87, Mon 28 Dec 2026):* `/wallet` holds the state and **Turn off** only. The state is read from `admin_list_settings`; the preview of holds (`admin_wallet_overview`) is not built, so the dialog says in words what happens and the page then says how many held shares were given back. Turning on stays a server call with no console control, and the dialog offers no ready-made reasons (§5.4) yet.
 - The generic settings RPC refuses `wallet.enabled` (`setting_not_editable`): it can change only through this RPC.
 - `features.wallet` (03 §1.6: the code path exists) is set by the X6 step's migration and is read-only in the console; `wallet.enabled` is the operational kill switch on top of it.
 
