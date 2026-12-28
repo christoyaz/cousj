@@ -1,0 +1,173 @@
+# look (the passenger; issue 1418): pictures of the core screens on the demo data, as maya.khoury, to compare with the boards in
+# docs/design/screens. It asserts only what it needs to get from page to page. Run after `pnpm demo:reset
+# --target local`, or on the Android lane with `--suite look --reset`. Android only.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - look
+---
+- runFlow: ../common/start-dev-client.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'welcome.signIn'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M02-welcome
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M11-home-booked
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M43-inbox
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 30000
+- tapOn: 'Trips.*'
+- extendedWaitUntil:
+    visible:
+      id: 'trips\.row\..*'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M12-trips-passenger
+- tapOn:
+    id: 'trips\.row\..*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet|trip.driver.sheet'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M26-booked-passenger
+- pressKey: back
+- tapOn: 'Chats.*'
+- extendedWaitUntil:
+    visible:
+      id: 'chats'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M14-chats
+- tapOn:
+    text: 'Karim Haddad.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M42-chat
+- pressKey: back
+- tapOn: 'Profile.*'
+- extendedWaitUntil:
+    visible:
+      id: 'profile'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M15-profile
+- scrollUntilVisible:
+    element:
+      id: 'profile-edit'
+- tapOn:
+    id: 'profile-edit'
+- extendedWaitUntil:
+    visible: 'Edit profile'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M44-edit-profile
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'profile'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-settings'
+- tapOn:
+    id: 'profile-row-settings'
+- extendedWaitUntil:
+    visible: 'Settings'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M64-settings
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'profile'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-help'
+- tapOn:
+    id: 'profile-row-help'
+- extendedWaitUntil:
+    visible: 'Help .*'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M67-help
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'profile'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-charter'
+- tapOn:
+    id: 'profile-row-charter'
+- extendedWaitUntil:
+    visible: 'Community charter'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M66-charter
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'profile'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-privacyCentre'
+    direction: UP
+- tapOn:
+    id: 'profile-row-privacyCentre'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-row-consents'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M58-privacy-centre
+- tapOn:
+    id: 'privacy-row-consents'
+- extendedWaitUntil:
+    visible:
+      id: 'privacy-consent-charter'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M59-consents
