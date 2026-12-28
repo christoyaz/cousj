@@ -20,7 +20,7 @@ export interface ValueSchema {
   minimum?: number;
   maximum?: number;
   enum?: string[];
-  items?: unknown;
+  items?: ValueSchema;
 }
 
 export interface SettingRow {
@@ -49,11 +49,17 @@ function allowed(schema: ValueSchema): string {
   else if (minimum !== undefined) parts.push(`from ${String(minimum)}`);
   else if (maximum !== undefined) parts.push(`up to ${String(maximum)}`);
   const list = Array.isArray(choices) ? `: ${choices.map(String).join(', ')}` : '';
-  return parts.join(', ') + list;
+  const items = schema.items === undefined ? '' : ` of (${allowed(schema.items)})`;
+  return parts.join(', ') + list + items;
 }
 
 export function renderSettings(rows: SettingRow[], texts: Record<string, string>): string {
   if (rows.length === 0) throw new Error(`${SETTINGS_PATH}: the database gave no settings`);
+  const sentence = (key: string): string => {
+    const found = texts[key];
+    if (found === undefined) throw new Error(`${TEXTS}: no text for ${key}`);
+    return found;
+  };
   const lines = [...rows]
     .sort((a, b) => (a.key < b.key ? -1 : 1))
     .map((row) =>
@@ -64,7 +70,7 @@ export function renderSettings(rows: SettingRow[], texts: Record<string, string>
         cell(row.visibility),
         row.editable ? 'yes' : 'no',
         cell(row.phase),
-        cell(texts[row.description_key] ?? ''),
+        cell(sentence(row.description_key)),
       ].join(' | '),
     );
   return (
@@ -74,8 +80,11 @@ export function renderSettings(rows: SettingRow[], texts: Record<string, string>
       '',
       'Every row of `app_settings` as the migrations leave it (design 09 §9.3): the value a fresh database starts with,',
       'not what a running server holds, which the console and later operations can change. "Read by" is the row’s',
-      'visibility. "Editable" says whether the row accepts a change at all; who may make one is in the permission',
-      'matrix. "Allowed" is the row’s own value schema, and a function may check more.',
+      'visibility. "Editable" says whether the settings save (`admin_update_settings`) accepts a change;',
+      '`wallet.enabled` is refused there and has its own call, `admin_set_wallet_enabled`. "Allowed" is the row’s value',
+      'schema, and a function may check more. "Meaning" is the console’s help sentence. Some say that nothing uses the',
+      'key yet although functions of a switched-off extra already read it (for example `ratings.min_for_average`,',
+      '`release.t1_window` and `wallet.enabled`).',
       '',
       `Keys: ${String(rows.length)}.`,
       '',
@@ -89,7 +98,7 @@ export function renderSettings(rows: SettingRow[], texts: Record<string, string>
 export function settingsDrift(current: string | null, generated: string): string | null {
   return current?.replace(/\r\n/g, '\n') === generated
     ? null
-    : `${SETTINGS_PATH} is out of date with the database: run node tools/docs/settings.ts and commit it`;
+    : `${SETTINGS_PATH} is out of date with the database: run pnpm db:reset, then node tools/docs/settings.ts, and commit it`;
 }
 
 /* v8 ignore next -- @preserve */

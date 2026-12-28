@@ -3,8 +3,11 @@
 
 Every row of `app_settings` as the migrations leave it (design 09 §9.3): the value a fresh database starts with,
 not what a running server holds, which the console and later operations can change. "Read by" is the row’s
-visibility. "Editable" says whether the row accepts a change at all; who may make one is in the permission
-matrix. "Allowed" is the row’s own value schema, and a function may check more.
+visibility. "Editable" says whether the settings save (`admin_update_settings`) accepts a change;
+`wallet.enabled` is refused there and has its own call, `admin_set_wallet_enabled`. "Allowed" is the row’s value
+schema, and a function may check more. "Meaning" is the console’s help sentence. Some say that nothing uses the
+key yet although functions of a switched-off extra already read it (for example `ratings.min_for_average`,
+`release.t1_window` and `wallet.enabled`).
 
 Keys: 133.
 
@@ -86,10 +89,10 @@ Keys: 133.
 | `match.refine_top_n` | `10` | integer, 1 to 1000000 | staff | yes | Core | How many of the best candidates to route exactly. Nothing uses it yet. |
 | `match.time_window_min` | `30` | integer, minutes, 1 to 525600 | staff | yes | Core | How far from the wanted time a trip may be and still show in search. Also used when drivers look for passengers. |
 | `moderation.ban_requires_admin` | `true` | boolean | staff | no | Core | Only an admin may ban a member. Built in: this row only records it. |
-| `moderation.denylist` | `[]` | array | staff | yes | Core | A chat message containing one of these words is refused and not sent. |
+| `moderation.denylist` | `[]` | array of (string) | staff | yes | Core | A chat message containing one of these words is refused and not sent. |
 | `moderation.involved_report_days` | `90` | integer, days, 1 to 365 | staff | yes | Core | The days during which a moderator or admin who filed a report naming a member may not sanction that member or lift their suspension or ban. |
 | `moderation.involved_ride_days` | `30` | integer, days, 1 to 3650 | staff | yes | Core | The days during which a moderator or admin who rode with a member may not sanction them or lift their suspension or ban. |
-| `moderation.suspend_days` | `[7,30]` | array, days | staff | no | Core | The suspension lengths a moderator may choose. Built in: this row only records them. |
+| `moderation.suspend_days` | `[7,30]` | array, days of (integer, from 1) | staff | no | Core | The suspension lengths a moderator may choose. Built in: this row only records them. |
 | `noshow.absent_after_pickup` | `5` | integer, minutes, 1 to 525600 | member | yes | Core | How long a driver must wait after the pickup time before marking a passenger absent. |
 | `noshow.driver_report_after_pickup` | `15` | integer, minutes, 1 to 525600 | member | yes | Core | How long a passenger must wait after the pickup time before reporting that the driver did not come. |
 | `notify.max_attempts` | `6` | integer, 1 to 1000000 | staff | yes | Core | The most times a notification is tried before it is given up. |
@@ -141,5 +144,5 @@ Keys: 133.
 | `wallet.provider` | `"mock"` | string: mock | public | no | X6 | The wallet service. Fixed to the test wallet, and nothing uses it yet. |
 | `wallet.step_up_max_age` | `10` | integer, minutes, 1 to 60 | staff | yes | X6 | How recent a sign-in must be to delete an account, give or remove a staff role, or change a sign-in or wallet setting. Wallet withdrawals will use it too. |
 | `wallet.topup_min_minor` | `100` | integer, minor, 1 to 100000000 | member | yes | X6 | The smallest top-up, in cents. Nothing uses it yet. |
-| `wallet.topup_presets_minor` | `[500,1000,2000]` | array, minor | member | yes | X6 | The top-up amounts offered as buttons, in cents. Nothing uses it yet. |
+| `wallet.topup_presets_minor` | `[500,1000,2000]` | array, minor of (integer, from 1) | member | yes | X6 | The top-up amounts offered as buttons, in cents. Nothing uses it yet. |
 | `wallet.withdraw_min_minor` | `100` | integer, minor, 1 to 100000000 | member | yes | X6 | The smallest withdrawal, in cents. Nothing uses it yet. |
