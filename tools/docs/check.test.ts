@@ -9,6 +9,7 @@ import {
   sharedLogFindings,
 } from './check.ts';
 import { generateInventory } from './inventory.ts';
+import { generateNotifications } from './notifications.ts';
 import { generateRlsMatrix } from './rls.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 
@@ -153,5 +154,6 @@ describe('generated catalogues (09 §9.3)', () => {
     expect(files.get('docs/generated/rpc-catalogue.md')).toBe(generateRpcCatalogue());
     expect(files.get('docs/generated/rls-matrix.md')).toBe(generateRlsMatrix());
     expect(files.get('docs/generated/data-inventory.md')).toBe(generateInventory());
+    expect(files.get('docs/generated/notifications.md')).toBe(generateNotifications());
   });
 });

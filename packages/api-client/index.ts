@@ -676,6 +676,9 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B87: the console's wallet kill switch.
+export type { WalletSwitched } from '@cousj/schemas';
+export { adminSetWalletEnabled, type SetWalletClient } from './src/admin-wallet.ts';
 // B45: the console's faculties and legal text versions.
 export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
 export {
