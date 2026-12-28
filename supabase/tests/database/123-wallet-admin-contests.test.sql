@@ -180,13 +180,13 @@ select is(pg_temp.kind(), 'release', 'a removed mark is a plain release');
 rollback to savepoint held;
 select pg_temp.arrive(230, 'driver_tap');
 set local session_replication_role = replica;
-update public.bookings set late_by_s = 200 where id = pg_temp.seat();
+update public.bookings set late_by_s = 600 where id = pg_temp.seat();
 set local session_replication_role = origin;
 select pg_temp.contest('passenger_no_show') as d \gset
 update public.disputes set status = 'decided', decision = 'both_void', resolved_by = pg_temp.uid('ADM'), resolved_at = now(),
   resolution_reason = 'A test decision.' where id = :'d';
 select pg_temp.due('25 hours');
-select is(pg_temp.kind(), 'hold_return', 'a contest won, on a seat inside the grace, is a plain return');
+select is(pg_temp.kind(), 'hold_return', 'a contest won on a late seat is a plain return');
 rollback to savepoint held;
 select pg_temp.arrive(200, 'driver_tap');
 select pg_temp.due('25 hours');
