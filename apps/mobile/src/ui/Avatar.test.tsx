@@ -48,6 +48,13 @@ describe('Avatar (07 §5.13)', () => {
     jest.restoreAllMocks();
   });
 
+  it("leaves the initials at Paper's regular weight on iOS", async () => {
+    await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
+      fontWeight: '400',
+    });
+  });
+
   it('is 40 dp by default and hidden from the screen reader', async () => {
     await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
     const avatar = screen.getByTestId('avatar', { includeHiddenElements: true });

@@ -41,7 +41,8 @@ export interface AvatarProps {
 export function Avatar({ name, size = 'md', testID = 'avatar' }: AvatarProps) {
   const theme = useAppTheme();
   const dp = theme.size[SIZE[size]];
-  const os = Platform.OS === 'ios' ? 'ios' : 'android';
+  // Medium initials on Android only (issue 1418, system-1); iOS keeps Paper's regular weight.
+  const medium = Platform.OS === 'ios' ? undefined : platformFace({ fontWeight: '500' }, 'android');
   return (
     <PaperAvatar.Text
       label={initials(name)}
@@ -49,7 +50,7 @@ export function Avatar({ name, size = 'md', testID = 'avatar' }: AvatarProps) {
       color={theme.colors.onPrimaryContainer}
       style={{ backgroundColor: theme.colors.primaryContainer }}
       maxFontSizeMultiplier={INITIALS_CAP}
-      labelStyle={{ lineHeight: dp, ...platformFace({ fontWeight: '500' }, os) }}
+      labelStyle={[{ lineHeight: dp }, medium]}
       testID={testID}
       {...hiddenFromAccessibility}
     />
