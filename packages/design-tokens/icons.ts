@@ -55,6 +55,9 @@ export const icons = {
   'direction.toCampus': { mdi: 'arrow-right', lucide: 'arrow-right', mirrorInRtl: true },
   'direction.fromCampus': { mdi: 'arrow-left', lucide: 'arrow-left', mirrorInRtl: true },
   campus: { mdi: 'school', lucide: 'school', mirrorInRtl: false },
+  // M22's recent rows, and M23/M24's Post my request.
+  history: { mdi: 'history', lucide: 'history', mirrorInRtl: false },
+  post: { mdi: 'map-marker-plus-outline', lucide: 'map-pin-plus', mirrorInRtl: false },
   // B94: the pin screen's search results (a town or village, not one spot) and the search field's clear.
   areaPlace: { mdi: 'city-variant-outline', lucide: 'building-2', mirrorInRtl: false },
   clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },

@@ -126,6 +126,15 @@ describe('bookedTripMap (a seat: the route, the start and the campus; no rider s
 });
 
 describe('searchTripMap (M23 and a prospect on M26)', () => {
+  it('draws my point and the campus when no row names it, from the campus point (M23, S0-94)', () => {
+    expect(searchTripMap([], null, 'CST', MINE, undefined, CST)).toEqual({
+      parts: [],
+      stops: [],
+      myStop: MINE,
+      campus: { at: CST, code: 'CST' },
+    });
+  });
+
   it('draws the selected line with my searched point and the campus, and no other rider', () => {
     const map = searchTripMap([search()], 't1', 'CST', MINE);
     expect(map?.parts).toEqual([decodePolyline(PART_A)]);

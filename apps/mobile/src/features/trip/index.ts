@@ -10,6 +10,7 @@ export {
   type TripDetailViewer,
 } from './screens/TripDetailSheet';
 export { tripDay } from './trip-day';
+export { FloatingBack } from './components/FloatingBack';
 export { geoIntentUrl, googleMapsUrl, type NavStop, wazeUrl } from './navigate';
 export { PassengerTrip, type PassengerTripProps } from './screens/PassengerTrip';
 export {

@@ -67,6 +67,14 @@ describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
     });
   });
 
+  it('leads a recent row with the history mark and every campus with the campus mark (M22)', async () => {
+    await renderWithI18n(<Picker recentIds={['id-CXB']} />);
+    const marks = (kind: string) =>
+      screen.queryAllByTestId(`campus-picker-mark-${kind}`, { includeHiddenElements: true });
+    expect(marks('history')).toHaveLength(1);
+    expect(marks('campus')).toHaveLength(4);
+  });
+
   it('shows the short name over the address line on each row', async () => {
     await renderWithI18n(<Picker />);
     const texts = visibleTexts();

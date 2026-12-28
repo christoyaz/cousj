@@ -8,6 +8,9 @@ import { forgetFind, prospectTrip, startSearch, type FindSearch } from '../sessi
 import { ResultsRoute } from '../screens/ResultsRoute';
 
 const mockPush = jest.fn<undefined, [unknown]>();
+const mockBack = jest.fn();
+let mockPoints: unknown = { status: 'loading' };
+jest.mock('../../campuses', () => ({ useCampusPoints: () => mockPoints }));
 let mockRedirect: string | null = null;
 let mockQuery: unknown = { status: 'loading' };
 const mockAsked: unknown[] = [];
@@ -22,7 +25,7 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: mockBack }),
   Redirect: ({ href }: { href: string }) => {
     mockRedirect = href;
     return null;
@@ -112,6 +115,8 @@ describe('ResultsRoute (M23 wired)', () => {
     mockRedirect = null;
     mockAsked.length = 0;
     mockQuery = { status: 'loading' };
+    mockPoints = { status: 'loading' };
+    mockBack.mockClear();
     mockPost.mockReset();
     mockSubmitting = false;
     forgetFind();
@@ -249,6 +254,29 @@ describe('ResultsRoute (M23 wired)', () => {
       campus: { at: { lat: 33.87, lng: 35.56 }, code: 'CXA' },
     });
     expect((mockMap.mock.lastCall?.[0].data.parts as unknown[]).length).toBe(1);
+  });
+
+  it('keeps the map when no driver matches, with my point and the campus (S0-94)', async () => {
+    startSearch(SEARCH);
+    mockPoints = {
+      status: 'ready',
+      points: [{ id: CAMPUS_ID, code: 'CXA', shortName: 'CXA', at: { lat: 33.87, lng: 35.56 } }],
+    };
+    mockQuery = { status: 'ready', trips: [] };
+    await renderWithI18n(<ResultsRoute />);
+    expect(mockMap.mock.lastCall?.[0].data).toMatchObject({
+      myStop: { lat: 33.96512, lng: 35.61234 },
+      campus: { at: { lat: 33.87, lng: 35.56 }, code: 'CXA' },
+    });
+  });
+
+  it('has no title bar: a round Back floats over the map (the M23 board)', async () => {
+    startSearch(SEARCH);
+    mockQuery = { status: 'ready', trips: [] };
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.queryByRole('header', { name: 'Where to?' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalled();
   });
 
   it('gives each other row a grey chip with its pickup estimate, never the start time', async () => {

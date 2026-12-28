@@ -17,15 +17,16 @@ import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
+import { useCampusPoints } from '../../campuses';
 import { costLine, useTripCosts } from '../../cost-share';
 import { beirutInstant } from '../../publish';
+import { FloatingBack } from '../../trip';
 import { savedRideDays } from '../saved-ride-text';
 import { rideFromSearch } from '../saved-search';
 import { useSearchTrips, useSearchWindowMin } from '../search-queries';
 import { useAlertMe, type AlertOutcome } from '../useAlertMe';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
-import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
 import { SavedResults } from './SavedResults';
 import { FIND_HORIZON_DAYS } from '../search-window';
@@ -109,6 +110,12 @@ function Results({ search }: { search: FindSearch }) {
 
   // The map behind the results (JD1): the best match's line (the first row shown) and my searched point.
   const trips = query.status === 'ready' ? query.trips : null;
+  // With no match no row names the campus: its point comes from the campuses read, so the map stays (S0-94).
+  const points = useCampusPoints();
+  const campusAt =
+    points.status === 'ready'
+      ? points.points.find(({ code }) => code === search.campus.code)?.at
+      : undefined;
   const map = useMemo(
     () =>
       trips === null
@@ -128,8 +135,9 @@ function Results({ search }: { search: FindSearch }) {
                 ? undefined
                 : t('map.chip.pickup', { time: formatTime(new Date(trip.estPickupEtaAt)) });
             },
+            campusAt,
           ),
-    [trips, search, t],
+    [trips, search, t, campusAt],
   );
 
   const onPost = ({ note }: { note: string }) => {
@@ -148,12 +156,12 @@ function Results({ search }: { search: FindSearch }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <FindTopBar onBack={() => router.back()} />
       {map === null ? null : (
         <View style={{ flex: 1 }}>
           <TripRouteMap data={map} sheetHeight={sheetHeight} />
         </View>
       )}
+      <FloatingBack testID="find-back" onBack={() => router.back()} />
       <SearchResultsScreen
         campus={search.campus}
         direction={search.query.direction}
