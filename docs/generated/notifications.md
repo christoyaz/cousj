@@ -5,7 +5,7 @@ The event types of `private.push_catalogue` (latest definition: `supabase/migrat
 with the English texts of `packages/i18n/en.json`. A type listed here is one the database accepts, not proof that the app
 sends it yet. Every event lands in the inbox; a push is also queued only where a lock-screen text is shown,
 and a member’s settings, a block or an account deletion can stop it. The lock-screen text below is the generic
-one: where the trip is known a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.
+one: for most of them, where the trip is known, a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.
 
 Events: 72, of which 59 with a push.
 
