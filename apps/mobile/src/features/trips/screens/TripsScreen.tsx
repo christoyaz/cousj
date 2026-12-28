@@ -125,7 +125,7 @@ export function TripsScreen() {
           // The full error stands clear of the title; only the list sits right under it.
           <View
             testID="trips.error-room"
-            style={{ paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'] }}
+            style={{ flex: 1, paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'] }}
           >
             <ErrorState
               text={t(failure.key, failure.params)}

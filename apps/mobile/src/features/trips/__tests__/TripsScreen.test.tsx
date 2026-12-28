@@ -164,7 +164,8 @@ describe("TripsScreen's bell (05 §3.3)", () => {
     await Promise.resolve(renderTrips());
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
-    expect(screen.getByTestId('trips.error-room')).toHaveStyle({ paddingTop: 60 });
+    // And it fills the page, so "Get help" stays at the bottom.
+    expect(screen.getByTestId('trips.error-room')).toHaveStyle({ flex: 1, paddingTop: 60 });
   });
 });
 
