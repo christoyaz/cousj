@@ -1163,7 +1163,7 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Amended (S0-131, Fri 16 Oct 2026)** full screen (modal): Skip top right; the 96 dp photo, the question, the trip line; five 44 dp stars; "What went well?" with round 60 dp icon tiles (filled navy when selected); Done in a bottom bar. The hidden-until-both rule is unchanged (its line moves to the Done confirmation snackbar).
 - **Route** `app/(app)/rate/[bookingId].tsx` · ns `ratings.rate` · `rate`
 - **Writes** `submit_rating({ booking_id, stars, tags[] }, client_request_id)`.
-- **Shows** "How was your trip with Karim Haddad?"; 5 star buttons (each labelled "3 stars"); positive tags (rating a driver: Punctual, Safe driving, Friendly, Clean car; rating a passenger: Punctual, Friendly); for 1–2 stars: "Want to tell a moderator privately?" → M62 prefilled; "Your rating stays hidden until Karim Haddad rates you too (or ratings close in 7 days)."
+- **Shows** "How was your trip with Karim Haddad?"; 5 star buttons (each labelled "3 stars"); positive tags (rating a driver: Punctual, Safe driving, Friendly, Clean car; rating a passenger: Punctual, Friendly); for 1–2 stars: "Want to tell a moderator privately?" → M62 prefilled; "Your rating stays hidden until Karim Haddad rates you too. If they do not within 7 days of the ride, it is never shown."
 - **Accept** nothing about my rating is visible to the other side before both have rated (server); the window closes after 7 days.
 - **Notes as built (B75, Thu 24 Dec 2026):** the photo is the initials avatar (64 dp; X1 brings the photo), the stars are 48 dp targets and the tag circles 64 dp. A rating sent twice reads "You already rated this ride.". **Tell a moderator** replaces M48 with M62. The notification entry and the closing reminder come with their own part.
 
@@ -1171,6 +1171,9 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 - **Amended (S0-131, Fri 16 Oct 2026)** a grey summary card (the average beside its stars and the count; "after 3 ratings" until then), "What went well" as the same round tiles with counts, then "Reliability" as three rows; the "Counts only" line moves to the Help FAQ.
 - **Route** `app/(app)/profile/ratings.tsx` · ns `ratings.mine` · `myRatings`
 - **Reads** `get_my_rating_summary()` → average (null until 3 revealed ratings: "Your average appears after 3 ratings (2 so far)"), count, tag counts, reliability counts (late cancellations, no-shows, late arrivals). Pending ratings to give come from `list_pending_ratings()`; this screen does not list them yet *(as built Fri 25 Dec 2026, B76: the wrap-up offers them)*.
+- *As built Sun 27 Dec 2026 (B77, the student):* the average and the tag counts move three ratings at a
+  time (the count is live); no single rating is
+  read anywhere in the app.
 - **Shows** also the sentence "Counts only: nothing happens automatically." (APP-CONCEPT §2 Reliability).
 
 #### M50 · Emergency (« Urgence ») · X5
@@ -1195,6 +1198,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Reads** `get_wallet_summary()` → `{ provider: 'mock' | 'partner', balance_cents, available_cents, held_cents, currency, limits { max_balance_cents (300000), max_monthly_incoming_cents (1000000), incoming_this_month_cents }, paid_rides_enabled }`.
 - **Shows** balance, **Available** and **Held**, **Top up**, **Withdraw**, **Held amounts** (→ M54, count), **History** (→ M55, last 3 entries), a "Limits" row ("Balance up to $3,000 · incoming up to $10,000 a month, the legal maximum (BDL 13790 Art. 35)").
 - **Accept** available + held = balance on screen for every seeded fixture.
+- *As built Sun 27 Dec 2026 (B83):* the balance card, the held line (opens M54), a History button and the last three entries by week, and History (M55) with every movement, a page at a time. Not built: Top up, Withdraw, the entry page (M55b), History's filters and the limits.
 
 #### M52 · Top up · X6 and M53 · Top-up status · X6
 - **Amended (S0-132, Fri 16 Oct 2026)** "How much?" with three large amount tiles ($5, $10, $20; rounded rectangles, navy when selected), "Other amount" text button, the headroom line, Continue in a bottom bar.
@@ -1300,7 +1304,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 | *Amended Tue 15 Dec 2026 (B89, the X7 design pass)* | M17, M19, M27, M65, M69, M70, M71 | `docs/design/review-log.md` X7-1 to X7-6 settle what the boards left open: instant booking in one call that falls back to a pending request; Saved rides' data, daily cap and generic push; the group chat beside each 1:1 chat, full names over bubbles, per-pair blocks; M65's switches by event type, all on by default; the floating place search over curated places only (the "inside M17 (full sheet height)" line above is superseded by S0-133); M69 and M70 drawn. |
 | Per-type notifications | M65 | switches stored server-side (`notification_preferences`), honoured by the outbox |
 
-*M71 as built (B92, Sun 27 Dec 2026):* M42's route with `kind=group`; the header opens the trip (M26); no ⋯ menu and no report of a line yet (`create_report` takes no group); another member's quick reply reads in the passenger's words; the Chats row writes the sender's full name before their line. Riders already in a group see a join only on the next message, notification, rejoin or return, because the server announces no join.
+*M71 as built (B92, Sun 27 Dec 2026):* M42's route with `kind=group`; the header opens the trip (M26); no ⋯ menu; a long press on another member's line, or its action "Report message", opens M62's sheets for that line and its sender as in 1:1 (`create_report` on the message), the box, ticked, reading "Attach nearby messages, including other members'"; "Also block" is offered to the driver only, since the group does not say who drives and `block_user` refuses a co-passenger never met one to one, and after a block the screen leaves for Chats; a refused report (a line sent while a block stood, a removed line, a purged group) reads "Couldn't send your report. Try again."; another member's quick reply reads in the passenger's words; the Chats row writes the sender's full name before their line. Riders already in a group see a join only on the next message, notification, rejoin or return, because the server announces no join.
 
 ---
 
@@ -1915,7 +1919,7 @@ Measured on **release builds** on the borrowed Android 11+ phone (the reference 
 | Lists | `FlatList` with `keyExtractor`, `getItemLayout` where rows are fixed; ≤ 50 rows per page | review |
 | Maps | one mounted `Map` at a time; unmounted on blur; no follow mode; camera re-fit only when markers leave the padded viewport (research 09 §4) | review |
 
-*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 7,479,338 B (zod's English messages only, Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
+*As built Wed 23 Dec 2026 (B49):* the two bundle sizes are checked after each build: more than 10 % over the baseline fails (a new baseline is the recorded exception), and over the 6 MB budget only warns, as the app already is; the baseline is 8,221,117 B (the student's new baseline of Sun 27 Dec; it was 7,479,338 B on Thu 24 Dec), over the 6 MB budget ([baseline](../perf/baseline.md)). The other rows wait for a device.
 
 ---
 

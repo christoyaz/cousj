@@ -383,7 +383,9 @@ services:
       GOTRUE_CALLBACK_URL: ${API_EXTERNAL_URL:-}/callback
       CONSOLE_LOGIN_URL: https://console.${PUBLIC_BASE_DOMAIN:?}/login
     volumes:
-      - ../keycloak/realm-usj-dev.json:/opt/keycloak/data/import/realm-usj-dev.json:ro
+      # A path that does not change between releases, or every deploy recreates Keycloak and sign-in is down
+      # while it starts: the host scripts name a copy by content (compose() in infra/scripts/lib/common.sh).
+      - ${COUSJ_KEYCLOAK_REALM:-../keycloak/realm-usj-dev.json}:/opt/keycloak/data/import/realm-usj-dev.json:ro
     healthcheck:
       test:
         - CMD

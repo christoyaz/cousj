@@ -78,6 +78,15 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 
 The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods. Both jobs are on main, with two differences: an open contest also holds a chat (and a reported chat stays 30 days after its last report closes), and a trip with a report or contest row keeps its member ids after 12 months.
 
+## Ratings (X4, switched off)
+
+Behind `features.ratings`; nothing is collected while it is off. With it on, one row per rater per completed seat holds stars, fixed tags, the ride, both members and times (`public.ratings`; each column is in the inventory), and the member's averages and counts are kept in `public.profile_private`, in columns no client can read.
+
+- **Retention.** The nightly job removes the ride and the rater from a rating and resets its times 12 months after the ride (a trip with a report or contest keeps them); the rated member keeps the stars (`84-ratings.test.sql`).
+- **Deletion.** `svc.delete_account` takes the deleted member off the ratings they gave and received; the other side's totals stay.
+- **Export.** The member's export holds the ratings they gave and only the count and average of those received, revealed ones only (`private.export_data`).
+- **Notice.** The published demo notice says the app has no ratings. A new version is a legal text for the student to approve before the flag goes on ([G-X4](../gates/G-X4.md)).
+
 ## Consents and attestations
 
 - `public.consents` is append-only; each row has a purpose, a text version, grant or withdraw, and a time. Purposes: charter, privacy notice, pin location, live location, notifications, wallet terms. `record_consent` is limited per day.

@@ -41,7 +41,7 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 
 ### DS-02 Karim offers his Monday commute (30 s), emulator
 
-- Record: Offer a ride → CST, Monday, 07:25, arrive by 08:05, Every week → seats 3 → review → Publish → Done.
+- Record: Offer a ride → CST, Monday, 07:20, arrive by 08:05, Every week → seats 3 → review → Publish → Done.
 - Caption: "A driver shares a trip they already make, every week."
 - In code: publish route, seats, review, done. First: driver attestation done, live-location consent current.
 

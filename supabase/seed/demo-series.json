@@ -6,8 +6,8 @@
       "driver": "karim.haddad",
       "like": "T1",
       "weekdays": [2, 3, 4, 5],
-      "time": "07:25",
-      "promiseMin": 40
+      "time": "07:20",
+      "promiseMin": 45
     },
     {
       "key": "R1",

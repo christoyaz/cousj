@@ -763,7 +763,7 @@ Every extra: **design pass**, a re-check of the extra's F2 boards against the bu
 - **Done when:** Playwright + axe; removals audited (`content.remove`).
 
 #### B60 · X1 mini-gate (G-X1)
-- **Checks:** photo and car appear only in ride contexts; core suite green; `features.vehicles` ON in staging; docs; clip; remaining-work note + next-extra-or-Phase-5 choice. Tag `v0.4.0`.
+- **Checks:** photo and car appear only in ride contexts; core suite green; `features.vehicles` and `features.photos` ON in staging; docs; clip; remaining-work note + next-extra-or-Phase-5 choice. Tag `v0.4.0`.
 
 ### X2 · Traffic provider (amended Thu 8 Oct 2026, S0-58: live location, live ETAs, arrival detection and late-arrival marks are core, B38a–B38c)
 #### B61 · X2 design pass

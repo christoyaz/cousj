@@ -21,6 +21,10 @@ tags:
     id: 'home.offerRide'
 - takeScreenshot: a11y-01-home
 # Offer a ride and back: its first step has a Next at the bottom, visible at any scale.
+# Once (run 52065457734) the publish step never showed after this tap, and it did on the second attempt. A tap made
+# while the screens are still changing after sign-in can be dropped, so wait for them to settle first (likely, not
+# proven). No second tap: a tap that is ignored on a settled Home must still fail here.
+- waitForAnimationToEnd
 - tapOn:
     id: 'home.offerRide'
 - extendedWaitUntil:

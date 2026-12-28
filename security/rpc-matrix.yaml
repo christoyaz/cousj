@@ -58,6 +58,26 @@ rpcs:
       reason_outside_10_to_500: reason_required
       role_not_held: invalid_state
     audit: role.revoke
+  # B87 first part, extra X6 (06 §9.15, 03 §3.19): the kill switch of paid rides. Behaviour is proven by
+  # 116-wallet-kill-switch.test.sql.
+  admin_set_wallet_enabled:
+    call: "public.admin_set_wallet_enabled(false, 'matrix check of the wallet switch', 'PAID RIDES OFF')"
+    allow: [ADM] # an active admin with MFA and an SSO inside wallet.step_up_max_age (08 §5.9)
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_stale_sso: reauth_required
+      ADM_aal1: mfa_required
+      svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      wrong_typed_words: invalid_input
+      on_while_pricing_or_the_wallet_is_off_or_a_check_fails: invalid_input
+    audit: wallet.kill_switch_off
   # B41 part 2 (06 §9.6, §10): the Staff page's list, drafted by Claude from 06 §10's row (admin, no parameters, no
   # audit). A read: no step-up. The behaviour: supabase/tests/database/51-console-staff-list.test.sql.
   admin_list_staff: # 06 §9.6: every member who holds a staff role, with who granted it and when
@@ -404,6 +424,22 @@ rpcs:
       ADM_aal1: mfa_required
       svc: '42501'
     others: forbidden
+  admin_preview_seat_share: # 06 §9.12: a sample trip under unpublished rules; admin only, MFA, saves no rule
+    call: 'public.admin_preview_seat_share(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, ''{"km": 10, "energy": "fuel", "per_100km": 7, "weekday": 1, "time": "08:00", "passengers": 1}''::jsonb)'
+    audit: pricing.preview
+    allow: [ADM]
+    deny:
+      anon: '42501'
+      U-UNR: forbidden
+      U-NEW: forbidden
+      U-SUS: forbidden
+      MOD: forbidden
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      a_value_outside_its_range: invalid_input
+      over_the_preview_limit: rate_limited
   admin_publish_pricing_settings: # 06 §9.12: a new version of the cost-share rules; MFA, a reason
     call: 'public.admin_publish_pricing_settings(''{"driver_weight": 0.5, "min_seat_minor": 100, "rounding_step_minor": 5, "peak_factor": 1.14, "peak_windows": [], "rw_factor_epa": 1, "rw_factor_wltp": 1.2, "rw_factor_nedc": 1.4, "full_cost_usd_per_km": 0.4, "full_cost_source": "matrix check", "frozen_fuel_price_id": null}''::jsonb, 1, ''matrix check of the rules'')'
     audit: pricing.update
@@ -563,6 +599,23 @@ rpcs:
       unknown_report: not_found
       caller_is_a_party: not_found # the reporter, the target, the driver or a passenger of the trip (06 R-11)
     audit: report.view
+  admin_get_report_photo: # B59 (06 §9.3): the photo a report kept; features.photos is off here, the reads are pgTAP 97
+    call: "public.admin_get_report_photo('a3900000-0000-4000-8000-000000000001')"
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      unknown_report: not_found
+      caller_is_a_party: not_found # as admin_get_report (06 R-11)
+      report_actioned_or_dismissed: invalid_state
+    audit: report.view
   admin_entity_audit: # B20 (06 §8.2, §10): the 20 newest audit rows of one report, contest or member; no audit row of its own
     call: "public.admin_entity_audit('report', 'a3900000-0000-4000-8000-000000000001')"
     allow: [MOD, ADM]
@@ -655,6 +708,51 @@ rpcs:
       report_without_a_conversation: conversation_not_attached
       system_message: invalid_input
     audit: moderation.remove_message
+  admin_list_vehicle_reviews: # B59, 06 §9.13: the cars waiting for review, no plate; features.vehicles is off here, the list is pgTAP 95
+    call: 'public.admin_list_vehicle_reviews()'
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+  admin_decide_vehicle_review: # B59, 06 §9.13: decides a car review; features.vehicles is off here, the decisions are pgTAP 95
+    call: "public.admin_decide_vehicle_review(:U-DRV, 1, 2020, 'approve', 'matrix check of the car review')"
+    allow: []
+    deny:
+      MOD: invalid_input
+      ADM: invalid_input
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    audit: vehicle_review.decide
+  admin_remove_content: # B59, 06 §9.3: removes a member's photo; the success path is pgTAP 94 (no fixture has a photo)
+    call: "public.admin_remove_content('profile_photo', :U-DRV, 'matrix check of the photo removal')"
+    allow: []
+    deny:
+      MOD: invalid_state
+      ADM: invalid_state
+      anon: '42501'
+      U-SUS: forbidden
+      MOD_aal1: mfa_required
+      ADM_aal1: mfa_required
+      svc: '42501'
+    others: forbidden
+    rules:
+      reason_outside_10_to_500: reason_required
+      kind_other_than_profile_photo_or_a_report_about_someone_else: invalid_input
+      the_moderator_is_the_target: self_action_forbidden
+      the_staff_member_is_a_party_to_a_report_or_rode_with_the_member: involved_party
+      no_photo_or_report_not_in_review_or_escalated: invalid_state
+      a_moderator_on_a_staff_target_or_escalated_report: forbidden
+    audit: moderation.remove_content
   admin_lift_departed_ban: # B43 part 5d: lifts a ban decided on a deleted member's report; the success path is pgTAP 88 (the fixture report is no departed one)
     call: "public.admin_lift_departed_ban('a3900000-0000-4000-8000-000000000001', 'matrix check of the lift')"
     allow: [] # no fixture ban of that kind: the admin is let in and refused on the state, not on the role
@@ -1016,6 +1114,33 @@ rpcs:
     deny:
       anon: '42501'
       svc: '42501' # 03 §1.1: service_role calls svc.* only
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  get_wallet_summary: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.get_wallet_summary()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_holds: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_holds()'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
+    others: '42501'
+    rules:
+      account_deleting: account_inactive
+  list_wallet_history: # B83, 03 §4.11: the caller's own test wallet, read only
+    call: 'public.list_wallet_history(null)'
+    allow: [members]
+    deny:
+      anon: '42501'
+      svc: '42501'
     others: '42501'
     rules:
       account_deleting: account_inactive
@@ -1575,7 +1700,8 @@ rpcs:
       a_trip_the_caller_drives_meets_it: booking_conflict # bookings join with B33 (the overlap helper is B29's, not built yet)
       within_request_decline_cooldown_days_of_a_decline_between_the_pair: rate_limited # 08 §9.2, AC-04; detail names request.decline_cooldown_days (B32 part 3b)
       the_6th_pending_or_the_21st_of_a_beirut_day: rate_limited # T-RQ-3; the pending cap names its setting (as 05 §4.4 expects)
-      weekly_a_pin_or_a_price: invalid_input # not_available until B29, B32, X3
+      weekly_on_no_series_or_a_passenger_pin_or_a_price_while_pricing_is_off: invalid_input # not_available
+      a_server_amount_above_the_expected_one: price_changed # B71: detail names price_minor; nothing is kept
       label_empty_or_over_80_note_over_200: invalid_input
       same_key_other_arguments: idempotency_key_reused
   send_message: # B35 part 2a, 03 §4.8: a member of the thread writes in it (36-send-message proves the rules)
@@ -2364,6 +2490,21 @@ rpcs:
       its_trip_was_cancelled: invalid_state
       cannot_drive: driver_attestation_required
       same_key_other_arguments: idempotency_key_reused
+  begin_book_quote: # B90 (X7-1; drafted by Claude): a passenger's booking quote; the rules are 106-book-quote.test.sql's.
+    call: >-
+      public.begin_book_quote('a2800000-0000-4000-8000-000000000001')
+    allow: [] # features.instant_booking is off as shipped
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: account_inactive
+      U-NEW: account_inactive
+      U-BAN: account_inactive
+      U-DRV: invalid_input # own_trip
+    others: invalid_input # feature_off: not_available
+    rules:
+      feature_off: invalid_input
+      a_blocked_member: not_found
   set_instant_booking: # B90 (X7-1; drafted by Claude): the trip's own driver; the rules are 105-instant-booking-settings.test.sql's.
     call: >-
       public.set_instant_booking(true, 'a2800000-0000-4000-8000-000000000001')
@@ -2911,6 +3052,16 @@ rpcs:
       request_not_pending: invalid_state
       trip_not_scheduled: invalid_state
       trip_full: seat_unavailable
+  svc.book_quote_context: # B90 (X7-1): trip-quote's booking read with the service key
+    call: >-
+      svc.book_quote_context('a2800000-0000-4000-8000-000000000001', 33.9708, 35.6176, 'Jounieh')
+    allow: [] # the seeded trips are not instant
+    deny:
+      anon: '42501'
+      svc: not_found
+    others: '42501'
+    rules:
+      trip_not_instant: not_found
   svc.refine_context: # B30 part 1a; 04 §2.3: trip-quote's refine read with the service key
     call: >-
       svc.refine_context(:U-ACC, (svc.get_trip_for_quote('a2800000-0000-4000-8000-000000000001') ->> 'campus_id')::uuid,
@@ -3093,7 +3244,9 @@ private:
     - private.end_user_sessions(uuid)
     - private.is_active_member(uuid)
     - private.vehicle_row(uuid)
+    - private.vehicle_review_on_model()
     - private.assert_vehicles_on()
+    - private.assert_photos_on() # B58: the photo switch, apart from the cars'
     - private.has_role(uuid, staff_role)
     - private.in_ride_context(uuid, uuid)
     - private.assert_recent_sso(interval)
@@ -3165,7 +3318,7 @@ private:
     # and the two jobs.
     # B91: a saved ride's answer, and the job that matches new trips to saved rides.
     - private.saved_search_json(public.saved_searches)
-    - private.job_saved_search_match(timestamp with time zone)
+    - private.job_saved_search_match(timestamp with time zone, integer)
     - private.drop_saved_searches() # B91: the trigger that removes them when deletion is asked
     - private.push_catalogue(text)
     - private.push_muted(uuid, text, jsonb) # B93: private.emit's read of the recipient's switches
@@ -3213,8 +3366,12 @@ private:
     - private.fuel_price_rows(bigint[]) # B69, the rows as admin_list_fuel_prices shows them
     - private.job_route_retry(timestamp with time zone) # B36 part 5c, 04 §3.3.4: wakes trip-quote's recompute sweep every ten minutes while a route needs one
     # B70 part 1, 04 §7.1, §7.4: one seat's price, and the rush-hour rule; definer RPCs and jobs call them, no client.
-    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint)
+    - private.seat_price_for(integer, numeric, numeric, boolean, boolean, price_mode, bigint, integer, timestamp with time zone, integer, bigint, bigint, bigint, pricing_settings)
     - private.peak_applies(geography, uuid, timestamp with time zone, integer, timestamp with time zone)
+    - private.full_cost_ceiling_minor(integer, pricing_settings) # B70, the legal ceiling, for the price and the admin preview
+    # B69, 06 §9.12: what a publish and its preview both check, so the two refuse the same drafts.
+    - private.check_pricing_draft(jsonb)
+    - private.pricing_draft_row(jsonb, pricing_settings)
     # B70 part 2a, x3-pricing-impact §3: one seat of a trip, and the triggers that keep it.
     - private.seat_price(uuid, integer, timestamp with time zone, uuid)
     - private.trips_peak_applied()
@@ -3264,6 +3421,8 @@ private:
     - private.apply_insertion_quote(uuid, uuid, uuid, timestamp with time zone)
     # B72, 04 §8: the frozen impact figures of a completed trip, and the trigger that drops a removed stop's legs.
     - private.impact_figures(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_litres(integer, numeric, numeric, numeric, integer, numeric)
+    - private.impact_money(integer, numeric, numeric, numeric, integer, numeric, bigint, numeric)
     - private.freeze_impact(uuid, timestamp with time zone)
     - private.drop_removed_legs()
     # B72 part 2b, 02 §6.11.7, 05 M15b: the semester of a day, the nightly job that closes a step of USJ's totals, and the
@@ -3444,6 +3603,7 @@ private:
     - private.bookings_sync_group()
     - private.conversation_group_member(uuid,uuid)
     - private.group_message_shown(uuid,uuid,uuid,timestamp with time zone)
+    - private.group_line_reportable(uuid,uuid,uuid,timestamp with time zone)
     - private.group_read_only(public.conversations)
     - private.assert_group_member(uuid,uuid)
     - private.group_view(uuid,public.conversations)
@@ -3487,6 +3647,7 @@ private:
     - private.refuse_inactive_author() # B47: trigger, refuses the signed-in author's own new trip, series, request or pin once suspended or banned
     - private.profiles_drop_cars() # B57: trigger, a deleted profile's cars go before it
     - private.profiles_queue_photo() # B58: trigger, a photo no profile holds any more goes to the deletion queue
+    - private.reports_free_photo() # B59: trigger, a deleted report frees the photo it kept, without calling it late
     - private.assert_own_car(uuid, uuid) # B57: the car a publish names is the caller's, and the extra is on
     - private.trips_take_series_car() # B57: trigger, a series' trip takes the series' car
     - private.publish_price_mode(text, bigint, uuid) # B70: the price choice a publish may name
@@ -3502,6 +3663,8 @@ private:
     - private.trips_settle_prices()
     - private.bookings_settle_resolved()
     - private.patch_price(jsonb, price_mode, bigint) # B70: the price choice an edit leaves, downwards only
+    - private.car_waits_review(vehicle_review_status, boolean) # B71: a car whose figure is still capped
+    - private.vehicles_rejected_reprice() # B71: trigger, a rejected car lowers the accepted seats' locks to 0
     # B70: a weekly seat dearer than the week before is free to cancel, and its passenger is told.
     - private.previous_week_lock(uuid, uuid)
     - private.bookings_tell_dearer_week()
@@ -3583,6 +3746,7 @@ private:
     # B82 part 2 (03 §3.19, DL-15; review log X6-7): holds, the kill switch and a leaving member's wallet.
     - private.wallet_seed(uuid)
     - private.wallet_hold(uuid)
+    - private.wallet_visible(uuid)
     - private.wallet_settle(uuid, bigint, hold_rule)
     - private.wallet_close_member(uuid)
     - private.bookings_wallet_hold()

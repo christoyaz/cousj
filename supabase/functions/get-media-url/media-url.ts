@@ -1,5 +1,6 @@
 // get-media-url (02 §7.3, review-log X1-9; B58): a 10-minute link to a member's photo. The caller's own token goes to
-// public.get_photo_path, which PostgREST verifies and which decides who may see it; only then does the server key
+// public.get_photo_path (or, for a report's photo, the staff read public.admin_get_report_photo), which PostgREST
+// verifies and which decides who may see it; only then does the server key
 // sign that one object. No name, id or link is logged.
 import { projectFetch } from '../_shared/project-fetch.ts';
 
@@ -7,7 +8,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 export const LINK_SECONDS = 600;
 const MAX_BODY = 1024;
-const KEYS = new Set(['kind', 'member_id', 'trip_id']);
+// What each kind takes. `report_photo` is the staff read of the photo a report kept (06 §9.3, B59).
+const KEYS: Record<string, readonly string[]> = {
+  avatar: ['kind', 'member_id', 'trip_id'],
+  report_photo: ['kind', 'report_id'],
+};
 
 export interface MediaUrlConfig {
   supabaseUrl: string | undefined;
@@ -75,7 +80,7 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     if (!supabaseUrl || !publicKey || !serverKey)
       return { status: 500, body: { code: 'internal' } };
 
-    let input: { kind?: unknown; member_id?: unknown; trip_id?: unknown };
+    let input: { kind?: unknown; member_id?: unknown; trip_id?: unknown; report_id?: unknown };
     try {
       const text = await request.text();
       if (text.length > MAX_BODY) return badRequest('body');
@@ -85,27 +90,42 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     } catch {
       return badRequest('body');
     }
+    const { kind, member_id: member, trip_id: trip = null, report_id: report } = input;
+    const keys = KEYS[typeof kind === 'string' && Object.hasOwn(KEYS, kind) ? kind : 'avatar'];
     const unknown = Object.keys(input)
-      .filter((key) => !KEYS.has(key))
+      .filter((key) => !keys?.includes(key))
       .sort()[0];
     if (unknown !== undefined) return badRequest(unknown, 'unknown_key');
-    const { kind, member_id: member, trip_id: trip = null } = input;
-    if (kind !== 'avatar') return badRequest('kind');
-    if (typeof member !== 'string' || !UUID.test(member)) return badRequest('member_id');
-    if (trip !== null && (typeof trip !== 'string' || !UUID.test(trip)))
-      return badRequest('trip_id');
+    let rpc: string;
+    let args: Record<string, unknown>;
+    let missing: string;
+    if (kind === 'avatar') {
+      if (typeof member !== 'string' || !UUID.test(member)) return badRequest('member_id');
+      if (trip !== null && (typeof trip !== 'string' || !UUID.test(trip)))
+        return badRequest('trip_id');
+      [rpc, args, missing] = [
+        'get_photo_path',
+        { p_member_id: member, p_trip_id: trip },
+        'member_id',
+      ];
+    } else if (kind === 'report_photo') {
+      if (typeof report !== 'string' || !UUID.test(report)) return badRequest('report_id');
+      [rpc, args, missing] = ['admin_get_report_photo', { p_report_id: report }, 'report_id'];
+    } else {
+      return badRequest('kind');
+    }
 
     const base = supabaseUrl.replace(/\/+$/, '');
-    const found = await doFetch(`${base}/rest/v1/rpc/get_photo_path`, {
+    const found = await doFetch(`${base}/rest/v1/rpc/${rpc}`, {
       method: 'POST',
       headers: { apikey: publicKey, authorization, 'content-type': 'application/json' },
-      body: JSON.stringify({ p_member_id: member, p_trip_id: trip }),
+      body: JSON.stringify(args),
       signal: AbortSignal.timeout(15_000),
     });
     if (!found.ok) return await refusal(found);
     const path: unknown = await found.json();
     if (path === null) {
-      return { status: 404, body: { code: 'not_found', detail: { field: 'member_id' } } };
+      return { status: 404, body: { code: 'not_found', detail: { field: missing } } };
     }
     if (typeof path !== 'string' || !PATH.test(path)) {
       return { status: 502, body: { code: 'upstream_error' } };

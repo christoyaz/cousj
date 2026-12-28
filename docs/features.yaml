@@ -543,7 +543,7 @@ features:
     steps: [B56, B57, B58, B59, B60]
     screens: [M45, M46, M47, M15, M19, M23, M26, M35, M36]
     console: [C02, C03, C05]
-    settings: [features.vehicles, limits.uploads_per_day]
+    settings: [features.vehicles, features.photos, limits.uploads_per_day]
     notifications: [content.removed]
     # vehicles.spec: 06 §13.3 tags it X1 but lists it for §9.12-§9.14, where C13 is X3's (FS-28).
     flows: [e1-01, vehicles.spec]

@@ -28,7 +28,7 @@ describe.each([
   [
     'trips/edit-time',
     'DS-09',
-    ["FIELD: 'trip.edit.leave-at'", '.*was 07:30, now 07:40.*', "id: 'trip.changes.keep'"],
+    ["FIELD: 'trip.edit.leave-at'", '.*was 07:05, now 07:15.*', "id: 'trip.changes.keep'"],
   ],
   [
     'privacy/pages-and-area',

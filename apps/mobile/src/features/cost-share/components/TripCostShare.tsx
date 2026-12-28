@@ -10,6 +10,7 @@ import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText } from '../../../ui';
 import { costLine } from '../line';
+import { HowCalculated } from './HowCalculated';
 
 const READ_TIMEOUT_MS = 10_000;
 
@@ -17,12 +18,18 @@ export function TripCostShare({
   tripId,
   ask = false,
   canDrop = true,
+  onShown,
+  revision,
 }: {
   tripId: string;
   /** M27, before the seat is asked for: the amount is the most this rider would pay. */
   ask?: boolean;
   /** False once nobody else can join, so the amount will not fall. */
   canDrop?: boolean;
+  /** The amount now drawn, in cents; undefined while none is (x3 §3.3: M27 sends what was shown). */
+  onShown?: (minor: number | undefined) => void;
+  /** A new value reads the amount again, keeping the old one drawn until the answer. */
+  revision?: number;
 }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -44,9 +51,14 @@ export function TripCostShare({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [tripId]);
+  }, [tripId, revision]);
 
   const price = read?.tripId === tripId ? read : null;
+  const drawn = price?.perSeatMinor;
+  useEffect(() => {
+    onShown?.(drawn);
+    return () => onShown?.(undefined);
+  }, [drawn, onShown]);
   if (price === null) return null;
 
   return (
@@ -60,6 +72,7 @@ export function TripCostShare({
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('costShare.indicative')}
       </AppText>
+      {ask ? null : <HowCalculated tripId={tripId} />}
     </View>
   );
 }
