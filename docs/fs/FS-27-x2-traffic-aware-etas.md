@@ -9,7 +9,7 @@
 | Steps | B61, B64, B66, B67 |
 | Screens | M36 |
 | Console pages | C02, C10 |
-| Settings | traffic.provider, traffic.monthly_cap |
+| Settings | traffic.provider, traffic.monthly_cap, features.live_traffic |
 | Notifications | — |
 | Test flows | config.spec |
 | Brief and addendum rows | O-00, C-08, C-09, ADD-DOC-FEAT |

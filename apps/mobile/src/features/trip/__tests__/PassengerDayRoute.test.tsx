@@ -3,7 +3,7 @@
 // didn't come and I've arrived each send one fresh event id; the quick replies go to the trip's conversation.
 // get_trip is read through useTrip (a fake here; its page goes through the real parsePassengerTrip); every other
 // call goes to a fake Supabase client.
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Linking, Platform } from 'react-native';
 import { parsePassengerTrip } from '@cousj/schemas';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
@@ -32,6 +32,13 @@ jest.mock('expo-crypto', () => ({
   },
 }));
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
+let mockTrafficFlag: 'on' | 'off' = 'on';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: (name: string) => ({
+    state: name === 'live_traffic' ? mockTrafficFlag : 'off',
+    retry: () => undefined,
+  }),
+}));
 // The live refresh joins trip:<id> (useTripTopic.test.tsx); here the test fires its callback.
 let mockTopicChanged: (() => void) | undefined;
 jest.mock('../useTripTopic', () => ({
@@ -413,6 +420,7 @@ describe('TripDayRoute for a booked passenger', () => {
       };
       await renderWithI18n(<TripDayRoute />);
       expect(await screen.findByText('Includes traffic')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
       expect(screen.queryByText(ESTIMATE)).not.toBeOnTheScreen();
     });
 
@@ -1309,4 +1317,39 @@ it('names its sheet as it says the new height (05 §14)', async () => {
   expect(await screen.findByText('Pickup')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
   expect(said).toHaveBeenCalledWith(expect.stringMatching(/^Trip day, (half|full) height$/));
+});
+
+// 05 M36: the button opens Google Maps' traffic layer on the trip's own campus, never on a member's stop.
+describe('See live traffic for a booked passenger', () => {
+  afterEach(() => {
+    mockTrafficFlag = 'on';
+  });
+
+  it('shows nothing while the switch is off', async () => {
+    mockTrafficFlag = 'off';
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Estimate without live traffic');
+    expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['to_campus', '33.95000%2C35.60000'],
+    ['from_campus', '33.90000%2C35.50000'],
+  ] as const)('opens the map on the campus only (%s)', async (direction, center) => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    mockTrip = page({ direction });
+    await renderWithI18n(<TripDayRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'See live traffic' }));
+    expect(open.mock.calls).toEqual([
+      [`https://www.google.com/maps/@?api=1&map_action=map&center=${center}&zoom=12&layer=traffic`],
+    ]);
+    open.mockRestore();
+  });
+
+  it('is not offered once the trip is over', async () => {
+    mockTrip = page({ status: 'cancelled' });
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Cancelled');
+    expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
+  });
 });
