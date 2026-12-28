@@ -1,4 +1,4 @@
--- B43 (the student): privacy@v5 is privacy@v4 with the emergency line and nothing else.
+-- B43 (the student): privacy@v5 is privacy@v4 with the emergency line and the savings records lines, and nothing else.
 -- Staging and local only. Everything rolls back.
 begin;
 \set cousj_fixtures true
@@ -48,13 +48,19 @@ language sql stable as $$
   select d.body_md from public.legal_documents as d where d.kind = 'privacy_notice' and d.version = p_version
 $$;
 select is(
-  replace(pg_temp.body('privacy@v5'),
+  replace(replace(replace(pg_temp.body('privacy@v5'),
     E'\nThe emergency screen lets you call emergency numbers (today 112, 140 and 125) and share your trip details with anyone you choose, through your phone. A passenger''s message names the driver; a driver''s message names the passengers. It also gives the start, pickup or drop-off place, the campus, the times and a short trip reference, and, when car details are on, the car and, if you may see it, its plate. CoUSJ does not receive what you send or whom you send it to, and does not monitor trips.\n',
     E''),
+    E'second sign-in step; for each completed ride you took as a passenger, an estimate of the fuel and CO2 it saved; and a push address',
+    E'second sign-in step; and a push address'),
+    E'**Removed by an action:** your phone''s push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.\n\nSavings estimates are kept; after 12 months, or when you delete your account, without your name.\n',
+    E'**Removed by an action:** your phone''s push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.\n'),
   pg_temp.body('privacy@v4'),
-  'the emergency line is the only change');
+  'the emergency and savings lines are the only changes');
 select ok(strpos(pg_temp.body('privacy@v5'), 'call emergency numbers (today 112, 140 and 125) and share your trip details') > 0
   and strpos(pg_temp.body('privacy@v5'), 'CoUSJ does not receive what you send or whom you send it to') > 0
+  and strpos(pg_temp.body('privacy@v5'), E'for each completed ride you took as a passenger, an estimate of the fuel and CO2 it saved') > 0
+  and strpos(pg_temp.body('privacy@v5'), E'Savings estimates are kept; after 12 months, or when you delete your account, without your name.') > 0
   and strpos(pg_temp.body('privacy@v5'), 'ratings or payments today') > 0, 'the emergency screen is described and ratings are not');
 
 select private.publish_demo_privacy_v5() \g /dev/null
