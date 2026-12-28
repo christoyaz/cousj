@@ -39,6 +39,29 @@ describe('renderRlsMatrix (09 §9.3, SD chapter 5)', () => {
     expect(line('| `public.trips`')).toContain("`open_row` (`status = 'a\\|b'`): nobody");
   });
 
+  it('shows a predicate inside its code span exactly as written', () => {
+    const withSign = renderRlsMatrix({
+      ...matrix,
+      tables: {
+        'public.seats': {
+          rls: 'required',
+          rows: { other: 'user_id <> :uid' },
+          select: { other: [] },
+        },
+      },
+    });
+    expect(withSign).toContain('`other` (`user_id <> :uid`): nobody');
+  });
+
+  it('refuses a predicate that would end its code span', () => {
+    expect(() =>
+      renderRlsMatrix({
+        ...matrix,
+        tables: { 'public.seats': { rls: 'required', rows: { odd: 'a = `b`' }, select: {} } },
+      }),
+    ).toThrow('backtick');
+  });
+
   it('lists the columns that narrow a readable row', () => {
     expect(line('| `public.trips`')).toContain('`reason`: nobody; `note`: self, ADM');
   });
