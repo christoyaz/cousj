@@ -38,6 +38,8 @@ export interface Snapshot {
   outbox_lag_s: number;
   outbox_failed_24h: number;
   jobs: JobSnapshot[];
+  /** What the backup job reported to the database (private.host_status). */
+  host?: HostReading;
 }
 
 /** What the backup job left in the status folder, parsed (./host.ts); null is a file missing or malformed. */
@@ -58,6 +60,8 @@ export interface Checks {
   disk_used_pct: number | null;
   disk_ok: boolean | null;
   osrm: boolean | null;
+  /** Only when a monitored host has reported nothing. */
+  host_status?: boolean;
 }
 
 export interface Health {
@@ -132,6 +136,24 @@ function hostChecks(
   };
 }
 
+/**
+ * A monitored host's facts: what the database holds, else what the files say. The self-hosted runtime gives a
+ * function no mounted file (issue 1353), so there the database is the source. The disk's time and share stay together.
+ * The job reports the disk on every run, so a report older than a backup may be means the last one failed: unknown.
+ */
+function reported(files: HostReading, database: HostReading | undefined, now: number): HostReading {
+  let disk = files;
+  if (database?.disk_at) {
+    const missed = !((now - Date.parse(database.disk_at)) / 1000 <= BACKUP_AGE_MAX_H * 3600);
+    disk = missed ? { ...database, disk_used_pct: null } : database;
+  }
+  return {
+    backup_at: database?.backup_at ?? files.backup_at,
+    disk_at: disk.disk_at,
+    disk_used_pct: disk.disk_used_pct,
+  };
+}
+
 export function assess(
   snapshot: Snapshot | undefined,
   now: number,
@@ -139,7 +161,14 @@ export function assess(
   host?: HostReading,
   osrm: boolean | null = null,
 ): Health {
-  const onHost = hostChecks(host, now);
+  const reading = host === undefined ? undefined : reported(host, snapshot?.host, now);
+  const onHost = {
+    ...hostChecks(reading, now),
+    // Named apart from an old backup: nothing was reported at all, by the files or the database.
+    ...(reading !== undefined && reading.backup_at === null && reading.disk_at === null
+      ? { host_status: false }
+      : {}),
+  };
   const outside = onHost.backup_fresh !== false && onHost.disk_ok !== false && osrm !== false;
   if (snapshot === undefined) {
     return {

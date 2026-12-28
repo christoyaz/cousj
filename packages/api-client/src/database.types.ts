@@ -1618,6 +1618,7 @@ export type Database = {
           onboarded_at: string | null;
           public_rating_avg: number | null;
           public_rating_count: number;
+          public_rating_tags: NonNullable<Json>;
           rating_avg: number | null;
           rating_count: number;
           status_changed_at: string;
@@ -1637,6 +1638,7 @@ export type Database = {
           onboarded_at?: string | null;
           public_rating_avg?: number | null;
           public_rating_count?: number;
+          public_rating_tags?: NonNullable<Json>;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;
@@ -1655,6 +1657,7 @@ export type Database = {
           onboarded_at?: string | null;
           public_rating_avg?: number | null;
           public_rating_count?: number;
+          public_rating_tags?: NonNullable<Json>;
           rating_avg?: number | null;
           rating_count?: number;
           status_changed_at?: string;
@@ -2929,6 +2932,10 @@ export type Database = {
           owner_id: string;
           plate: string;
           plate_hint: string;
+          review_reasons: string[];
+          review_status: Database['public']['Enums']['vehicle_review_status'];
+          reviewed_at: string | null;
+          reviewed_by: string | null;
           seats_max: number;
           updated_at: string;
           vehicle_model_id: number;
@@ -2944,6 +2951,10 @@ export type Database = {
           owner_id: string;
           plate: string;
           plate_hint?: never;
+          review_reasons?: string[];
+          review_status?: Database['public']['Enums']['vehicle_review_status'];
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           seats_max?: number;
           updated_at?: string;
           vehicle_model_id: number;
@@ -2958,6 +2969,10 @@ export type Database = {
           owner_id?: string;
           plate?: string;
           plate_hint?: never;
+          review_reasons?: string[];
+          review_status?: Database['public']['Enums']['vehicle_review_status'];
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
           seats_max?: number;
           updated_at?: string;
           vehicle_model_id?: number;
@@ -2966,6 +2981,13 @@ export type Database = {
           {
             foreignKeyName: 'vehicles_owner_id_fkey';
             columns: ['owner_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'vehicles_reviewed_by_fkey';
+            columns: ['reviewed_by'];
             isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
@@ -3015,6 +3037,17 @@ export type Database = {
         Returns: Json;
       };
       admin_assign_report: { Args: { p_assignee?: string; p_report_id: string }; Returns: Json };
+      admin_decide_vehicle_review: {
+        Args: {
+          p_category?: string;
+          p_decision: string;
+          p_model_year: number;
+          p_reason: string;
+          p_vehicle_id: string;
+          p_vehicle_model_id: number;
+        };
+        Returns: Json;
+      };
       admin_delete_holiday: { Args: { p_id: string; p_reason: string }; Returns: undefined };
       admin_dismiss_report: { Args: { p_reason: string; p_report_id: string }; Returns: Json };
       admin_enter_fuel_price: {
@@ -3037,6 +3070,7 @@ export type Database = {
         Args: { p_reason: string; p_report_id: string };
         Returns: Json;
       };
+      admin_get_report_photo: { Args: { p_report_id: string }; Returns: string };
       admin_get_user: { Args: { p_user_id: string }; Returns: Json };
       admin_grant_role: {
         Args: {
@@ -3077,8 +3111,10 @@ export type Database = {
       admin_list_search_flags: { Args: { p_day?: string }; Returns: Json };
       admin_list_settings: { Args: { p_group?: string }; Returns: Json };
       admin_list_staff: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_vehicle_reviews: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_overview: { Args: { p_campus_id?: string }; Returns: Json };
       admin_preview_sanction: { Args: { p_action: string; p_user_id: string }; Returns: Json };
+      admin_preview_seat_share: { Args: { p_body: Json; p_sample: Json }; Returns: Json };
       admin_publish_legal_document: {
         Args: {
           p_body_md: string;
@@ -3095,6 +3131,17 @@ export type Database = {
       };
       admin_reject_fuel_price: {
         Args: { p_fuel_price_id: number; p_reason: string };
+        Returns: Json;
+      };
+      admin_remove_content: {
+        Args: {
+          p_client_request_id?: string;
+          p_kind: string;
+          p_reason: string;
+          p_report_ids?: string[];
+          p_target_id: string;
+          p_user_message?: string;
+        };
         Returns: Json;
       };
       admin_remove_message: {
@@ -3161,6 +3208,10 @@ export type Database = {
       };
       admin_set_place_active: {
         Args: { p_active: boolean; p_place_id: string; p_reason: string };
+        Returns: Json;
+      };
+      admin_set_wallet_enabled: {
+        Args: { p_confirm_text: string; p_enabled: boolean; p_reason: string };
         Returns: Json;
       };
       admin_settings_history: { Args: { p_key: string }; Returns: Json };
@@ -3344,6 +3395,7 @@ export type Database = {
       get_trip_vehicle: { Args: { p_trip_id: string }; Returns: Json };
       get_trip_wrap_up: { Args: { p_trip_id: string }; Returns: Json };
       get_unread_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_wallet_summary: { Args: Record<PropertyKey, never>; Returns: Json };
       interrupt_trip: {
         Args: { p_client_event_id: string; p_note: string; p_reason: string; p_trip_id: string };
         Returns: Json;
@@ -3374,6 +3426,8 @@ export type Database = {
       list_places: { Args: { p_campus_id: string }; Returns: Json };
       list_ride_requests: { Args: { p_box: string }; Returns: Json };
       list_saved_searches: { Args: Record<PropertyKey, never>; Returns: Json };
+      list_wallet_history: { Args: { p_cursor?: number }; Returns: Json };
+      list_wallet_holds: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_absent: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_boarded: { Args: { p_booking_id: string; p_client_event_id: string }; Returns: Json };
       mark_conversation_read: {
@@ -3758,6 +3812,7 @@ export type Database = {
         | 'hybrid'
         | 'electric';
       vehicle_powertrain: 'ice' | 'hev' | 'phev' | 'bev';
+      vehicle_review_status: 'not_required' | 'pending' | 'approved' | 'downgraded' | 'rejected';
       wallet_account_kind:
         | 'user_available'
         | 'user_held'
@@ -4053,6 +4108,7 @@ export const Constants = {
         'electric',
       ],
       vehicle_powertrain: ['ice', 'hev', 'phev', 'bev'],
+      vehicle_review_status: ['not_required', 'pending', 'approved', 'downgraded', 'rejected'],
       wallet_account_kind: [
         'user_available',
         'user_held',

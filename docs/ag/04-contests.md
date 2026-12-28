@@ -37,4 +37,4 @@ Choose a **Decision**, the booking's end state if asked, and write your reason.
 - Both members are told the outcome, never your reason. For a late arrival only the driver is told.
 - **A decision is final.** There is no reopen for contests.
 - You cannot decide a contest you are a party to.
-- Payment contests and money outcomes are **Not built yet** (no wallet).
+- Payment contests and money outcomes are **Not built yet**: the test wallet is switched off and the console shows no money.

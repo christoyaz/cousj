@@ -2,6 +2,7 @@
 // held in memory by the publish screens (05 M16's `PublishDraftContext`). A reducer changes it: a new campus
 // or direction clears the times (05 M16 Accept), the day and the point stay. The time rules are draft.ts's;
 // this module turns the Beirut day and the "HH:MM" fields into its instants and says when M16 may go on.
+import type { PriceChoice } from '@cousj/api-client';
 import type { TripDirection } from '../../ui';
 import { validateDraftTimes, type DraftTimeIssue, type PublishRules } from './draft';
 import { addDays, beirutDate, beirutInstant, type LocalDate } from './when';
@@ -38,6 +39,8 @@ export interface PublishForm {
   seats: number;
   /** B57: the car the trip is published with (M19 takes the driver's default car); null for none. */
   vehicleId?: string | null;
+  /** B71: M19's cost share choice; null or left out, the server's suggestion. */
+  price?: PriceChoice | null;
   /** M16's "Every week" switch (S0-101): the trip repeats on its day's weekday; holidays are skipped. */
   repeat: boolean;
 }
@@ -54,6 +57,7 @@ export type PublishFormAction =
   | { type: 'seats'; seats: number }
   | { type: 'car'; vehicleId: string | null }
   | { type: 'repeat'; repeat: boolean }
+  | { type: 'price'; price: PriceChoice | null }
   /** A whole new draft: M21's return trip (05 M21). */
   | { type: 'replace'; form: PublishForm };
 
@@ -83,29 +87,39 @@ const withoutTimes = (form: PublishForm): PublishForm => ({
   arriveBy: null,
 });
 
+/** An amount of the driver's own was chosen under one trip's suggestion: another trip or car starts again from it. */
+const withoutAmount = (form: PublishForm): PublishForm =>
+  form.price?.mode === 'lowered' ? { ...form, price: null } : form;
+
+const sameChoice = (a: PriceChoice | null, b: PriceChoice | null): boolean =>
+  a?.mode === b?.mode &&
+  (a?.mode !== 'lowered' || (b?.mode === 'lowered' && a.capMinor === b.capMinor));
+
 export function publishFormReducer(form: PublishForm, action: PublishFormAction): PublishForm {
   switch (action.type) {
     case 'campus':
       return action.campusId === form.campusId
         ? form
-        : withoutTimes({ ...form, campusId: action.campusId });
+        : withoutAmount(withoutTimes({ ...form, campusId: action.campusId }));
     case 'direction':
       return action.direction === form.direction
         ? form
-        : withoutTimes({
-            ...form,
-            direction: action.direction,
-            place: form.place !== null && filledIn.has(form.place) ? null : form.place,
-          });
-    case 'place':
-      return {
-        ...form,
-        place: {
-          label: action.place.label,
-          lat: round5(action.place.lat),
-          lng: round5(action.place.lng),
-        },
+        : withoutAmount(
+            withoutTimes({
+              ...form,
+              direction: action.direction,
+              place: form.place !== null && filledIn.has(form.place) ? null : form.place,
+            }),
+          );
+    case 'place': {
+      const place = {
+        label: action.place.label,
+        lat: round5(action.place.lat),
+        lng: round5(action.place.lng),
       };
+      const moved = form.place?.lat !== place.lat || form.place.lng !== place.lng;
+      return moved ? withoutAmount({ ...form, place }) : { ...form, place };
+    }
     case 'prefill': {
       if (form.place !== null) return form;
       const filled = publishFormReducer(form, { type: 'place', place: action.place });
@@ -124,7 +138,13 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
       // None and "not asked yet" are the same draft: a new one would lose the publish that is being retried.
       return (form.vehicleId ?? null) === action.vehicleId
         ? form
-        : { ...form, vehicleId: action.vehicleId };
+        : // A driver who had no car could only ride free: with one, the choice is open again.
+          (form.vehicleId ?? null) === null
+          ? { ...form, vehicleId: action.vehicleId, ...(form.price ? { price: null } : {}) }
+          : withoutAmount({ ...form, vehicleId: action.vehicleId });
+    case 'price':
+      // No change keeps the same draft, as for the car: a new one would lose the publish that is being retried.
+      return sameChoice(form.price ?? null, action.price) ? form : { ...form, price: action.price };
     case 'repeat':
       return { ...form, repeat: action.repeat };
     case 'replace':
@@ -139,7 +159,9 @@ export function publishFormReducer(form: PublishForm, action: PublishFormAction)
 export function returnTripForm(form: PublishForm): PublishForm {
   // The point has been used on a trip by now: it is the member's own, so a copy that is not marked as filled in.
   const place = form.place === null ? null : { ...form.place };
-  return withoutTimes({ ...form, direction: 'from_campus', place });
+  // The way back has its own suggestion, so it starts from it.
+  const back = withoutTimes({ ...form, direction: 'from_campus', place });
+  return back.price ? { ...back, price: null } : back;
 }
 
 /**

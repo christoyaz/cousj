@@ -77,6 +77,7 @@ export function useRequestSeat(): {
     pickup: { label: string; lat: number; lng: number };
     note: string;
     weekly?: boolean;
+    expectedPriceMinor?: number;
   }) => Promise<RequestSeatResult | null>;
 } {
   const { submitting, run } = useWrite();
@@ -86,9 +87,16 @@ export function useRequestSeat(): {
       pickup: { label: string; lat: number; lng: number };
       note: string;
       weekly?: boolean;
+      expectedPriceMinor?: number;
     }) =>
       run(
-        JSON.stringify([input.tripId, input.pickup, input.note.trim(), input.weekly === true]),
+        JSON.stringify([
+          input.tripId,
+          input.pickup,
+          input.note.trim(),
+          input.weekly === true,
+          input.expectedPriceMinor,
+        ]),
         async (clientRequestId, signal): Promise<RequestSeatResult> => {
           try {
             const result = await createRideRequest(

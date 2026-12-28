@@ -351,3 +351,60 @@ Deno.test(
     assert.doesNotMatch(text + logs.join('\n'), /EACCES|secret-path|osrm:5000|33\.9/);
   },
 );
+
+// Issue 1353: the self-hosted runtime gives a function no mounted file, so the backup job also writes the two facts
+// to the database and the snapshot carries them.
+const UNREADABLE: HostReading = { backup_at: null, disk_at: null, disk_used_pct: null };
+
+Deno.test('the database answers for a status folder the function cannot read', () => {
+  const snapshot = {
+    ...healthy(),
+    host: { backup_at: iso(3600), disk_at: iso(3600), disk_used_pct: 49 },
+  };
+  const health = assess(snapshot, NOW, { env: 'staging', version: '' }, UNREADABLE);
+  assert.equal(health.checks.backup_fresh, true);
+  assert.equal(health.checks.disk_ok, true);
+  assert.equal(health.checks.disk_used_pct, 49);
+  assert.equal(health.checks.host_status, undefined);
+  assert.equal(health.ok, true);
+});
+
+Deno.test('no report from the files or the database is told apart from an old backup', () => {
+  const empty = { ...healthy(), host: { backup_at: null, disk_at: null, disk_used_pct: null } };
+  const none = assess(empty, NOW, { env: 'staging', version: '' }, UNREADABLE);
+  assert.equal(none.checks.host_status, false);
+  assert.equal(none.checks.backup_fresh, false);
+  assert.equal(none.ok, false);
+
+  const old = {
+    ...healthy(),
+    host: { backup_at: iso(100 * 3600), disk_at: null, disk_used_pct: null },
+  };
+  const stale = assess(old, NOW, { env: 'staging', version: '' }, UNREADABLE);
+  assert.equal(stale.checks.host_status, undefined);
+  assert.equal(stale.checks.backup_fresh, false);
+});
+
+Deno.test('a host that is not monitored stays null, whatever the database holds', () => {
+  const snapshot = {
+    ...healthy(),
+    host: { backup_at: iso(3600), disk_at: iso(3600), disk_used_pct: 49 },
+  };
+  const health = assess(snapshot, NOW, { env: 'local', version: '' });
+  assert.equal(health.checks.backup_fresh, null);
+  assert.equal(health.checks.disk_ok, null);
+  assert.equal(health.checks.host_status, undefined);
+});
+
+Deno.test('a disk report from the database that the last backup did not renew is unknown', () => {
+  const at = (age: number) => ({
+    ...healthy(),
+    host: { backup_at: iso(3600), disk_at: iso(age), disk_used_pct: 49 },
+  });
+  const renewed = assess(at(BACKUP_AGE_MAX_H * 3600), NOW, ABOUT, UNREADABLE);
+  assert.equal(renewed.checks.disk_ok, true);
+  const missed = assess(at(BACKUP_AGE_MAX_H * 3600 + 60), NOW, ABOUT, UNREADABLE);
+  assert.equal(missed.checks.disk_used_pct, null);
+  assert.equal(missed.checks.disk_ok, false);
+  assert.equal(missed.ok, false);
+});

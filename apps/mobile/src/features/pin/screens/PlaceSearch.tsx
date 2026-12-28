@@ -169,7 +169,12 @@ export function PlaceSearch({
                   accessibilityHint={t('pin.spot.hint')}
                   title={hit.name}
                   supporting={
-                    hit.area ? t('pin.search.area', { district: hit.district }) : hit.locality
+                    // Outside the nine districts of the design, a town's area is the district's own name.
+                    hit.area
+                      ? t('pin.search.area', {
+                          district: hit.district === 'Other' ? hit.locality : hit.district,
+                        })
+                      : hit.locality
                   }
                   leading={
                     <AppIcon name={hit.area ? 'areaPlace' : 'pickup'} size="md" color="onSurface" />
@@ -181,6 +186,17 @@ export function PlaceSearch({
                   testID={`pin-hit-${hit.id}`}
                 />
               ))}
+              {/* The town names' licence (ODbL; NOTICE): the list can cover the map and its credit. */}
+              <AppText
+                role="caption"
+                style={{
+                  color: theme.colors.onSurfaceVariant,
+                  paddingHorizontal: theme.space['4'],
+                  paddingVertical: theme.space['2'],
+                }}
+              >
+                {t('pin.search.credit')}
+              </AppText>
             </ScrollView>
           ) : (
             <View style={{ padding: theme.space['4'] }}>

@@ -19,7 +19,10 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Every comfort is switched off**, and none has been run on a phone. This card describes what is on `main` on Mon 28 Dec 2026.
+
+- Each comfort has its own flag, all seeded `false`. An admin can turn on five of them from the console: `features.notification_preferences`, `features.place_search`, `features.admin_stats` and `features.offline_card` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) and `features.saved_searches` ([`20261225368300_b91_saved_rides_switch.sql`](../../supabase/migrations/20261225368300_b91_saved_rides_switch.sql)). `features.group_chat` and `features.instant_booking` are still read-only. Turning any of them on waits for the [G-X7 gate](../gates/G-X7.md) and, where it stores something new about a member, for the privacy notice.
+- Members need to be active; the console page needs a moderator or an admin with MFA.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +30,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Saved rides and alerts (B91).** On the search results, "Alert me about new matches" saves the ride: campus, direction, the chosen point, weekdays and a time window. "Where to?" and the Saved rides page (M69) list them; delete is on M69. When a trip made after the save (and in the last day) is one the member's own search would show, they get one notification.
+
+**Notification types (B93).** The "Notification types" row of Settings (M64) opens M65, with a switch for Requests and invites, Messages, Trip changes and cancellations, Reminders before a trip and Saved rides. A switched-off type stops the push only; the in-app notification is still stored. Safety and account notices always come through.
+
+**Place search (B94).** The pin screen shows "Search for a place". It finds landmarks, meeting points, highway exits and town names in the app's own list; choosing one moves the map. No outside geocoder is called. On `main` the town and village names are not in the demo data yet (pull request #1378 was open).
+
+**Statistics page (B95).** The console's Stats page shows counts for a period and a campus: members, trips, seats, requests, reliability events, reports and sanctions, and, only while `features.pricing` is on, the Impact USJ block, which the period and campus filters do not change.
+
+**Offline trip card (B96).** When the Trips tab reads the member's trips, it keeps a card on the phone for each booked seat, and each trip with a passenger, leaving within 24 hours; a member who has not opened Trips in that time has no card. While the server cannot be reached, Home shows "Your next ride", which opens the card (M70): names, pickup place and times.
+
+**Group chat (B92).** A trip has one group thread beside the one-to-one chats, for the driver and the passengers who hold a seat. A member can report a line of it. The console reviews such a report from its snapshot.
+
+**Instant booking (B90), not finished.** A driver's choice can be stored, and a passenger's quote can be computed by the server. Nothing books by it yet: there is no `request-ride` call, "Book now" button or driver switch in the app.
 
 <!-- /hand:flows -->
 
@@ -35,7 +50,17 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Value |
+| --- | --- |
+| Flags | the seven `features.*` above, default `false` |
+| Saved rides per member | at most 5; saving the same ride again adds nothing |
+| Saved-ride alert | at most one a day for each saved ride; only for a trip the member's own search would show |
+| Statistics | totals only; in the breakdowns by role or kind, a count from 1 to 4 shows as "< 5" (a larger role count beside it shows as hidden, or the role split is left out). For one campus, picked or in the campus table, once any campus has such a count, that figure and the related ones show as hidden for every campus. With two or more open campuses, the totals for all campuses are exact. 366 days at most |
+| Offline card | sealed on the phone like the session; holds names, place labels, times, the trip id, campus, direction, when it was saved and the member's own id; no coordinates and no other member's id |
+| Offline card removal | on sign-out; at the next read of Trips after the flag is off; no longer readable 24 hours after the trip left, and deleted at the next app start or save |
+| Group chat | members on the two sides of a block see neither each other nor each other's lines; the one-to-one chat rules (limits, community rules, read-only); a member reads from their newest join and never a line across a block |
+
+A cancelled or changed trip updates the offline card only when the app next reads the trips, so a card can be out of date; the screen says when it was saved.
 
 <!-- /hand:rules -->
 
@@ -43,7 +68,13 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Thing | States |
+| --- | --- |
+| Saved rides page (M69) | loading; list; empty; error; delete failed |
+| Notification types | loading; switches; load failed; save failed |
+| Place search | idle; searching; places found; none found |
+| Offline card (M70) | the saved ride with its saved time; "No ride saved on this phone." |
+| Extra off | the app hides the comfort's buttons and rows; its database calls refuse or answer nothing, except deleting one's own saved ride and switching instant booking off on one's own trip |
 
 <!-- /hand:states -->
 
@@ -59,6 +90,12 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Code | When |
+| --- | --- |
+| `invalid_input` | `not_available` while the comfort's flag is off; a bad direction, point, weekdays, time window or search text (2 to 60 characters) |
+| `limit_reached` | a sixth saved ride (`max: 5`) |
+| `not_found` | a saved ride or group that is not the caller's; a campus that is closed |
+| `pin_out_of_area` | a saved ride's point outside the allowed area around the campus |
+| `invalid_state` | writing in a group that is read-only |
 
 <!-- /hand:errors -->

@@ -149,6 +149,8 @@ export {
   adminGetReport,
   adminGetReportConversation,
   adminListReports,
+  adminGetReportPhoto,
+  adminRemovePhoto,
   adminRemoveMessage,
   adminReopenReport,
   adminSecurityCancel,
@@ -163,6 +165,9 @@ export {
   type GetReportClient,
   type ListReportsClient,
   type RemoveMessageRequest,
+  type RemovePhotoClient,
+  type RemovePhotoRequest,
+  type ReportPhotoClient,
   type ReportActionClient,
   type ReportConversationClient,
   type ReportFilter,
@@ -228,6 +233,7 @@ export {
   recordConsent,
   withdrawConsent,
   type ConsentClient,
+  type PriceChoice,
   type PublishRepeat,
   type PublishSeriesInput,
   type PublishTripClient,
@@ -670,6 +676,9 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B87: the console's wallet kill switch.
+export type { WalletSwitched } from '@cousj/schemas';
+export { adminSetWalletEnabled, type SetWalletClient } from './src/admin-wallet.ts';
 // B45: the console's faculties and legal text versions.
 export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
 export {
@@ -719,8 +728,11 @@ export {
 export type { FuelDecision, FuelPrices, FuelRow } from '@cousj/schemas';
 export {
   adminDecideFuelPrice,
+  adminEnterFuelPrice,
   adminListFuelPrices,
   type DecideFuelClient,
+  type EnterFuelClient,
+  type FuelEntry,
   type ListFuelClient,
 } from './src/admin-fuel.ts';
 // B69: the console's electricity and exchange rate tabs.
@@ -737,11 +749,19 @@ export {
   type SetFxClient,
 } from './src/admin-rates.ts';
 // B69: the console's cost-share rules tab.
-export type { PricingRules, PricingRulesBody, RulesPublished } from '@cousj/schemas';
+export type {
+  PricingRules,
+  PricingRulesBody,
+  RulesPublished,
+  SharePreview,
+  ShareSample,
+} from '@cousj/schemas';
 export {
   adminGetPricingSettings,
+  adminPreviewSeatShare,
   adminPublishPricingSettings,
   type GetPricingClient,
+  type PreviewShareClient,
   type PublishPricingClient,
 } from './src/admin-pricing.ts';
 // B41: the console's Staff list.
@@ -803,3 +823,5 @@ export {
 // B94: place-name search.
 export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place-search.ts';
 export * from './src/prices.ts';
+export * from './src/wallet.ts';
+export * from './src/admin-vehicle-reviews.ts';

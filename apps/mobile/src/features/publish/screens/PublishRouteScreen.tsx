@@ -16,6 +16,7 @@ import { tokens } from '@cousj/design-tokens';
 import type { TFunction } from 'i18next';
 import { useEffect, useState, type Dispatch } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
@@ -155,6 +156,7 @@ export function PublishRouteScreen({
   choosingCampus: held,
   onChoosingCampus,
 }: PublishRouteScreenProps) {
+  const { bottom } = useSafeAreaInsets();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
@@ -198,7 +200,13 @@ export function PublishRouteScreen({
           />
         ) : (
           // One tap picks a campus while the search keyboard is up (React Native's default spends it).
-          <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
+          // Keyed apart from the form's: React would else keep one scroll view, scrolled where the list was.
+          <ScrollView
+            key="campuses"
+            keyboardShouldPersistTaps="handled"
+            testID="publish-campus-scroll"
+            contentContainerStyle={{ paddingBottom: bottom }}
+          >
             <CampusPicker
               campuses={campuses}
               recentIds={recentCampusIds}
@@ -261,6 +269,7 @@ export function PublishRouteScreen({
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <PublishTopBar step={1} onBack={onBack} />
       <ScrollView
+        key="route"
         contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
         keyboardShouldPersistTaps="handled"
       >

@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppError } from '../../lib/errors';
 import { getSupabase } from '../../lib/supabase';
+import { applyTripPage } from '../offline-card';
 
 export const TRIP_READ_TIMEOUT_MS = 10_000;
 
@@ -77,6 +78,12 @@ export function useTrip(
     const timer = setTimeout(() => controller.abort(), TRIP_READ_TIMEOUT_MS);
     void getTrip(getSupabase(), tripId, controller.signal)
       .then(tripQuery, (): TripQuery => FAILED)
+      .then((query) => {
+        // X7: what the page says also goes for the saved offline card, even if the page was left meanwhile.
+        if (query.status === 'ready') void applyTripPage(tripId, query.trip, new Date());
+        if (query.status === 'notFound') void applyTripPage(tripId, 'gone', new Date());
+        return query;
+      })
       .then((query) => {
         if (!live) return;
         setState((last) =>

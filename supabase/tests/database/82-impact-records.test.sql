@@ -48,7 +48,7 @@ select is((select status::text from public.trips where id = 'a2800000-0000-4000-
 select results_eq($$select booking_id, on_board_m, direct_m, detour_share_m, s_p, l_cf_per_100km, k,
     litres_avoided_ml, co2_avoided_g, money_saved_minor, method_version from public.impact_records$$,
   $$values ('a3300000-0000-4000-8000-000000000001'::uuid, 20300, 20300, 1200, 0.50::numeric(3,2), 8.0000::numeric(7,4),
-    1.000::numeric(5,3), 716, 1681, null::bigint, 'v1')$$,
+    1.000::numeric(5,3), 716, 1681, null::bigint, 'v2')$$,
   'the completed seat is frozen: half a car not driven, less the detour, no money yet');
 select lives_ok($$select private.freeze_impact('a2800000-0000-4000-8000-000000000001', now())$$, 'a second freeze');
 select is((select count(*)::int from public.impact_records), 1, 'writes nothing more');

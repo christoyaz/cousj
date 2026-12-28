@@ -2,7 +2,7 @@
 // snapshot as filed (the trip with stop labels, the captured messages, the request note), the reported member's
 // history and the related reports. The read is audited as report.view by the server. Take and Release sit in the header
 // and the Decide panel in the right-hand column (S0-136); both live in ReportActions.tsx. The attached conversation and
-// its message removal follow the evidence (ReportConversation.tsx). The Audit trail block (B20)
+// its message removal follow the evidence (ReportConversation.tsx). The kept photo is in ReportPhoto.tsx. The Audit trail block (B20)
 // closes the left column. Warn and Suspend sit below
 // the Decide panel (ReportSanction.tsx), with "Cancel trip for safety" under them (ReportSafetyCancel.tsx). Everything a member
 // wrote (the note, a trip note, a message, a request note) is drawn as plain text, never as markup (06 §2), and no
@@ -27,6 +27,7 @@ import { EvidenceMessages } from './EvidenceMessages';
 import { ReportConversationPanel } from './ReportConversation';
 import { ReportSafetyCancel } from './ReportSafetyCancel';
 import { ReportDeparted } from './ReportDeparted';
+import { ReportPhoto } from './ReportPhoto';
 import { ReportSanction } from './ReportSanction';
 import { Reporter } from './Reporter';
 import { BackLink, LINK } from '../look';
@@ -266,6 +267,7 @@ function Evidence({
       {e.target === null || e.target.faculty === null ? null : (
         <p>{t('console.reports.detail.faculty', { faculty: e.target.faculty })}</p>
       )}
+      {e.hasPhoto ? <ReportPhoto d={d} /> : null}
       {e.trip === null ? null : (
         <div className="grid gap-1">
           <p>

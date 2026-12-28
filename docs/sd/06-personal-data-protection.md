@@ -52,6 +52,7 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 | ------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Expo Push, then FCM or APNs                       | Push token; a generic text with no name, place or message; ids                    | Built (`supabase/functions/_shared/push-text.ts`). APNs not tried.                                                                                           |
 | Google Maps or Waze (« Naviguer »)                | Stop coordinates, from the driver's phone, when the driver taps                   | Built (`apps/mobile/src/features/trip/navigate.ts`)                                                                                                          |
+| Google Maps (« See live traffic »)                | The campus point only, when a driver or passenger taps; off until switched on     | Built (`apps/mobile/src/features/trip/screens/LiveTrafficButton.tsx`)                                                                                        |
 | Map tiles                                         | The phone's IP address and the area viewed                                        | Self-hosted by default (`map.tiles_source = self`). An admin can switch to the public OpenFreeMap tiles, which then receive both.                            |
 | Traffic provider                                  | Rounded stop coordinates, no member id                                            | Not built; the code always uses `none`                                                                                                                       |
 | Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files, without the data export files | `infra/scripts/backup.sh`; first passing scheduled staging backup on 24 Dec 2026 at 00:30 UTC, reported by the project owner (decisions log; no output kept) |
@@ -77,6 +78,15 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 | Pre-deploy dumps on the host                                                                                      | The last 5 deploys, no time limit                                 | Scripted (`infra/scripts/deploy.sh`), not encrypted                                                                                                        |
 
 The in-app page "What CoUSJ keeps about you" states the chat and 12-month periods. Both jobs are on main, with two differences: an open contest also holds a chat (and a reported chat stays 30 days after its last report closes), and a trip with a report or contest row keeps its member ids after 12 months.
+
+## Ratings (X4, switched off)
+
+Behind `features.ratings`; nothing is collected while it is off. With it on, one row per rater per completed seat holds stars, fixed tags, the ride, both members and times (`public.ratings`; each column is in the inventory), and the member's averages and counts are kept in `public.profile_private`, in columns no client can read.
+
+- **Retention.** The nightly job removes the ride and the rater from a rating and resets its times 12 months after the ride (a trip with a report or contest keeps them); the rated member keeps the stars (`84-ratings.test.sql`).
+- **Deletion.** `svc.delete_account` takes the deleted member off the ratings they gave and received; the other side's totals stay.
+- **Export.** The member's export holds the ratings they gave and only the count and average of those received, revealed ones only (`private.export_data`).
+- **Notice.** The published demo notice says the app has no ratings. A new version is a legal text for the student to approve before the flag goes on ([G-X4](../gates/G-X4.md)).
 
 ## Consents and attestations
 

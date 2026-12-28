@@ -77,76 +77,78 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
         : state.kind === 'ready' && state.notice === 'sessionExpired'
           ? t('errors.auth.session_expired')
           : t('auth.welcome.membersOnly');
+  // The inset pads around the scroll area, not its content: at large text the button would else start under
+  // the system bar, where a tap on it is a tap on Home.
   return (
-    <ScrollView
-      testID="welcome.page"
-      style={page}
-      contentContainerStyle={{
-        flexGrow: 1,
-        paddingTop: top,
-        paddingBottom: bottom,
-        paddingHorizontal: theme.space['7'], // the column inset 32 dp (S0-75)
-      }}
-    >
-      <View style={{ flexGrow: 1, justifyContent: 'center', gap: theme.space['6'] }}>
-        <Image
-          source={logo}
-          resizeMode="contain"
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={t('common.usjLogo.a11y')}
-          style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT, alignSelf: 'center' }}
-        />
-        <Text
-          accessibilityRole="header"
-          style={{ ...brand, color: theme.colors.primary, textAlign: 'center' }}
-        >
-          {t('auth.welcome.headline')}
-        </Text>
-        {state.kind === 'refused' ? (
-          <StatusStrip
-            kind="error"
-            line={false}
-            text={t('errors.not_eligible')}
-            testID="welcome.message"
-          />
-        ) : null}
-        {state.kind === 'offline' ? (
-          <StatusStrip kind="neutral" text={t('states.offline.short')} testID="welcome.message" />
-        ) : null}
-        <View style={{ gap: theme.space['3'] }}>
-          <AppButton
-            icon="signIn"
-            label={t('auth.welcome.button')}
-            accessibilityHint={t('auth.welcome.button.a11yHint')}
-            onPress={onSignIn}
-            loading={state.kind === 'busy'}
-            disabled={state.kind === 'offline'}
-            testID="welcome.signIn"
-          />
-          <AppText
-            role="secondary"
-            style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}
-          >
-            {line}
-          </AppText>
-        </View>
-      </View>
-      <Pressable
-        accessibilityRole="link"
-        onPress={onHelp}
-        style={{
-          minHeight: tokens.size.touchMin,
-          minWidth: tokens.size.touchMin,
-          alignItems: 'center',
-          justifyContent: 'center',
-          alignSelf: 'center',
+    <View style={{ ...page, paddingBottom: bottom }}>
+      <ScrollView
+        testID="welcome.page"
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: top,
+          paddingHorizontal: theme.space['7'], // the column inset 32 dp (S0-75)
         }}
       >
-        <AppText role="secondary" style={{ color: theme.colors.primary }}>
-          {t('auth.welcome.help')}
-        </AppText>
-      </Pressable>
-    </ScrollView>
+        <View style={{ flexGrow: 1, justifyContent: 'center', gap: theme.space['6'] }}>
+          <Image
+            source={logo}
+            resizeMode="contain"
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={t('common.usjLogo.a11y')}
+            style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT, alignSelf: 'center' }}
+          />
+          <Text
+            accessibilityRole="header"
+            style={{ ...brand, color: theme.colors.primary, textAlign: 'center' }}
+          >
+            {t('auth.welcome.headline')}
+          </Text>
+          {state.kind === 'refused' ? (
+            <StatusStrip
+              kind="error"
+              line={false}
+              text={t('errors.not_eligible')}
+              testID="welcome.message"
+            />
+          ) : null}
+          {state.kind === 'offline' ? (
+            <StatusStrip kind="neutral" text={t('states.offline.short')} testID="welcome.message" />
+          ) : null}
+          <View style={{ gap: theme.space['3'] }}>
+            <AppButton
+              icon="signIn"
+              label={t('auth.welcome.button')}
+              accessibilityHint={t('auth.welcome.button.a11yHint')}
+              onPress={onSignIn}
+              loading={state.kind === 'busy'}
+              disabled={state.kind === 'offline'}
+              testID="welcome.signIn"
+            />
+            <AppText
+              role="secondary"
+              style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}
+            >
+              {line}
+            </AppText>
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onHelp}
+          style={{
+            minHeight: tokens.size.touchMin,
+            minWidth: tokens.size.touchMin,
+            alignItems: 'center',
+            justifyContent: 'center',
+            alignSelf: 'center',
+          }}
+        >
+          <AppText role="secondary" style={{ color: theme.colors.primary }}>
+            {t('auth.welcome.help')}
+          </AppText>
+        </Pressable>
+      </ScrollView>
+    </View>
   );
 }

@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(13);
+select plan(18);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -41,16 +41,38 @@ select is(pg_temp.summary('U-DRV'), jsonb_build_object('average', null, 'count',
   'a member with nothing yet');
 
 insert into public.ratings (ratee_id, ratee_role, stars, tags, window_closes_at, revealed_at)
-select pg_temp.uid('U-DRV'), 'driver'::public.trip_role, 4, array['punctual', 'friendly']::public.rating_tag[], now(), now()
-union all select pg_temp.uid('U-DRV'), 'driver', 5, array['punctual']::public.rating_tag[], now(), now()
+select pg_temp.uid('U-DRV'), 'driver'::public.trip_role, 4, array['punctual', 'friendly']::public.rating_tag[], now(),
+  now() - interval '3 hours'
+union all select pg_temp.uid('U-DRV'), 'driver', 5, array['punctual']::public.rating_tag[], now(),
+  now() - interval '2 hours'
 union all select pg_temp.uid('U-DRV'), 'driver', 1, array['clean_car']::public.rating_tag[], now(), null;
-update public.profile_private set rating_avg = 4.50, rating_count = 2 where user_id = pg_temp.uid('U-DRV');
+select private.refresh_rating(pg_temp.uid('U-DRV'));
 
 select is(pg_temp.summary('U-DRV') ->> 'count', '2', 'the revealed ratings count');
 select ok(pg_temp.summary('U-DRV') -> 'average' = 'null'::jsonb, 'no average before the third');
-select is(pg_temp.summary('U-DRV') -> 'tags', '{"punctual": 2, "friendly": 1}'::jsonb, 'a hidden rating adds no tag');
-update public.profile_private set rating_count = 3 where user_id = pg_temp.uid('U-DRV');
-select is(pg_temp.summary('U-DRV') ->> 'average', '4.50', 'the average from the third');
+select is(pg_temp.summary('U-DRV') -> 'tags', '{}'::jsonb,
+  'no tags before the third: one rating''s tags would be that rating');
+
+insert into public.ratings (ratee_id, ratee_role, stars, tags, window_closes_at, revealed_at)
+values (pg_temp.uid('U-DRV'), 'driver', 3, array['friendly']::public.rating_tag[], now(), now() - interval '1 hour');
+select private.refresh_rating(pg_temp.uid('U-DRV'));
+select is(pg_temp.summary('U-DRV') ->> 'average', '4.00', 'the average from the third');
+select is(pg_temp.summary('U-DRV') -> 'tags', '{"punctual": 2, "friendly": 2}'::jsonb, 'a hidden rating adds no tag');
+
+-- A fourth moves the count alone: had the average or a tag moved with it, the difference would be that rating.
+insert into public.ratings (id, ratee_id, ratee_role, stars, tags, window_closes_at, revealed_at)
+values ('00000000-0000-4000-8000-000000000001', pg_temp.uid('U-DRV'), 'driver', 1,
+  array['clean_car']::public.rating_tag[], now(), now());
+select private.refresh_rating(pg_temp.uid('U-DRV'));
+select is(pg_temp.summary('U-DRV') ->> 'count', '4', 'the fourth is counted');
+select is((pg_temp.summary('U-DRV') -> 'average')::text || ' ' || (pg_temp.summary('U-DRV') -> 'tags')::text,
+  '4.00 ' || '{"punctual": 2, "friendly": 2}'::jsonb::text, 'and changes no average and no tag');
+select is(private.export_data(pg_temp.uid('U-DRV')) -> 'ratings' -> 'received', '{"count": 4, "average": 4.00}'::jsonb,
+  'the export says the same');
+-- After 12 months the retention job sets the reveal times to the epoch, so they no longer say which came first.
+update public.ratings set revealed_at = 'epoch' where revealed_at is not null;
+select is(pg_temp.summary('U-DRV') -> 'tags', '{"punctual": 2, "friendly": 2}'::jsonb,
+  'the grouped tags are kept, not worked out again');
 
 -- Drivers count trips, passengers count rows; only confirmed marks inside reliability.window.
 select pg_temp.mark('U-DRV', 'driver', 'no_show', 0, 'confirmed', '1 day', 'a3300000-0000-4000-8000-000000000001');
