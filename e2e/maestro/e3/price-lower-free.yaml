@@ -1,17 +1,19 @@
-# e3-01 (05 §19.2, M19, M57, M15b; demo scene DS-X3-1 and DS-X3-2; S0-130): a driver offers a ride to campus and sees the
-# suggested cost share per seat, cannot raise it, lowers it, reads how it is calculated, publishes, then opens Profile,
-# Your impact, with the figures for all of USJ. Persona: karim.haddad (the default).
-# State it needs: the local stack; `pnpm demo:reset --target local`; then, on the LOCAL database only, features.vehicles
-# and features.pricing on and a car for Karim. The Android lane does all three itself (tools/ci/maestro-run.ts flowSql).
+# e3-01 (05 §19.2, M19, M57, M15b; demo scene DS-X3-1; S0-130): a driver offers a ride to campus, sees the suggested
+# cost share per seat, cannot raise it, reads how it is calculated, lowers it, publishes, then opens Profile, Your
+# impact, and finds the figures for all of USJ. Persona: karim.haddad (the default).
+# State it needs: the local stack; a fresh `pnpm demo:reset --target local`; then, on the LOCAL database only,
+# features.vehicles and features.pricing on and a car for Karim. On the Android lane the reset is --reset's and the rest
+# tools/ci/maestro-run.ts's flowSql (only with --reset).
 # The car is a 2026 Picanto from the car list, not the script's 2021 one, and the route is the flow's own, not the
-# script's 20.3 km: both come with the demo data. UNVERIFIED: never run on an emulator or a device. Android only
-# (set-time.yaml cannot set the iOS wheels).
+# script's 20.3 km: the demo data has neither yet.
+# Not covered: the passenger's side of DS-X3-1 (M57 from the trip page), and DS-X3-2's own figures of a member (Karim
+# has no ride as a passenger on the seed, so theirs read "Not available yet"). UNVERIFIED: never run on an emulator or a
+# device. Android only (set-time.yaml cannot set the iOS wheels).
 appId: app.cousj.dev
 tags:
   - pricing
   - e3-01
   - scene:DS-X3-1
-  - scene:DS-X3-2
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -122,7 +124,7 @@ tags:
 - takeScreenshot: e3-01-breakdown
 - tapOn:
     text: 'Back'
-    below: 'Shared by'
+    below: '.*Shared by.*'
 - extendedWaitUntil:
     visible:
       id: 'publish-price-field'
