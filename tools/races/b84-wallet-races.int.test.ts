@@ -104,7 +104,11 @@ delete from wallet.wallet_accounts where owner_id::text ${OURS};
 update wallet.wallet_accounts as a set balance_minor =
   coalesce((select sum(l.amount_minor) from wallet.wallet_ledger as l where l.account_id = a.id), 0)
 where a.owner_id is null;
-delete from realtime.messages where topic like 'user:b84a0000-%';
+-- Back to the triggers and foreign keys, so that what hangs from a trip or a member goes with it.
+set local session_replication_role = origin;
+delete from realtime.messages where topic like 'user:b84a0000-%' or topic like 'trip:b84a0000-%';
+delete from wallet.wallet_accounts as a where a.owner_id is null
+  and not exists (select 1 from wallet.wallet_ledger as l where l.account_id = a.id);
 delete from private.notification_outbox where recipient_id::text ${OURS};
 delete from public.notifications where user_id::text ${OURS};
 delete from public.bookings where id::text ${OURS};
