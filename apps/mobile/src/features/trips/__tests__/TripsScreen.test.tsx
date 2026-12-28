@@ -186,6 +186,8 @@ describe('TripsScreen (M12) wired to list_my_trips', () => {
         { p_from: '2026-11-15T10:00:00.000Z', p_to: '2026-12-15T10:00:00.000Z', p_role: 'all' },
       ]),
     );
+    // The chips sit under the title, with no band over them (issue 1418).
+    expect(screen.getByTestId('trips')).not.toHaveStyle({ paddingTop: 60 });
     await fireEvent.press(row);
     expect(rendered.getPathname()).toBe(`/trip/${TRIP}`);
   });

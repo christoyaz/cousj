@@ -113,7 +113,6 @@ export function TripsScreen() {
         style={{
           flex: 1,
           backgroundColor: theme.colors.background,
-          paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'],
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
