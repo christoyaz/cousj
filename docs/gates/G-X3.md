@@ -1,7 +1,7 @@
 # Gate G-X3: seat price and Impact USJ (B73)
 
 > Sources: `docs/design/BUILD-STEPS.md` B68–B73, design 09 §10.2 and §10.8 (card B73), design 04 §7 and §8, design 08 §11, §23 and §23.1, `docs/design/x3-pricing-impact.md`; `docs/gates/README.md`. Written at: B73. Drafted Sun 27 Dec 2026 against `main` at `e8edbf749`, by content.
-> The docs rows and items 2 to 4 of the missing list were updated Mon 28 Dec. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work. The docs rows and items 2 to 4 of the missing list were updated Mon 28 Dec.
+> No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work. The docs rows and items 2 to 4 of the missing list were updated Mon 28 Dec.
 
 **This is a draft. The gate has not passed.** The formula, the price data pipeline and much of the app are on `main`, switched off. **Deadline: the seat price is fully on `main` by Sat 2 Jan 2027, or price and wallet stay off** (the plan of 27 Dec, pull request #1307, open when this was written).
 
@@ -75,31 +75,31 @@ pgTAP, Deno and component tests run in CI on the pull request that landed each p
 | Console: fuel price page (C12), electricity and exchange rate tabs                              | CODE  | `apps/console/src/pages/pricing/*.test.tsx`; #1213, #1289                                                                                                                                                                                                 |
 | Impact records, own figures, USJ totals, app screen, console block                              | CODE  | pgTAP `82-impact-records`, `83-impact-*`, `95-admin-stats-impact`; `apps/mobile/src/features/impact/__tests__/`; #1235                                                                                                                                    |
 
-Open, not counted: #1300 (the preview with draft rules) and #1303 (the console's cost-share rules tab).
+Since the table above: the preview with draft rules (#1300) and the console's cost-share rules tab (#1303) landed.
 
 ## Missing, and who supplies it
 
-| #   | Item                                                                                                                                           | Who                                    |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1   | Done: the recorded check is accepted in place of a real page in the repository (the PC manager, 27 Dec 2026)                                   | nobody                                 |
-| 2   | Done: the preview calculator is on the rules tab                                                                                               | nobody                                 |
-| 3   | App: the M29 invited passenger's page, and LBP and wording checked against the banned words. M57, the price sheet and the second tap are built | a thread                               |
-| 4   | Done: the car review queue (B59, B71)                                                                                                          | nobody                                 |
-| 5   | Done: Impact's footer reads "from each ride's distance and car" (#1354)                                                                        | nobody                                 |
-| 6   | The migration that makes `features.pricing` editable, with its pgTAP                                                                           | a thread                               |
-| 7   | Demo seed of x3-pricing-impact §7.1: the fuel row and the impact records are seeded; Karim's car and the pin's 20.3 km route are owed          | a thread                               |
-| 8   | PT-PRICE-01 to 03 with rows in `security/pt-coverage.yaml`; PT-BOPLA-05's price part                                                           | a thread                               |
-| 9   | `e3-01` with its Impact step, written and run on the emulator; `pricing.spec`, `vehicles.spec`, `stats.spec` with axe                          | a thread                               |
-| 10  | Docs (table below); `deps/g-x3`                                                                                                                | a thread                               |
-| 11  | A way to run the `core` suite with the flag on, and that run green                                                                             | a thread                               |
-| 12  | The attack script's run on the gate's commit                                                                                                   | a thread                               |
-| 13  | TalkBack on M57 and the share and Impact screens                                                                                               | the phone session                      |
-| 14  | Privacy notice lines for price and Impact (a version after 5, which is ratings, car and photo only)                                            | a thread drafts; the student approves  |
-| 15  | The contact address in the reader's User-Agent                                                                                                 | the student                            |
-| 16  | The legal ceiling and USJ legal (amounts say "indicative" until then); IPT's permission before production (DG 12 §7.1)                         | the student                            |
-| 17  | G1 and G2 on staging with the flag on; the flag itself                                                                                         | the PC manager, with the student's yes |
-| 18  | The share, the breakdown and Impact seen on a phone                                                                                            | the phone session                      |
-| 19  | B68's design pass signed; the earlier gates; this gate's decision and tag                                                                      | the student                            |
+| #   | Item                                                                                                                                                                                                | Who                                    |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1   | Done: the recorded check is accepted in place of a real page in the repository (the PC manager, 27 Dec 2026)                                                                                        | nobody                                 |
+| 2   | Done: the preview calculator is on the rules tab                                                                                                                                                    | nobody                                 |
+| 3   | App: LBP and wording checked against the banned words. M57, the price sheet, the second tap and the invited passenger's amount (#1365) are built; the publish sheet's link to M57 is in #1379, open | a thread                               |
+| 4   | Done: the car review queue (B59, B71)                                                                                                                                                               | nobody                                 |
+| 5   | Done: Impact's footer reads "from each ride's distance and car" (#1354)                                                                                                                             | nobody                                 |
+| 6   | The migration that makes `features.pricing` editable, with its pgTAP                                                                                                                                | a thread                               |
+| 7   | Demo seed of x3-pricing-impact §7.1: the fuel row and the impact records are seeded; Karim's car and the pin's 20.3 km route are owed                                                               | a thread                               |
+| 8   | PT-PRICE-01 to 03 with rows in `security/pt-coverage.yaml`; PT-BOPLA-05's price part                                                                                                                | a thread                               |
+| 9   | `e3-01` with its Impact step, written and run on the emulator; `pricing.spec`, `vehicles.spec`, `stats.spec` with axe                                                                               | a thread                               |
+| 10  | Docs (table below); `deps/g-x3`                                                                                                                                                                     | a thread                               |
+| 11  | A way to run the `core` suite with the flag on, and that run green                                                                                                                                  | a thread                               |
+| 12  | The attack script's run on the gate's commit                                                                                                                                                        | a thread                               |
+| 13  | TalkBack on M57 and the share and Impact screens                                                                                                                                                    | the phone session                      |
+| 14  | Privacy notice lines for price and Impact (a version after 5, which is ratings, car and photo only)                                                                                                 | a thread drafts; the student approves  |
+| 15  | The contact address in the reader's User-Agent                                                                                                                                                      | the student                            |
+| 16  | The legal ceiling and USJ legal (amounts say "indicative" until then); IPT's permission before production (DG 12 §7.1)                                                                              | the student                            |
+| 17  | G1 and G2 on staging with the flag on; the flag itself                                                                                                                                              | the PC manager, with the student's yes |
+| 18  | The share, the breakdown and Impact seen on a phone                                                                                                                                                 | the phone session                      |
+| 19  | B68's design pass signed; the earlier gates; this gate's decision and tag                                                                                                                           | the student                            |
 
 ## Privacy notice wording
 

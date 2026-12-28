@@ -112,7 +112,7 @@ The in-app line `photo.explainer` (08 §20.8) says the photo is "shown only to m
 
 ## Remaining work (informational)
 
-- Left for X1: the photo screen and its ride contexts, photo removal in the console, the seed loader, the flag switch, the flow, the docs.
+- Left for X1: the photo screen and its ride contexts, the seed loader, the flag switch, the flow, the docs.
 - Left after X1: the other gates and B98–B114, against the submission of Thu 14 Jan 2027. The vehicle review queue comes with X3 (C13).
 
 ## What the student would sign
