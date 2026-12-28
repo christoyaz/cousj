@@ -223,7 +223,11 @@ function Disc({ icon, tone }: { icon: AppIconName; tone?: 'tonal' }) {
         justifyContent: 'center',
       }}
     >
-      <AppIcon name={icon} size="sm" />
+      <AppIcon
+        name={icon}
+        size="sm"
+        color={tone === 'tonal' ? 'onSecondaryContainer' : 'onSurfaceVariant'}
+      />
     </View>
   );
 }
@@ -234,7 +238,9 @@ function SpotList({
   spots,
   onPick,
   testID,
+  icon,
 }: {
+  icon: AppIconName;
   title: string;
   spots: readonly PinSpot[];
   onPick?: (point: LatLng) => void;
@@ -255,7 +261,7 @@ function SpotList({
             title={spot.title}
             chevron={false}
             divider
-            leading={<Disc icon="areaPlace" />}
+            leading={<Disc icon={icon} />}
             accessibilityHint={t('pin.spot.hint')}
             onPress={() => onPick?.(spot.point)}
             testID={`${testID}-${spot.key}`}
@@ -523,6 +529,7 @@ export function PinPickerScreen({
               title={t('pin.useMyLocation')}
               tint="primary"
               chevron={false}
+              divider
               leading={<Disc icon="locate" tone="tonal" />}
               onPress={() => {
                 const locate = () =>
@@ -554,19 +561,23 @@ export function PinPickerScreen({
               </View>
             </View>
           ) : (
-            <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
+            <View style={{ marginHorizontal: -edge }}>
+              <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
+            </View>
           )}
           <SpotList
             title={t('pin.commonSpots')}
             spots={commonSpots}
             onPick={onPickSpot}
             testID="pin-place"
+            icon="spot"
           />
           <SpotList
             title={t('pin.recent')}
             spots={recent}
             onPick={onPickSpot}
             testID="pin-recent"
+            icon="recentPoint"
           />
         </View>
       </AppBottomSheet>

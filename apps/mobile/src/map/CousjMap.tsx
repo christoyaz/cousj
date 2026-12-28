@@ -287,15 +287,18 @@ export function CousjMap({
             start: edge * 2,
             end: edge * 2,
             top: explainerTop ?? edge * 2,
-            padding: edge * 2,
-            gap: edge * 2,
+            // Tight, with the buttons side by side, so that the card ends above a half-open sheet.
+            padding: edge,
+            gap: edge,
             borderRadius: theme.radius.md,
             backgroundColor: theme.colors.surface,
           }}
         >
           <AppText role="body">{t('pin.location_explainer')}</AppText>
-          <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
-          <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
+            <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
+            <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
+          </View>
         </View>
       )}
     </View>

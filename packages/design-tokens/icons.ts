@@ -67,6 +67,8 @@ export const icons = {
   attention: { mdi: 'bell-ring-outline', lucide: 'bell-ring', mirrorInRtl: false },
   noDocuments: { mdi: 'file-document-remove-outline', lucide: 'file-x', mirrorInRtl: false },
   date: { mdi: 'calendar-blank-outline', lucide: 'calendar', mirrorInRtl: false },
+  spot: { mdi: 'map-marker-outline', lucide: 'map-pin', mirrorInRtl: false },
+  recentPoint: { mdi: 'history', lucide: 'history', mirrorInRtl: false },
   tripPath: { mdi: 'map-marker-path', lucide: 'route', mirrorInRtl: false },
   car: { mdi: 'car-side', lucide: 'car', mirrorInRtl: false },
   usualDrive: { mdi: 'car-clock', lucide: null, mirrorInRtl: false },

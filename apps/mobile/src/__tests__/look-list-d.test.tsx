@@ -80,6 +80,7 @@ describe('Published (M21)', () => {
       backgroundColor: tokens.color.ext.tealWash,
     });
     expect(screen.getByText(check, hidden)).toBeOnTheScreen();
+    expect(screen.getByTestId('published-body')).toBeOnTheScreen();
     expect(style(screen.getByText('Tue 15 Dec · To CST Mar Roukoz')).fontSize).toBe(
       tokens.font.role.secondary[os].fontSize,
     );

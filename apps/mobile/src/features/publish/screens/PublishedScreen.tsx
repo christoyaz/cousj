@@ -7,7 +7,7 @@
 // The first-publish notifications sheet (S0-78) belongs to the push lane (B25) and is drawn over this page by
 // the route. The disc is 72 dp (S0-103), its check 44, and the block sits high, as the board draws it.
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { TripDirection } from '../../../ui';
@@ -64,9 +64,11 @@ export function PublishedScreen({
   const disc = theme.size.avatarMd + theme.space['7']; // 72 dp
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <View
-        style={{
-          flex: 1,
+      {/* Scrolls, so that large text is never cut off under the buttons (05 §1.4.4). */}
+      <ScrollView
+        testID="published-body"
+        contentContainerStyle={{
+          flexGrow: 1,
           alignItems: 'center',
           paddingHorizontal: tokens.layout.gutter,
           gap: theme.space['3'],
@@ -100,7 +102,7 @@ export function PublishedScreen({
           {line}
         </AppText>
         <View style={{ flex: 2 }} />
-      </View>
+      </ScrollView>
       {/* The system's buttons lie over the page's foot: a tap there is theirs, not Done's. */}
       <View
         testID="published-actions"
