@@ -49,7 +49,7 @@ The repository holds no record of a push received on a phone. The Android push c
 
 ## Notification catalogue
 
-`private.push_catalogue` holds 70 event types, 57 with a push (latest definition: `supabase/migrations/20261225348900_b69_fuel_ingest.sql`). The generated catalogue (`tools/docs/notifications.ts`) is **not built yet**.
+[The generated catalogue](../generated/notifications.md) (`tools/docs/notifications.ts`) lists every event type of `private.push_catalogue` with its inbox title, lock-screen text and priority. The table below adds what it cannot: which of them something emits today.
 
 | Family                    | Events in use today                                                                                                                                                                                                                                                                            | In the catalogue, not yet emitted |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -59,8 +59,6 @@ The repository holds no record of a push received on a phone. The Android push c
 | Chat, account, moderation | `message.new`, `export.ready`, `moderation.warned/suspended/banned/lifted`, `report.received/closed`, `content.removed`                                                                                                                                                                        | none                              |
 | Staff                     | `staff.admin_granted`, `staff.report_new`, `staff.report_escalated`, `staff.contest_new`, `staff.core_invariants_red`, `staff.fuel_price_failed`                                                                                                                                               | other `staff.*`                   |
 | Extras                    | `rating.*`, and `wallet.released` and `wallet.refunded` while the test wallet is on, `wallet.disabled` when it is switched off with money held, `saved_search.match` while saved rides are on, `vehicle.review_decided` when staff decide a car review                                         | the other `wallet.*`              |
-
-TODO(docs): replace this table with the generated catalogue, B105.
 
 ## Reminders and jobs
 

@@ -9,6 +9,7 @@ import {
   sharedLogFindings,
 } from './check.ts';
 import { generateInventory } from './inventory.ts';
+import { generateNotifications } from './notifications.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 
 const f = (id: string, rcm: string[]): Record<string, unknown> => ({
@@ -151,5 +152,6 @@ describe('generated catalogues (09 §9.3)', () => {
     const files = generatedFiles([]);
     expect(files.get('docs/generated/rpc-catalogue.md')).toBe(generateRpcCatalogue());
     expect(files.get('docs/generated/data-inventory.md')).toBe(generateInventory());
+    expect(files.get('docs/generated/notifications.md')).toBe(generateNotifications());
   });
 });
