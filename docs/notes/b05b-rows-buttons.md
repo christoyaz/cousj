@@ -3,7 +3,7 @@
 Issue 1418 list A, batch 3, look only: row lines on the consents, privacy, navigate and report lists
 (day-safety-22; M58, M59, M37, M62) and the outlined icons on "Confirm this point" and "Find passengers now";
 and the buttons over a map (Back, the Home bell, the map controls) are white circles with a soft shadow and no edge
-(system-7).
+(system-7). On Android their glyphs are navy, as the boards draw them.
 Not yet seen on a phone.
 
 ## CHANGELOG

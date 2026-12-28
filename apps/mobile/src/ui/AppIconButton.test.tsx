@@ -42,6 +42,8 @@ describe('AppIconButton (07 §5.1)', () => {
       <AppIconButton icon="back" accessibilityLabel={NAME} onPress={jest.fn()} floating />,
     );
     expect(screen.getByTestId('app-icon-button-float')).toBeOnTheScreen();
+    // Android draws by elevation: unless the button keeps its own view, the circle covers a badge beside it.
+    expect(screen.getByTestId('app-icon-button-box').props.collapsable).toBe(false);
     expect(screen.getByTestId('app-icon-button-container')).toHaveStyle({
       borderWidth: 0,
       backgroundColor: sys.surface,

@@ -86,7 +86,9 @@ export function AppIconButton({
     />
   );
   return (
-    <View style={{ width: size, height: size }}>
+    // Floating, the box is a view of its own, so the circle's elevation stays inside it: a badge drawn after
+    // the button stays on top on Android.
+    <View testID={`${testID}-box`} collapsable={!floating} style={{ width: size, height: size }}>
       {floating ? (
         <Surface
           testID={`${testID}-float`}
