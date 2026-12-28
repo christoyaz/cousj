@@ -28,9 +28,9 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 **Hidden until both have rated.** "Your rating stays hidden until … rates you too (or ratings close in 7 days)." If only one of you rates, it is never shown. After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
 
-**Your figures.** **Profile**, **Ratings & reliability** shows your average (after 3 ratings), how often each tag was picked, and your late cancellations, no-shows and late arrivals.
+**Your figures.** **Profile**, **Ratings & reliability** shows how many ratings you have received and, from 3, your average and how often each tag was picked, and your late cancellations, no-shows and late arrivals. The average and the tags change only when at least 3 more ratings have come in. You never see a single rating, one you received or one you gave; the copy of your data does list the ratings you gave.
 
-**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings, so it can be behind yours. Once both of you have rated, treat your rating as known to the other person: the app's screens do not show who gave which stars, but the rating itself is no longer secret from them. This may change before ratings are switched on. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
+**What others see.** Your person card shows your average and the number of ratings once there are at least 3, and the three counts; a pending request shows the counts. The counts cover the last 12 months. The average others see changes only after at least 3 new ratings. You are told when both of you have rated a ride, so you can tell who rated you, but not what they gave; with so few ratings, totals can sometimes still give it away. Nothing happens to an account automatically, and a rating never removes **✓ Verified**.
 
 ## 6.5 Emergency screen
 
