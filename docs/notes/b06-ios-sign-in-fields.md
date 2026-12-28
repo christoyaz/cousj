@@ -1,6 +1,6 @@
 # b06-ios-sign-in-fields
 
-The iPhone sign-in flow leaves the username field, and proves it has, before it types the password (issue #74, B06). A tag runs that flow alone.
+The iPhone sign-in flow leaves the username field, and checks the username did not take the next keys, before it types the password (issue #74, B06). A tag runs that flow alone.
 
 ## CHANGELOG
 
