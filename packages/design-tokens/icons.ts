@@ -51,9 +51,9 @@ export const icons = {
   'action.find': { mdi: 'magnify', lucide: 'search', mirrorInRtl: false },
   // The buttons of the publish and find-passengers boards (issue 1418, publish-pin-11).
   'action.next': { mdi: 'arrow-right', lucide: null, mirrorInRtl: true },
-  'action.confirmPoint': { mdi: 'map-marker-check', lucide: null, mirrorInRtl: false },
+  'action.confirmPoint': { mdi: 'map-marker-check-outline', lucide: null, mirrorInRtl: false },
   'action.publish': { mdi: 'check', lucide: null, mirrorInRtl: false },
-  'action.findPassengers': { mdi: 'account-search', lucide: null, mirrorInRtl: false },
+  'action.findPassengers': { mdi: 'account-search-outline', lucide: null, mirrorInRtl: false },
   'action.invite': { mdi: 'account-plus', lucide: null, mirrorInRtl: false },
   'action.offer': { mdi: 'car-outline', mdiSelected: 'car', lucide: 'car', mirrorInRtl: false },
   inbox: { mdi: 'bell-outline', lucide: 'bell', mirrorInRtl: false },
