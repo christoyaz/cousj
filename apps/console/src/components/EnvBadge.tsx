@@ -7,7 +7,7 @@ export function EnvBadge({ appEnv }: { appEnv: AppEnv }) {
   const { t } = useTranslation();
   if (appEnv === 'production') return null;
   return (
-    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+    <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">
       {appEnv === 'staging' ? t('console.shell.env.staging') : t('console.shell.env.local')}
     </span>
   );

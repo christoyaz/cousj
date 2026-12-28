@@ -6,7 +6,7 @@
 
 ## Sign out and the time limits
 
-A signed-out visitor who asks for any other page is sent to `/login`. The top bar shows your name and **Sign out**. You are signed out after 15 minutes without a click or a key press (a warning comes at 13), and 8 hours after you signed in to the console.
+A signed-out visitor who asks for any other page is sent to `/login`. Your name and **Sign out** are at the foot of the sidebar (in the top bar on a narrow window). You are signed out after 15 minutes without a click or a key press (a warning comes at 13), and 8 hours after you signed in to the console.
 
 A member without staff access is sent to `/no-access`, which says why (not staff, or access paused while the account is restricted) and offers **Sign out**.
 
