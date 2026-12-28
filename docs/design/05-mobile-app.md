@@ -2102,7 +2102,7 @@ A = Android emulator, i = iOS simulator. The Core flows marked A + i form the **
 | MOB-12 | Trip day M36 (map sheet), Navigate M37, no-show M39, wrap-up M40, contest M41; the core live location (amended Thu 8 Oct 2026, S0-58; core B38a–B38c): M38 inside the publish flow, the live task, the `live:` topic, the live car, the pickup range and the ride status, the campus arrival detection and the late-arrival marks | day-01 … day-05, arr-01/02, map-01 (all five screens) green |
 | MOB-13 | Privacy centre M58–M61, report/block M62–M63, settings/help/legal M64–M67 | priv-01/02/03, safe-01, link-01 green |
 | MOB-14 | **Core quality gate** for the app: full Core suite on Android lanes + iOS evidence set, a11y-01/02, performance baseline (§16), MobSF scan | "If we stopped here, could we submit and do well?" answered yes (APP-CONCEPT §5 Phase 3) |
-| MOB-X1 … MOB-X7 | one extra at a time, in order, each behind its flag, except MOB-X2: since S0-58 it is the traffic provider only and has no `features.*` flag, only the setting `traffic.provider` (`none` by default) | its e-flows green, Core suite still green, its flag switched on in staging (MOB-X2: `traffic.provider` set in staging as S-TRF-1 allows) |
+| MOB-X1 … MOB-X7 | one extra at a time, in order, each behind its flag, except MOB-X2: since S0-58 it is the traffic provider only and has no `features.*` flag for the provider (`features.live_traffic` is only the See live traffic button), only the setting `traffic.provider` (`none` by default) | its e-flows green, Core suite still green, its flag switched on in staging (MOB-X2: `traffic.provider` set in staging as S-TRF-1 allows) |
 
 ---
 

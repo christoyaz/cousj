@@ -208,7 +208,7 @@ Every row that crosses a network is TLS. "Docker net" means a private bridge net
 | 8 | Edge Function `fuel-price-fetch` → IPT page, BDL XLS | HTTPS 443 (outbound) | None; identifying User-Agent | Public prices | Extra 3 only; hourly 07:00–22:00 Beirut (research 11 §1.4) |
 | 9 | Edge Functions ↔ MockWallet (later: licensed partner) | HTTPS (staging: Docker net) | HMAC-signed webhooks + idempotency keys | Opaque references, amounts | Extra 6 only |
 | 10 | Backup job → off-site repository | HTTPS 443 (outbound) | Storage account key; restic encryption | Encrypted dumps | §13 |
-| 11 | App → Waze / Google Maps apps, or any Android map app through the standard `geo:` intent (04 §4.4; added Wed 7 Oct 2026, ADD-TECH) | On-device intent / universal link | — | The stops of this trip | A user action; stated in the privacy notice |
+| 11 | App → Waze / Google Maps apps, or any Android map app through the standard `geo:` intent (04 §4.4; added Wed 7 Oct 2026, ADD-TECH) | On-device intent / universal link | — | The stops of this trip; from **See live traffic** (Mon 28 Dec 2026, only while `features.live_traffic` is on) the campus point only | A user action; stated in the privacy notice (the button's line before it is switched on) |
 | 12 | Expo Push → FCM / APNs → device | Vendor-managed TLS | Vendor credentials held in EAS | Push payload | §10 |
 | 13 | Watchdog probe (GitHub Actions `uptime-probe`; Uptime Kuma if the optional VM exists) → every public hostname | HTTPS 443 | Health token header for `ops-health` | Status only | Outside view from a second provider |
 | 14 | GitHub Actions → staging host | SSH 22 (key only) | Deploy key restricted to one command | Release artifacts, migrations | Manual approval in the `staging` GitHub Environment (§5.4.5) |
