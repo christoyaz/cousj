@@ -91,6 +91,8 @@ interface TripCardBase {
   onPress?: () => void;
   /** Opens the person card (M35). */
   onDriverPress: () => void;
+  /** The driver row alone, without the box or the times: M23's peek (05 §4.9). */
+  rowOnly?: boolean;
   testID?: string;
 }
 
@@ -110,6 +112,7 @@ export type TripCardProps = TripCardBase &
 
 export function TripCard(props: TripCardProps) {
   const { campus, driver, seatsLeft, onPress, onDriverPress, testID = 'trip-card' } = props;
+  const { rowOnly = false } = props;
   const theme = useAppTheme();
   const { t } = useTranslation();
   const ripple = withAlpha(theme.colors.onSurface, RIPPLE);
@@ -182,92 +185,96 @@ export function TripCard(props: TripCardProps) {
         setCardWidth(event.nativeEvent.layout.width);
       }}
       style={{
-        borderWidth: onPress === undefined ? 0 : LINE,
+        borderWidth: onPress === undefined || rowOnly ? 0 : LINE,
         borderColor: theme.colors.outlineVariant,
-        borderRadius: onPress === undefined ? 0 : theme.radius.md,
+        borderRadius: onPress === undefined || rowOnly ? 0 : theme.radius.md,
         backgroundColor: theme.colors.surface,
         overflow: 'hidden',
       }}
     >
-      <Times onPress={onPress} name={cardName} hint={t('trip.open.a11yHint')} ripple={ripple}>
-        <View>
-          {to === undefined ? (
-            <AppText role="tripTime" style={navy}>
-              {t('trip.leavesCampus', { campusCode: campus.code, time: leaves })}
-            </AppText>
-          ) : (
-            <View
-              testID={`${testID}-first-line`}
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                columnGap: theme.space['3'],
-                rowGap: theme.space['2'],
-              }}
-            >
-              <View
-                testID={`${testID}-pickup`}
-                onLayout={(event) => {
-                  setPickupY(yOf(event));
-                }}
-                style={{ flexShrink: 1, alignItems: 'flex-start' }}
-              >
-                <AppText role="caption" style={caption}>
-                  {t('trip.pickupLabel')}
-                </AppText>
+      {rowOnly ? null : (
+        <>
+          <Times onPress={onPress} name={cardName} hint={t('trip.open.a11yHint')} ripple={ripple}>
+            <View>
+              {to === undefined ? (
                 <AppText role="tripTime" style={navy}>
-                  {formatTimeRange(to.range.from, to.range.to)}
+                  {t('trip.leavesCampus', { campusCode: campus.code, time: leaves })}
                 </AppText>
-              </View>
-              {/* On the shared line the pair ends on the card's end edge (S0-64); once wrapped it is
-                  start-aligned, the label over its own value (S0-65). */}
-              <View
-                testID={`${testID}-arrival`}
-                onLayout={(event) => {
-                  setArrivalY(yOf(event));
-                }}
-                style={{ alignItems: wrapped ? 'flex-start' : 'flex-end' }}
-              >
-                <AppText role="caption" style={caption}>
-                  {t('trip.arrivesBy')}
-                </AppText>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                  <AppText role="tripTime" {...hiddenFromAccessibility}>
-                    {STRUT}
-                  </AppText>
-                  {/* The promise: sectionTitle's size and weight, read as text, not as a header. */}
-                  <AppText
-                    role="sectionTitle"
-                    accessibilityRole="text"
-                    style={[navy, { fontVariant: ['tabular-nums'] }]}
+              ) : (
+                <View
+                  testID={`${testID}-first-line`}
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    columnGap: theme.space['3'],
+                    rowGap: theme.space['2'],
+                  }}
+                >
+                  <View
+                    testID={`${testID}-pickup`}
+                    onLayout={(event) => {
+                      setPickupY(yOf(event));
+                    }}
+                    style={{ flexShrink: 1, alignItems: 'flex-start' }}
                   >
-                    {to.arrival}
+                    <AppText role="caption" style={caption}>
+                      {t('trip.pickupLabel')}
+                    </AppText>
+                    <AppText role="tripTime" style={navy}>
+                      {formatTimeRange(to.range.from, to.range.to)}
+                    </AppText>
+                  </View>
+                  {/* On the shared line the pair ends on the card's end edge (S0-64); once wrapped it is
+                      start-aligned, the label over its own value (S0-65). */}
+                  <View
+                    testID={`${testID}-arrival`}
+                    onLayout={(event) => {
+                      setArrivalY(yOf(event));
+                    }}
+                    style={{ alignItems: wrapped ? 'flex-start' : 'flex-end' }}
+                  >
+                    <AppText role="caption" style={caption}>
+                      {t('trip.arrivesBy')}
+                    </AppText>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                      <AppText role="tripTime" {...hiddenFromAccessibility}>
+                        {STRUT}
+                      </AppText>
+                      {/* The promise: sectionTitle's size and weight, read as text, not as a header. */}
+                      <AppText
+                        role="sectionTitle"
+                        accessibilityRole="text"
+                        style={[navy, { fontVariant: ['tabular-nums'] }]}
+                      >
+                        {to.arrival}
+                      </AppText>
+                    </View>
+                  </View>
+                </View>
+              )}
+              {cost === undefined ? null : (
+                <View style={{ marginTop: theme.space['2'] }}>
+                  <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                    {cost}
+                  </AppText>
+                  <AppText role="caption" style={caption}>
+                    {t('costShare.indicative')}
                   </AppText>
                 </View>
-              </View>
+              )}
             </View>
-          )}
-          {cost === undefined ? null : (
-            <View style={{ marginTop: theme.space['2'] }}>
-              <AppText role="body" style={{ color: theme.colors.onSurface }}>
-                {cost}
-              </AppText>
-              <AppText role="caption" style={caption}>
-                {t('costShare.indicative')}
-              </AppText>
-            </View>
-          )}
-        </View>
-      </Times>
-      <View
-        testID={`${testID}-divider`}
-        style={{
-          height: LINE,
-          marginHorizontal: pad,
-          backgroundColor: theme.colors.outlineVariant,
-        }}
-      />
+          </Times>
+          <View
+            testID={`${testID}-divider`}
+            style={{
+              height: LINE,
+              marginHorizontal: pad,
+              backgroundColor: theme.colors.outlineVariant,
+            }}
+          />
+        </>
+      )}
       <TouchableRipple
         onPress={onDriverPress}
         rippleColor={ripple}
