@@ -152,6 +152,10 @@ describe('detection mode (the lane’s default)', () => {
     ['943120', elsewhere('/functions/v1/eta-live', { phpsessid: 'fictitious' })],
     ['931130', elsewhere('/rest/v1/rpc/admin_set_electricity_price', { p_reason: LINK_NOTE })],
     ['931130', elsewhere('/rest/v1/rpc/admin_set_fx_rate', { p_reason: LINK_NOTE })],
+    [
+      '931130',
+      elsewhere('/rest/v1/rpc/admin_other', { p_source_url: 'https://prices.example.test/a' }),
+    ],
   ])('still matches rule %s outside its exclusion (%#)', async (rule, call) => {
     const lines = () => docker(['logs', '--no-log-prefix', 'waf']).match(/"waf":"match".*/g) ?? [];
     const before = lines().length;

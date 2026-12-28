@@ -205,7 +205,7 @@ export const CALLS: readonly Call[] = [
   // The other two staff price entries take the same kind of source link.
   rpc('admin_set_electricity_price', {
     p_period_month: '2026-12-01',
-    p_tier: 'low',
+    p_tier: 'urban_below_700m',
     p_price_lbp_per_kwh: 9_000,
     p_source_url: 'https://prices.example.test/electricity/2026-12',
     p_reason: 'The tariff published for this month',
