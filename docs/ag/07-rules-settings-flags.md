@@ -25,7 +25,7 @@ Up to 50 values are saved together, all or none. If someone else saved first, th
 
 ## Feature flags
 
-A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exceptions are `features.live_location`, which is on and can be changed, `features.urgence` (the Emergency screen) and `features.ratings` (ratings and reliability counts), which are off and can be turned on once signed off. Ratings also wait for the new privacy notice. Also off and changeable, until the extras are signed off: `features.admin_stats`, `features.notification_preferences`, `features.offline_card` and `features.place_search`, and `features.live_traffic` (the See live traffic button), which also waits for the privacy notice.
+A flag (`features.*`) turns an optional part of CoUSJ on or off. They ship **off** and **read-only**, so a flag cannot be turned on from the console. The exceptions are `features.live_location`, which is on and can be changed, `features.urgence` (the Emergency screen) and `features.ratings` (ratings and reliability counts), which are off and can be turned on once signed off. Ratings also wait for the new privacy notice. Also off and changeable, until the extras are signed off: `features.admin_stats`, `features.notification_preferences`, `features.offline_card` and `features.place_search`, and `features.live_traffic` (the See live traffic button), which also waits for the privacy notice, and `features.saved_searches` (saved rides and alerts), which waits for it too.
 
 Other read-only values include `moderation.suspend_days` (7 and 30) and `moderation.ban_requires_admin`.
 
