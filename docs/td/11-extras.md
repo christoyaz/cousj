@@ -32,7 +32,7 @@ Flag `features.pricing`, off and read-only. Largely built (B69 to B72), switched
 - **Price data.** Fuel, electricity, exchange-rate and rule tables; the hourly reader of IPT's page (idle while the flag is off), manual entry and approval ([`20261225348100_b69_price_tables.sql`](../../supabase/migrations/20261225348100_b69_price_tables.sql), [`20261225349200_b69_fuel_price_job.sql`](../../supabase/migrations/20261225349200_b69_fuel_price_job.sql)).
 - **Amounts.** One server formula; publish choice, lock at acceptance, edits that only lower, settlement when the trip stops ([`20261225349300_b70_seat_price.sql`](../../supabase/migrations/20261225349300_b70_seat_price.sql), [`20261225351700_b70_settlement.sql`](../../supabase/migrations/20261225351700_b70_settlement.sql)). The request refuses a dearer amount than shown ([`20261225365000_b71_request_price.sql`](../../supabase/migrations/20261225365000_b71_request_price.sql)).
 - **Screens.** Amounts on publish, search, the trip page, requests and Trips; "How is this calculated?"; Your impact; the console's pricing and Car review pages.
-- **Impact.** One record per completed seat and USJ totals ([`20261225349400_b72_impact_records.sql`](../../supabase/migrations/20261225349400_b72_impact_records.sql)).
+- **Impact.** One record per completed seat on a measured route, and USJ totals ([`20261225349400_b72_impact_records.sql`](../../supabase/migrations/20261225349400_b72_impact_records.sql)).
 
 Not built: the switch that lets an admin turn it on, the phone flow and browser tests, and the price attack tests. Design: 04 §7 and §8.
 

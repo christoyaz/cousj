@@ -67,5 +67,5 @@ The rules of paranoia level 2 were counted to find these. A console read of a ta
 
 1. STI's answers: which product, the egress ranges, the TLS choice, whether STI runs its own monitor (OQ-WAF-1 to OQ-WAF-4).
 2. The rest of the WAF lane (B50a): the `waf-*` staging names and the frame-size case PT-WAF-05; blocking mode at the start of B99. Its limit stays: Coraza does not inspect WebSocket frames, so frame limits can only be given as measured sizes, and an open-source WAF is no proof for STI's product.
-3. The `media-upload` and `wallet-webhook` functions, the OpenAPI 3.1 description of the public surface (its generator is NOT BUILT; it would be handed to STI and never served), the measured traffic profile (B101) and the edge limits (B100).
+3. The `wallet-webhook` function, a test of `media-upload` through the WAF, the OpenAPI 3.1 description of the public surface (its generator is NOT BUILT; it would be handed to STI and never served), the measured traffic profile (B101) and the edge limits (B100).
 4. A run through STI's WAF after any policy change, following DG chapter 14, section 14.7. Until then, STI measures the testssl grade (target A, AC-ARCH-3) on its own endpoint.

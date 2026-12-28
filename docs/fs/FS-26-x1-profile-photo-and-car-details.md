@@ -33,7 +33,7 @@
 
 **Add or edit a car (M46, M47).** M46 My cars opens from Profile's "My cars" row, the Car row of Edit profile, or M19. It lists the caller's cars, the default first, with model, year, colour and the caller's own plate. M47 takes the model (search from 2 characters) or, under "My model isn't listed", one of eight categories; then the year, a colour, the plate and the Default car switch. Save adds or changes the car. The first car is the default. An existing car can be removed after a confirm; the oldest car left becomes the default if the removed one was.
 
-**Publish with a car (M19, M20).** M19 shows the default car and opens My cars (or the new-car form when there is none). M20 names the car, and the publish sends it. A weekly trip's later dates take the series' car. A car is not required to publish.
+**Publish with a car (M19, M20).** M19 shows the default car and opens My cars (or the new-car form when there is none). M20 names the car, and the publish sends it. A weekly trip's later dates take the series' car. A car is not required to publish, unless the cost is shared (X3).
 
 **Change a ride's car (M30, Edit trip).** The driver picks another of their cars, for one day (only while the trip is scheduled) or for the dates a weekly trip still has to make. The screen offers no "no car" choice; the database allows it.
 
@@ -43,7 +43,7 @@
 
 **Car review (B59).** A car saved as a category waits on the console's Car review page, where a moderator approves it, lowers its category or rejects it, and the driver is told. A moderator does not decide another staff member's car; an admin does.
 
-**Profile photo, server side.** `media-upload` cleans a JPEG (metadata removed, re-encoded) and stores it in a private bucket; `get-media-url` gives a 10-minute link to those who may see it; `media-sweep` deletes objects nothing holds any more. A report keeps the reported member's photo, and staff can show it and remove it from the report page. Removing a photo works with the flag off.
+**Profile photo, server side.** `media-upload` cleans a JPEG (metadata removed, re-encoded) and stores it in a private bucket; `get-media-url` gives a 10-minute link to those who may see it; `media-sweep` deletes objects nothing holds any more. A report keeps the reported member's photo, and staff can show it and remove it from the report page. The server calls that remove a photo work with the flag off; the console's photo block shows only with it on.
 
 <!-- /hand:flows -->
 

@@ -59,7 +59,7 @@ The generated [entity-relationship diagram](../generated/erd.md) lists every col
 | Operations                    | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`                                                                |
 | Extras (cars, prices, Impact) | `vehicle_models`, `vehicles`, `fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`, `impact_records`; `private.impact_steps`                                       |
 
-Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create two private storage buckets: `exports` (ZIP, at most 20 MB) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
+Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create three private storage buckets: `exports` (ZIP, at most 20 MB), `avatars` (profile photos, extra X1) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
 
 ## Enum types
 

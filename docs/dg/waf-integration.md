@@ -43,7 +43,7 @@ This is the page STI's security team configures its WAF from. Its one-page summa
 | `/functions/v1/*`        | `POST`, with two exceptions: `export-my-data` also answers `GET` (its download), and `ops-health` answers `GET` and `HEAD` only (header `x-ops-token`; design 01 §7.4 listed it under `POST` until the 18 December 2026 correction). On `main` the functions with an entry point are `ops-health`, `notify-dispatch`, `push-receipts`, `trip-quote`, `eta-live`, `export-my-data` and `export-sweep` (woken from inside the stack) |
 | `/healthz`               | the health URL (14.4)                                                                                                                                                                                                                                                                                                                                                                                                              |
 
-The design also names `media-upload` (the photo) and `wallet-webhook` (the wallet partner, extra X6, production only). Neither function exists on `main`: **NOT BUILT**. The sheet keeps their rows so STI can plan, and says so.
+The design also names `media-upload` (the photo) and `wallet-webhook` (the wallet partner, extra X6, production only). `media-upload` is built and switched off, and has not been run through the test WAF; `wallet-webhook` does not exist on `main`: **NOT BUILT**. The sheet keeps both rows so STI can plan.
 
 **Other names.** `tiles.*`: `GET` and `HEAD` with `Range` (206 answers) for `.pmtiles`, plus `.pbf`, `.json` and `.png` files, and Caddy answers with `Access-Control-Allow-Origin: *`. On staging the map files arrive through the `map-data` workflow (chapters 07 and 15). It does not send to a production host: there the folder stays empty until the host's owner sends the files by hand with `mapdata tiles` (chapter 07). `console.*` and `www.*`: `GET` and `HEAD` of static files; the console's content security policy forbids injected scripts (chapter 07).
 
@@ -136,7 +136,7 @@ When the lane exists, the same check is the integration suite run through the WA
 
 1. STI's answer on the TLS choice (14.1). The Caddy side of both choices is built; the answer sets `EDGE_TLS_MODE` and, for `http`, `EDGE_BIND_ADDRESS` (chapter 04).
 2. The WAF lane and its evidence (B50a), then blocking mode (B99).
-3. The `media-upload` and `wallet-webhook` functions (extras X1 and X6), whose paths the sheet already lists.
+3. The `wallet-webhook` function (extra X6), whose path the sheet already lists, and a test of `media-upload` (extra X1) through the WAF.
 4. The measured traffic profile (B101) and the edge limits fixed against STI's answer on campus NAT (B100).
 5. STI's answers to the open questions: which product, which egress ranges, which TLS choice, whether it runs its own monitor.
 

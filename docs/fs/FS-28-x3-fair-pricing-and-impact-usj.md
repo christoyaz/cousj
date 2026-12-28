@@ -36,11 +36,11 @@
 
 **Search, request, trip.** A passenger sees "at most" an amount, and "How is this calculated?" on the trip page shows the figures. The request sends the amount the app showed; if the seat now costs more, the server answers `price_changed` and the passenger confirms again.
 
-**Lock and settlement.** The amount is locked when the driver accepts and only goes down afterwards. When the trip stops, each seat's final amount is set and shared by the seats counted. No money moves here; the test wallet is [FS-31](FS-31-x6-wallet-in-test-mode.md).
+**Lock and settlement.** For one ride, the amount is locked when the driver accepts and only goes down afterwards. A weekly seat is priced again each week, and the passenger is told if it went up. When the trip stops, each seat's final amount is set and shared by the seats counted. No money moves here; the test wallet is [FS-31](FS-31-x6-wallet-in-test-mode.md).
 
-**Cars in review.** A car saved as a category is priced with a cap until a moderator decides on the console's Car review page. A rejected car shares no cost.
+**Cars in review.** A car saved as a category is priced with a cap until a moderator decides on the console's Car review page. A rejected car shares no cost: a new publish with it must be free, and seats already accepted on it become free.
 
-**Impact USJ.** Each completed seat leaves a record of the distance and the estimated fuel, CO₂ and money saved. The member sees their own and USJ's totals on the Your impact screen; staff see the block on the Stats page.
+**Impact USJ.** Each completed seat on a measured route leaves a record of the distance and the estimated fuel, CO₂ and money saved. The member sees their own and USJ's totals on the Your impact screen; staff see the block on the Stats page.
 
 <!-- /hand:flows -->
 
@@ -57,7 +57,7 @@
 | Minimum and step | US$1.00 per paid seat, in steps of US$0.05 rounded down |
 | Ceiling | the whole trip never collects more than its full cost at US$0.4616 per km; the ceiling wins over the minimum |
 | Driver | lower (from US$1.00) or free, never higher |
-| Lock | only goes down after acceptance |
+| Lock | for one ride, only goes down after acceptance |
 | Wording | "cost share", never "fare"; "indicative" while there is no payment |
 
 The full formula, sources and golden values are in [design 04 §7](../design/04-matching-maps-pricing.md) and §8 for Impact. The numbers above are the starting settings.
@@ -91,7 +91,8 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 | Code | When |
 | --- | --- |
-| `invalid_input` | `not_available` while the flag is off; a price below the minimum, off the step, or not allowed for that car |
+| `invalid_input` | `not_available` while the flag is off; a price below the minimum or off the step, above the server's amount, or raised in an edit |
+| `vehicle_required` | sharing the cost with no car, or with a rejected car |
 | `price_changed` | the seat costs more than the amount the app showed |
 | `fuel_price_invalid` | a fuel price an admin enters or approves fails the checks |
 

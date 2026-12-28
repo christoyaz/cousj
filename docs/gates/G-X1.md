@@ -93,7 +93,7 @@ The published demo notice (`privacy@v4`) says: "The app has no profile photo, ca
 >
 > **Car (optional, drivers).** Make, model, year, colour and plate, for up to three cars. Members who can open your trip see the model and colour. The full plate is shown to you and to a passenger with a confirmed seat, until one hour after the trip, and is in the trip details either of you chooses to share. Moderators and administrators see a masked plate. A car you remove is kept for 12 months and then deleted; deleting your account deletes your cars.
 
-The moderator's view of a photo is not built (B59): publish that part only once it is.
+The moderator's view of a photo is built (#1371, #1375), switched off.
 
 The in-app line `photo.explainer` (08 §20.8) says the photo is "shown only to members in a ride with you". Search results show it too (X1-9), so that line needs the same change.
 
