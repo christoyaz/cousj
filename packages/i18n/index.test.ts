@@ -61,6 +61,7 @@ describe('en.json: setting help for settings that are read', () => {
     'cancel.passenger_late_fee_pct',
     'late.full_refund_after_s',
     'late.half_refund_pct',
+    'match.max_detour_s',
     'ratings.min_for_average',
     'release.t1_window',
     'release.t2_window',
@@ -70,6 +71,8 @@ describe('en.json: setting help for settings that are read', () => {
       readFileSync(fileURLToPath(new URL('./en.json', import.meta.url)), 'utf8'),
     ) as Record<string, string>;
     expect(en[`settings.${key}.help`]).toBeTruthy();
-    expect(en[`settings.${key}.help`]).not.toMatch(/nothing uses it yet|no money moves yet/i);
+    expect(en[`settings.${key}.help`]).not.toMatch(
+      /nothing uses it yet|no money moves yet|search and ride requests do not check it/i,
+    );
   });
 });

@@ -53,7 +53,7 @@ Keys: 133.
 | `invite.max_detour_growth_s` | `300` | integer, seconds, 0 to 604800 | staff | yes | Core | If the detour grows by more than this after an invitation is sent, the invitation is out of date. |
 | `invite.max_pending_per_passenger` | `5` | integer, 1 to 1000000 | staff | yes | Core | The most unanswered invitations one passenger may hold. |
 | `invite.max_pending_per_trip` | `8` | integer, 1 to 1000000 | staff | yes | Core | The most unanswered invitations one trip may have. |
-| `late.full_refund_after_s` | `900` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving at the campus later than this is recorded in the full-refund level instead of the half-refund level (wallet only). Applies to seats accepted after the change. |
+| `late.full_refund_after_s` | `900` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving at the campus later than this is recorded in the full-refund level instead of the half-refund level. The refund itself (wallet only) uses the value from when the seat was accepted. |
 | `late.grace_s` | `300` | integer, seconds, 0 to 604800 | member | yes | Core | A driver arriving within this of the promised time is not late. Under five minutes counts as five minutes. |
 | `late.half_refund_pct` | `50` | integer, percent, 0 to 100 | member | yes | Core | The share refunded when a driver is late but below the full-refund level (wallet only). Applies to seats accepted after the change. |
 | `late.reevaluate_window` | `15` | integer, minutes, 1 to 525600 | member | yes | Core | How long after the first arrival report a more reliable one may replace it. |
@@ -84,7 +84,7 @@ Keys: 133.
 | `map.tiles_url` | `""` | string | public | yes | P1 | The address of the map tiles. |
 | `match.corridor_radius_m` | `3000` | integer, metres, 1 to 100000 | staff | yes | Core | How far from a driver's route a pickup may be for the trip to show in search. Also used when drivers look for passengers. |
 | `match.detour_bucket_s` | `120` | integer, seconds, 1 to 604800 | staff | yes | Core | Detour times shown to drivers for passenger pins and invitations are rounded up to steps of this size. |
-| `match.max_detour_s` | `1200` | integer, seconds, 0 to 604800 | staff | yes | Core | The longest extra driving an invited passenger may add to the driver's trip. Search and ride requests do not check it yet. |
+| `match.max_detour_s` | `1200` | integer, seconds, 0 to 604800 | staff | yes | Core | The longest extra driving an invited passenger may add to the driver's trip. Invites check it, and so do the first ten search results when route times are available. Ride requests do not. |
 | `match.max_results` | `20` | integer, 1 to 20 | staff | yes | Core | The most results one search returns, for trips or for passengers. |
 | `match.refine_top_n` | `10` | integer, 1 to 1000000 | staff | yes | Core | How many of the best candidates to route exactly. Nothing uses it yet. |
 | `match.time_window_min` | `30` | integer, minutes, 1 to 525600 | staff | yes | Core | How far from the wanted time a trip may be and still show in search. Also used when drivers look for passengers. |
@@ -105,7 +105,7 @@ Keys: 133.
 | `ratings.prompt_after_arrival` | `30` | integer, minutes, 0 to 525600 | member | yes | X4 | How long after arrival a member is asked to rate, once ratings are on. |
 | `ratings.window` | `7` | integer, days, 1 to 366 | member | yes | X4 | How long after a trip a rating can be given, once ratings are on. |
 | `release.t1_window` | `60` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held after a normal arrival that the passenger did not confirm (wallet only). |
-| `release.t2_window` | `1440` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held when the passenger did not confirm and the arrival was closed automatically, was flagged, or came from neither the driver's tap nor the geofence (wallet only). |
+| `release.t2_window` | `1440` | integer, minutes, 1 to 525600 | staff | yes | X6 | How long a payment is held when the passenger did not confirm and the arrival was closed automatically, was flagged as doubtful, or came from neither the driver's tap nor the geofence (wallet only). |
 | `reliability.window` | `12` | integer, months, 1 to 12 | staff | no | Core | The months over which reliability is counted. Fixed. |
 | `request.decline_cooldown_days` | `7` | integer, days, 0 to 30 | staff | yes | Core | The days after a refusal during which the two members may not send each other a request or an invitation, on any trip. |
 | `request.expiry_before_departure` | `15` | integer, minutes, 1 to 525600 | staff | yes | Core | An unanswered request expires this long before departure. |
