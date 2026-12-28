@@ -9,6 +9,7 @@ import {
   sharedLogFindings,
 } from './check.ts';
 import { generateInventory } from './inventory.ts';
+import { generateRlsMatrix } from './rls.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 
 const f = (id: string, rcm: string[]): Record<string, unknown> => ({
@@ -150,6 +151,7 @@ describe('generated catalogues (09 §9.3)', () => {
   it('docs:check compares the RPC catalogue and the data inventory too', () => {
     const files = generatedFiles([]);
     expect(files.get('docs/generated/rpc-catalogue.md')).toBe(generateRpcCatalogue());
+    expect(files.get('docs/generated/rls-matrix.md')).toBe(generateRlsMatrix());
     expect(files.get('docs/generated/data-inventory.md')).toBe(generateInventory());
   });
 });
