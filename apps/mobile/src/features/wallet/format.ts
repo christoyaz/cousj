@@ -13,7 +13,6 @@ const KINDS: Record<string, string> = {
   topup_credit: tk('wallet.kind.topup'),
   late_cancel_split: tk('wallet.kind.lateCancel'),
   no_show_capture: tk('wallet.kind.noShow'),
-  late_arrival_refund: tk('wallet.kind.lateRefund'),
   admin_adjust: tk('wallet.kind.adjustment'),
   reversal: tk('wallet.kind.reversal'),
 };
@@ -21,6 +20,10 @@ const KINDS: Record<string, string> = {
 export function kindKey(kind: string, amountMinor: number): string {
   if (kind === 'release') {
     return amountMinor < 0 ? tk('wallet.kind.ridePaid') : tk('wallet.kind.rideIncome');
+  }
+  // The refund itself is money that never left the passenger: each side's line is what moved.
+  if (kind === 'late_arrival_refund') {
+    return amountMinor < 0 ? tk('wallet.kind.latePaid') : tk('wallet.kind.lateIncome');
   }
   return KINDS[kind] ?? tk('wallet.kind.other');
 }

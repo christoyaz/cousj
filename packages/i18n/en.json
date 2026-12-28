@@ -2816,7 +2816,8 @@
   "wallet.kind.rideIncome": "Ride money received",
   "wallet.kind.lateCancel": "Late cancellation fee",
   "wallet.kind.noShow": "No-show charge",
-  "wallet.kind.lateRefund": "Late arrival refund",
+  "wallet.kind.latePaid": "Ride paid, reduced for late arrival",
+  "wallet.kind.lateIncome": "Ride money received, reduced for late arrival",
   "wallet.kind.adjustment": "Adjustment by staff",
   "wallet.kind.reversal": "Correction",
   "wallet.kind.other": "Wallet change"

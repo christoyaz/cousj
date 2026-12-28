@@ -24,7 +24,10 @@ begin
   -- B85: a completed seat whose driver gets less than the price (never more than was held) was cut for a late
   -- arrival: a fuller car's lower price is not a cut.
   v_late := p_rule = 'arrival' and exists (select 1 from public.bookings as b where b.id = v.booking_id
-    and coalesce(b.late_by_s, 0) > 0 and b.price_final_minor is not null
+    and coalesce(b.late_by_s, 0) > greatest(private.booking_rule(b, 'late.grace_s'), 300)
+    and b.price_final_minor is not null
+    and not exists (select 1 from public.disputes as d where d.booking_id = b.id and d.status = 'decided'
+      and (d.decision = 'both_void' or (d.decision = 'void' and d.opened_role = 'passenger')))
     and v_paid < least(b.price_final_minor, v.held_minor));
   -- A driver who has gone is paid nothing.
   if v.payee_id is null or exists (select 1 from wallet.wallet_accounts as a
