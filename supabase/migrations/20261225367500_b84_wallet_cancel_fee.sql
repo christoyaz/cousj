@@ -56,10 +56,11 @@ begin
     else
       v_reason := private.passenger_cancel_terms(v, v_trip, v_now);
       -- X6: only money held for this seat can be taken, and the answer is the most that can be: the booking's late
-      -- percentage of what is held, to the lower 5 cents. The settlement takes its percentage of the price with the
+      -- percentage of what is held (less if the locked price has since fallen), to the lower 5 cents. The settlement takes its percentage of the price with the
       -- roster at the cancel, never more than was locked (private.wallet_share), so the fee shown is never passed.
       if v_reason = 'late' then
-        select pg_catalog.div(h.held_minor * private.booking_rule(v, 'cancel.passenger_late_fee_pct'), 500) * 5
+        select pg_catalog.div(least(h.held_minor, coalesce(v.price_locked_minor, 0))
+            * private.booking_rule(v, 'cancel.passenger_late_fee_pct'), 500) * 5
           into v_fee
         from wallet.wallet_holds as h
         where h.booking_id = v.id and h.status <> 'settled';

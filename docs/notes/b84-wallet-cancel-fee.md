@@ -2,8 +2,8 @@
 
 ### Added
 
-- B84: a passenger cancelling late is told the fee when money is held for the seat, and the driver's cancel says
-  passengers are refunded while paid rides are on (behind `features.wallet`, off).
+- B84: a passenger cancelling late is told the most the fee can be when money is held for the seat, and the
+  driver's cancel says held money is returned while paid rides are on (behind `features.wallet`, off).
 
 ## AI-USAGE
 

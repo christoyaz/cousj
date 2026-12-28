@@ -5,7 +5,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(8);
+select plan(9);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -72,15 +72,27 @@ select private.job_release_due(now() + interval '3 days');
 select is((select released_minor from wallet.wallet_holds where booking_id = pg_temp.seat()), 100::bigint,
   'with the same riders, the settlement takes that amount');
 rollback to savepoint booked;
--- Another rider leaves while the sheet is open: each share is dearer, but never past what was shown.
+-- The sheet is read with more riders aboard, who leave before the passenger confirms: each share is dearer then,
+-- but never past what was shown.
+set local session_replication_role = replica;
+update public.bookings set status = 'confirmed', cancelled_at = null, confirmed_at = now() - interval '2 days'
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and id <> pg_temp.seat();
+set local session_replication_role = origin;
+create temporary table shown as
+  select (public.get_cancel_terms(p_booking_id => pg_temp.seat()) ->> 'fee_minor')::bigint as fee;
 set local session_replication_role = replica;
 update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now() - interval '1 minute'
-where trip_id = 'a2800000-0000-4000-8000-000000000001' and id <> pg_temp.seat() and status = 'confirmed';
+where trip_id = 'a2800000-0000-4000-8000-000000000001' and id <> pg_temp.seat();
 set local session_replication_role = origin;
 select lives_ok($$ select public.cancel_booking(pg_temp.seat(), 'occurrence', true) $$, 'cancels after the roster shrank');
 select private.job_release_due(now() + interval '3 days');
-select is((select released_minor <= 100 from wallet.wallet_holds where booking_id = pg_temp.seat()), true,
-  'no more than the fee shown is taken');
+select is((select h.released_minor <= shown.fee from wallet.wallet_holds as h, shown
+  where h.booking_id = pg_temp.seat()), true, 'no more than the fee shown is taken');
+rollback to savepoint booked;
+set local session_replication_role = replica;
+update public.bookings set price_locked_minor = 0 where id = pg_temp.seat();
+set local session_replication_role = origin;
+select is(pg_temp.terms(), 'late/0', 'a price that fell to nothing leaves no fee');
 rollback to savepoint booked;
 select pg_temp.leave_in('3 days');
 select is(pg_temp.terms(), 'window/-', 'in time, no fee');

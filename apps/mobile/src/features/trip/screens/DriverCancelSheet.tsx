@@ -44,7 +44,7 @@ export interface DriverCancelSheetProps {
   terms: TermsQuery;
   /** The full name of the one passenger the driver removes; absent for the whole trip. */
   passenger?: string;
-  /** The wallet is on (X6): the line adds "and fully refunded". Off by default; no flag reader exists yet. */
+  /** Paid rides are on (X6): the line adds that held money is returned. */
   walletOn?: boolean;
   /** The cancel runs. */
   submitting: boolean;
