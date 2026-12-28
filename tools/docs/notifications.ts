@@ -7,19 +7,27 @@ const MIGRATIONS = 'supabase/migrations';
 const TEXTS = 'packages/i18n/en.json';
 const DEFINITION = /create (?:or replace )?function private\.push_catalogue\([\s\S]*?\n\$\$;/g;
 
+// Any statement that makes, changes or drops the function, however it is written.
+const CHANGE =
+  /\b(?:create|alter|drop)\b[^;(]*?\bfunction\s+(?:if\s+exists\s+)?(?:"?private"?\s*\.\s*)?"?push_catalogue\b/i;
+const uncommented = (sql: string): string => sql.replace(/\/\*[\s\S]*?\*\/|--[^\n]*/g, '');
+
 export type Migration = { name: string; sql: string };
 export type Event = { event: string; key: string; priority: string };
 export type Catalogue = { migration: string; events: Event[] };
 
 export function latestCatalogue(migrations: Migration[]): Catalogue {
   for (const { name, sql } of [...migrations].sort((a, b) => (a.name < b.name ? 1 : -1))) {
-    const body = sql.match(DEFINITION)?.at(-1);
-    if (body === undefined) continue;
+    const code = uncommented(sql);
+    if (!CHANGE.test(code)) continue;
+    const body = code.match(DEFINITION)?.at(-1);
+    if (body === undefined)
+      throw new Error(`${name}: changes private.push_catalogue in a way this cannot read`);
     const values = body.slice(body.indexOf('(values'), body.lastIndexOf(') as c ('));
-    const events = [...values.matchAll(/\('([a-z0-9_.]+)', '([a-z0-9_.]*)', '([a-z]+)'\)/g)].map(
-      ([, event = '', key = '', priority = '']) => ({ event, key, priority }),
-    );
-    const written = values.match(/\('/g)?.length ?? 0;
+    const events = [
+      ...values.matchAll(/\(\s*'([a-z0-9_.]+)',\s*'([a-z0-9_.]*)',\s*'([a-z]+)'\s*\)/g),
+    ].map(([, event = '', key = '', priority = '']) => ({ event, key, priority }));
+    const written = values.match(/\(\s*'/g)?.length ?? 0;
     if (events.length === 0 || events.length !== written)
       throw new Error(
         `${name}: read ${String(events.length)} of ${String(written)} push_catalogue rows`,
@@ -39,8 +47,11 @@ export function renderNotifications(catalogue: Catalogue, texts: Record<string, 
     // The sentence that needs no value: `title.plain` where the title names somebody or a day.
     const title =
       texts[`notifications.${event}.title.plain`] ?? need(`notifications.${event}.title`);
-    const push = key === '' ? '— (inbox only)' : cell(need(key));
-    return `| \`${event}\` | ${cell(title)} | ${push} | ${key === '' ? '—' : cell(priority)} |`;
+    const push =
+      key === ''
+        ? ['— (inbox only)', '—', '—']
+        : [need(key.replace('push.', 'push.title.')), need(key), priority].map(cell);
+    return `| \`${event}\` | ${[cell(title), ...push].join(' | ')} |`;
   });
   const pushed = catalogue.events.filter(({ key }) => key !== '').length;
   return (
@@ -50,14 +61,16 @@ export function renderNotifications(catalogue: Catalogue, texts: Record<string, 
       '',
       `The event types of \`private.push_catalogue\` (latest definition: \`${MIGRATIONS}/${catalogue.migration}\`)`,
       `with the English texts of \`${TEXTS}\`. A type listed here is one the database accepts, not proof that the app`,
-      'sends it yet. Every event lands in the inbox; a push is also queued only where a lock-screen text is shown,',
-      'and a member’s settings, a block or an account deletion can stop it. The lock-screen text below is the generic',
-      'one: for most of them, where the trip is known, a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.',
+      'sends it yet. An event writes an inbox row, except to the person who caused it or, for most types, to someone',
+      'who blocked them; a push is also queued only for a type with a lock-screen text, and a member’s settings or a',
+      'pending account deletion can stop the push. The inbox title shown is the one without names or dates: the app',
+      'uses a fuller one where it has them. The lock-screen line is the generic one: for most types, where the trip is',
+      'known, a dated form is sent instead (`push.at.*`). Recipients are in design 03 §3.20.',
       '',
       `Events: ${String(catalogue.events.length)}, of which ${String(pushed)} with a push.`,
       '',
-      '| Event | Inbox title | Lock-screen text | Priority |',
-      '| --- | --- | --- | --- |',
+      '| Event | Inbox title (no names or dates) | Push title | Lock-screen line | Priority |',
+      '| --- | --- | --- | --- | --- |',
       ...rows,
     ].join('\n') + '\n'
   );
