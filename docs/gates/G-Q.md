@@ -2,7 +2,7 @@
 
 > Sources: `docs/design/BUILD-STEPS.md` B55, design 09 §4.8 (R4), §9.4 and §10.2; `docs/gates/README.md`. Written at: B55. Drafted Thu 24 Dec 2026 against `main` at `ad04ed28`, by content. No test was re-run for this draft: GREEN rests on the file or the dated run named on the line.
 
-**This is a draft. The gate has not passed.** A gate passes when every line is green, or accepted with a reason (09 §4.8, R4). Tag `v0.3.0` and the decision are the student's (09 §7.1). The G-F record ([G-F.md](G-F.md), B22) lands in the same pull request as this one; the G-C record (B48) is not written.
+**This is a draft. The gate has not passed.** A gate passes when every line is green, or accepted with a reason (09 §4.8, R4). The decision is the student's (09 §7.1). **Note, Mon 28 Dec 2026:** design 09 names a tag `v0.3.0` for this gate, but only `rc.1` and `v1.0.0` are ever tagged (the project owner, Tue 15 Dec 2026), so the sign-off is the student's recorded yes, dated on this page. The G-F record ([G-F.md](G-F.md), B22) lands in the same pull request as this one; the G-C record (B48) is not written.
 
 **Refreshed Sat 26 Dec 2026 against `main` at `3e77e3898`; still a draft.** Table states are as of this date; the G-C record ([G-C.md](G-C.md)) is now written. Lines corrected after merging `main` at `ee7aecece` (G-C 1b, 3b, 4 and 5a, and G-Q's count of never-passed flows) were re-checked there; the others were not.
 
@@ -58,7 +58,7 @@ _Correction, Thu 24 Dec 2026 (B21):_ row 1 says `nightly.yml` has no Android job
 
 ## What still needs a person or a device (informational)
 
-The student: phone runs, the recording, the hallway test, review of the docs, deck and legal texts, the iOS run, the staging switches, the tag. Claude: runs of the attack script and the missing flows, the reports pack, the RCM evidence, the `TODO(docs)`.
+The student: phone runs, the recording, the hallway test, review of the docs, deck and legal texts, the iOS run, the staging switches, the recorded yes. Claude: runs of the attack script and the missing flows, the reports pack, the RCM evidence, the `TODO(docs)`.
 
 ## The question
 
