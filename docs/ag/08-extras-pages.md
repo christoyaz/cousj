@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 08); 06 §9.12–§9.17; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/router.tsx`, `components/Shell.tsx`.
 
-**Draft status.** Of the pages for extras, the Pricing and Stats pages are built:
+**Draft status.** Of the pages for extras, the Pricing, Vehicle review and Stats pages are built:
 
 | Extra page (design 06 §9.12–§9.17)       | State            |
 | ---------------------------------------- | ---------------- |

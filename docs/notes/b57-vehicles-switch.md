@@ -11,3 +11,11 @@
 | Date            | Step | What                                                              |
 | --------------- | ---- | ----------------------------------------------------------------- |
 | Mon 28 Dec 2026 | B57  | Cloud thread (Claude Sonnet, Opus review): the car switch opened. |
+
+## steps-status
+
+```yaml
+steps:
+  B57:
+    notes: 'Car tables, calls, screens, publish, share card, car change, model list and the console switch built, switched off. Left: e1-01.'
+```
