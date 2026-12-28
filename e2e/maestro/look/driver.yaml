@@ -124,6 +124,12 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M16-publish
+# Next is off while the quote for the new time is asked.
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+      enabled: true
+    timeout: 60000
 - tapOn:
     id: 'publish-route-action'
 - extendedWaitUntil:

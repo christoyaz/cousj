@@ -52,8 +52,13 @@ tags:
     index: 0
 - extendedWaitUntil:
     visible:
-      id: 'trip.sheet|trip.driver.sheet'
+      id: 'trip.sheet'
     timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+# The sheet opens at its peek; one press of the handle is the half height the board shows.
+- tapOn:
+    id: 'trip.sheet-handle'
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M26-booked-passenger
@@ -91,7 +96,8 @@ tags:
 - tapOn:
     id: 'profile-edit'
 - extendedWaitUntil:
-    visible: 'Edit profile'
+    visible:
+      id: 'profile-edit-faculty'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -107,7 +113,8 @@ tags:
 - tapOn:
     id: 'profile-row-settings'
 - extendedWaitUntil:
-    visible: 'Settings'
+    visible:
+      id: 'settings'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -123,7 +130,8 @@ tags:
 - tapOn:
     id: 'profile-row-help'
 - extendedWaitUntil:
-    visible: 'Help .*'
+    visible:
+      id: 'help'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -139,7 +147,8 @@ tags:
 - tapOn:
     id: 'profile-row-charter'
 - extendedWaitUntil:
-    visible: 'Community charter'
+    visible:
+      id: 'legal-document-body'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
