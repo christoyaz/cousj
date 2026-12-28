@@ -36,7 +36,7 @@ Only the event is sent, never the position. A database check accepts only these 
 
 ## Late arrivals
 
-The server compares the arrival time with the promised latest arrival. More than 5 minutes late creates a pending mark; the driver can contest within 24 hours; staff decide. The contest text is visible to the driver and staff only. No money moves (the wallet is not built). A passenger's tap and the automatic trip closing never measure lateness.
+The server compares the arrival time with the promised latest arrival. More than 5 minutes late creates a pending mark; the driver can contest within 24 hours; staff decide. The contest text is visible to the driver and staff only. No money moves while the test wallet is off ([chapter 11](11-money.md)). A passenger's tap and the automatic trip closing never measure lateness.
 
 **Trust limit:** the time and the flags come from the driver's phone, so a modified app could report a false arrival. The server caps the device's dwell value and time and records flags; the contest and staff review are the remedy.
 

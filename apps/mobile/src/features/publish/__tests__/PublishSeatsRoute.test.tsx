@@ -22,6 +22,7 @@ jest.mock('../PublishDraftProvider', () => ({
   usePublishDraft: () => ({
     form: mockForm,
     dispatch: mockDispatch,
+    quote: { status: 'loading' },
     unanswered: { read: () => mockHeld, keep: jest.fn() },
   }),
 }));

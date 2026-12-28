@@ -3,15 +3,16 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(85);
+select plan(84);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.ratings'::regclass), 'RLS is enabled on public.ratings');
+select is((select count(*)::int from pg_catalog.pg_policies where schemaname = 'public' and tablename = 'ratings'), 0, 'public.ratings has no policy');
+select ok(tests.no_privilege('public.ratings'), 'anon, authenticated and service_role hold no privilege on public.ratings');
 select tests.check_select('anon', 'public.ratings', 'true', false, 'anon reads no row of public.ratings');
 select tests.check_select('svc', 'public.ratings', 'true', false, 'svc reads no row of public.ratings');
 select tests.selector_has_rows('public.ratings', array['id = ''a3b00000-0000-4000-8000-000000000001'''], 'ra_hidden of public.ratings matches a fixture row for at least one persona (F3)');
 select tests.check_select('U-DRV', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'U-DRV reads nothing of ra_hidden of public.ratings');
-select tests.persona_has_rows('public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', true, 'U-ACC owns a fixture row of ra_hidden of public.ratings, so its read is not "0 of 0" (pass 2)');
-select tests.check_select('U-ACC', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', true, 'U-ACC reads ra_hidden of public.ratings');
+select tests.check_select('U-ACC', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'U-ACC reads nothing of ra_hidden of public.ratings');
 select tests.check_select('U-REQ', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'U-REQ reads nothing of ra_hidden of public.ratings');
 select tests.check_select('U-INV', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'U-INV reads nothing of ra_hidden of public.ratings');
 select tests.check_select('U-PIN', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'U-PIN reads nothing of ra_hidden of public.ratings');
@@ -25,8 +26,7 @@ select tests.check_select('U-BAN', 'public.ratings', 'id = ''a3b00000-0000-4000-
 select tests.check_select('MOD', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'MOD reads nothing of ra_hidden of public.ratings');
 select tests.check_select('ADM', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000001''', false, 'ADM reads nothing of ra_hidden of public.ratings');
 select tests.selector_has_rows('public.ratings', array['id = ''a3b00000-0000-4000-8000-000000000002'''], 'ra_open of public.ratings matches a fixture row for at least one persona (F3)');
-select tests.persona_has_rows('public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', true, 'U-DRV owns a fixture row of ra_open of public.ratings, so its read is not "0 of 0" (pass 2)');
-select tests.check_select('U-DRV', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', true, 'U-DRV reads ra_open of public.ratings');
+select tests.check_select('U-DRV', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-DRV reads nothing of ra_open of public.ratings');
 select tests.check_select('U-ACC', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-ACC reads nothing of ra_open of public.ratings');
 select tests.check_select('U-REQ', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-REQ reads nothing of ra_open of public.ratings');
 select tests.check_select('U-INV', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-INV reads nothing of ra_open of public.ratings');
@@ -35,8 +35,7 @@ select tests.check_select('U-UNR', 'public.ratings', 'id = ''a3b00000-0000-4000-
 select tests.check_select('U-BLK', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-BLK reads nothing of ra_open of public.ratings');
 select tests.check_select('U-SUS', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-SUS reads nothing of ra_open of public.ratings');
 select tests.check_select('U-PAST', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-PAST reads nothing of ra_open of public.ratings');
-select tests.persona_has_rows('public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', true, 'U-CXL owns a fixture row of ra_open of public.ratings, so its read is not "0 of 0" (pass 2)');
-select tests.check_select('U-CXL', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', true, 'U-CXL reads ra_open of public.ratings');
+select tests.check_select('U-CXL', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-CXL reads nothing of ra_open of public.ratings');
 select tests.check_select('U-NEW', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-NEW reads nothing of ra_open of public.ratings');
 select tests.check_select('U-BAN', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'U-BAN reads nothing of ra_open of public.ratings');
 select tests.check_select('MOD', 'public.ratings', 'id = ''a3b00000-0000-4000-8000-000000000002''', false, 'MOD reads nothing of ra_open of public.ratings');

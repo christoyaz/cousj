@@ -13,7 +13,8 @@ export const WORKFLOW_ID = 'ios-sim-lane';
  * name that is no run is refused: built as the About run it could never sign in, and costs the minutes.
  */
 export const workflowFor = (suite: string): string => {
-  if (suite === 'ios-signed-in' || suite in RUNS) return 'ios-sim-signed-in';
+  if (suite === 'ios-signed-in' || suite === 'ios-sign-in' || suite in RUNS)
+    return 'ios-sim-signed-in';
   if (suite.startsWith('ios-ds12'))
     throw new Error(`no run named ${suite}: the runs are ${Object.keys(RUNS).join(', ')}`);
   return WORKFLOW_ID;

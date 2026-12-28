@@ -4,7 +4,7 @@
 
 _CoUSJ — Security & Privacy Dossier_, in English, with a 1–2 page French « Synthèse » at the front ([synthese.fr.md](synthese.fr.md)). It answers the brief's _description des mesures de sécurité mises en œuvre_ (a description of the security measures put in place) and the addendum's security instruction (rcm rows ADD-SEC, ADD-SEC-IP, ADD-SEC-WAF, ADD-SEC-DP). Its output is a PDF plus the evidence archive (09 §9.1). Section 08 §24 owns the outline; 09 §9.2 says where it lives, which parts are generated and when each chapter is written.
 
-Generated parts are marked ⚙. `pnpm docs:gen` builds them (09 §9.3): the brief traceability (chapter 0, `tools/docs/brief-trace.ts`), the RLS and RPC matrices (chapter 5, `security/rls-gen.ts --docs`), the data inventory (chapter 6, `tools/docs/inventory.ts`) and the security results (chapter 16, `tools/docs/security-summary.ts`).
+Generated parts are marked ⚙. `pnpm docs:gen` builds them (09 §9.3): the brief traceability (chapter 0, `tools/docs/brief-trace.ts`), the RLS and RPC matrices (chapter 5, `tools/docs/rls.ts` and `tools/docs/rpc.ts`), the data inventory (chapter 6, `tools/docs/inventory.ts`) and the security results (chapter 16, `tools/docs/security-summary.ts`).
 
 ## Chapters
 

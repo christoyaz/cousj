@@ -4,7 +4,7 @@
 // transaction that is rolled back, so the local database keeps what it had.
 import { describe, expect, it } from 'vitest';
 import { psql } from '../security/db.ts';
-import { beirutClock, demoPlan, demoSql } from './seed.ts';
+import { beirutClock, demoPlan, demoSql, localities, localitiesSql } from './seed.ts';
 
 // The seed is dated from the moment it runs, as `pnpm demo:reset` dates it, since the helpers read its rows
 // against the database's own clock (`now()`): a fixed date here ran out when the 7-day suspension it gives
@@ -137,7 +137,7 @@ interface SeriesDay {
 
 /**
  * Seeds a reset at `now` and returns what is wrong with the series the job made, as a list (empty when all holds):
- * Karim's S1 only on Tuesday to Friday at 07:25 and his return at 17:30 (when the job made any: a reset inside the
+ * Karim's S1 only on Tuesday to Friday at 07:20 and his return at 17:30 (when the job made any: a reset inside the
  * break makes none), his Monday trips (today's on a Monday, none else), every candidate date accounted for, no trip
  * on a holiday, and on a horizon with no holiday more than ten trips made.
  */
@@ -151,7 +151,7 @@ function seriesProblems(now: Date): string[] {
                             and extract(isodow from t.departure_at at time zone 'Asia/Beirut') not in (2, 3, 4, 5))),
       's1_off_time', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
                       where s.driver_id = '${KARIM}' and s.direction = 'to_campus'
-                        and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:25'),
+                        and (t.departure_at at time zone 'Asia/Beirut')::time <> '07:20'),
       'r1_made', (select count(*) from public.trips as t join public.trip_series as s on s.id = t.series_id
                   where s.driver_id = '${KARIM}' and s.direction = 'from_campus'),
       'return_time', (select json_agg(distinct (t.departure_at at time zone 'Asia/Beirut')::time::text)
@@ -284,10 +284,54 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     expect(out.seeded).toBe(3);
   });
 
+  it('loads each town name once, and none that a place nearby already names (B94)', () => {
+    // One spelling for the comparison: case, hyphens, "el"/"al" and doubled letters do not make another place.
+    const key = (column: string) =>
+      `regexp_replace(regexp_replace(private.place_key(${column}, ''), '\\m(el|al) ', '', 'g'), '(.)\\1+', '\\1', 'g')`;
+    const out = seeded(
+      `select json_build_object('towns', (select count(*) from private.place_names),
+  'twice', (select count(*) from private.place_names n join public.places p
+    on extensions.st_dwithin(p.location, n.location, 3000) and ${key('p.name')} = ${key('n.name')}
+    where n.name <> 'El Hamra'))`,
+    ) as { towns: number; twice: number };
+    expect(out.twice).toBe(0);
+    expect(out.towns).toBeGreaterThan(1500);
+    expect(out.towns).toBeLessThanOrEqual(localities().length);
+  });
+
+  it('finds Beirut’s Hamra under the name with its article too (B94)', () => {
+    const out = seeded(
+      `update public.app_settings set value = 'true' where key = 'features.place_search';
+select set_config('request.jwt.claims', '{"sub": "${KARIM}", "role": "authenticated"}', true);
+select json_build_object('beirut', (select count(*) from jsonb_array_elements(public.search_places('El Hamra')) as h
+  where h ->> 'district' = 'Beirut'))`,
+    ) as { beirut: number };
+    expect(out.beirut).toBeGreaterThan(0);
+  });
+
+  it('replaces older town rows with the file, and leaves every place (B94)', () => {
+    const out = seeded(
+      `insert into private.place_names (id, name, location, locality, district)
+values ('b9400000-0000-4000-8000-00000000aaaa', 'Gone town', 'SRID=4326;POINT(35.6 33.9)', 'Metn', 'Metn');
+update private.place_names set name = 'Old name' where id = (select id from private.place_names where name <> 'Gone town' order by id limit 1);
+create temp table spots as select count(*) as n from public.places;
+${localitiesSql()}
+select json_build_object('old', (select count(*) from private.place_names where name in ('Gone town', 'Old name')),
+  'spots', (select count(*) from public.places) - (select n from spots))`,
+    ) as { old: number; spots: number };
+    expect(out).toEqual({ old: 0, spots: 0 });
+  });
+
   it('refuses a second load on a database that already holds accounts', () => {
-    expect(() => seeded(`${demoSql(new Date())}\nselect 'null'::json`)).toThrow(
-      /demo seed refused/,
-    );
+    // psql stops at the guard without reading the rest of a long script, so the throw can be node's EPIPE: the
+    // refusal is then in psql's own error output.
+    let said = '';
+    try {
+      seeded(`${demoSql(new Date())}\nselect 'null'::json`);
+    } catch (error) {
+      said = `${(error as Error).message}\n${(error as { stderr?: string }).stderr ?? ''}`;
+    }
+    expect(said).toMatch(/demo seed refused/);
   });
 
   it('seeds the rides: 18 seats (7 upcoming, 11 completed), 12 pending requests, one chat per seat', () => {
@@ -507,7 +551,7 @@ select json_build_object('cst', jsonb_array_length(public.list_places((select id
     for (let day = first; day < first + 28 * 86_400_000; day += 86_400_000) {
       const date = new Date(day).toISOString().slice(0, 10);
       for (const hour of ['04:00', '19:00', '21:58']) {
-        // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:25 commutes, and in the last
+        // 06:00, 21:00 and 23:58 in Beirut (UTC+2 in winter): before and after the 07:20 commutes, and in the last
         // minutes of the day, when today's trip (480 s after the reset) already leaves on the next day.
         const now = new Date(Math.max(Date.parse(`${date}T${hour}:00Z`), Date.now()));
         for (const problem of seriesProblems(now))

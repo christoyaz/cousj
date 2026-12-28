@@ -125,11 +125,16 @@ rows:
     note: Reports.
   - id: PT-BOLA-08
     area: Objects
-    status: partial
+    status: proven
     proof:
       - supabase/tests/rls/public.disputes.test.sql
       - supabase/tests/database/39-no-shows.test.sql
-    note: Disputes are proven. Wallet rows do not exist until X6.
+      - supabase/tests/rls/wallet.wallet_accounts.test.sql
+      - supabase/tests/rls/wallet.wallet_holds.test.sql
+      - supabase/tests/rls/wallet.wallet_journals.test.sql
+      - supabase/tests/rls/wallet.wallet_ledger.test.sql
+      - supabase/tests/database/115-wallet-reads.test.sql
+    note: 'Another member reads no dispute of a trip they are not in. No signed-in role holds any privilege on a wallet table, and the wallet reads answer the caller’s own money only.'
   # ---- PT-BOPLA: properties --------------------------------------------------------------------------------
   - id: PT-BOPLA-01
     area: Properties
@@ -151,7 +156,7 @@ rows:
     proof:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
-    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: the refine mode of trip-quote, whose answer by its source holds a trip id, a version, rounded detours and a flag. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
+    note: 'Swept for identifiers, phone, role and the Verified date: the success answers of every member RPC that carries data about others (a member RPC is swept or excluded with a reason), search-trips and five of the six trip-quote modes (publish, pin, edit, insert, invite) through the running functions, both forms of the sixth (refine), eta-live and export-my-data through their own handlers over the live database (routing stubbed; the export holds no other member e-mail, object id or account id). Excluded as the caller own data or a published text. Not swept: get-media-url, which answers with a signed link to a member photo. Refusal bodies are not scanned for identifiers, apart from two. Direct table reads rest on the column grants and RLS tests.'
   - id: PT-BOPLA-04
     area: Properties
     status: proven
@@ -162,12 +167,18 @@ rows:
     note: 'No client role may select the plate column. get_trip_vehicle gives the plate to the driver and to a confirmed or boarded passenger, to one hour after the trip ends; a pending requester, a cancelled seat and a seat on another trip read none. The live sweep asks as the driver, a passenger and a requester.'
   - id: PT-BOPLA-05
     area: Properties
-    status: partial
+    status: proven
     proof:
       - supabase/tests/rls/public.profiles.test.sql
       - supabase/tests/database/32-profile.test.sql
       - supabase/tests/database/51-user-reads.test.sql
-    note: Member role and Verified timestamp are proven. Amounts do not exist until X3 and X6.
+      - tools/pentest/price/pt-price.int.test.ts
+      - supabase/tests/rls/wallet.wallet_accounts.test.sql
+      - supabase/tests/rls/wallet.wallet_holds.test.sql
+      - supabase/tests/rls/wallet.wallet_journals.test.sql
+      - supabase/tests/rls/wallet.wallet_ledger.test.sql
+      - supabase/tests/database/115-wallet-reads.test.sql
+    note: 'Member role, the Verified timestamp, the seat amounts and the wallet’s amounts: none is readable or writable beyond what the design allows.'
   # ---- PT-BFLA: functions ----------------------------------------------------------------------------------
   - id: PT-BFLA-01
     area: Functions
@@ -296,11 +307,11 @@ rows:
     note: "No table can hold a coordinate (T-LIVE-SCHEMA), and a position sent to eta-live and on the live channel is in no local container log and in no table of the app, sign-in, broadcast, Storage, outbound-call and job schemas, to four decimals (on this stack eta-live stops at routing, 503). The route server's and Caddy's logs and the other staging sinks are searched only by the nightly log-grep, once it is switched on. Not searched: a full route on a phone (the Maestro golden path, B21)."
   - id: PT-LIVE-06
     area: Live location
-    status: partial
+    status: proven
     proof:
       - tools/ci/eslint-config.test.ts
       - tools/checks/native-guard.test.ts
-    note: "The lint rule bans every background-location and geofencing call (a planted call turns it red) and native-guard reads the merged manifest in CI; the check of an installed APK is MobSF's (B50, needs an APK)."
+    note: 'The lint rule bans every background-location and geofencing call (a planted call turns it red) and native-guard reads the manifest Gradle merges, which the APK ships. MobSF read a locally built staging APK on 25 Dec 2026 (evidence/security/mobsf-android-2026-12-25.md).'
   # ---- PT-RATE: limits (08 §14.3) --------------------------------------------------------------------------------
   - id: PT-RATE-01
     area: Limits
@@ -314,7 +325,8 @@ rows:
     status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
-    note: 'A grid of pins stops at the same cap. The monitoring flag (limits.search_flag_per_day, 08 §14.2): the server part is built (admin_list_search_flags, 83-search-flags.test.sql); the console page that shows it is not.'
+      - supabase/tests/database/83-search-flags.test.sql
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list; and the test does not take one member over the threshold by scanning.'
   - id: PT-RATE-03
     area: Limits
     status: proven
@@ -324,20 +336,23 @@ rows:
     note: "Request and invite floods stop at the caps (database level; the HTTP 429 shape is PT-RATE-01's)."
   - id: PT-RATE-04
     area: Limits
-    status: not_local
-    note: "Auth's per-IP limits (supabase/config.toml [auth.rate_limit]) would lock the suite's own sign-ins for five minutes; run in the self-pentest on staging (B99)."
+    status: proven
+    proof:
+      - tools/pentest/rate/pt-rate-auth.int.test.ts
+    note: 'A burst of token refreshes from one address meets 429 and another address is still answered, on a second sign-in server with the production compose’s client-address header. The limit is lowered to one for the test, so this proves the mechanism and not the production number. The burst against the staging edge stays in the staging self-pentest (B99).'
   - id: PT-RATE-05
     area: Limits
     status: partial
     proof:
       - tools/checks/caddyfile.test.ts
-    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically. The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; passed on staging 26 Dec 2026, evidence/pentest/2026-12-26/pt-rate-05.md). Still owed: compose-smoke, Auth's own limits and the address in Auth's audit row."
+    note: "The Caddyfile's trusted-proxy and rate-limit text is checked statically, and Auth counts by the one client-address header (PT-RATE-04). The spoofed-header run against staging is tools/staging/rate-spoof.ts (edge limit only; passed on staging 26 Dec 2026, evidence/pentest/2026-12-26/pt-rate-05.md). Still owed: the address in Auth's audit row, behind Caddy."
   - id: PT-RATE-06
     area: Limits
     status: partial
     proof:
       - tools/checks/caddyfile.test.ts
-    note: 'Separate buckets per client behind a trusted source need Caddy in front (compose-smoke, staging); the Caddyfile text is checked statically.'
+      - tools/ci/compose-smoke.test.ts
+    note: 'compose-smoke installs the production compose on an empty runner and asks the edge as two clients behind a trusted source: separate buckets. It runs in GitHub Actions only; green on main on 26 Dec 2026 (run 51969627621). The unit test here holds how its answers are judged. Still owed: that each client has its own address in the sign-in audit (08 §14.3).'
   # ---- PT-INJ: injection (08 §14.4) ------------------------------------------------------------------------------
   - id: PT-INJ-01
     area: Injection
@@ -469,7 +484,7 @@ rows:
   - id: PT-MOB-01
     area: Mobile
     status: not_local
-    note: MobSF static analysis needs a built APK; run on the release candidate.
+    note: 'MobSF needs a built APK. Run on 25 Dec 2026 on a locally built staging APK (evidence/security/mobsf-android-2026-12-25.md); the signed release candidate is scanned again before rc.1.'
   - id: PT-MOB-02
     area: Mobile
     status: partial
@@ -485,20 +500,22 @@ rows:
     note: 'cleartext-guard and native-guard refuse cleartext for staging and production in CI. Traffic of an installed app is not observed.'
   - id: PT-MOB-04
     area: Mobile
-    status: partial
+    status: proven
     proof:
       - tools/pentest/mob/pt-mob.int.test.ts
-    note: 'The app’s own manifest exports the launcher activity only. Library components enter at Gradle’s manifest merge and are checked by MobSF on an APK.'
+      - tools/checks/native-guard.test.ts
+    note: 'The app’s own manifest exports the launcher activity only, and native-guard refuses in the merged manifest any other exported component, but two receivers only the system may call (Firebase’s, behind its send permission; the profile installer’s, behind DUMP).'
   - id: PT-MOB-05
     area: Mobile
     status: not_local
     note: adb logcat needs a device or emulator running the build.
   - id: PT-MOB-06
     area: Mobile
-    status: partial
+    status: proven
     proof:
       - tools/pentest/mob/pt-mob.int.test.ts
-    note: 'Android backup is off in the generated manifest. An installed build is not inspected.'
+      - tools/checks/native-guard.test.ts
+    note: 'Android backup is off in the app’s manifest and in the manifest Gradle merges, which the APK ships.'
   # ---- PT-BIZ, PT-MOD: abuse of the ride rules and of staff powers ------------------------------------------
   - id: PT-BIZ-01
     area: Business logic
@@ -553,7 +570,7 @@ rows:
     note: 'A moderator cannot ban.'
   - id: PT-MOD-03
     area: Moderation
-    status: partial
+    status: proven
     proof:
       - supabase/tests/database/52-admin-report-reads.test.sql
       - supabase/tests/database/81-report-conversation.test.sql
@@ -561,7 +578,7 @@ rows:
       - supabase/tests/database/51-console-disputes.test.sql
       - supabase/tests/database/80-list-audit.test.sql
       - supabase/tests/database/81-audit-catalogue.test.sql
-    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row, each shown in its own test. The report and contest queues (the parties by name, no note, evidence or message text) and the trail of one report are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
+    note: 'Opening a report, its conversation, a contest or a member, searching members and listing the audit log each write an audit row. The report and contest queues (the parties by name, no note, evidence or message text) the trail of one report, the car review queue (owners by name) and the staff list are unaudited by design (06 §10). The catalogue sweep (81-audit-catalogue) catches a new admin RPC that does not audit, unless it is declared stable or is exempted there.'
   - id: PT-MOD-04
     area: Moderation
     status: proven
@@ -588,6 +605,32 @@ rows:
     proof:
       - supabase/tests/database/39-no-shows.test.sql
     note: 'A contest past contest_until is refused with too_late.'
+  # ---- PT-PRICE: pricing (08 §11) --------------------------------------------------------------------------------
+  - id: PT-PRICE-01
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+      - supabase/tests/database/99-seat-price-publish.test.sql
+      - supabase/tests/database/120-request-price-changed.test.sql
+    note: >-
+      Accept takes no price. Publish takes only the driver's lowered amount, refused above the server's. The amount
+      a passenger saw is only compared, never charged.
+  - id: PT-PRICE-02
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+    note: A car takes its consumption from the dataset only; a member can neither send one nor add a model.
+  - id: PT-PRICE-03
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+      - supabase/tests/database/94-fuel-held.test.sql
+      - supabase/tests/rpc/admin_approve_fuel_price.test.sql
+      - supabase/tests/rpc/admin_reject_fuel_price.test.sql
+    note: A member cannot approve or reject a fuel price; the database tests cover the other roles.
   # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
   - id: PT-AUTHZ-01
     area: Anonymous
@@ -606,3 +649,11 @@ rows:
       - supabase/functions/_shared/internal-handler.test.ts
       - supabase/functions/ops-health/health.test.ts
     note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'
+  # ---- PT-PHONE (08 §25.4) ------------------------------------------------------------------------------------
+  - id: PT-PHONE-01
+    area: Phone numbers
+    status: partial
+    proof:
+      - tools/pentest/bopla/pt-bopla.int.test.ts
+      - supabase/tests/database/32-profile.test.sql
+    note: 'No phone number in the text of any success answer the PT-BOPLA-03 sweep reads (a Lebanese mobile as the app reads one, or an international number written with + or 00): searches, requests, invites, chat, trip day, the writes of the demo path, both forms of refine, live arrival and the export file. Not read: refusal bodies (apart from two), numbers sent as numbers, and get-media-url (a signed link to a photo); media-upload answers with a flag only. An RPC the sweep leaves out answers with the caller own data or a published text, and no column of ours is meant for a phone number (checked by name). A member can still type a number into a chat message; the app warns them, which this row does not measure.'

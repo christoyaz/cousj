@@ -47,6 +47,8 @@ export interface RequestDetailScreenProps {
   detail: RequestDetail | AwaitingQuote;
   /** The map band above the answer (05 M29, S0-108): the current route, the new one dashed, the request point. */
   map?: ReactNode;
+  /** An invite's cost share, under what it offers (05 M29). */
+  cost?: ReactNode;
   /** Asks for the insert quote again, after its error. */
   onRetryQuote?: () => void;
   /** The trip changed while the driver looked (S-STALE): the numbers shown are new. */
@@ -102,6 +104,7 @@ function Line(props: {
 export function RequestDetailScreen({
   detail,
   map,
+  cost,
   onRetryQuote,
   stale = false,
   acceptError,
@@ -313,6 +316,7 @@ export function RequestDetailScreen({
                   return <Line icon="status.error" late alert text={t(key, params)} />;
                 })()}
           </View>
+          {cost}
           {detail.note === undefined ? null : (
             <View
               style={{

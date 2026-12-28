@@ -88,6 +88,7 @@ values
   ('fixture.member_row', 'true', '{"type":"boolean"}', 'member', false, 'fixture', 'P1', 'settings.fixture.help'),
   ('fixture.staff_row', 'true', '{"type":"boolean"}', 'staff', false, 'fixture', 'P1', 'settings.fixture.help');
 insert into private.job_runs (job, finished_at, rows) values ('fixture.job', now(), 0);
+insert into private.host_status (name, at, pct) values ('disk', now(), 40);
 -- B43: one checkpoint and one bridge, anchored on the newest audit row, so the chain still verifies.
 insert into private.audit_checkpoints (at, head_id, head_hash, purged)
 select now(), a.id, a.row_hash, 0 from private.audit_log as a order by a.id desc limit 1;

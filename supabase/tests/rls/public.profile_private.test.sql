@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(192);
+select plan(208);
 
 select ok((select c.relrowsecurity from pg_catalog.pg_class as c where c.oid = 'public.profile_private'::regclass), 'RLS is enabled on public.profile_private');
 select tests.check_select('anon', 'public.profile_private', 'true', false, 'anon reads no row of public.profile_private');
@@ -132,6 +132,22 @@ select matches(tests.call_as('U-BAN', $$select public_rating_count from public.p
 select matches(tests.call_as('MOD', $$select public_rating_count from public.profile_private where false$$), '^42501:', 'MOD may not select public.profile_private.public_rating_count');
 select matches(tests.call_as('ADM', $$select public_rating_count from public.profile_private where false$$), '^42501:', 'ADM may not select public.profile_private.public_rating_count');
 select matches(tests.call_as('svc', $$select public_rating_count from public.profile_private where false$$), '^42501:', 'svc may not select public.profile_private.public_rating_count');
+select matches(tests.call_as('anon', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'anon may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-DRV', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-DRV may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-ACC', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-ACC may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-REQ', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-REQ may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-INV', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-INV may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-PIN', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-PIN may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-UNR', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-UNR may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-BLK', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-BLK may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-SUS', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-SUS may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-PAST', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-PAST may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-CXL', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-CXL may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-NEW', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-NEW may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('U-BAN', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'U-BAN may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('MOD', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'MOD may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('ADM', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'ADM may not select public.profile_private.public_rating_tags');
+select matches(tests.call_as('svc', $$select public_rating_tags from public.profile_private where false$$), '^42501:', 'svc may not select public.profile_private.public_rating_tags');
 select matches(tests.call_as('anon', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'anon may not select public.profile_private.commute_counterfactual');
 select matches(tests.call_as('U-DRV', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-DRV may not select public.profile_private.commute_counterfactual');
 select matches(tests.call_as('U-ACC', $$select commute_counterfactual from public.profile_private where false$$), '^42501:', 'U-ACC may not select public.profile_private.commute_counterfactual');

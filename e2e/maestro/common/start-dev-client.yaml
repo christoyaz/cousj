@@ -1,14 +1,28 @@
 # Sub-flow (05 §19.2 common setup): a clean install of the development build, up to the sign-in page. Called by
-# the A + i flows with runFlow. clearState wipes the app; location is denied on Android (pin-01 is about that, and
+# the A + i flows with runFlow. clearState wipes the app; location is denied (pin-01 is about that, and
 # every other flow picks a common spot instead of using the position). The iOS e2e build is a release bundle with no
 # dev launcher, so the launcher steps run only when its screen is there. UNVERIFIED: written from the screens and
 # strings on main (22 Dec 2026), never run on an emulator, a phone or a simulator.
 appId: app.cousj.dev
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      location: deny
+# The location starts denied. Maestro's simulator driver takes its own word for that and fails the launch, with no
+# reason printed, on Android's (issue #74).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            location: deny
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            location: never
 # The development build forgets its dev server on a cleared start and opens Expo's launcher (as launch.yaml does).
 - extendedWaitUntil:
     visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'

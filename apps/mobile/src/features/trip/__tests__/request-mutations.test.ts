@@ -131,6 +131,21 @@ describe('useRequestSeat', () => {
     ]);
   });
 
+  it('sends the amount shown, and a new amount is asked under a new key', async () => {
+    const answers = [refused('rate_limited', 429), created];
+    mockRespond = () => Promise.resolve(answers.shift() as Answer);
+    const { result } = await renderHook(() => useRequestSeat());
+    const ask = { tripId: TRIP, pickup: PICKUP, note: '' };
+    await act(async () => {
+      await result.current.request({ ...ask, expectedPriceMinor: 165 });
+    });
+    await act(async () => {
+      await result.current.request({ ...ask, expectedPriceMinor: 190 });
+    });
+    expect(mockCalls.map((c) => c.args['p_expected_price_minor'])).toEqual([165, 190]);
+    expect(new Set(mockCalls.map((c) => c.args['p_client_request_id'])).size).toBe(2);
+  });
+
   it('sends once for two taps while the first is running', async () => {
     let finish: (answer: Answer) => void = () => undefined;
     mockRespond = () =>

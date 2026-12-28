@@ -113,6 +113,10 @@ const row = (tripId: string): SearchTrip => ({
   stops: [],
 });
 const ok = <T,>(data: T): RpcResult<T> => ({ data, error: null });
+const NOT_THROUGH: RpcResult<never> = {
+  data: null,
+  error: { code: 'unknown', params: {}, hint: null },
+};
 const refused = (code: 'invalid_input' | 'limit_reached'): RpcResult<never> => ({
   data: null,
   error: { code, params: {}, hint: `errors.${code}` },
@@ -288,6 +292,25 @@ describe("ResultsRoute, a saved ride's alert (?saved=)", () => {
     await open();
     expect(mockRedirect).toBe('/find');
   });
+
+  it.each(['saved rides', 'campuses'])(
+    'offers Try again when the %s read does not get through, then opens the search',
+    async (read) => {
+      mockParams = { saved: 's1' };
+      mockList.mockResolvedValue(ok([RIDE]));
+      if (read === 'campuses') mockCampuses.mockResolvedValueOnce(NOT_THROUGH);
+      else mockList.mockResolvedValueOnce(NOT_THROUGH);
+      const before = mockAsked.length;
+      await open();
+      expect(mockRedirect).toBeNull();
+      expect(mockAsked).toHaveLength(before);
+      await act(() =>
+        Promise.resolve(fireEvent.press(screen.getByRole('button', { name: 'Try again' }))),
+      );
+      await act(async () => {});
+      expect(mockAsked.at(-1)).toMatchObject({ campusId: 'c1', pin: RIDE.pin });
+    },
+  );
 
   it.each([
     ['a ride deleted since', ok<SavedSearch[]>([])],
