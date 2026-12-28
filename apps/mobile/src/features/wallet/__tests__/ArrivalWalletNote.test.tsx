@@ -14,6 +14,7 @@ jest.mock('@cousj/api-client', () => ({
 }));
 
 const ok = (data: unknown) => Promise.resolve({ data, error: null });
+const HELD = '$1.65 (test) is held for this ride until it is settled.';
 const hold = { tripId: 'trip-1', amountMinor: 165, driverName: 'Karim Haddad', disputed: false };
 
 beforeEach(() => {
@@ -29,24 +30,11 @@ async function show() {
 const banner = () => screen.queryByText(/TEST MODE/);
 
 describe('ArrivalWalletNote', () => {
-  it('says test mode and who the held money goes to', async () => {
+  it('says test mode and what is still held, without saying who gets it', async () => {
     await show();
     expect(banner()).toBeOnTheScreen();
-    expect(
-      screen.getByText(
-        '$1.65 (test) is held for this ride. It goes to Karim Haddad once the time to contest is over.',
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it('names no one when the server gives no name', async () => {
-    mockHolds.mockImplementation(() => ok([{ ...hold, driverName: null }]));
-    await show();
-    expect(
-      screen.getByText(
-        '$1.65 (test) is held for this ride. It goes to the driver once the time to contest is over.',
-      ),
-    ).toBeOnTheScreen();
+    expect(screen.getByText(HELD)).toBeOnTheScreen();
+    expect(screen.queryByText(/Karim/)).toBeNull();
   });
 
   it('says the money waits while the ride is under review', async () => {
@@ -60,6 +48,15 @@ describe('ArrivalWalletNote', () => {
   it('says nothing when nothing is held for this trip', async () => {
     mockHolds.mockImplementation(() => ok([{ ...hold, tripId: 'trip-2' }]));
     await show();
+    expect(banner()).toBeNull();
+  });
+
+  it('reads again when the result of the ride changes', async () => {
+    const view = await renderWithI18n(<ArrivalWalletNote tripId="trip-1" revision={1} />);
+    await act(async () => {});
+    mockHolds.mockImplementation(() => ok([]));
+    await view.rerender(<ArrivalWalletNote tripId="trip-1" revision={2} />);
+    await act(async () => {});
     expect(banner()).toBeNull();
   });
 

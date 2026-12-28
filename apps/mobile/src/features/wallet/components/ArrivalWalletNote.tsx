@@ -1,5 +1,6 @@
 // M40's money lines for a passenger (05 M40, §4.7; X6): the TEST MODE strip and what is still held for this ride.
-// Anything else (the extra off, nothing held, a failed read) shows nothing.
+// It says neither who gets the money nor how much: a late driver, an absent one and a fuller car each change that,
+// and the hold alone does not tell. Anything else (the extra off, nothing held, a failed read) shows nothing.
 import { listWalletHolds, type WalletHold } from '@cousj/api-client';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,14 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppText, StatusStrip } from '../../../ui';
 import { usd } from '../../cost-share';
 
-export function ArrivalWalletNote({ tripId }: { tripId: string }) {
+export function ArrivalWalletNote({
+  tripId,
+  revision,
+}: {
+  tripId: string;
+  /** The result the sheet shows: a new one (a contest sent, withdrawn or decided) reads the holds again. */
+  revision?: unknown;
+}) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const flag = useFeatureFlag('wallet');
@@ -29,18 +37,14 @@ export function ArrivalWalletNote({ tripId }: { tripId: string }) {
       live = false;
       controller.abort();
     };
-  }, [flag.state, tripId]);
+  }, [flag.state, tripId, revision]);
 
   const held = holds.find((row) => row.tripId === tripId);
   if (held === undefined) return null;
   const amount = t('wallet.amount', { value: `$${usd(held.amountMinor)}` });
-  let line = t('wallet.arrival.review', { amount });
-  if (!held.disputed) {
-    line =
-      held.driverName === null
-        ? t('wallet.arrival.held', { amount })
-        : t('wallet.arrival.heldFor', { amount, name: held.driverName });
-  }
+  const line = held.disputed
+    ? t('wallet.arrival.review', { amount })
+    : t('wallet.arrival.held', { amount });
   return (
     <View testID="wrapup.wallet" style={{ gap: theme.space['2'] }}>
       <StatusStrip kind="test" text={t('wallet.testBanner')} />

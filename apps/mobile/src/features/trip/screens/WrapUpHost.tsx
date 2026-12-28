@@ -319,7 +319,11 @@ export function WrapUpHost({
           titleRef={title}
           toRate={toRate.map((r) => ({ bookingId: r.bookingId, name: r.other.name }))}
           onRate={onRate}
-          money={viewer === 'passenger' ? <ArrivalWalletNote tripId={tripId} /> : undefined}
+          money={
+            viewer === 'passenger' ? (
+              <ArrivalWalletNote tripId={tripId} revision={view} />
+            ) : undefined
+          }
         />
       ) : (
         <ScrollView
