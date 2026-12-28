@@ -95,7 +95,7 @@ describe('the build', () => {
   it.each([
     ['tar', '8.0.2'],
     ['ws', '8.23.0'],
-    ['node-forge', '1.4.4'],
+    ['node-forge', '1.5.0'],
     ['uuid', '11.1.1'],
   ])('keeps every %s in that lockfile at %s or newer', (name, floor) => {
     const lock = JSON.parse(
