@@ -40,7 +40,7 @@ The boot state machine (`features/boot/boot-machine.ts`) chooses signed out, unr
 - A chat message that could not be sent waits and is retried with the same id while the screen is open. It is lost if the screen closes.
 - On the trip day, the arrival taps (Arrived, I've arrived, Absent, Driver didn't come) that get no answer wait in memory and are sent when the network is back, retried every 10 s (`features/trip/tap-queue.ts`, `useTripDayActions.test.tsx`). The queue is not kept when the app closes.
 - Publishing, requests, accepts, cancellations, reports and blocks are never queued.
-- The durable offline trip card and queue belong to extra X7 (not built).
+- The durable offline trip card belongs to extra X7: it is built and switched off ([chapter 11](11-extras.md)). The durable queue is not built.
 
 ### Device data and permissions
 
