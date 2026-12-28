@@ -1,6 +1,7 @@
 // M64 Settings (05 M64 as amended by S0-125; B26): two groups, "On this phone" (Notifications and Location with
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
 // X5's and stays out while its flag is off. Queried by role and name.
+import { tokens } from '@cousj/design-tokens';
 import type { ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
@@ -157,5 +158,24 @@ describe('SettingsScreen, the navigation app choices (07 §9.4)', () => {
       screen.getByTestId('settings-navApp-group').props.style as ViewStyle,
     );
     expect(style).toMatchObject({ paddingVertical: 8, gap: 16 });
+  });
+});
+
+describe('SettingsScreen as the M64 board draws it', () => {
+  it('has a navy title, rows with a divider under each, and Language laid out as a row', async () => {
+    await renderWithI18n(<SettingsScreen {...props()} />);
+    const style = (node: { props: Record<string, unknown> }) =>
+      StyleSheet.flatten(node.props['style'] as ViewStyle & { color?: string });
+    expect(style(screen.getByRole('header', { name: 'Settings' })).color).toBe(
+      tokens.color.sys.primary,
+    );
+    expect(style(screen.getByTestId('settings-row-location'))).toMatchObject({
+      borderBottomWidth: 1,
+    });
+    expect(style(screen.getByTestId('settings-language'))).toMatchObject({
+      flexDirection: 'row',
+      borderBottomWidth: 1,
+    });
+    expect(screen.getByText('English · More languages later')).toBeOnTheScreen();
   });
 });

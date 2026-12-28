@@ -1,12 +1,13 @@
 # B30 — list H of issue 1418: seen on the joined pictures
 
-Look only, first part: items 1, 7, 8, 9 and the medium "Offer a ride" of item 10. Not seen on a device.
+Look only, first part: items 1, 4, 7, 8, 9 and the medium "Offer a ride" of item 10. Not seen on a device. Not done in item 4: a second line under About, which would change the row's
+spoken name, and the version would need a new text.
 
 ## CHANGELOG
 
 ### Changed
 
-- Home draws no zoom buttons over its map; "You're booked" shows a check; Welcome allows for the environment ribbon; a wrapped map credit stays clear of the rounded corner.
+- Home draws no zoom buttons over its map; "You're booked" shows a check; Welcome allows for the environment ribbon; a wrapped map credit stays clear of the rounded corner; Settings has plain icons, dividers, a navy title and Language as a row.
 
 ## AI-USAGE
 
