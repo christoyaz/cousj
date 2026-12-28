@@ -10,6 +10,14 @@ import type { TripDayActions } from '../useTripDayActions';
 
 jest.mock('../../../map', () => ({ RouteMap: () => null }));
 jest.mock('../useContestWindow', () => ({ useContestWindow: () => 1440 }));
+// features.live_traffic: the extra's switch, off as shipped.
+let mockFlag: 'loading' | 'on' | 'off' | 'error' = 'on';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: (name: string) => ({
+    state: name === 'live_traffic' ? mockFlag : 'off',
+    retry: () => undefined,
+  }),
+}));
 
 const T = (hhmm: string) => `2026-12-18T${hhmm}:00+02:00`;
 const at = (hhmm: string) => new Date(T(hhmm));
@@ -106,7 +114,27 @@ const placed = (direction: DriverTrip['direction']): DriverTrip => {
 };
 
 describe('See live traffic on the driver’s trip day', () => {
-  beforeEach(() => open.mockClear());
+  beforeEach(() => {
+    mockFlag = 'on';
+    open.mockClear();
+  });
+
+  it.each(['off', 'loading', 'error'] as const)(
+    'shows nothing while the switch is %s',
+    async (flag) => {
+      mockFlag = flag;
+      await renderWithI18n(
+        <TripDayScreen
+          trip={placed('to_campus')}
+          now={at('17:36')}
+          actions={actions}
+          onBack={() => undefined}
+          onNavigate={() => undefined}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'See live traffic' })).not.toBeOnTheScreen();
+    },
+  );
 
   it.each(['to_campus', 'from_campus'] as const)(
     'opens the traffic map on the campus only (%s)',
