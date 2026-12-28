@@ -4,12 +4,13 @@
 // "Post my request". While it is sent the button is busy, so a second tap sends nothing; a failed send shows the
 // caller's message above it. It takes typed props and calls no server; the modal sheet around it comes with the screen.
 import { tokens } from '@cousj/design-tokens';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, NoteField, StatusStrip } from '../../../ui';
+import { AppButton, AppIcon, AppText, NoteField, StatusStrip } from '../../../ui';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { tripDay } from '../../trip';
 import { SheetTitle } from '../../../ui/SheetTitle';
 import { useConnection } from '../../../lib/connection';
@@ -49,16 +50,52 @@ export function PostRequestSheet({
   const { offline } = useConnection();
   const [note, setNote] = useState('');
   const grey = { color: theme.colors.onSurfaceVariant };
+  const line = { flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] } as const;
+  const mark = {
+    width: theme.size.iconMd,
+    height: theme.size.iconMd,
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as const;
   const when = (spoken: boolean) => {
     const values = { day: tripDay(t, at, now, spoken), time: formatTime(at) };
-    return direction === 'to_campus'
-      ? t('find.post.when.to', values)
-      : t('find.post.when.from', values);
+    if (direction === 'to_campus')
+      return spoken ? t('find.post.when.to.a11y', values) : t('find.post.when.to', values);
+    return spoken ? t('find.post.when.from.a11y', values) : t('find.post.when.from', values);
   };
-  const route =
-    direction === 'to_campus'
-      ? t('find.post.route.to', { place, campus: campus.shortName })
-      : t('find.post.route.from', { place, campus: campus.shortName });
+  // The two ends, as the M24 board draws them: the searched point's teal dot and the campus's navy square.
+  const pointMark = (
+    <View
+      style={[mark, { borderRadius: theme.radius.full, backgroundColor: theme.colors.tealWash }]}
+    >
+      <View
+        style={{
+          width: theme.space['3'],
+          height: theme.space['3'],
+          borderRadius: theme.radius.full,
+          backgroundColor: theme.colors.success,
+        }}
+      />
+    </View>
+  );
+  const campusMark = (
+    <View style={[mark, { borderRadius: theme.radius.sm, backgroundColor: theme.colors.primary }]}>
+      <AppIcon name="campus" size="sm" color="onPrimary" />
+    </View>
+  );
+  const end = (icon: ReactNode, label: string, value: string) => (
+    <View style={line}>
+      <View {...hiddenFromAccessibility}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <AppText role="caption" style={grey}>
+          {label}
+        </AppText>
+        <AppText role="body" style={{ color: theme.colors.onSurface }}>
+          {value}
+        </AppText>
+      </View>
+    </View>
+  );
   return (
     <View
       testID="find.post"
@@ -70,12 +107,36 @@ export function PostRequestSheet({
         gap: theme.space['4'],
       }}
     >
-      <View>
-        <SheetTitle title={t('find.post.title')} />
-        <AppText role="body">{route}</AppText>
-        <AppText role="secondary" style={grey} accessibilityLabel={when(true)}>
-          {when(false)}
-        </AppText>
+      <SheetTitle title={t('find.post.title')} />
+      <View
+        testID="find.post.summary"
+        style={{
+          borderWidth: 1,
+          borderColor: theme.colors.outlineVariant,
+          borderRadius: theme.radius.md,
+          padding: tokens.layout.cardPadding,
+          gap: theme.space['3'],
+        }}
+      >
+        {direction === 'to_campus' ? (
+          <>
+            {end(pointMark, t('route.from.pickup'), place)}
+            {end(campusMark, t('route.to.campus'), campus.shortName)}
+          </>
+        ) : (
+          <>
+            {end(campusMark, t('route.from.campus'), campus.shortName)}
+            {end(pointMark, t('route.to.dropoff'), place)}
+          </>
+        )}
+        <View style={line}>
+          <View style={[mark, { backgroundColor: theme.colors.surface }]}>
+            <AppIcon name="calendar.time" size="sm" color="onSurfaceVariant" />
+          </View>
+          <AppText role="secondary" style={[grey, { flex: 1 }]} accessibilityLabel={when(true)}>
+            {when(false)}
+          </AppText>
+        </View>
       </View>
       <NoteField
         label={t('find.post.note.label')}
@@ -92,6 +153,7 @@ export function PostRequestSheet({
         onPress={() => {
           onSubmit({ note: note.trim() });
         }}
+        icon="post"
         testID="find.post.submit"
       />
       <OfflineReason />

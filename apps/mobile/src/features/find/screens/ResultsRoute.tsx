@@ -6,26 +6,29 @@
 // three-height sheet is built (B14b, B27). Post my request (M24, B32) opens from the bar, also with no match: one
 // create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TFunction } from 'i18next';
 import { formatTime } from '../../../lib/time';
 import { errorText, type AppError } from '../../../lib/errors';
 import { searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { AppSnackbar, ModalSheet } from '../../../ui';
+import { useCampusPoints } from '../../campuses';
 import { costLine, useTripCosts } from '../../cost-share';
 import { beirutInstant } from '../../publish';
+import { FloatingBack } from '../../trip';
 import { savedRideDays } from '../saved-ride-text';
 import { rideFromSearch } from '../saved-search';
 import { useSearchTrips, useSearchWindowMin } from '../search-queries';
 import { useAlertMe, type AlertOutcome } from '../useAlertMe';
 import { usePostRequest } from '../usePostRequest';
 import { currentSearch, rememberResults, type FindSearch } from '../session';
-import { FindTopBar } from '../components/FindTopBar';
 import { PostRequestSheet } from './PostRequestSheet';
 import { SavedResults } from './SavedResults';
 import { FIND_HORIZON_DAYS } from '../search-window';
@@ -109,6 +112,13 @@ function Results({ search }: { search: FindSearch }) {
 
   // The map behind the results (JD1): the best match's line (the first row shown) and my searched point.
   const trips = query.status === 'ready' ? query.trips : null;
+  // With no match no row names the campus: its point comes from the campuses read, so the map stays (S0-94).
+  const points = useCampusPoints();
+  const { top } = useSafeAreaInsets();
+  const campusAt =
+    points.status === 'ready'
+      ? points.points.find(({ code }) => code === search.campus.code)?.at
+      : undefined;
   const map = useMemo(
     () =>
       trips === null
@@ -128,8 +138,9 @@ function Results({ search }: { search: FindSearch }) {
                 ? undefined
                 : t('map.chip.pickup', { time: formatTime(new Date(trip.estPickupEtaAt)) });
             },
+            campusAt,
           ),
-    [trips, search, t],
+    [trips, search, t, campusAt],
   );
 
   const onPost = ({ note }: { note: string }) => {
@@ -148,10 +159,13 @@ function Results({ search }: { search: FindSearch }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <FindTopBar onBack={() => router.back()} />
       {map === null ? null : (
         <View style={{ flex: 1 }}>
-          <TripRouteMap data={map} sheetHeight={sheetHeight} />
+          <TripRouteMap
+            data={map}
+            sheetHeight={sheetHeight}
+            topCover={top + theme.space['2'] + tokens.size.touchMin}
+          />
         </View>
       )}
       <SearchResultsScreen
@@ -231,6 +245,8 @@ function Results({ search }: { search: FindSearch }) {
           testID="find.alert.outcome"
         />
       </View>
+      {/* After the sheet, so a tall peek never covers the only way back. */}
+      <FloatingBack testID="find-back" onBack={() => router.back()} />
     </View>
   );
 }

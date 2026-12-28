@@ -140,10 +140,17 @@ export function FindPassengersScreen({
         <>
           <AppText role="cardTitle">{t('trip.passengers.summary', { count: pins.length })}</AppText>
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t(trip.direction === 'to_campus' ? 'trip.line.short.to' : 'trip.line.short.from', {
-              date: day,
-              campusCode: trip.campus.code,
-            })}
+            {trip.direction === 'to_campus'
+              ? t('trip.passengers.line.to', {
+                  date: day,
+                  campus: trip.campus.shortName,
+                  time: formatTime(new Date(trip.departureAt)),
+                })
+              : t('trip.passengers.line.from', {
+                  date: day,
+                  campus: trip.campus.shortName,
+                  time: formatTime(new Date(trip.departureAt)),
+                })}
           </AppText>
           {row(0)}
         </>

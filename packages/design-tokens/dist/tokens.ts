@@ -555,6 +555,7 @@ export const tokens = {
     "iconStrip": 16,
     "iconStripLarge": 20,
     "iconTile": 48,
+    "listMark": 36,
     "iconTileRow": 44,
     "buttonMd": 48,
     "buttonLg": 56,

@@ -61,6 +61,11 @@ export const icons = {
   'direction.toCampus': { mdi: 'arrow-right', lucide: 'arrow-right', mirrorInRtl: true },
   'direction.fromCampus': { mdi: 'arrow-left', lucide: 'arrow-left', mirrorInRtl: true },
   campus: { mdi: 'school', lucide: 'school', mirrorInRtl: false },
+  // M22's recent rows, and M23/M24's Post my request.
+  history: { mdi: 'history', lucide: 'history', mirrorInRtl: false },
+  // M24's day and time line.
+  'calendar.time': { mdi: 'calendar-clock-outline', lucide: 'calendar-clock', mirrorInRtl: false },
+  post: { mdi: 'map-marker-plus-outline', lucide: 'map-pin-plus', mirrorInRtl: false },
   // B94: the pin screen's search results (a town or village, not one spot) and the search field's clear.
   areaPlace: { mdi: 'city-variant-outline', lucide: 'building-2', mirrorInRtl: false },
   clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
@@ -72,6 +77,13 @@ export const icons = {
   time: { mdi: 'clock-outline', lucide: 'clock', mirrorInRtl: false },
   attention: { mdi: 'bell-ring-outline', lucide: 'bell-ring', mirrorInRtl: false },
   noDocuments: { mdi: 'file-document-remove-outline', lucide: 'file-x', mirrorInRtl: false },
+  date: { mdi: 'calendar-blank-outline', lucide: 'calendar', mirrorInRtl: false },
+  spot: { mdi: 'map-marker-outline', lucide: 'map-pin', mirrorInRtl: false },
+  recentPoint: { mdi: 'history', lucide: 'history', mirrorInRtl: false },
+  tripPath: { mdi: 'map-marker-path', lucide: 'route', mirrorInRtl: false },
+  car: { mdi: 'car-side', lucide: 'car', mirrorInRtl: false },
+  usualDrive: { mdi: 'car-clock', lucide: null, mirrorInRtl: false },
+  published: { mdi: 'check-circle', lucide: 'circle-check', mirrorInRtl: false },
   positionRing: { mdi: 'map-marker-radius-outline', lucide: 'map-pin', mirrorInRtl: false },
   passengers: { mdi: 'account-group-outline', lucide: 'users', mirrorInRtl: false },
   'promise.ok': { mdi: 'clock-check-outline', lucide: 'clock-check', mirrorInRtl: false },

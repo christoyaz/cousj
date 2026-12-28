@@ -33,6 +33,13 @@ describe('TripRouteMap', () => {
     expect(props?.onSelectArea).toBe(onSelectArea);
   });
 
+  it('frames the trip below whatever covers the top of the map (M23 has no title bar)', async () => {
+    await render(<TripRouteMap data={data} topCover={107} sheetHeight={300} />);
+    const props = mockRoute.mock.calls.at(-1)?.[0];
+    // The camera's ViewPadding keys, as MapLibre names them.
+    expect(props?.padding).toMatchObject({ top: 155, bottom: 348 });
+  });
+
   it('passes neither key when the screen has no areas', async () => {
     await render(<TripRouteMap data={data} />);
     const props = mockRoute.mock.calls.at(-1)?.[0] ?? {};
