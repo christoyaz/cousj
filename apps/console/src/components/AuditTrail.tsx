@@ -54,7 +54,7 @@ export function AuditTrail({ entity, id, now }: AuditTrailProps) {
     );
   }
   return (
-    <section aria-labelledby={headingId} className="grid gap-2 rounded-md border border-border p-4">
+    <section aria-labelledby={headingId} className="grid gap-2 rounded-lg bg-card p-4 shadow-card">
       <h2 id={headingId} className="text-lg font-semibold">
         {t('console.audit.title')}
       </h2>
