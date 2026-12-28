@@ -471,14 +471,17 @@ console_run() {
 }
 
 # What the console is built from, in the release: its own folder, the map style it imports from the app, every
-# workspace package and the files that decide what is installed. The first list must all be there.
+# workspace package and the files that decide what is installed; console_inputs adds every file (not a .md) at the
+# root and in apps/, where a .gitignore, a PostCSS or a pnpm file is read without being named. The first list must all
+# be there.
 CONSOLE_INPUTS_NEEDED=(apps/console apps/mobile/assets/map packages package.json pnpm-lock.yaml pnpm-workspace.yaml)
-CONSOLE_INPUTS=("${CONSOLE_INPUTS_NEEDED[@]}" patches tsconfig.base.json .npmrc .pnpmfile.cjs)
+CONSOLE_INPUTS=("${CONSOLE_INPUTS_NEEDED[@]}" patches)
 console_reused=0
 console_digest=''
 
-# tree_digest ROOT PATH...: one sha256 over the names, types, execute bits and bytes under each PATH of ROOT (a link
-# by its target; an absent PATH as absent). config.js at the top of ROOT is left out: it is written by every deploy.
+# tree_digest ROOT PATH...: one sha256 over the names, types, permissions and bytes under each PATH of ROOT (an absent
+# PATH as absent). It fails on a link, whose target could change unseen, and on a device or a pipe. config.js at the
+# top of ROOT is left out: it is written by every deploy.
 tree_digest() {
   python3 -I -c '
 import hashlib, os, stat, sys
@@ -489,13 +492,12 @@ def add(rel):
         item = (rel, "absent", "")
     else:
         mode = os.lstat(path).st_mode
-        if stat.S_ISLNK(mode):
-            item = (rel, "link", os.readlink(path))
-        elif stat.S_ISDIR(mode):
-            item = (rel, "dir", "")
+        perm = oct(stat.S_IMODE(mode))
+        if stat.S_ISDIR(mode):
+            item = (rel, "dir", perm)
         elif stat.S_ISREG(mode):
             with open(path, "rb") as f:
-                item = (rel, "exec" if mode & 0o111 else "file", hashlib.sha256(f.read()).hexdigest())
+                item = (rel, "file " + perm, hashlib.sha256(f.read()).hexdigest())
         else:
             sys.exit(1)
     if rel != ".":
@@ -515,8 +517,10 @@ print(total.hexdigest())
 # limits and this script; empty (so: build) when an input is missing or cannot be read.
 console_inputs() {
   local src="$1" image="$2" path files script
+  local -a top
   for path in "${CONSOLE_INPUTS_NEEDED[@]}"; do [[ -e "$src/$path" ]] || return 0; done
-  files="$(tree_digest "$src" "${CONSOLE_INPUTS[@]}")" || return 0
+  mapfile -t top < <(cd "$src" && find . apps -maxdepth 1 ! -type d ! -name '*.md' | sed 's|^\./||' | LC_ALL=C sort)
+  files="$(tree_digest "$src" "${CONSOLE_INPUTS[@]}" "${top[@]}")" || return 0
   script="$(sha256sum <"${BASH_SOURCE[0]}")" || return 0
   printf '%s\n' "$files" "$image" "$CONSOLE_BUILD_MEMORY" "$CONSOLE_BUILD_HEAP_MB" "$script" | sha256sum | cut -d' ' -f1
 }
@@ -545,7 +549,7 @@ console_memory_report() {
   log "memory: $(awk '/^MemAvailable:/ { a = $2 } /^MemTotal:/ { t = $2 }
     END { printf "%d MB available of %d MB", a / 1024, t / 1024 }' "$meminfo")"
   if ! stats="$(timeout --kill-after=10 30 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}')"; then
-    log 'the containers’ memory could not be read'
+    log 'the memory of the containers could not be read'
     return 0
   fi
   awk -F'\t' 'match($2, /^[0-9.]+/) {
@@ -1276,7 +1280,8 @@ fi
 ln -sfn "$release" "$COUSJ_ROOT/current.next"
 mv -T "$COUSJ_ROOT/current.next" "$COUSJ_ROOT/current"
 trap - EXIT
-console_record || log 'the console could not be recorded: the next deploy builds it again'
+# A kept console keeps its record: it was checked against it, and is not read again as the new truth.
+[[ "$console_reused" == 1 ]] || console_record || log 'the console could not be recorded: the next deploy builds it again'
 host_prune || log 'old host script folders were not all pruned'
 # shellcheck disable=SC2012
 ls -1dt "$COUSJ_ROOT"/releases/*/ | tail -n +$((KEEP_RELEASES + 1)) |

@@ -4780,6 +4780,13 @@ describe(
       ...Object.keys(CONSOLE_INPUTS),
       'apps/console/a-new-file.ts',
       'infra/compose/images.lock',
+      // Read by the build or the install though nothing names them: Tailwind obeys a .gitignore above the console,
+      // Vite looks for a PostCSS config up to the root, pnpm and corepack read their own files there.
+      '.gitignore',
+      'apps/.gitignore',
+      'postcss.config.js',
+      '.pnpmfile.mjs',
+      '.corepack.env',
     ])('builds again when %s differs', (path) => {
       const c = deployedA();
       const body =
@@ -4790,6 +4797,14 @@ describe(
       expect(run.status, run.out).toBe(0);
       expect(builds(c)).toBe(2);
       expect(index(c.live)).toBe('<html>B</html>\n');
+    });
+
+    it('builds every time when an input holds a link, whose target could change unseen', () => {
+      const c = deployedA();
+      const linked = c.repo.commit('B', { 'packages/linked.ts': { symlink: '../README' } });
+      expect(c.deploy(linked).status).toBe(0);
+      expect(c.deploy(c.repo.commit('C')).status).toBe(0);
+      expect(builds(c)).toBe(3);
     });
 
     it('builds again when an input is removed, or the build settings differ', () => {
@@ -4830,6 +4845,12 @@ describe(
         'a live file was added',
         (c: ReturnType<typeof consoleHost>) => {
           writeFileSync(join(c.live, 'extra.js'), 'x\n');
+        },
+      ],
+      [
+        'a live file is no longer readable by all',
+        (c: ReturnType<typeof consoleHost>) => {
+          chmodSync(join(c.live, 'index.html'), 0o600);
         },
       ],
       [
@@ -4921,7 +4942,7 @@ describe(
       writeFileSync(meminfo, 'MemTotal: 8192000 kB\nMemAvailable: 1048576 kB\n');
       const run = c.deploy(c.repo.commit('A'), { COUSJ_MEMINFO: meminfo });
       expect(run.status).toBe(1);
-      expect(run.out).toContain('the containers’ memory could not be read');
+      expect(run.out).toContain('the memory of the containers could not be read');
       expect(run.out).toContain('not enough memory');
     });
 
