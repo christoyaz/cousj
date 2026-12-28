@@ -21,7 +21,7 @@
 
 **Every comfort is switched off**, and none has been run on a phone. This card describes what is on `main` on Mon 28 Dec 2026.
 
-- Each comfort has its own flag, all seeded `false`. An admin can turn on five of them from the console: `features.notification_preferences`, `features.place_search`, `features.admin_stats` and `features.offline_card` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) and `features.saved_searches` ([`20261225367700_b91_saved_rides_switch.sql`](../../supabase/migrations/20261225367700_b91_saved_rides_switch.sql)). `features.group_chat` and `features.instant_booking` are still read-only. Turning any of them on waits for the [G-X7 gate](../gates/G-X7.md) and, where it stores something new about a member, for the privacy notice.
+- Each comfort has its own flag, all seeded `false`. An admin can turn on five of them from the console: `features.notification_preferences`, `features.place_search`, `features.admin_stats` and `features.offline_card` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) and `features.saved_searches` ([`20261225368300_b91_saved_rides_switch.sql`](../../supabase/migrations/20261225368300_b91_saved_rides_switch.sql)). `features.group_chat` and `features.instant_booking` are still read-only. Turning any of them on waits for the [G-X7 gate](../gates/G-X7.md) and, where it stores something new about a member, for the privacy notice.
 - Members need to be active; the console page needs a moderator or an admin with MFA.
 
 <!-- /hand:preconditions -->
