@@ -1,7 +1,7 @@
 -- B03b: the check helpers (02 §1.4), the trigger helpers, the transition guard (02 §9), the P1 enums
 -- (02 §4), app_settings (02 §6.11.8) and get_public_config() (DM-2, T-GRANT-1). Rolled back.
 begin;
-select plan(59);
+select plan(61);
 
 -- 02 §1.4 check helpers
 select ok(private.is_clean_text('Hamra pickup', 60), 'is_clean_text: plain text');
@@ -35,7 +35,9 @@ select ok(not private.params_ok('[1]'), 'params_ok: not an object');
 select ok(not private.params_ok(jsonb_build_object('a', repeat('x', 2100))), 'params_ok: over 2 kB is refused');
 
 select is(private.search_key('Élie', 'Haddad'), 'elie haddad', 'search_key: lower case, accents removed');
-select is(private.plate_hint('B 123 456'), '•• 56', 'plate_hint: the last two characters only');
+select is(private.plate_hint('B 123 456'), '•• 56', 'plate_hint: the last two digits only');
+select is(private.plate_hint('B12'), '•• 12', 'plate_hint: a two-digit plate keeps the letter hidden');
+select is(private.plate_hint('B1'), '•• 1', 'plate_hint: never the letter, so a one-digit plate is not shown whole');
 
 -- Trigger helpers: touch_updated_at, forbid_update_delete (only the retention job may delete)
 create table private.probe_touch (id int primary key, note text, updated_at timestamptz not null);

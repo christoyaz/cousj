@@ -35,7 +35,7 @@ export type OfflineCard = z.infer<typeof offlineCard>;
 export type RiderCard = z.infer<typeof riderShape>;
 export type DriverCard = z.infer<typeof driverShape>;
 
-const OVER: readonly string[] = ['arrived', 'completed', 'cancelled', 'lapsed'];
+export const OVER: readonly string[] = ['arrived', 'completed', 'cancelled', 'lapsed'];
 
 /** My live seats and my trips with someone booked, leaving within 24 h (or left less than 24 h ago and not over). */
 export function bookedSoon(rows: readonly MyTrip[], now: Date): MyTrip[] {
@@ -64,32 +64,37 @@ export function riderCard(row: MyTrip, trip: PassengerTrip, now: Date): RiderCar
   return {
     ...fields(row, now),
     side: 'riding',
-    driverName: trip.driver === null ? null : fullName(trip.driver),
+    driverName: driverNameOf(trip),
     pickupLabel: trip.myBooking.pickupLabel,
     pickupAt: trip.myBooking.plannedEtaAt,
     promisedAt: trip.myBooking.promisedAt,
   };
 }
 
-export function driverCard(row: MyTrip, trip: DriverTrip, now: Date): DriverCard {
+/** The booked riders in pick-up order, as the driver's card lists them. */
+export function passengersOf(trip: DriverTrip): DriverCard['passengers'] {
   const order = (seq: number | null) => seq ?? Number.MAX_SAFE_INTEGER;
-  return {
-    ...fields(row, now),
-    side: 'driving',
-    passengers: trip.seats
-      .filter((seat) => seat.status === 'confirmed' || seat.status === 'boarded')
-      .sort((a, b) => order(a.pickupSeq) - order(b.pickupSeq))
-      .flatMap((seat) => {
-        // The server hides some riders (a block, a sanction): no name, no line.
-        if (seat.rider === null) return [];
-        const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
-        return [
-          {
-            name: fullName(seat.rider),
-            pickupLabel: stop?.label ?? null,
-            pickupAt: stop?.etaAt ?? null,
-          },
-        ];
-      }),
-  };
+  return trip.seats
+    .filter((seat) => seat.status === 'confirmed' || seat.status === 'boarded')
+    .sort((a, b) => order(a.pickupSeq) - order(b.pickupSeq))
+    .flatMap((seat) => {
+      // The server hides some riders (a block, a sanction): no name, no line.
+      if (seat.rider === null) return [];
+      const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
+      return [
+        {
+          name: fullName(seat.rider),
+          pickupLabel: stop?.label ?? null,
+          pickupAt: stop?.etaAt ?? null,
+        },
+      ];
+    });
 }
+
+export function driverCard(row: MyTrip, trip: DriverTrip, now: Date): DriverCard {
+  return { ...fields(row, now), side: 'driving', passengers: passengersOf(trip) };
+}
+
+/** The driver a passenger's page names. */
+export const driverNameOf = (trip: PassengerTrip): string | null =>
+  trip.driver === null ? null : fullName(trip.driver);

@@ -4,7 +4,7 @@ import {
   parseSeatShare,
   parseTripPriceBreakdown,
   parseTripPrices,
-  type SeatShare,
+  type SeatPreview,
   type TripPrice,
   type TripPriceBreakdown,
 } from '@cousj/schemas';
@@ -12,6 +12,7 @@ import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 import type { Database } from './database.types.ts';
 
 export type {
+  SeatPreview,
   SeatShare,
   SeatShareState,
   SeatShareWorking,
@@ -71,7 +72,7 @@ export async function previewSeatShare(
   client: SeatShareClient,
   input: { routeQuoteId: string; vehicleId: string | null; departureAt: string },
   signal: AbortSignal,
-): Promise<RpcResult<{ share: SeatShare | null }>> {
+): Promise<RpcResult<{ share: SeatPreview | null }>> {
   const args = {
     p_route_quote_id: input.routeQuoteId,
     p_vehicle_id: input.vehicleId,

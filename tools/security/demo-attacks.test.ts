@@ -55,6 +55,23 @@ function server(weak = ''): { ports: Ports; sql: string[] } {
           is('rating-stranger') ? answer(200) : answer(404, { hint: 'errors.not_found' }),
         );
       }
+      if (path === 'rpc/admin_stats')
+        return Promise.resolve(
+          is('stats') ? answer(200) : answer(403, { hint: 'errors.forbidden' }),
+        );
+      if (path === 'rpc/search_places') {
+        if (bearer === null)
+          return Promise.resolve(is('places') ? answer(200) : answer(401, { code: '42501' }));
+        return Promise.resolve(
+          is('places-closed') ? answer(404) : answer(400, { hint: 'errors.invalid_input' }),
+        );
+      }
+      if (path.startsWith('notification_preferences?'))
+        return Promise.resolve(
+          is('switches') ? answer(200, { rows: 1 }) : answer(403, { code: '42501' }),
+        );
+      if (path === 'rpc/get_notification_preferences')
+        return Promise.resolve(is('switches-closed') ? answer(404) : answer(200));
       if (path === 'user_roles')
         return Promise.resolve(is('role') ? answer(201) : answer(403, { code: '42501' }));
       const sent = (body ?? {}) as Record<string, unknown>;
@@ -102,9 +119,9 @@ const failed = async (weak: string) =>
     .map((outcome) => `${outcome.id} ${outcome.verdict}`);
 
 describe('security/demo-attacks: the attempts of 08 §25.7', () => {
-  it('names all eleven, the two wallet ones as not built', async () => {
+  it('names all fourteen, the two wallet ones as not built', async () => {
     expect(ATTACKS.map((attack) => attack.id)).toEqual(
-      'anon cross status role wallet-replay double-spend topic arrival price rating-row rating-stranger'.split(
+      'anon cross status role wallet-replay double-spend topic arrival price rating-row rating-stranger stats places switches'.split(
         ' ',
       ),
     );
@@ -122,11 +139,17 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
       'refused',
       'refused',
       'refused',
+      'refused',
+      'refused',
+      'refused',
     ]);
   });
 
   it.each([
     ['anon', 'anon NOT REFUSED'],
+    ['stats', 'stats NOT REFUSED'],
+    ['places', 'places NOT REFUSED'],
+    ['switches', 'switches NOT REFUSED'],
     ['cross', 'cross NOT REFUSED'],
     ['status', 'status NOT REFUSED'],
     ['changed', 'status NOT REFUSED'],
@@ -147,6 +170,8 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     ['own', 'cross NOT PROVEN'],
     ['passenger', 'topic NOT PROVEN'],
     ['rating-totals', 'rating-row NOT PROVEN'],
+    ['places-closed', 'places NOT PROVEN'],
+    ['switches-closed', 'switches NOT PROVEN'],
     ['rating-closed', 'rating-stranger NOT PROVEN'],
   ])('does not count a refusal whose control fails (%s)', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);

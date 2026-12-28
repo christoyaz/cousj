@@ -65,6 +65,14 @@ tables:
       any_row: 'true'
     select:
       any_row: []
+  private.host_status: # issue 1353, 01 §14.5: the host's backup job writes it, svc.ops_health reads it
+    rls: required
+    policies: none
+    grants: none
+    rows:
+      any_row: 'true'
+    select:
+      any_row: []
   wallet.wallet_accounts: # B82, 02 §6.12.1: system only; members read through the wallet RPCs
     rls: required
     policies: none
