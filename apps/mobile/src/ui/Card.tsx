@@ -47,6 +47,8 @@ export function Card({
   const content = (
     <View
       testID={`${testID}-content`}
+      // A view even at opacity 1, so dimming never moves its children (dimmed-wrapper.test.tsx).
+      collapsable={false}
       style={{ padding: tokens.layout.cardPadding, opacity: disabled ? DISABLED : 1 }}
     >
       {children}
