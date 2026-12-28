@@ -346,6 +346,16 @@ describe('backup.sh (01 §13.2)', () => {
       ]);
     });
 
+    it('does not fail the backup when the report to the database fails, and says so', () => {
+      const h = host();
+      writeFileSync(join(h.root, 'report-fails'), '');
+      const run = h.run('backup.sh');
+      expect(run.status).toBe(0);
+      expect(stampOf(h)).toBeDefined();
+      expect(run.out).toContain('backup: backup_ok could not be reported to the database');
+      expect(run.out).toContain('backup: disk could not be reported to the database');
+    });
+
     it('reports no backup_ok to the database when the backup fails', () => {
       const h = host();
       writeFileSync(join(h.root, 'dump-fails'), '');

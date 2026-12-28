@@ -395,3 +395,16 @@ Deno.test('a host that is not monitored stays null, whatever the database holds'
   assert.equal(health.checks.disk_ok, null);
   assert.equal(health.checks.host_status, undefined);
 });
+
+Deno.test('a disk report from the database that the last backup did not renew is unknown', () => {
+  const at = (age: number) => ({
+    ...healthy(),
+    host: { backup_at: iso(3600), disk_at: iso(age), disk_used_pct: 49 },
+  });
+  const renewed = assess(at(BACKUP_AGE_MAX_H * 3600), NOW, ABOUT, UNREADABLE);
+  assert.equal(renewed.checks.disk_ok, true);
+  const missed = assess(at(BACKUP_AGE_MAX_H * 3600 + 60), NOW, ABOUT, UNREADABLE);
+  assert.equal(missed.checks.disk_used_pct, null);
+  assert.equal(missed.checks.disk_ok, false);
+  assert.equal(missed.ok, false);
+});
