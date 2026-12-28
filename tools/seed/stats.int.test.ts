@@ -44,20 +44,18 @@ beforeAll(async () => {
 afterAll(() => layer?.restore());
 
 describe('admin_stats over the demo seed', () => {
-  it('counts the members, each role cell true or kept back', () => {
+  it('counts the members, in all and by role', () => {
     const members = `from public.profiles as p join public.profile_private as pp on pp.user_id = p.id
       where pp.account_status <> 'deleting'`;
     expect(stats.members.total).toBe(count(`select count(*) ${members}`));
-    const cells = Object.entries(stats.members.by_role ?? {});
-    expect(cells.length).toBeGreaterThan(0);
-    for (const [role, shown] of cells) {
-      const real = count(
-        `select count(*) ${members} and coalesce(p.badge::text, 'unset') = '${role}'`,
-      );
-      if (typeof shown === 'number') expect(shown, role).toBe(real);
-      else if (shown === '<5') expect(real >= 1 && real <= 4, role).toBe(true);
-      else expect(shown, role).toBe('hidden');
-    }
+    // No role of the demo has 1 to 4 members, so the server shows every cell.
+    const real = Object.fromEntries(
+      ['student', 'teacher', 'psg', 'unset'].map((role) => [
+        role,
+        count(`select count(*) ${members} and coalesce(p.badge::text, 'unset') = '${role}'`),
+      ]),
+    );
+    expect(stats.members.by_role).toEqual(real);
   });
 
   it('counts the trips and seats that depart in the period', () => {
@@ -76,6 +74,7 @@ describe('admin_stats over the demo seed', () => {
   });
 
   it('counts the requests made in the period', () => {
+    expect(requests()).toBeGreaterThan(0);
     expect(stats.requests.created).toBe(requests());
     expect(stats.requests.accepted).toBe(requests(`status = 'accepted'`));
   });
