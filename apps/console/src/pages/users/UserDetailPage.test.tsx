@@ -47,6 +47,7 @@ const detail = {
 
 function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users/${ID}`) {
   const { client, calls } = fakeClient(answer);
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderPage(
     client,
     [
@@ -54,8 +55,9 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
       { path: '/users', element: null },
     ],
     path,
+    query,
   );
-  return { calls };
+  return { calls, query };
 }
 
 const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
@@ -258,6 +260,16 @@ describe('UserDetailPage', () => {
       screen.getByRole('link', { name: 'Back to the member search' }).getAttribute('href'),
     ).toBe('/users');
     expect(screen.queryByRole('link', { name: 'Warn, suspend or ban this member' })).toBeNull();
+  });
+
+  it('drops the name from the title once a re-read says the member is gone', async () => {
+    let gone = false;
+    const { query } = setup(() => (gone ? refused('not_found', 404) : ok(detail)));
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    gone = true;
+    await act(() => query.invalidateQueries({ queryKey: ['user'] }));
+    expect(await screen.findByText('No member has this id.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 
   it('says no member has this id on not_found', async () => {

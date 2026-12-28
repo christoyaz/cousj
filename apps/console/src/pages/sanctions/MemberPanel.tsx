@@ -99,7 +99,7 @@ export function MemberPanel({
           </Button>
         </div>
       </section>
-      <div className={CARD}>
+      <div className={`${CARD} has-[>:empty]:hidden`}>
         <DecideControls
           member={{
             userId,

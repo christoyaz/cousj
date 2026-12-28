@@ -60,11 +60,12 @@ export function UserDetailPage() {
       </Button>
     </div>
   ) : null;
-  let body: ReactNode;
-  if (
+  // Also after a re-read: the member read before is then not named any more, in the title or below it.
+  const gone =
     !valid ||
-    (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found')
-  ) {
+    (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found');
+  let body: ReactNode;
+  if (gone) {
     body = <p role="alert">{t('console.users.detail.notFound')}</p>;
   } else if (member.data === undefined) {
     body = member.isError ? failed : <p role="status">{t('console.users.detail.loading')}</p>;
@@ -82,7 +83,7 @@ export function UserDetailPage() {
       {/* One link that stays while the member loads, so the focus on it is not lost. */}
       <div className="flex items-center gap-2">
         <BackLink to="/users" label={t('console.users.detail.back')} />
-        {member.data === undefined ? null : (
+        {gone || member.data === undefined ? null : (
           <h1 className="text-2xl font-semibold">{member.data.display_name}</h1>
         )}
       </div>
