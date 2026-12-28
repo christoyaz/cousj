@@ -1,7 +1,8 @@
 # b97-attack-comforts
 
 B97 (X7): the attack script gets a case for the admin statistics, the place search and the notification switches. No
-comfort is switched on. The other comforts (saved rides, group chat, instant booking) have no case yet.
+comfort is switched on. The other comforts (saved rides, group chat, instant booking) have no case yet; the offline
+card stays on the phone, so it has nothing to attack on the server.
 
 ## CHANGELOG
 

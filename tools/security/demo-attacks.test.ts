@@ -62,13 +62,16 @@ function server(weak = ''): { ports: Ports; sql: string[] } {
       if (path === 'rpc/search_places') {
         if (bearer === null)
           return Promise.resolve(is('places') ? answer(200) : answer(401, { code: '42501' }));
-        return Promise.resolve(answer(400, { hint: 'errors.invalid_input' }));
+        return Promise.resolve(
+          is('places-closed') ? answer(404) : answer(400, { hint: 'errors.invalid_input' }),
+        );
       }
       if (path.startsWith('notification_preferences?'))
         return Promise.resolve(
           is('switches') ? answer(200, { rows: 1 }) : answer(403, { code: '42501' }),
         );
-      if (path === 'rpc/get_notification_preferences') return Promise.resolve(answer(200));
+      if (path === 'rpc/get_notification_preferences')
+        return Promise.resolve(is('switches-closed') ? answer(404) : answer(200));
       if (path === 'user_roles')
         return Promise.resolve(is('role') ? answer(201) : answer(403, { code: '42501' }));
       const sent = (body ?? {}) as Record<string, unknown>;
@@ -167,6 +170,8 @@ describe('security/demo-attacks: the attempts of 08 §25.7', () => {
     ['own', 'cross NOT PROVEN'],
     ['passenger', 'topic NOT PROVEN'],
     ['rating-totals', 'rating-row NOT PROVEN'],
+    ['places-closed', 'places NOT PROVEN'],
+    ['switches-closed', 'switches NOT PROVEN'],
     ['rating-closed', 'rating-stranger NOT PROVEN'],
   ])('does not count a refusal whose control fails (%s)', async (weak, expected) => {
     expect(await failed(weak)).toEqual([expected]);
