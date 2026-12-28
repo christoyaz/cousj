@@ -650,6 +650,32 @@ describe('M20 wired', () => {
     );
   });
 
+  // The preview may be slow, fail, or be older than the rejection: the server's refusal says it too.
+  it('sends the ride as free after the server refused a shared cost for the car', async () => {
+    mockPricing = 'on';
+    const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
+    mockCars = { status: 'ready', cars: [{ ...car, colour: 'grey', isDefault: true }] };
+    const answer = mockRespond;
+    mockRespond = (call) =>
+      (call.args as { p_price_mode?: string }).p_price_mode === 'free'
+        ? answer(call)
+        : Promise.resolve({
+            data: null,
+            error: { code: 'PT403', message: 'vehicle_required', details: null, hint: null },
+            status: 403,
+          });
+    await renderIn(<PublishReviewRoute />, filled({ vehicleId: 'car-1' }));
+    await waitFor(() => expect(quoter).toHaveBeenCalled());
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Free')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(mockCalls.filter(({ name }) => name === 'publish_trip').at(-1)?.args).toMatchObject({
+        p_price_mode: 'free',
+      }),
+    );
+  });
+
   it("publishes the driver's own amount", async () => {
     mockPricing = 'on';
     const car = { id: 'car-1', make: 'Zephyrine', model: 'Moulin', category: 'family_sedan' };
