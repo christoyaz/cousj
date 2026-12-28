@@ -9,6 +9,7 @@ appId: app.cousj.dev
 tags:
   - auth
   - ios-signed-in
+  - ios-sign-in
   - core
   - scene:DS-01
   - scene:DS-12

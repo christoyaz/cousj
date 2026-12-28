@@ -6,7 +6,7 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)) `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), `features.pricing` ([`20261225366700_b71_pricing_switch.sql`](../../supabase/migrations/20261225366700_b71_pricing_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
+- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), `features.pricing` ([`20261225367000_b71_pricing_switch.sql`](../../supabase/migrations/20261225367000_b71_pricing_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
 - One more flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
 - X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
@@ -37,20 +37,22 @@ Flag `features.urgence`, off; an admin can switch it on from the console ([`2026
 
 ## X6 · Wallet in « MODE TEST »
 
-Flag `features.wallet`. Not built yet (steps B81 to B88): no ledger, no MockWallet provider, no wallet screen, no console page. What exists is the settings rows (`wallet.*`, `wallet.enabled = false`) and the console's money formatting component. No money moves anywhere. Design: 03 §3.19, 08 §10.
+Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens. It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
 
 ## X7 · Comforts
 
-Partly built (B93, B95), switched off: the per-type notification settings (database and the app's screen) and the database side of the console's operational numbers. The rest is not built yet (steps B89 to B97).
+Switched off. What is on `main` on Mon 28 Dec 2026, none of it run on a phone; the mini-gate record is [G-X7](../gates/G-X7.md) and the feature card [FS-32](../fs/FS-32-x7-comforts.md).
 
-| Comfort                                 | Flag                                | Design   |
-| --------------------------------------- | ----------------------------------- | -------- |
-| Instant booking                         | `features.instant_booking`          | 03 §9    |
-| Saved-search alerts                     | `features.saved_searches`           | 08 §23   |
-| Group chat                              | `features.group_chat`               | 05       |
-| Per-type notification settings          | `features.notification_preferences` | 05       |
-| Place-name search (curated places only) | `features.place_search`             | 08 §23   |
-| Admin statistics page                   | `features.admin_stats`              | 06 §9.14 |
-| Offline trip card                       | `features.offline_card`             | 05 §9.3  |
+| Comfort                        | Flag                                   | On `main`                                                           | Where                                                                                                                                                                                                          |
+| ------------------------------ | -------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saved rides and alerts         | `features.saved_searches` (read-only)  | database, matching job, app screens                                 | [`20261225354100_b91_saved_rides.sql`](../../supabase/migrations/20261225354100_b91_saved_rides.sql)                                                                                                           |
+| Per-type notification settings | `features.notification_preferences`    | database and app                                                    | [`20261225352100_b93_notification_preferences.sql`](../../supabase/migrations/20261225352100_b93_notification_preferences.sql)                                                                                 |
+| Place-name search              | `features.place_search`                | database and pin screen; town names not seeded                      | [`20261225355300_b94_place_search.sql`](../../supabase/migrations/20261225355300_b94_place_search.sql)                                                                                                         |
+| Statistics page                | `features.admin_stats`                 | database and console page                                           | [`20261225353500_b95_admin_stats.sql`](../../supabase/migrations/20261225353500_b95_admin_stats.sql)                                                                                                           |
+| Offline trip card              | `features.offline_card`                | app only, sealed store on the phone                                 | `apps/mobile/src/features/offline-card/`                                                                                                                                                                       |
+| Group chat                     | `features.group_chat` (read-only)      | database, app screen, report of a line                              | [`20261225357300_b92_group_chat.sql`](../../supabase/migrations/20261225357300_b92_group_chat.sql), [`20261225359000_b92_group_messages.sql`](../../supabase/migrations/20261225359000_b92_group_messages.sql) |
+| Instant booking                | `features.instant_booking` (read-only) | the driver's stored choice and the passenger's quote; nothing books | [`20261225359900_b90_instant_booking_choice.sql`](../../supabase/migrations/20261225359900_b90_instant_booking_choice.sql)                                                                                     |
+
+While a comfort's flag is off, its database calls refuse or answer nothing; deleting one's own saved ride and switching instant booking off on one's own trip still work. A muted notification type skips only the push outbox row. Place search calls no geocoder. The statistics call returns no identifier. In role and kind breakdowns and for one campus it hides counts from 1 to 4, and the figures related to them, in the database; the totals for all campuses are exact when two or more campuses are open.
 
 TODO(docs): one full sub-chapter for each extra that ships, at its mini-gate (B60, B67, B73, B77, B80, B88, B97).
