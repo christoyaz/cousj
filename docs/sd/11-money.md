@@ -9,7 +9,7 @@
 ## What exists
 
 - **Database.** A ledger, accounts and holds in a `wallet` schema that the API does not expose, with row level security on and no policy. Clients have no grant on it.
-- **Members.** Three read functions (`get_wallet_summary`, `list_wallet_holds`, `list_wallet_history`) answer only for the caller, only for demo members, and with nothing while `features.wallet` is off. The app has the Wallet, Held amounts and History screens; **no button in the app opens the Wallet yet**.
+- **Members.** Three read functions (`get_wallet_summary`, `list_wallet_holds`, `list_wallet_history`) answer only for the caller, only for demo members, and with nothing while `features.wallet` is off. The app has the Wallet, Held amounts and History screens; **no menu or Profile row opens the Wallet yet** (a wallet notification or a link does).
 - **Staff.** `admin_set_wallet_enabled` is the only way an admin turns paid rides on or off: an admin with two-factor sign-in and a recent sign-in, a reason and a typed confirmation, recorded in the audit log. It refuses to switch on while pricing or the wallet is off or the books do not add up. The console has no page for it.
 
 Not built: top up, withdrawal, a wallet provider and its webhook, payment limits in use, and the console's wallet pages. The test money is put there by the server.
@@ -31,7 +31,7 @@ The job `release-due` runs every minute and ends a hold by these rules (the numb
 | Completed on time                          | The driver gets the final price, never more than was held: when the passenger has confirmed, else 1 hour after a driver's clean arrival, else 24 hours |
 | Passenger absent                           | The driver, once the mark can no longer be contested                                                                                                   |
 | Driver absent                              | All back to the passenger, once the mark is confirmed                                                                                                  |
-| Driver more than 5 minutes late            | Half back to the passenger; all back over 15 minutes; unless the console removes the mark                                                              |
+| Trip to campus: driver over 5 minutes late | Half back to the passenger; all back over 15 minutes; unless the console removes the mark                                                              |
 | Under contest                              | Kept until the contest is decided                                                                                                                      |
 
 A trip to campus pays no sooner than 15 minutes after its arrival, so a late arrival can still be read again. A passenger cannot contest the payment of a completed seat.

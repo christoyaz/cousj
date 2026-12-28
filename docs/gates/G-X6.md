@@ -2,7 +2,7 @@
 
 > Sources: `docs/design/BUILD-STEPS.md` B81–B88, design 09 §10.2 and §10.8 (card B88), design 08 §10, §23, §23.1, §25.4 and §25.7, design 03 §3.19; `docs/gates/README.md`. Written at: B88. Drafted Sun 27 Dec 2026 against `main` at `e8edbf749`, by content; brought up to date Mon 28 Dec at `b81d75b08`. No test was re-run for this draft: GREEN rests on the CI run of the pull request that landed the work.
 
-**This is a draft. The gate has not passed.** The database has a test ledger, holds, the pay and return job and the money rules, switched off. The app has the wallet screens (no button opens them yet) and the server has the admin's switch; there is no MockWallet provider and no console page. Every amount is pretend money.
+**This is a draft. The gate has not passed.** The database has a test ledger, holds, the pay and return job and the money rules, switched off. The app has the wallet screens (no menu or Profile row opens them yet) and the server has the admin's switch; there is no MockWallet provider and no console page. Every amount is pretend money.
 
 Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and tests are on `main`, not run on a phone, a simulator or a host. **OPEN** = not done, with what it waits for.
 
@@ -21,7 +21,7 @@ Card B88 names PT-WAL-01 to 06, webhooks and the whole console. A small wallet a
 
 | Part    | On `main`                                                                                                                                              | Left                                                                                                                                     |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Balance | The ledger and accounts (#1259); each demo member gets US$20.00 the first time (#1277); the member's read (#1298) and the Wallet screen (#1330, #1332) | No button in the app opens the Wallet yet                                                                                                |
+| Balance | The ledger and accounts (#1259); each demo member gets US$20.00 the first time (#1277); the member's read (#1298) and the Wallet screen (#1330, #1332) | No menu or Profile row opens the Wallet yet                                                                                              |
 | Hold    | A booking sets the price aside; a short balance refuses it with `insufficient_funds` (#1285); the Held amounts screen (#1332)                          | Weekly renewals pay nothing                                                                                                              |
 | Pay     | The job `release-due` pays the driver after the arrival and the contest window (#1285)                                                                 | A trip to campus pays no sooner than 15 minutes after its arrival; no wording                                                            |
 | Refund  | A cancel returns the hold; late cancel, no-show and late arrival rules (#1291); the kill switch returns every open hold (#1277)                        | A late half share is journalled as `release`; contests over held money should be an admin's only (both owed before the switch, B85 note) |
@@ -36,7 +36,7 @@ Card B88 names PT-WAL-01 to 06, webhooks and the whole console. A small wallet a
 | 2   | The attack script's wallet attempts refused              | OPEN  | `wallet-replay` and `double-spend` are listed as not built (`tools/security/demo-attacks.ts`; [26 Dec run](../../evidence/security/b50-2026-12-26.md) on the local stack at `145ed6cc6`: every attempt refused, 2 wallet cases NOT BUILT). To be run again on the gate's commit. |
 | 3   | Core suite green                                         | OPEN  | One full `core` run passed on `main` at `ed90a59ca` ([run 52065457734](https://github.com/christoyaz/cousj/actions/runs/52065457734)), with the flag off and before the gate's commit.                                                                                           |
 | 4   | `features.wallet` and `wallet.enabled` ON in staging     | OPEN  | Both off. The kill switch (#1338) sets `wallet.enabled`; no migration makes `features.wallet` editable.                                                                                                                                                                          |
-| 5   | The dossier's money chapter                              | OPEN  | SD 11 is `TODO(docs)`.                                                                                                                                                                                                                                                           |
+| 5   | The dossier's money chapter                              | OPEN  | SD 11 describes what is built; it is completed at the gate (B88) and at B106.                                                                                                                                                                                                    |
 | 6   | The partner go-live checklist in the DG                  | CODE  | DG 12 §6 keeps `features.wallet` off in production; to be completed with the built wallet.                                                                                                                                                                                       |
 | 7   | Clip                                                     | OPEN  | `e6-01` to `e6-03` are not written.                                                                                                                                                                                                                                              |
 | 8   | Remaining-work note and the next-extra-or-Phase-5 choice | OPEN  | Note below; the choice is the student's.                                                                                                                                                                                                                                         |
@@ -111,7 +111,7 @@ Before publishing, a thread checks each sentence against what is built. The firs
 
 ## Remaining work (informational)
 
-- Small wallet: items 1 to 6, then 9 to 14. Full gate: also items 7 and 8.
+- Small wallet: items 2 to 6, then 9 to 14. Full gate: also items 7 and 8.
 - After X6: X7 and B98–B114, against the submission of Thu 14 Jan 2027. Instant booking comes after the wallet.
 
 ## What the student would sign

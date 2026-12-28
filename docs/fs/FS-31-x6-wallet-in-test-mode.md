@@ -32,7 +32,7 @@
 
 1. A seat is booked from a request. If `wallet.enabled` is on, the seat has a price and both members are demo members, the price is set aside from the passenger's test balance. Each demo member starts with US$20.00.
 2. The job `release-due`, every minute, pays the driver or returns the money once the seat has ended.
-3. The member reads the balance, the held amounts and the history (M51, M54, M55). No button in the app opens these screens yet.
+3. The member reads the balance, the held amounts and the history (M51, M54, M55). No menu or Profile row opens the Wallet yet, only a wallet notification or a link; Held amounts and History open from it.
 
 Alternative flows: a short balance refuses the booking; a cancel, an absence or a late arrival changes who gets the money (below); an admin turning paid rides off returns every open hold; deleting the account settles the holds and closes the wallet. A weekly renewal holds nothing.
 
@@ -45,7 +45,7 @@ Alternative flows: a short balance refuses the booking; a cancel, an absence or 
 | Rule | Setting and seeded value |
 | --- | --- |
 | A passenger's late cancel pays the driver part of the price, rounded down to 5 cents | `cancel.passenger_late_fee_pct`, 50 |
-| A driver late by more than 5 minutes (and the grace) is paid part; late by more than the second limit, nothing | `late.grace_s`, 300; `late.half_refund_pct`, 50; `late.full_refund_after_s`, 900 |
+| On a trip to campus, a driver late by more than 5 minutes (and the grace) is paid part; late by more than the second limit, nothing | `late.grace_s`, 300; `late.half_refund_pct`, 50; `late.full_refund_after_s`, 900 |
 | A trip to campus pays no sooner than the late arrival can still be read again | `late.reevaluate_window`, 15 minutes |
 | A completed seat pays at once when the passenger confirmed, else after a clean arrival, else later | `release.t1_window`, 60 minutes; `release.t2_window`, 1440 minutes |
 | A passenger or driver marked absent moves money only once the mark is confirmed | |

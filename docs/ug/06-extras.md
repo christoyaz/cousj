@@ -66,14 +66,14 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 ## 6.6 Test wallet (switched off)
 
-> **Status.** Partly built and switched off on Mon 28 Dec 2026, so you see nothing of it. It was written from the code and its English strings; nothing was tried on a phone, and no button in the app opens the Wallet yet.
+> **Status.** Partly built and switched off on Mon 28 Dec 2026, so you see nothing of it. It was written from the code and its English strings; nothing was tried on a phone, and no menu or Profile row opens the Wallet yet.
 
 The wallet holds **pretend money** for demo accounts only. Every wallet screen says "TEST MODE: fictitious money. No real payment happens." The app asks for no card or bank detail, and CoUSJ never holds real money.
 
 - **What you see.** **Wallet** shows your test balance, what is held for your rides and the latest movements; **Held amounts** lists each seat whose price is set aside; **History** lists what changed your balance. A demo account starts with US$20.00.
 - **Booking.** When your request for a priced seat is accepted, the price is set aside. If your balance is too low, the seat cannot be booked. Weekly renewals take nothing.
 - **After the ride.** The driver is paid: at once when you have confirmed the ride, otherwise after an hour or a day.
-- **If something goes wrong.** Cancel in time, or the driver cancels, and you get it all back. Cancel late and the driver gets half. If you are absent the driver gets the price; if the driver is absent you get it back. A driver more than 5 minutes late gets half, and more than 15 minutes late nothing, unless staff remove the mark.
+- **If something goes wrong.** Cancel in time, or the driver cancels, and you get it all back. Cancel late and the driver gets half. If you are absent the driver gets the price; if the driver is absent you get it back. On a trip to campus, a driver more than 5 minutes late gets half, and more than 15 minutes late nothing, unless staff remove the mark.
 - **If paid rides are paused,** whatever was held comes back and rides are free.
 
 You cannot add or withdraw money: neither is built.

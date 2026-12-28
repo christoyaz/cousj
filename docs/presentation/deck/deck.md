@@ -283,7 +283,7 @@ Picture: [TO FILL] a shelf of the document covers.
 
 - Sign-in uses a test server (Keycloak), not yet USJ's Microsoft sign-in
 - Not yet proven on phones, push included; no iOS result
-- Extras are partly or wholly built but switched off; no photo screen, no wallet
+- Extras are partly or wholly built but switched off; no photo screen; the wallet is a test only
 - The account-deletion web page is not published; no WAF on any host
 - No full penetration test, only small load tests, no usability test
 

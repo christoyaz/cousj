@@ -77,7 +77,7 @@ The generated licence report (design 09 §9.3) is [`docs/generated/licences.md`]
 | DuckDNS, Let's Encrypt                                             | free                                       | host name and address                                             | `sslip.io`; STI's certificates                                                 |
 | Geofabrik download                                                 | free                                       | nothing sent                                                      | any OSM extract                                                                |
 | Mapbox (extra X2)                                                  | paid beyond a free tier                    | not used: no adapter is built                                     | the free ETA model (built)                                                     |
-| Licensed wallet partner (extra X6)                                 | paid, USJ's contract                       | not used: the test wallet moves no money                          | —                                                                              |
+| Licensed wallet partner (extra X6)                                 | paid, USJ's contract                       | not used: the test wallet moves no real money                     | —                                                                              |
 
 ## Costs
 

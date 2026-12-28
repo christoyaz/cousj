@@ -41,7 +41,7 @@ The MAS Testing Profiles page (revised 21 September 2026, as recorded in `docs/d
 
 - every access decision is made on the server, so a modified app gains nothing that a plain HTTP client would not have;
 - location is used in the foreground only, and live positions are not stored;
-- no payment is built, and the planned wallet is a mock with no card field and no real money;
+- no real payment is built; the test wallet is partly built and switched off, with no card field and no real money;
 - the extra L2 and resilience controls left out (below) cost availability or a paid service, for a small gain in this setting.
 
 This should be re-examined before real money is added.
