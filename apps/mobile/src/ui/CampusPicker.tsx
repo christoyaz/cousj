@@ -178,15 +178,22 @@ export function CampusPicker({
         paddingHorizontal: theme.space['4'],
       }}
     >
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.space['3'],
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.outlineVariant,
+        }}
+      >
         {mark(group === 'recent' ? 'history' : 'campus')}
         <View
           style={{
             flex: 1,
             alignSelf: 'stretch',
             justifyContent: 'center',
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: theme.colors.outlineVariant,
           }}
         >
           <AppText role="cardTitle" numberOfLines={2} style={{ color: theme.colors.onSurface }}>

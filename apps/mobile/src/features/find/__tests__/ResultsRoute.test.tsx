@@ -31,12 +31,19 @@ jest.mock('expo-router', () => ({
     return null;
   },
 }));
-const mockMap = jest.fn<undefined, [{ data: Record<string, unknown>; sheetHeight?: number }]>();
+const mockMap = jest.fn<
+  undefined,
+  [{ data: Record<string, unknown>; sheetHeight?: number; topCover?: number }]
+>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...jest.requireActual<object>('../../../map'),
-    TripRouteMap: (props: { data: Record<string, unknown>; sheetHeight?: number }) => {
+    TripRouteMap: (props: {
+      data: Record<string, unknown>;
+      sheetHeight?: number;
+      topCover?: number;
+    }) => {
       mockMap(props);
       return <View testID="trip-route-map" />;
     },
@@ -272,11 +279,17 @@ describe('ResultsRoute (M23 wired)', () => {
 
   it('has no title bar: a round Back floats over the map (the M23 board)', async () => {
     startSearch(SEARCH);
+    mockPoints = {
+      status: 'ready',
+      points: [{ id: CAMPUS_ID, code: 'CXA', shortName: 'CXA', at: { lat: 33.87, lng: 35.56 } }],
+    };
     mockQuery = { status: 'ready', trips: [] };
     await renderWithI18n(<ResultsRoute />);
     expect(screen.queryByRole('header', { name: 'Where to?' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockBack).toHaveBeenCalled();
+    // The camera keeps the trip below the Back: its 48 dp and the gap above it.
+    expect(mockMap.mock.lastCall?.[0].topCover).toBeGreaterThanOrEqual(56);
   });
 
   it('gives each other row a grey chip with its pickup estimate, never the start time', async () => {

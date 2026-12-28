@@ -6,11 +6,13 @@
 // three-height sheet is built (B14b, B27). Post my request (M24, B32) opens from the bar, also with no match: one
 // create_passenger_request, then the sheet closes and "Request posted" shows over this page; a refusal stays in the sheet.
 import type { SearchTrip } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TFunction } from 'i18next';
 import { formatTime } from '../../../lib/time';
 import { errorText, type AppError } from '../../../lib/errors';
@@ -112,6 +114,7 @@ function Results({ search }: { search: FindSearch }) {
   const trips = query.status === 'ready' ? query.trips : null;
   // With no match no row names the campus: its point comes from the campuses read, so the map stays (S0-94).
   const points = useCampusPoints();
+  const { top } = useSafeAreaInsets();
   const campusAt =
     points.status === 'ready'
       ? points.points.find(({ code }) => code === search.campus.code)?.at
@@ -158,10 +161,13 @@ function Results({ search }: { search: FindSearch }) {
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {map === null ? null : (
         <View style={{ flex: 1 }}>
-          <TripRouteMap data={map} sheetHeight={sheetHeight} />
+          <TripRouteMap
+            data={map}
+            sheetHeight={sheetHeight}
+            topCover={top + theme.space['2'] + tokens.size.touchMin}
+          />
         </View>
       )}
-      <FloatingBack testID="find-back" onBack={() => router.back()} />
       <SearchResultsScreen
         campus={search.campus}
         direction={search.query.direction}
@@ -239,6 +245,8 @@ function Results({ search }: { search: FindSearch }) {
           testID="find.alert.outcome"
         />
       </View>
+      {/* After the sheet, so a tall peek never covers the only way back. */}
+      <FloatingBack testID="find-back" onBack={() => router.back()} />
     </View>
   );
 }
