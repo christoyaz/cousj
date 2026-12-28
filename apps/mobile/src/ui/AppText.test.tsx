@@ -5,9 +5,14 @@ import { screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { AppText, textStyle, type TextRole } from './AppText';
+import { androidFace } from '../test/android-face';
 
 const WORDS = 'Pickup';
 const ROLES = Object.keys(tokens.font.role) as TextRole[];
+const MEDIUM = {
+  fontFamily: 'sans-serif-medium',
+  fontWeight: 'normal',
+} as const;
 const HEADERS: TextRole[] = ['screenTitle', 'screenTitleLarge', 'sectionTitle'];
 
 describe('textStyle: the style of each role per platform (07 §3.3)', () => {
@@ -19,7 +24,11 @@ describe('textStyle: the style of each role per platform (07 §3.3)', () => {
     const { dynamicTypeRamp } = tokens.font.role[role].ios;
     expect({ ...textStyle(role, 'ios'), dynamicTypeRamp }).toEqual(tokens.font.role[role].ios);
     expect(textStyle(role, 'ios')).not.toHaveProperty('dynamicTypeRamp');
-    expect(textStyle(role, 'android')).toEqual(tokens.font.role[role].android);
+    // Android draws weight 500 as its medium family (07 §3.3); a bare '500' comes out regular on the phone.
+    const android = tokens.font.role[role].android;
+    expect(textStyle(role, 'android')).toEqual(
+      android.fontWeight === '500' ? { ...android, ...MEDIUM } : android,
+    );
   });
 
   it('sets no letter spacing on iOS, where SF Pro tracks itself (§3.3)', () => {
@@ -117,7 +126,7 @@ describe('AppText on Android', () => {
     expect(text).toHaveStyle({
       fontSize: 22,
       lineHeight: 28,
-      fontWeight: '500',
+      ...androidFace('500'),
       fontVariant: ['tabular-nums'],
     });
     expect(text.props.dynamicTypeRamp).toBeUndefined();
