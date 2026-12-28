@@ -1,6 +1,6 @@
 // Notification catalogue generator (design 09 §9.3; B105): docs/generated/notifications.md, from the latest
 // definition of private.push_catalogue in the migrations (the list private.emit reads) and the English texts.
-import { readdirSync, readFileSync } from 'node:fs';
+import { read, walk } from '../checks/lib/repo.ts';
 import { cell } from './markdown.ts';
 
 const MIGRATIONS = 'supabase/migrations';
@@ -82,9 +82,9 @@ export function renderNotifications(catalogue: Catalogue, texts: Record<string, 
 export const generateNotifications = (): string =>
   renderNotifications(
     latestCatalogue(
-      readdirSync(MIGRATIONS)
+      walk(MIGRATIONS)
         .filter((name) => name.endsWith('.sql'))
-        .map((name) => ({ name, sql: readFileSync(`${MIGRATIONS}/${name}`, 'utf8') })),
+        .map((name) => ({ name: name.slice(MIGRATIONS.length + 1), sql: read(name) })),
     ),
-    JSON.parse(readFileSync(TEXTS, 'utf8')) as Record<string, string>,
+    JSON.parse(read(TEXTS)) as Record<string, string>,
   );
