@@ -187,14 +187,21 @@ export function AppTextField({
         accessibilityHint={hint}
         maxFontSizeMultiplier={NO_CAP}
         outlineStyle={{
-          borderRadius: pill ? theme.space['5'] + theme.space['2'] : theme.radius.md,
+          borderRadius: pill ? theme.space['6'] : theme.radius.md,
         }}
         style={{ backgroundColor: theme.colors.surface }}
-        // A single line is 56 dp on Android (M16); the message field stays at 48.
-        contentStyle={{
-          minHeight:
-            Platform.OS === 'android' && !multiline ? theme.size.buttonLg : theme.size.touchMin,
-        }}
+        // Without a label Paper leaves no room above and below the words, and its box is 56 dp: the pill
+        // is drawn dense, at 48 dp, with its own padding (M42).
+        dense={pill}
+        contentStyle={
+          pill
+            ? {
+                minHeight: theme.size.touchMin,
+                paddingTop: theme.space['3'],
+                paddingBottom: theme.space['3'],
+              }
+            : { minHeight: theme.size.touchMin }
+        }
         testID={`${testID}-input`}
       />
       {hint === undefined && (maxLength === undefined || !counter) ? null : (

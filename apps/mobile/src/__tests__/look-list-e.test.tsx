@@ -45,6 +45,17 @@ describe('the composer (M42)', () => {
     expect(screen.getByLabelText('Message')).toBeOnTheScreen();
     expect(screen.queryByText('Message', hidden)).toBeNull();
   });
+
+  it('centres the words in a 48 dp pill on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<ChatComposer value="" onChangeText={noop} onSend={noop} />);
+    expect(style(screen.getByLabelText('Message'))).toMatchObject({
+      minHeight: 48,
+      paddingTop: 12,
+      paddingBottom: 12,
+    });
+    jest.restoreAllMocks();
+  });
 });
 
 describe('a received bubble that can be reported (M42)', () => {
