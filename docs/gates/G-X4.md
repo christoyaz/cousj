@@ -14,6 +14,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - **A grouped dependency pass** (S0-163; 09 §4.14 and §10.2): `deps/g-x4` merged, with its record, before the gate passes.
 - **Order** (09 §10): no extra starts before G-Q is passed (B55, [G-Q.md](G-Q.md), not passed), and extras are gated one at a time: this gate comes after G-X3 (B73). The code here was built ahead of that order.
 - **The flag** (`CLAUDE.md`): `features.ratings` stays OFF until this gate passes. Turning it on in staging is a step of the gate, done by an admin in the console (09 §5, settings), never by a migration that sets the value.
+- **28 Dec:** the student's answers of 27 and 28 Dec (PR 1248, comments of 18:14Z and 23:56Z): finished extras go on once the core is solid, even with a few gate lines open (done before the final version), in order of readiness and not by date, X5 first and X4 only after the approval of notice v5. The plan below is older where it differs.
 - **The plan of Sun 27 Dec** (PC manager on the student's delegation; note `decisions-27dec-plan`, PR 1307, open when this was written): extras stay off until the test sessions of Tue 29 and Wed 30 Dec are over; from Thu 31 Dec, only if the core is green, they go on in this order: emergency and ratings, comforts, car and photo, group chat, price, wallet. The core suite runs again after each batch, and a red batch goes off again. The same note keeps each extra's gate, privacy wording and sign-off. With G-Q not passed, switching on before the gate passes needs the student to accept the open lines with a reason.
 
 ## The card's checks
@@ -26,9 +27,9 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 | 4   | B75, B76: rate screen, own figures, counts on cards, console                         | CODE  | Component tests in `apps/mobile/src/features/ratings/__tests__/`; pgTAP `88-console-ratings`. PRs 1110, 1127, 1138; ratings in the demo seed (PR 1144).                                                                                                                                                                       |
 | 5   | `e4-01` passes                                                                       | CODE  | Passed on the Android emulator on `main` at `8b48fb03c`, 27 Dec ([run 52150889970](https://github.com/christoyaz/cousj/actions/runs/52150889970)). That is before #1372. No phone run.                                                                                                                                        |
 | 6   | Core suite green                                                                     | CODE  | Suite `core+ratings` passed, both parts, on `main` at `7729b2ca9`, 27 Dec ([run 52135899507](https://github.com/christoyaz/cousj/actions/runs/52135899507), reported by the PC manager on PR 1305). That is before #1372, so it is run once more on the gate's commit.                                                        |
-| 7   | `features.ratings` ON in staging                                                     | OPEN  | Off. Editable on the console (`20261225350200_b77_ratings_switch.sql`, pgTAP `98-ratings-switch-on`). Waits for privacy notice version 5 to be published there, and for the student's word.                                                                                                                                   |
-| 8   | Docs (UG, TD, SD)                                                                    | CODE  | FS-29, the TD 11 section, SD 06 and SD 13 have their ratings text; UG 06.4 is written. Its screenshots wait for the flag. FS-29's generated tables are placeholders, as design 09 §9.3 leaves them until the generator exists.                                                                                                |
-| 9   | Clip                                                                                 | CODE  | The video of run 52150889970 is the artifact `android-scenes-34-full-portrait-light-1.0-1`, kept until 27 Mar 2027. No copy outside GitHub.                                                                                                                                                                                   |
+| 7   | `features.ratings` ON in staging                                                     | OPEN  | Off. Editable on the console (`20261225350200_b77_ratings_switch.sql`, pgTAP `98-ratings-switch-on`). Waits for privacy notice version 5 to be published there, and for the PC manager's go.                                                                                                                                  |
+| 8   | Docs (UG, TD, SD)                                                                    | OPEN  | FS-29, the TD 11 section, SD 06 and SD 13 have their ratings text; UG 06.4 is written without screenshots (they wait for the flag). The generator still prints a stub for FS-29's permissions and data tables.                                                                                                                |
+| 9   | Clip                                                                                 | OPEN  | Run 52150889970 has a video (artifact `android-scenes-34-full-portrait-light-1.0-1`, kept until 27 Mar 2027), made before #1372. No clip is accepted or kept outside GitHub.                                                                                                                                                  |
 | 10  | Dependency pass `deps/g-x4`                                                          | OPEN  | No `evidence/deps/g-x4.md`.                                                                                                                                                                                                                                                                                                   |
 | 11  | Remaining-work note and the choice                                                   | OPEN  | Below; the choice is the student's.                                                                                                                                                                                                                                                                                           |
 
@@ -53,24 +54,31 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 ## What is missing
 
+Done on 28 Dec: #1372 is on `main` and deployed to staging (`deploy-staging` succeeded at `f931b5654`), and each
+[Ratings] sentence of notice v5 was checked against the code. All match. One is wider than the screens: search
+results and waiting requests send the average to the app, which draws it on the profile card only. One reads two
+ways: "you never see ... the ones you gave" is true of the app, while the data download does list them, as a later
+sentence of the notice says.
+
 To switch ratings on for staging:
 
-| #   | Item                                                                                | Who            |
-| --- | ----------------------------------------------------------------------------------- | -------------- |
-| 1   | Publish privacy notice v5, ratings sentences only, on staging                       | the PC manager |
-| 2   | Run `core+ratings` and `e4-01` once more on `main` with #1372                       | the PC manager |
-| 3   | Say the switch may go on before the gate passes, with the open lines below accepted | the student    |
-| 4   | Turn on `features.ratings` on the console                                           | the PC manager |
+| #   | Item                                                          | Who            |
+| --- | ------------------------------------------------------------- | -------------- |
+| 1   | Run `core+ratings` and `e4-01` once more on `main` with #1372 | the PC manager |
+| 2   | Publish privacy notice v5, ratings sentences only, on staging | the PC manager |
+| 3   | Give the go, after emergency (X5) and once the core is solid  | the PC manager |
+| 4   | Turn on `features.ratings` on the console                     | the PC manager |
 
-To pass the gate (none of these stops the switch if the student accepts them):
+To pass the gate (the switch does not wait for these, by the student's answer of 27 Dec):
 
 | #   | Item                                                                  | Who               |
 | --- | --------------------------------------------------------------------- | ----------------- |
 | 5   | Ratings screens (M48, M49, counts on cards) on a phone, with TalkBack | the phone session |
 | 6   | UG 06.4 screenshots, once the flag is on                              | a thread          |
-| 7   | `deps/g-x4`, after the full demo run                                  | a thread          |
-| 8   | The gate level (R4) lines above that are still OPEN                   | as named there    |
-| 9   | G-Q and G-X3 first, or the order waived with a reason                 | the student       |
+| 7   | A clip kept from a run with #1372                                     | a thread          |
+| 8   | `deps/g-x4`, after the full demo run                                  | a thread          |
+| 9   | The gate level (R4) lines above that are still OPEN                   | as named there    |
+| 10  | G-Q and G-X3 first, or the order waived with a reason                 | the student       |
 
 ## What the student would sign
 

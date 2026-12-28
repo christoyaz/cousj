@@ -26,7 +26,7 @@ The extras are seven optional features that come after the core loop. Each one i
 
 Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctual_, _Safe driving_, _Friendly_, _Clean car_; a passenger: _Punctual_, _Friendly_), and tap **Done**. **Skip** leaves it for later. There is no written comment, and each ride is rated once. If either of you has blocked the other, the ride cannot be rated.
 
-**Hidden until both have rated.** "Your rating stays hidden until … rates you too (or ratings close in 7 days)." If only one of you rates, it is never shown. After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
+**Hidden until both have rated.** "Your rating stays hidden until … rates you too. If they do not within 7 days of the ride, it is never shown." After 1 or 2 stars the app asks "Want to tell a moderator privately?"; **Tell a moderator** opens a report (chapter 05).
 
 **Your figures.** **Profile**, **Ratings & reliability** shows how many ratings you have received and, from 3, your average and how often each tag was picked, and your late cancellations, no-shows and late arrivals. The average and the tags change only when at least 3 more ratings have come in. You never see a single rating, one you received or one you gave; the copy of your data does list the ratings you gave.
 
