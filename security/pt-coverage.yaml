@@ -482,7 +482,7 @@ rows:
     proof:
       - tools/pentest/err/pt-err.int.test.ts
       - tools/checks/caddyfile.test.ts
-    note: "Malformed payloads give 4xx with no SQL or stack. On a host every answer carries the request id the edge makes, PostgREST's included (the Caddyfile check); locally a refusal of search-trips or trip-quote carries one. Still open: PostgREST's own error for an unknown function or column can suggest a real one, which PostgREST has no setting to stop; the names are already public in this repository. The catalogue asks for generic errors, so this row stays partial."
+    note: "Malformed payloads give 4xx with no SQL or stack. On a host every answer carries the request id the edge makes, PostgREST's included (the Caddyfile check); locally a refusal of search-trips or trip-quote carries one. Still open: PostgREST's own error for an unknown function or column can suggest a real one. A host's pinned PostgREST 14.18 has no setting to stop it; version 16 has client-error-verbosity, but its minimal form also drops the details and hint the app reads. The names are already public in this repository. The catalogue asks for generic errors, so this row stays partial."
   # ---- PT-MOB: the mobile build ----------------------------------------------------------------------------
   - id: PT-MOB-01
     area: Mobile
@@ -652,7 +652,7 @@ rows:
       - supabase/functions/_shared/internal-auth.test.ts
       - supabase/functions/_shared/internal-handler.test.ts
       - supabase/functions/ops-health/health.test.ts
-    note: "Live, the member functions refuse tokens nobody signed and a user id in the body. The functions no member calls have no secret on this stack, so each one's own handler is run with a made-up one and refuses every caller but the signed wake or its own token. The export function answers only under `pnpm dev:up`, not under CI's bare start: its own checks are in its Deno test."
+    note: "Live, the member functions refuse tokens nobody signed, and those that take JSON refuse a user id in the body (the photo upload takes a file only; its Deno test). The functions no member calls have no secret on this stack, so the handler each serves is run with a made-up one and refuses every caller but the signed wake or its own token (notify-dispatch and push-receipts share one handler, run here with a stand-in job, and their index files are read for the wiring). The export function answers only under `pnpm dev:up`, not under CI's bare start: its own checks are in its Deno test."
   # ---- PT-PHONE (08 §25.4) ------------------------------------------------------------------------------------
   - id: PT-PHONE-01
     area: Phone numbers
