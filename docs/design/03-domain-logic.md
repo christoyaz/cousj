@@ -249,6 +249,8 @@ Suspended or banned members may still call: the privacy-centre reads, `get_delet
 
 *As built Sun 27 Dec 2026 (B97; 20261225363200):* `features.admin_stats`, `notification_preferences`, `offline_card` and `place_search` are editable from the console and still `false`. `group_chat`, `instant_booking` and `saved_searches` stay read-only until what they owe is done.
 
+*As built Mon 28 Dec 2026 (B91; 20261225366400):* `features.saved_searches` is editable too and still `false`; turning it on waits for the privacy notice that names saved rides. `group_chat` and `instant_booking` stay read-only.
+
 ### 1.7 Events: outbox, in-app inbox, audit, realtime
 Every state change calls, inside its own transaction:
 - `private.emit(event_type, recipient_id, ctx jsonb, dedupe_key, not_before default now(), push_key default null)`:
