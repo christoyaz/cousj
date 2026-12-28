@@ -39,7 +39,8 @@ tags:
     visible:
       id: 'home.bell'
     timeout: 30000
-- tapOn: 'Trips.*'
+- tapOn:
+    id: 'tabs.trips'
 - extendedWaitUntil:
     visible:
       id: 'trips\.row\..*'
@@ -63,7 +64,8 @@ tags:
     timeout: 5000
 - takeScreenshot: M26-booked-passenger
 - pressKey: back
-- tapOn: 'Chats.*'
+- tapOn:
+    id: 'tabs.chats'
 - extendedWaitUntil:
     visible:
       id: 'chats'
@@ -82,7 +84,8 @@ tags:
     timeout: 5000
 - takeScreenshot: M42-chat
 - pressKey: back
-- tapOn: 'Profile.*'
+- tapOn:
+    id: 'tabs.profile'
 - extendedWaitUntil:
     visible:
       id: 'profile'
