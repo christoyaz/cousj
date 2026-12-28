@@ -21,10 +21,11 @@ function setup({
   write = () => ok({ enabled: false, holds_returned: 2, version: 3 }),
 }: {
   enabled?: boolean;
-  read?: () => Answer;
+  read?: (reads: number) => Answer | Promise<Answer>;
   write?: () => Answer;
 } = {}) {
   const writes: unknown[] = [];
+  let reads = 0;
   let on = enabled;
   const row = () => ({
     key: 'wallet.enabled',
@@ -41,7 +42,10 @@ function setup({
   const client = {
     rpc: (name: string, args: unknown) => ({
       abortSignal: () => {
-        if (name === 'admin_list_settings') return Promise.resolve(read?.() ?? ok([row()]));
+        if (name === 'admin_list_settings') {
+          reads += 1;
+          return Promise.resolve(read?.(reads) ?? ok([row()]));
+        }
         writes.push(args);
         const answer = write();
         if (answer.error === null) on = false;
@@ -111,6 +115,55 @@ describe('the wallet page', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     confirmOff();
     await waitFor(() => expect(writes).toHaveLength(1));
+  });
+
+  const stateRow = {
+    key: 'wallet.enabled',
+    value: true,
+    value_schema: { type: 'boolean' },
+    editable: false,
+    group: 'member',
+    phase: 'X6',
+    description_key: null,
+    version: 1,
+    updated_at: '2026-12-28T08:00:00+00:00',
+    reason: null,
+  };
+  const hangsAfterFirst = (reads: number) =>
+    reads === 1 ? ok([stateRow]) : new Promise<Answer>(() => undefined);
+  const refusal = () => ({
+    data: null,
+    error: { code: 'PT401', message: 'reauth_required' },
+    status: 401,
+  });
+
+  it('confirms the switch without waiting for the state to be read again', async () => {
+    setup({ read: hangsAfterFirst });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    expect(await screen.findByText(t('console.wallet.off.done', { count: 2 }))).toBeTruthy();
+    expect(screen.getByText(t('console.wallet.state.off'))).toBeTruthy();
+    expect(screen.queryByText(t('console.wallet.state.on'))).toBeNull();
+  });
+
+  it('shows a refusal without waiting for the state to be read again', async () => {
+    setup({ read: hangsAfterFirst, write: refusal });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText(t('errors.reauth_required'))).toBeTruthy();
+    const cancel = within(dialog).getByRole('button', { name: t('console.reason.cancel') });
+    expect(cancel).toHaveProperty('disabled', false);
+  });
+
+  it('never shows a state it could not read again as current', async () => {
+    const boom = { data: null, error: { message: 'boom' }, status: 500 };
+    setup({ read: (reads) => (reads === 1 ? ok([stateRow]) : boom) });
+    await screen.findByText(t('console.wallet.state.on'));
+    confirmOff();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(t('console.wallet.off.done', { count: 2 }))).toBeTruthy();
+    expect(screen.queryByText(t('console.wallet.state.on'))).toBeNull();
   });
 
   it('keeps the dialog and says why when the server refuses', async () => {

@@ -47,10 +47,16 @@ export function WalletPage() {
           AbortSignal.timeout(CALL_LIMIT_MS),
         ),
       ),
-    onSuccess: () => setOpen(false),
-    onSettled: async () => {
+    onSuccess: async (data) => {
+      setOpen(false);
+      // The server's own answer is the state now; a read still on its way would be older than it.
+      await queryClient.cancelQueries({ queryKey: STATE_KEY });
+      queryClient.setQueryData(STATE_KEY, data.enabled);
+    },
+    // Not waited for: the answer to the press is shown whether or not the state can be read again.
+    onSettled: () => {
       inFlight.current = false;
-      await queryClient.invalidateQueries({ queryKey: ['settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['settings'] });
     },
   });
   const confirm = (result: ReasonResult) => {
@@ -66,7 +72,8 @@ export function WalletPage() {
         {t('console.wallet.testMode')}
       </p>
       <h2 className="text-lg font-medium">{t('console.wallet.state.label')}</h2>
-      {state.data === undefined ? null : (
+      {/* A state that could not be read again is not shown as current. */}
+      {state.data === undefined || state.isError || state.isPaused ? null : (
         <p>{state.data ? t('console.wallet.state.on') : t('console.wallet.state.off')}</p>
       )}
       {state.isError ? <ErrorMessage code={codeOf(state.error)} reference={reference} /> : null}
