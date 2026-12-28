@@ -92,6 +92,8 @@ interface TripCardBase {
   /** Opens the person card (M35). */
   onDriverPress: () => void;
   testID?: string;
+  /** Inside a box that is already outlined (Home's next ride): no outline of its own, the presses stay. */
+  embedded?: boolean;
 }
 
 export type TripCardProps = TripCardBase &
@@ -110,6 +112,7 @@ export type TripCardProps = TripCardBase &
 
 export function TripCard(props: TripCardProps) {
   const { campus, driver, seatsLeft, onPress, onDriverPress, testID = 'trip-card' } = props;
+  const boxed = onPress !== undefined && props.embedded !== true;
   const theme = useAppTheme();
   const { t } = useTranslation();
   const ripple = withAlpha(theme.colors.onSurface, RIPPLE);
@@ -182,9 +185,9 @@ export function TripCard(props: TripCardProps) {
         setCardWidth(event.nativeEvent.layout.width);
       }}
       style={{
-        borderWidth: onPress === undefined ? 0 : LINE,
+        borderWidth: boxed ? LINE : 0,
         borderColor: theme.colors.outlineVariant,
-        borderRadius: onPress === undefined ? 0 : theme.radius.md,
+        borderRadius: boxed ? theme.radius.md : 0,
         backgroundColor: theme.colors.surface,
         overflow: 'hidden',
       }}
