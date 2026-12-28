@@ -1,9 +1,10 @@
 -- B84 (design 03 §3.4, §4.5): a passenger short of their share is an outcome of accept_ride_request, not an error: the
--- request stays pending, nothing is booked and both are told. Pretend money. Fictitious people; everything rolls back.
+-- request stays pending, nothing is booked and the
+-- other side is told. Pretend money. Fictitious people; everything rolls back.
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(7);
+select plan(8);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -64,7 +65,8 @@ select private.post_journal('admin_adjust', 'test:refill', 'adjustment', pg_temp
   jsonb_build_object('account', private.wallet_account(pg_temp.uid('U-REQ'), 'user_available'), 'amount', 1999),
   jsonb_build_object('account', private.wallet_account(null, 'platform_suspense'), 'amount', -1999)),
   pg_temp.uid('U-ADM'), 'test refill');
-select is(pg_temp.accept(), 'accepted', 'with enough for the share the seat is booked and held');
+select is(pg_temp.accept(), 'accepted', 'with enough for the share the accept goes through');
+select is(pg_temp.state(), 'accepted 1 1', 'and the seat is booked and held');
 rollback to savepoint short;
 select is(pg_temp.accept(), 'insufficient_funds', 'short of the share: an outcome');
 select is(pg_temp.state(), 'pending 0 0', 'the request waits; no seat, no hold');
