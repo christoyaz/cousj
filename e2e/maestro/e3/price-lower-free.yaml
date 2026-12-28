@@ -175,7 +175,7 @@ tags:
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # Your impact, with the figures for all of USJ.
 - tapOn: 'Profile.*'

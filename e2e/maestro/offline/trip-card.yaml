@@ -26,7 +26,8 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: '.*Karim Haddad.*'
     timeout: 30000
-- tapOn: 'Home'
+- tapOn:
+    id: 'tabs.home'
 # The card is stored after the list shows (a flag read and one read per ride), and nothing on screen says when: a
 # step that waits for something Home never has (the card's own Back), to give it that time.
 - extendedWaitUntil:
@@ -49,7 +50,8 @@ onFlowComplete:
       - setAirplaneMode: enabled
 # The app learns of a lost server at its next request.
 - tapOn: 'Trips.*'
-- tapOn: 'Home'
+- tapOn:
+    id: 'tabs.home'
 - extendedWaitUntil:
     visible:
       id: 'home.offlineCard'
