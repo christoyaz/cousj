@@ -33,6 +33,7 @@ import { useTripContests, useWithdrawContest } from '../useWithdrawContest';
 import { useWrapUp } from '../useWrapUp';
 import { ContestSheet } from './ContestSheet';
 import { WrapUpSheet } from './WrapUpSheet';
+import { ArrivalWalletNote } from '../../wallet/components/ArrivalWalletNote';
 
 const NO_CONTESTS: readonly TripContest[] = [];
 const REF_CONTEST = 'M41';
@@ -318,6 +319,7 @@ export function WrapUpHost({
           titleRef={title}
           toRate={toRate.map((r) => ({ bookingId: r.bookingId, name: r.other.name }))}
           onRate={onRate}
+          money={viewer === 'passenger' ? <ArrivalWalletNote tripId={tripId} /> : undefined}
         />
       ) : (
         <ScrollView

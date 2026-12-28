@@ -8,7 +8,7 @@
 // (owed): the money line (X6), behind its own step.
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -47,6 +47,8 @@ export interface WrapUpSheetProps {
   /** The rides of this trip still to rate (M48), by the other member's full name. */
   toRate?: readonly { bookingId: string; name: string }[];
   onRate?: ((bookingId: string) => void) | undefined;
+  /** X6: a passenger's money lines, under the seats. */
+  money?: ReactNode;
 }
 
 function Line({ tone, text }: { tone: LineTone; text: string }) {
@@ -83,6 +85,7 @@ export function WrapUpSheet({
   titleRef,
   toRate = [],
   onRate,
+  money,
 }: WrapUpSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -201,6 +204,7 @@ export function WrapUpSheet({
           )}
         </View>
       ))}
+      {money}
       {toRate.map((ride) => (
         <AppButton
           key={ride.bookingId}

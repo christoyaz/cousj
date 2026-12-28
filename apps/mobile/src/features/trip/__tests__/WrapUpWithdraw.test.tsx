@@ -34,6 +34,12 @@ jest.mock('@gorhom/bottom-sheet', () => ({
 // The clock sits after the arrival and inside the contest window of the seats below (no-show contest until 23:00).
 const mockNow = new Date('2026-12-18T08:25:00+02:00');
 jest.mock('../useNow', () => ({ useNow: () => mockNow }));
+// The passenger's money lines have their own test; here only who gets them.
+jest.mock('../../wallet/components/ArrivalWalletNote', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ArrivalWalletNote: () => createElement(View, { testID: 'money' }) };
+});
 let mockKeys = 0;
 jest.mock('expo-crypto', () => ({
   randomUUID: () => {
@@ -140,6 +146,19 @@ beforeEach(() => {
   mockDisputes = () => ok([row()]);
   mockRespond = (name) =>
     Promise.resolve(name === 'get_trip_wrap_up' ? ok(wrapUp([UNDER_REVIEW])) : ok({}));
+});
+
+describe('WrapUpHost: the money lines (X6)', () => {
+  it('are for the passenger alone', async () => {
+    await renderHost('passenger');
+    expect(await screen.findByTestId('money')).toBeOnTheScreen();
+  });
+
+  it('are not drawn for the driver', async () => {
+    await renderHost('driver');
+    await settle();
+    expect(screen.queryByTestId('money')).toBeNull();
+  });
 });
 
 describe('WrapUpHost: withdrawing a contest (M41)', () => {
