@@ -17,6 +17,7 @@ import {
 } from './features.ts';
 import { generateInventory } from './inventory.ts';
 import { checkNotes } from './notes.ts';
+import { generateRlsMatrix } from './rls.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 import { checkSharedLogs, type Result as SharedLogs } from './shared-logs.ts';
 import { checkStepStatus, generateSteps, loadStepStatusWithNotes, loadSteps } from './steps.ts';
@@ -123,6 +124,7 @@ export function generatedFiles(features: Feature[] = loadFeatures()): Map<string
     ['docs/steps.md', generateSteps()],
     ['docs/generated/config-reference.md', generateConfigReference()],
     ['docs/generated/rpc-catalogue.md', generateRpcCatalogue()],
+    ['docs/generated/rls-matrix.md', generateRlsMatrix()],
     ['docs/generated/data-inventory.md', generateInventory()],
   ]);
   for (const [path, text] of generateCards(features)) files.set(path, text);
