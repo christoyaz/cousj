@@ -643,14 +643,15 @@ rows:
     note: 'Tables and RPCs of the exposed schemas, GraphQL, Edge Functions, the four private Realtime topic kinds and Storage. An internal function with no secret here is shown only to run nothing.'
   - id: PT-EF-01
     area: Edge Functions
-    status: partial
+    status: proven
     proof:
       - tools/pentest/ef/pt-ef-01.int.test.ts
+      - tools/pentest/ef/pt-ef-01-internal.int.test.ts
       - supabase/functions/export-my-data/export.test.ts
       - supabase/functions/_shared/internal-auth.test.ts
       - supabase/functions/_shared/internal-handler.test.ts
       - supabase/functions/ops-health/health.test.ts
-    note: 'Tokens nobody signed and a user id in the body, live. The four internal functions are not configured on this stack, and the export function only under `pnpm dev:up`, not under CI’s bare start, so both its refusal and `internal` are accepted: their own checks are in their Deno tests.'
+    note: "Live, the member functions refuse tokens nobody signed and a user id in the body. The functions no member calls have no secret on this stack, so each one's own handler is run with a made-up one and refuses every caller but the signed wake or its own token. The export function answers only under `pnpm dev:up`, not under CI's bare start: its own checks are in its Deno test."
   # ---- PT-PHONE (08 §25.4) ------------------------------------------------------------------------------------
   - id: PT-PHONE-01
     area: Phone numbers
