@@ -36,6 +36,11 @@ export interface AppTextFieldProps {
   /** The most characters the field takes; a counter shows under the end edge. */
   maxLength?: number;
   multiline?: boolean;
+  /**
+   * The message field's face (M42): a pill with the label as its placeholder and no floating label. The
+   * label stays the field's accessible name.
+   */
+  pill?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
   /** Shows the value without a keyboard (TimeField). */
@@ -63,6 +68,7 @@ export function AppTextField({
   error: given,
   maxLength,
   multiline = false,
+  pill = false,
   onFocus,
   onBlur,
   readOnly = false,
@@ -98,30 +104,32 @@ export function AppTextField({
   }, [error]);
   return (
     <View testID={testID}>
-      {/* Unseen: the label in the `body` role, 16 dp in from each side (stricter than Paper's room). */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          start: 0,
-          end: 0,
-          opacity: 0,
-          paddingHorizontal: theme.space['4'],
-        }}
-        {...hiddenFromAccessibility}
-      >
-        <AppText
-          role="body"
-          maxFontSizeMultiplier={NO_CAP}
-          onTextLayout={(event) => {
-            setLabelWraps(event.nativeEvent.lines.length > 1);
+      {pill ? null : (
+        // Unseen: the label in the `body` role, 16 dp in from each side (stricter than Paper's room).
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            start: 0,
+            end: 0,
+            opacity: 0,
+            paddingHorizontal: theme.space['4'],
           }}
-          testID={`${testID}-label-measure`}
+          {...hiddenFromAccessibility}
         >
-          {label}
-        </AppText>
-      </View>
-      {labelWraps ? (
+          <AppText
+            role="body"
+            maxFontSizeMultiplier={NO_CAP}
+            onTextLayout={(event) => {
+              setLabelWraps(event.nativeEvent.lines.length > 1);
+            }}
+            testID={`${testID}-label-measure`}
+          >
+            {label}
+          </AppText>
+        </View>
+      )}
+      {labelWraps && !pill ? (
         // The field keeps the label as its name, so this one is not read a second time.
         <AppText
           role="caption"
@@ -138,7 +146,8 @@ export function AppTextField({
       ) : null}
       <TextInput
         mode="outlined"
-        label={labelWraps ? undefined : label}
+        label={labelWraps || pill ? undefined : label}
+        placeholder={pill ? label : undefined}
         value={value}
         onChangeText={(text) =>
           onChangeText(maxLength === undefined ? text : text.slice(0, maxLength))
@@ -174,9 +183,15 @@ export function AppTextField({
         accessibilityLabel={label}
         accessibilityHint={hint}
         maxFontSizeMultiplier={NO_CAP}
-        outlineStyle={{ borderRadius: theme.radius.md }}
+        outlineStyle={{
+          borderRadius: pill ? theme.space['5'] + theme.space['2'] : theme.radius.md,
+        }}
         style={{ backgroundColor: theme.colors.surface }}
-        contentStyle={{ minHeight: theme.size.touchMin }}
+        // A single line is 56 dp on Android (M16); the message field stays at 48.
+        contentStyle={{
+          minHeight:
+            Platform.OS === 'android' && !multiline ? theme.size.buttonLg : theme.size.touchMin,
+        }}
         testID={`${testID}-input`}
       />
       {hint === undefined && maxLength === undefined ? null : (

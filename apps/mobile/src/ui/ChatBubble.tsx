@@ -74,7 +74,9 @@ export function ChatBubble({
     paddingVertical: theme.space['2'],
     paddingHorizontal: theme.space['3'],
     borderRadius: theme.radius.lg,
-    ...(mine ? { borderBottomEndRadius: theme.radius.xs } : {}),
+    ...(mine
+      ? { borderBottomEndRadius: theme.radius.xs }
+      : { borderBottomStartRadius: theme.radius.xs }),
     backgroundColor: mine ? theme.colors.primaryContainer : theme.colors.chatBubbleTheirs,
   } as const;
   const content = (
@@ -107,9 +109,18 @@ export function ChatBubble({
           }}
           accessibilityRole="text"
           accessibilityLabel={spoken}
-          style={[body, { minWidth: theme.size.touchMin, minHeight: theme.size.touchMin }]}
+          // The press area is 48 dp; the bubble inside keeps its own height (M42).
+          style={{
+            maxWidth: body.maxWidth,
+            minWidth: theme.size.touchMin,
+            minHeight: theme.size.touchMin,
+            justifyContent: 'center',
+            alignItems: 'flex-start',
+          }}
         >
-          {content}
+          <View testID={`${testID}-body`} style={[body, { maxWidth: '100%' }]}>
+            {content}
+          </View>
         </Pressable>
       )}
       <View

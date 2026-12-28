@@ -1,15 +1,15 @@
 # B30 — list E of issue 1418: requests, seat request and chats
 
 Look only. The boards are M13, M14, M27, M29 and M42. No device has run it. Not in this change: the request page's
-sheet shape and Back button (requests-chat-3, which goes with requests-chat-2 of list G), and the items in shared
-parts (the chat bar, composer, bubble and the avatar sizes).
+sheet shape and Back button (requests-chat-3, which goes with requests-chat-2 of list G).
+It also sets the initials size by circle and the 56 dp Android field, two items of list A.
 
 ## CHANGELOG
 
 ### Changed
 
 - The request page's header, the request cards, the chat list, the thread above the keyboard and your pickup on a
-  seat request look as the approved boards draw them.
+  seat request, the chat bar, composer and bubbles and the initials circles look as the approved boards draw them.
 
 ## AI-USAGE
 
