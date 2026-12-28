@@ -15,7 +15,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 - **Order** (09 §10): no extra starts before G-Q is passed (B55, [G-Q.md](G-Q.md), not passed), and extras are gated one at a time: this gate comes after G-X4 (B77). The code here was built ahead of that order.
 - **The flag** (`CLAUDE.md`): `features.urgence` stays OFF until this gate passes. Turning it on in staging is a step of the gate, done by an admin in the console (09 §5, settings), never by a migration that sets the value.
 - **The plan of Sun 27 Dec** (PC manager on the student's delegation; note `decisions-27dec-plan`, PR 1307, since merged): extras stay off until the test sessions of Tue 29 and Wed 30 Dec are over; from Thu 31 Dec, only if the core is green, they go on in this order: emergency and ratings, comforts, car and photo, group chat, price, wallet. The core suite runs again after each batch, and a red batch goes off again. The same note keeps each extra's gate, privacy wording and sign-off. With G-Q not passed, switching on before the gate passes needs the student to accept the open lines with a reason.
-- **Since then** (PC manager's [comment on PR 1248](https://github.com/christoyaz/cousj/pull/1248), Sun 27 Dec 18:14 UTC, recording the student's answer): finished extras may go on in staging once the core is solid, even with a few gate lines open, X5 first; the open lines stay open and are done before the final version. Order, not dates, so the Thu 31 Dec slot above no longer holds; no landing during the full demo run stays. The switch still waits for the PC manager's word.
+- **Since then** (PC manager's [comment on PR 1248](https://github.com/christoyaz/cousj/pull/1248#issuecomment-8127134634), Sun 27 Dec 18:14 UTC, recording the student's answer): finished extras may go on in staging once the core is solid, even with a few gate lines open, X5 first; the open lines stay open and are done before the final version. Order, not dates, so the Thu 31 Dec slot above no longer holds, and switching on in staging no longer waits for a further acceptance of open lines; no landing during the full demo run stays. The switch still waits for the PC manager's word.
 
 ## The card's checks
 
@@ -49,7 +49,7 @@ Marks: **GREEN** = proven by the file or dated run named. **CODE** = code and te
 
 - **08 §23, row X5:** `tel:` links only; trip details shared only through the OS share sheet by the member; numbers admin-configurable, each with a source and a "checked on" date; no monitoring promise. Proof asked: a UI test and the wording review (checks 2 and 3).
 - **Attack script:** the design names no X5 case. A refusal worth showing, if a thread adds one: `get_trip_share_card` for a trip the caller is not on, and with the flag off.
-- **Privacy notice:** the v5 text the student approved on 27 Dec covers ratings and cars, not the Emergency screen. A sentence is proposed and waits for the student's yes, not published: "The emergency screen lets you call emergency numbers (today 112, 140 and 125) and share your trip details with anyone you choose, through your phone. A passenger's message names the driver; a driver's message names the passengers. It also gives the start, pickup or drop-off place, the campus, the times and a short trip reference, and, when car details are on, the car and, if you may see it, its plate. CoUSJ does not receive what you send or whom you send it to, and does not monitor trips."
+- **Privacy notice:** the v5 text the student approved on 28 Dec (Beirut) covers ratings and cars, not the Emergency screen. A sentence is proposed and waits for the student's yes, not published: "The emergency screen lets you call emergency numbers (today 112, 140 and 125) and share your trip details with anyone you choose, through your phone. A passenger's message names the driver; a driver's message names the passengers. It also gives the start, pickup or drop-off place, the campus, the times and a short trip reference, and, when car details are on, the car and, if you may see it, its plate. CoUSJ does not receive what you send or whom you send it to, and does not monitor trips."
 
 ## What is missing
 
@@ -73,7 +73,7 @@ That the emergency screen ships: it is on in staging, it dials nothing by itself
 
 ## Remaining work (informational, stop rule 3)
 
-No extra has passed its gate. Still being built: X1, X3, X6 and X7; X4 and X5 are built and wait for their gates. X2, traffic only, waits for the student's answer. Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page. Nothing on M50 files a report, so the console's "Urgence screen" report source stays empty (X5-c, accepted).
+No extra has passed its gate. Still being built: X1, X3, X6 and X7; X4 and X5 are built and wait for their gates. X2 is only the "See live traffic" button to Google Maps, with no usual times (the student, 27 Dec). Then Phase 5 (B98–B114), set against the submission on Thu 14 Jan 2027 (hard deadline Mon 18 Jan, 13:00). The pace was not measured for this page. Nothing on M50 files a report, so the console's "Urgence screen" report source stays empty (X5-c, accepted).
 
 ## Sign-off (the student)
 
