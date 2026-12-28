@@ -373,3 +373,12 @@ describe('RequestDetailScreen: reliability', () => {
     expect(screen.queryByText(/no-shows/u)).toBeNull();
   });
 });
+
+it('sets the date line close under the name line (M29)', async () => {
+  await renderWithI18n(<RequestDetailScreen {...props(MAYA)} onOpenPerson={jest.fn()} />);
+  expect(screen.getByRole('button', { name: /Maya Khoury/ })).toHaveStyle({
+    alignContent: 'flex-end',
+    minHeight: 48,
+  });
+  expect(screen.getByTestId('request-detail-header')).toHaveStyle({ alignItems: 'flex-end' });
+});

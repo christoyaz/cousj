@@ -41,10 +41,11 @@ export function MemberRow(props: {
   const stacked = fontScale >= STACK_AT;
   return (
     <View
+      testID="requests.member"
       style={[
         stacked
           ? { flexDirection: 'column', alignItems: 'flex-start', rowGap: theme.space['2'] }
-          : { flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] },
+          : { flexDirection: 'row', alignItems: 'flex-start', gap: theme.space['3'] },
         style,
       ]}
     >
