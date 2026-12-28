@@ -35,6 +35,8 @@ export interface AppTextFieldProps {
   error?: string;
   /** The most characters the field takes; a counter shows under the end edge. */
   maxLength?: number;
+  /** false: keep the limit but draw no counter (a year or a plate). */
+  counter?: boolean;
   multiline?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -62,6 +64,7 @@ export function AppTextField({
   helper,
   error: given,
   maxLength,
+  counter = true,
   multiline = false,
   onFocus,
   onBlur,
@@ -179,7 +182,7 @@ export function AppTextField({
         contentStyle={{ minHeight: theme.size.touchMin }}
         testID={`${testID}-input`}
       />
-      {hint === undefined && maxLength === undefined ? null : (
+      {hint === undefined && (maxLength === undefined || !counter) ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.space['1'] }}>
           {error !== undefined && endIcon !== undefined ? (
             <HelperText
@@ -217,7 +220,7 @@ export function AppTextField({
               {helper}
             </HelperText>
           ) : null}
-          {maxLength === undefined ? null : (
+          {maxLength === undefined || !counter ? null : (
             <AppText
               role="caption"
               accessibilityLabel={t('common.field.counter.a11y', counted)}

@@ -66,13 +66,14 @@ export function SeatStepper({
         icon="stepper.decrease"
         color="primary"
         outlined
+        strongEdge
         accessibilityLabel={t('common.seats.decrease.a11y')}
         disabled={value <= min}
         onPress={() => press(-1)}
         testID={`${testID}-decrease`}
       />
       <AppText
-        role="body"
+        role="tripTime"
         accessibilityLiveRegion="polite"
         style={{ minWidth: theme.space['7'], textAlign: 'center', color: theme.colors.onSurface }}
       >
@@ -82,6 +83,7 @@ export function SeatStepper({
         icon="stepper.increase"
         color="primary"
         outlined
+        strongEdge
         accessibilityLabel={t('common.seats.increase.a11y')}
         disabled={value >= SEATS_MAX}
         onPress={() => press(1)}

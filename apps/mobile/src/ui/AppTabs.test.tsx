@@ -111,6 +111,15 @@ describe('AppTabs on Android: the Material navigation bar (07 §5.12)', () => {
     expect(colours).toContain(sys.onSurfaceVariant);
   });
 
+  it('writes the selected label navy, as its icon (issue 1418, system-8)', async () => {
+    await renderTabs({ trips: 0, requests: 0, chats: 0 });
+    const colours = within(screen.getByRole('tab', { name: 'Home' }))
+      .getAllByText('Home', { includeHiddenElements: true })
+      .map((label) => StyleSheet.flatten(label.props.style as StyleProp<TextStyle>).color);
+    expect(colours).toContain(sys.onSecondaryContainer);
+    expect(colours).not.toContain(sys.onSurface);
+  });
+
   it("measures each label's height free of Paper's 16 dp label box, so only the slot's width can shrink it", async () => {
     // On the emulator at 150 % and 200 %, every label was drawn at about a third of its size ("Home" 86 × 23 px at
     // 100 %, 27 × 7 px at 200 %; b25-tabs-shell fix-02-zoom-bar-font200.png). Paper's labelContainer is 16 dp high

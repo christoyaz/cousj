@@ -96,10 +96,10 @@ export function ChatsList({ state, now, onOpen, onFindRide }: ChatsListProps) {
       {state.sections.map((section) => (
         <View key={section.kind}>
           <AppText
-            role="sectionTitle"
+            role="cardTitle"
             accessibilityRole="header"
             style={{
-              color: theme.colors.onSurfaceVariant,
+              color: theme.colors.onSurface,
               paddingStart: theme.space['4'],
               paddingEnd: theme.space['4'],
               paddingTop: theme.space['4'],

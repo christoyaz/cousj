@@ -140,9 +140,11 @@ describe('M28 with matches', () => {
     expect(screen.getByText('Invited')).toBeOnTheScreen();
   });
 
-  it('says the trip in the peek: its day and direction with the campus code', async () => {
+  it('says the trip in the peek: its day, direction with the campus, and time', async () => {
     const first = await renderWithI18n(<FindPassengersScreen {...props(ready([MAYA]))} />);
-    expect(screen.getByText('Mon 21 Dec · to CST')).toBeOnTheScreen();
+    expect(
+      screen.getByText(/^Mon 21 Dec · To CST Mar Roukoz · leave \d\d:\d\d$/),
+    ).toBeOnTheScreen();
     await first.unmount();
     await renderWithI18n(
       <FindPassengersScreen
@@ -150,7 +152,9 @@ describe('M28 with matches', () => {
         trip={{ ...trip, direction: 'from_campus' }}
       />,
     );
-    expect(screen.getByText('Mon 21 Dec · from CST')).toBeOnTheScreen();
+    expect(
+      screen.getByText(/^Mon 21 Dec · From CST Mar Roukoz · leave \d\d:\d\d$/),
+    ).toBeOnTheScreen();
   });
 
   it('shows the notes only at full height', async () => {

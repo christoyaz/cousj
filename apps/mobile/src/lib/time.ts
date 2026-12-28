@@ -56,7 +56,11 @@ export function formatDate(at: Date): string {
     day: 'numeric',
     month: 'short',
   });
-  return dateFormat.format(at);
+  // From the parts: a phone's own format puts a comma after the weekday.
+  const parts = dateFormat.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((piece) => piece.type === type)?.value ?? '';
+  return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
 // B31: the day as a screen reader says it, built on first use too.

@@ -1,4 +1,4 @@
-// Card (05 §4.6, 07 §5.5, §11.3): Paper's Card at elevation 1, white (not Paper's tonal level 1) at radius
+// Card (05 §4.6, 07 §5.5, §11.3): Paper's contained Card, no shadow as the boards draw it, white at radius
 // 16 (radius.md, set here: Paper's own is 3 × roundness), its content padded 16. With onPress the whole card
 // is one button whose name, given by the caller, holds the visible text (WCAG 2.5.3); disabled draws the
 // content at 38 % (07 §5.5's states). Press feedback is Paper's ripple (07 §3.8).
@@ -56,9 +56,9 @@ export function Card({
   );
   return (
     <PaperCard
-      mode={outlined ? 'outlined' : 'elevated'}
+      mode={outlined ? 'outlined' : 'contained'}
       testID={testID}
-      // White, as every card in 07 is drawn; Paper's elevated card takes elevation.level1 (src/ui/OVERRIDES.md).
+      // White, as every card in 07 is drawn; Paper's contained card takes a tonal fill (src/ui/OVERRIDES.md).
       style={[
         { backgroundColor: theme.colors.surface, borderRadius: radius },
         outlined ? { borderColor: theme.colors.outlineVariant } : null,

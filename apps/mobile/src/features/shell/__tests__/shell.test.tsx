@@ -57,6 +57,16 @@ describe('TabStack: the native stack of a titled tab (05 §3.3)', () => {
       titleColor: sys.primary,
     });
   });
+
+  it('on Android: a 24 sp regular title on a flat bar (issue 1418, system-2 and system-3)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderShell('background');
+    expect(nativeHeader(TITLE)).toMatchObject({
+      titleFontSize: 24,
+      titleFontWeight: '400',
+      hideShadow: true,
+    });
+  });
 });
 
 describe('TabShell: a tab screen with its empty line (07 §5.11)', () => {
