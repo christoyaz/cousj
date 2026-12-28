@@ -62,10 +62,10 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     expect(screen.getByTestId(`${ID}-line2`, hidden)).toContainElement(message);
   });
 
-  it('draws the 40 dp initials avatar (size.avatar.md), which the screen reader skips', async () => {
+  it('draws the 48 dp initials avatar, which the screen reader skips', async () => {
     await renderWithI18n(<ConversationRow {...base} />);
     const avatar = screen.getByTestId(`${ID}-avatar`, hidden);
-    expect(avatar).toHaveStyle({ width: tokens.size.avatarMd, height: tokens.size.avatarMd });
+    expect(avatar).toHaveStyle({ width: 48, height: 48 });
     expect(isHiddenFromAccessibility(avatar)).toBe(true);
     expect(screen.getByText('KH', hidden)).toBeTruthy();
   });

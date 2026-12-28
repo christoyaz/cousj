@@ -83,6 +83,8 @@ export function ChatHeader({
         alignItems: 'center',
         gap: theme.space['1'],
         paddingTop: top,
+        // 64 dp of bar under the status bar (M42).
+        minHeight: top + theme.size.avatarLg,
         paddingHorizontal: theme.space['1'],
         backgroundColor: theme.colors.surface,
         borderBottomWidth: 1,
