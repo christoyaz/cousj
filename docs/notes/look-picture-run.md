@@ -1,0 +1,21 @@
+# B30 — list H of issue 1418: seen on the joined pictures
+
+Look only, first part: items 1, 7, 9 and the medium "Offer a ride" of item 10. Not seen on a device.
+
+## CHANGELOG
+
+### Changed
+
+- Home draws no zoom buttons over its map; "You're booked" shows a check; Welcome allows for the environment ribbon.
+
+## AI-USAGE
+
+| Date            | Step | What                                                                      |
+| --------------- | ---- | ------------------------------------------------------------------------- |
+| Mon 28 Dec 2026 | B30  | Cloud thread (Claude Sonnet): the first items of list H of the look work. |
+
+## decisions-log
+
+| Date            | Id  | Decision                                                                                                                                                  | Recorded in full |
+| --------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Mon 28 Dec 2026 | B30 | Home's map has no zoom buttons (PC manager, issue 1418 list H): replaces the row of 18 Dec. The boards draw none and "Where to?" lists the same campuses. | This row         |
