@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useScreenReader } from '../lib/useScreenReader';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
@@ -149,7 +150,7 @@ export function AppBottomSheet({
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
   const [onlyHeight, setOnlyHeight] = useState<number>();
   const [leadHeight, setLeadHeight] = useState<number>();
-  const [reader, setReader] = useState(false);
+  const reader = useScreenReader(); // also when it is turned on with the sheet open
   const snapPoints = sheetSnapPoints({
     screen,
     head,
@@ -219,7 +220,6 @@ export function AppBottomSheet({
       (on) => {
         if (!live || !on) return;
         said.current = 2; // it opens there: no change to announce
-        setReader(true);
         setStart(2);
         setIndex(2);
       },

@@ -4,7 +4,7 @@
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import type { SearchAreaStop } from '@cousj/api-client';
@@ -74,12 +74,26 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
   });
 
   it('keeps the title line with a screen reader on, which opens the sheet at full', async () => {
-    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValueOnce(true);
+    // Asked twice: by the hook that follows the reader, and by the sheet's opening height.
+    (AccessibilityInfo.isScreenReaderEnabled as jest.Mock)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true);
     await renderWithI18n(sheet());
     expect(
       await screen.findByRole('header', { name: 'Monday 12 October · To CST Mar Roukoz' }),
     ).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('brings the title line back when a screen reader is turned on with the sheet open', async () => {
+    await renderWithI18n(sheet());
+    const title = 'Monday 12 October · To CST Mar Roukoz';
+    await fireEvent.press(screen.getByTestId('trip.sheet-handle'));
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    const { calls } = (AccessibilityInfo.addEventListener as jest.Mock).mock;
+    const heard = calls.filter(([event]) => event === 'screenReaderChanged');
+    await act(() => (heard.at(-1) as [string, (on: boolean) => void])[1](true));
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
   });
 
   it('reads the title day in full, "Monday 12 October" (a11y annotations, M26 headings)', async () => {
