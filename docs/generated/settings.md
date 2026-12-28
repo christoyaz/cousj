@@ -45,7 +45,7 @@ Keys: 133.
 | `features.place_search` | `false` | boolean | member | yes | X7 | Shows or hides place search on the pin screen. Keep it off until the extras are signed off. |
 | `features.pricing` | `false` | boolean | member | yes | X3 | Turns cost sharing on or off. Rides that finish while it is off stay free. Keep it off until cars are on, the new privacy notice is published and it is signed off. |
 | `features.ratings` | `false` | boolean | member | yes | X4 | Shows or hides ratings and reliability counts in the app. Keep it off until the new privacy notice is published and it is signed off. |
-| `features.saved_searches` | `false` | boolean | member | no | X7 | Will turn on saved searches. Not available yet, and it cannot be changed here. |
+| `features.saved_searches` | `false` | boolean | member | yes | X7 | Shows or hides saved rides and their alerts. Keep it off until the privacy notice names saved rides and it is signed off. |
 | `features.urgence` | `false` | boolean | member | yes | X5 | Shows or hides the Emergency screen and its buttons in the app. Keep it off until it is signed off. |
 | `features.vehicles` | `false` | boolean | member | yes | X1 | Shows or hides cars in the app and the console. Keep it off until the new privacy notice is published and it is signed off. |
 | `features.wallet` | `false` | boolean | member | no | X6 | Will turn on the test-mode wallet. Not available yet, and it cannot be changed here. |
