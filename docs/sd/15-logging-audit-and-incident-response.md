@@ -42,7 +42,7 @@ Limits:
 - `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it; no run is recorded here.
 - Nightly `core-invariants` job: compares seat counts and bookings and alerts administrators.
 - Hourly `export-sweep` records `files_overdue` if an export file outlives its life.
-- Not built: log-based alerting, rate-limit abuse alerts, wallet invariants.
+- Not built: log-based alerting, rate-limit abuse alerts, a staff alert for a failed wallet check.
 
 ## Security events (design 08 §19.3)
 

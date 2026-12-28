@@ -32,7 +32,7 @@ From the Trips tab, open each upcoming trip and cancel it on its page. For a rep
 Members of the USJ community who sign in with their USJ account and confirm they are 18 or over. The app calls everyone "members": it never shows whether someone is a student, a teacher or staff (chapters 01 and 05).
 
 **Do I pay for a ride?**
-Nothing is charged in the app. The seat price and the wallet are extras that are switched off, and the wallet, when it comes, is a practice wallet marked « MODE TEST » that moves no real money (chapter 06). The app has no card field.
+Nothing is charged in the app. The seat price and the wallet are extras that are switched off, and the wallet is a practice wallet in test mode that moves no real money (chapter 06). The app has no card field.
 
 **What is the ✓ Verified mark?**
 It means a member has completed one ride, as a passenger or as a driver with someone on board, in which the passenger was boarded with the pickup code. It stays for good. It is not a score and not a USJ badge, and a member without it shows nothing (chapters 02 and 05).

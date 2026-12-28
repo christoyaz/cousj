@@ -53,7 +53,7 @@ The numbering follows [design 08 §3](../design/08-security-privacy.md).
 | TB6 Staff console     | Privileged calls                            | Own origin, strict CSP, a live staff role on every call                                  |
 | TB7 Supply chain      | Source, dependencies, builds                | [Chapter 14](14-supply-chain-and-sdlc.md)                                                |
 
-The traffic provider (extra 2) is switched off by default. The mock wallet and error-tracking server of earlier drafts do not exist: no error-tracking server is run (ADR 0017).
+The traffic provider (extra 2) is switched off by default. The mock wallet server of earlier drafts is not built (the test wallet is only a ledger in the database), and no error-tracking server is run (ADR 0017).
 
 ## Environments
 
