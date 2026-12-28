@@ -71,7 +71,8 @@ export function WhereToScreen({
   if (campus === undefined || choosingCampus) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-        <ScrollView keyboardShouldPersistTaps="handled">
+        {/* Keyed apart from the form's: React would else keep one scroll view, scrolled where the list was. */}
+        <ScrollView key="campuses" keyboardShouldPersistTaps="handled">
           <CampusPicker
             campuses={campuses}
             recentIds={recentCampusIds}
@@ -117,6 +118,7 @@ export function WhereToScreen({
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <ScrollView
+        key="trip"
         contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
         keyboardShouldPersistTaps="handled"
       >

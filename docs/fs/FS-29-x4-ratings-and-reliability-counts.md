@@ -28,10 +28,10 @@
 
 <!-- hand:flows -->
 
-1. After arrival the wrap-up (M40) offers "Rate \<name>"; `ratings.prompt_after_arrival` later, each side that has not rated gets `rating.requested`.
+1. Once a seat is completed, the wrap-up (M40), the past trips list and Home offer the rating; `ratings.prompt_after_arrival` later, each side that has not rated gets `rating.requested`.
 2. On M48 the member gives 1 to 5 stars, optionally "What went well?" tags, and taps Done.
 3. The rating stays hidden. When the other side rates the same seat, both are revealed and each side gets `rating.revealed`.
-4. A member reads their own figures and reliability counts on M49. Others see them on the person card, on a searched ride's driver card and, as counts, on a driver's requests.
+4. A member reads their own figures and reliability counts on M49. Others see the average and counts on the person card (also the one opened from a searched ride's driver), and the counts alone on a pending request.
 
 Alternative flows:
 
@@ -45,7 +45,7 @@ Alternative flows:
 
 <!-- hand:rules -->
 
-- Double-blind: the rated person can read a rating only once it is revealed.
+- Double-blind: a rating counts only once it is revealed, and no member reads a single rating, only totals.
 - One rating per rater per seat, within `ratings.window` (7 days) of the seat's completion.
 - A passenger can be tagged only Punctual or Friendly; a driver also Safe driving or Clean car.
 - A member's own average appears from `ratings.min_for_average` (3) revealed ratings.
@@ -68,6 +68,29 @@ stateDiagram-v2
   Hidden --> Closed: window passes (stays hidden)
 ```
 
+### Permissions and data, written by hand
+
+Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The two headings below are still the generator's placeholders.
+
+| Call or table | Who may | Refused |
+| --- | --- | --- |
+| `ratings` rows (read) | no client role (totals only) | every client |
+| `profile_private` rating columns | nobody directly | every client |
+| `reliability_events` rows | the subject only; others see counts | everyone else |
+| `submit_rating` | the seat's driver or passenger | anon; not onboarded, suspended or banned members; anyone else (`not_found`) |
+| `list_pending_ratings`, `get_my_rating_summary` | an active member, own rows only | anon; not onboarded, suspended or banned members |
+| `get_person_card`, `search_trips`, `list_ride_requests`, `get_ride_request` | as for the core; they carry counts and the grouped average only while the flag is on (requests: only while pending) | as for the core |
+| `admin_get_user` (Ratings block, while the flag is on) | a moderator or admin with MFA | members, anon |
+
+Data, all in the inventory:
+
+| Column | What | Kept |
+| --- | --- | --- |
+| `ratings.id`, `ratings.stars`, `tags`, `ratee_id`, `ratee_role` | the rating and who it is about | while the accounts exist; the person link is removed on account deletion |
+| `ratings.booking_id`, `trip_id`, `rater_id`, `window_closes_at`, `revealed_at`, `created_at` | the ride, the rater and the times | 12 months after the ride, then removed or reset (kept while the trip has a report or a contest) |
+| `profile_private.rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | the member's own and the grouped figures | account lifetime |
+| `reliability_events` (existing core table) | the marks the counts are made from | 12 months |
+
 <!-- /hand:states -->
 
 ## Permissions
@@ -82,6 +105,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-`invalid_input` (stars, tags, or the extra is off), `not_found` (not the caller's seat, or a block between the two), `invalid_state` (the seat is not completed), `too_late` (the window has closed), `duplicate_request` (already rated). Rate limits: none of their own.
+`account_inactive`, `idempotency_key_reused`, `invalid_input` (stars, tags, or the extra is off), `not_found` (not the caller's seat, or a block between the two), `invalid_state` (the seat is not completed), `too_late` (the window has closed), `duplicate_request` (already rated). Rate limits: none of their own.
 
 <!-- /hand:errors -->

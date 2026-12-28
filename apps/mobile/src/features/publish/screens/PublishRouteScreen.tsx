@@ -198,7 +198,12 @@ export function PublishRouteScreen({
           />
         ) : (
           // One tap picks a campus while the search keyboard is up (React Native's default spends it).
-          <ScrollView keyboardShouldPersistTaps="handled" testID="publish-campus-scroll">
+          // Keyed apart from the form's: React would else keep one scroll view, scrolled where the list was.
+          <ScrollView
+            key="campuses"
+            keyboardShouldPersistTaps="handled"
+            testID="publish-campus-scroll"
+          >
             <CampusPicker
               campuses={campuses}
               recentIds={recentCampusIds}
@@ -261,6 +266,7 @@ export function PublishRouteScreen({
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <PublishTopBar step={1} onBack={onBack} />
       <ScrollView
+        key="route"
         contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}
         keyboardShouldPersistTaps="handled"
       >

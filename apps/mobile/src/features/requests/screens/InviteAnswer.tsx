@@ -6,7 +6,7 @@
 // invite stale on the server (DL-13), which the route shows as a closed state. S-STALE (05 §4.4): route_changed
 // or quote_expired asks for a new quote and a line says the trip changed. Any other refusal shows above the bar
 // until the next answer. The quoter is a port, as RequestAnswer's is: the route gives the api-client's call.
-import { useCallback, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import type { AppError } from '../../../lib/errors';
 import { quotedInvite, useRequestQuote, type InviteQuoter } from '../insert-quote';
 import type { InviteToQuote } from '../types';
@@ -27,6 +27,8 @@ export interface InviteAnswerProps {
   quoter: InviteQuoter;
   /** The trip changed under the passenger (S-STALE), for a caller that shows more of it. */
   onStale?: () => void;
+  /** The seat's cost share (05 M29). */
+  cost?: ReactNode;
 }
 
 const UNKNOWN: AppError = { code: 'unknown', params: {} };
@@ -41,6 +43,7 @@ export function InviteAnswer({
   onOpenPerson,
   quoter,
   onStale,
+  cost,
 }: InviteAnswerProps) {
   const { state, retry, requote } = useRequestQuote(quoter, invite.id);
   const [accepting, setAccepting] = useState(false);
@@ -95,6 +98,7 @@ export function InviteAnswer({
       onAccept={onAccept}
       onDecline={onDecline}
       onOpenPerson={onOpenPerson}
+      cost={cost}
     />
   );
 }

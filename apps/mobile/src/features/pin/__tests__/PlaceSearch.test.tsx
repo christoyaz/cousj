@@ -63,6 +63,14 @@ describe('PlaceSearch', () => {
     ).toBe('Moves the pin to this spot');
   });
 
+  it('names the area of a town outside the nine districts', async () => {
+    const far = { ...town, district: 'Other', locality: 'Jbeil' };
+    const { box } = await draw(() => Promise.resolve(found([far])));
+    await type(box, 'zeb');
+    await pause();
+    expect(screen.getByRole('button', { name: 'Zeb Quarry, Area, Jbeil' })).toBeOnTheScreen();
+  });
+
   it('asks nothing for one letter', async () => {
     const search = jest.fn(() => Promise.resolve(found([])));
     const { box } = await draw(search);
@@ -170,5 +178,17 @@ describe('PlaceSearch', () => {
     await type(box, 'zeb');
     await pause();
     expect(screen.getByText(/too many/iu)).toBeOnTheScreen();
+  });
+});
+
+describe('the credit for the place names (ODbL)', () => {
+  const CREDIT = 'Place names © OpenStreetMap contributors, Overture Maps Foundation';
+
+  it('shows under the places found, and not before', async () => {
+    const { box } = await draw(() => Promise.resolve(found([town])));
+    expect(screen.queryByText(CREDIT)).toBeNull();
+    await type(box, 'zeb');
+    await pause();
+    expect(screen.getByText(CREDIT)).toBeOnTheScreen();
   });
 });

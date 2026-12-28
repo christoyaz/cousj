@@ -35,7 +35,7 @@ describe('ImpactScreen (M15b)', () => {
     expect(screen.getByLabelText('Distance shared, about 42 km')).toBeOnTheScreen();
     expect(screen.getByLabelText('CO₂ saved, about 7.3 kg')).toBeOnTheScreen();
     expect(screen.getByLabelText('Fuel shared, about 3.1 litres')).toBeOnTheScreen();
-    expect(screen.getByText(/estimates/u)).toBeOnTheScreen();
+    expect(screen.getByText(/^Estimated from each ride.s distance and car\.$/u)).toBeOnTheScreen();
     expect(screen.queryByText(/US\$/u)).toBeNull();
     expect(screen.queryByText(/carbon neutral|zero emission|all of USJ|together/iu)).toBeNull();
   });
@@ -63,7 +63,7 @@ describe('ImpactScreen (M15b)', () => {
       screen.getByLabelText('All of USJ this semester, CO₂ saved, about 260.0 kg'),
     ).toBeOnTheScreen();
     expect(screen.getByLabelText('Distance shared, about 42 km')).toBeOnTheScreen();
-    expect(screen.getAllByText(/estimates/u)).toHaveLength(1);
+    expect(screen.getAllByText(/^Estimated from each ride.s distance and car\.$/u)).toHaveLength(1);
   });
 
   it('shows the totals, said to be estimates, to a member with no ride of their own', async () => {
@@ -74,7 +74,7 @@ describe('ImpactScreen (M15b)', () => {
       />,
     );
     expect(screen.getByText('Not available yet')).toBeOnTheScreen();
-    expect(screen.getByText(/estimates/u)).toBeOnTheScreen();
+    expect(screen.getByText(/^Estimated from each ride.s distance and car\.$/u)).toBeOnTheScreen();
   });
 
   it('says in "How is this calculated?" whose rides the totals cover', async () => {
