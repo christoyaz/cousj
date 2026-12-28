@@ -53,3 +53,23 @@ describe('en.json: each key once', () => {
     expect(twice).toEqual([]);
   });
 });
+
+// The console shows these under each setting. A database function reads each key below, so its help text must not
+// say that nothing does.
+describe('en.json: setting help for settings that are read', () => {
+  it.each([
+    'cancel.passenger_late_fee_pct',
+    'late.full_refund_after_s',
+    'late.half_refund_pct',
+    'ratings.min_for_average',
+    'release.t1_window',
+    'release.t2_window',
+    'wallet.enabled',
+  ])('%s does not say it is unused', (key) => {
+    const en = JSON.parse(
+      readFileSync(fileURLToPath(new URL('./en.json', import.meta.url)), 'utf8'),
+    ) as Record<string, string>;
+    expect(en[`settings.${key}.help`]).toBeTruthy();
+    expect(en[`settings.${key}.help`]).not.toMatch(/nothing uses it yet|no money moves yet/i);
+  });
+});
