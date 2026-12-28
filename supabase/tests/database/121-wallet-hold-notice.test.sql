@@ -3,7 +3,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(4);
+select plan(5);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -53,6 +53,8 @@ rollback to savepoint off;
 update public.app_settings set value = 'true'::jsonb where key = 'wallet.enabled';
 select pg_temp.book();
 select is(pg_temp.told(), 'passenger true', 'the passenger alone is told, with the trip');
+select ok((select n.ctx ?& array['campus_id', 'direction', 'departure_at'] from public.notifications as n
+  where n.type = 'wallet.hold_created'), 'the row can name the trip');
 rollback to savepoint off;
 update public.app_settings set value = 'true'::jsonb where key = 'wallet.enabled';
 update public.profiles set is_demo = false where id = pg_temp.uid('U-DRV');
