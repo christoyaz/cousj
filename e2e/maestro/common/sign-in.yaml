@@ -66,15 +66,33 @@ appId: app.cousj.dev
       - scrollUntilVisible:
           element: 'Password'
           direction: DOWN
-# At large text the iOS keyboard covers the password field: its Done button closes it.
+      - tapOn: 'Password'
+# The iOS keyboard covers the password field at the usual size too: a tap there does not reach it, and the password
+# was once typed after the username (issue #74). So the username field is left first: by the bar's Done, which
+# uncovers the field, or else by the bar's next-field arrow. Then a harmless probe is typed: the username must still
+# read as it was, or the flow stops before the password, so no picture can show it. UNVERIFIED on a run.
 - runFlow:
     when:
       platform: iOS
-      true: ${typeof LARGE_TEXT !== 'undefined' && LARGE_TEXT == 'yes'}
-      visible: 'Done'
     commands:
-      - tapOn: 'Done'
-- tapOn: 'Password'
+      - evalScript: ${output.keyboardClosed = false}
+      - runFlow:
+          when:
+            visible: 'Done'
+          commands:
+            - tapOn: 'Done'
+            - tapOn: 'Password'
+            - evalScript: ${output.keyboardClosed = true}
+      - runFlow:
+          when:
+            true: ${!output.keyboardClosed}
+            visible: 'Next'
+          commands:
+            - tapOn: 'Next'
+      - inputText: 'qz'
+      - assertVisible: "${typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad'}"
+      - assertNotVisible: "${(typeof PERSONA_USERNAME !== 'undefined' && PERSONA_USERNAME || typeof MAESTRO_PERSONA_USERNAME !== 'undefined' && MAESTRO_PERSONA_USERNAME || 'karim.haddad') + 'qz.*'}"
+      - eraseText: 2
 - inputText: "${typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || MAESTRO_PERSONA_PASSWORD}"
 # Enter sends the form; the keyboard may hide the button, and Android's hideKeyboard is the Back key, which
 # could close the browser tab.
