@@ -101,6 +101,8 @@ describe('SearchResultsScreen (M23)', () => {
     expect(
       screen.getByRole('header', { name: '1 driver leaving CXA North Hill' }),
     ).toBeOnTheScreen();
+    // One match opens at peek, its driver row only: the card shows from half up.
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
     expect(
       screen.getByRole('button', { name: 'Leaves CXA North Hill at 17:30.' }),
     ).toBeOnTheScreen();
@@ -140,15 +142,14 @@ describe('SearchResultsScreen (M23)', () => {
 
   // Review (cloud lane, Tue 8 Dec 2026): 05 §16's list budget, a FlatList keyed by the trip id. Only a
   // virtualised list hands its rows to the scroll view as `data`; a ScrollView that maps them does not.
-  // The best match is the peek's row (M28's way), so the list holds the rows after it.
-  it('draws the rows after the best match as a FlatList keyed by the trip id (05 §16)', async () => {
+  it('draws the rows as a FlatList keyed by the trip id (05 §16)', async () => {
     await show();
     const list = screen.getByTestId('results.more');
     const { data, keyExtractor } = list.props as {
       data: unknown;
       keyExtractor: (item: SearchResult, index: number) => string;
     };
-    expect(data).toEqual([SECOND]);
+    expect(data).toEqual([FIRST, SECOND]);
     expect(keyExtractor(SECOND, 1)).toBe('trip-2');
   });
 
@@ -241,17 +242,36 @@ describe('SearchResultsScreen, the three heights (05 §4.9, S0-66, S0-94; M23)',
     expect(screen.getByRole('button', { name: 'Show more' })).toBeOnTheScreen();
   });
 
-  it("keeps the count and the best match's row at peek, the other rows in the sheet", async () => {
+  // 05 §4.9 (the Peek row) and the M23 boards: at peek, the count and the best match's driver row only; the
+  // cards, the best match first, are the half and full content.
+  it("keeps the count and the best match's driver row at peek, without its times", async () => {
+    await show({ state: { status: 'ready', results: [FIRST] } });
+    const peek = within(screen.getByTestId('results.sheet-content'));
+    expect(screen.getByTestId('results.peek')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('results.sheet-peek')).getByRole('header', {
+        name: '1 driver going to CXA North Hill',
+      }),
+    ).toBeOnTheScreen();
+    expect(peek.queryByText('Pickup')).toBeNull();
+    expect(screen.queryByTestId('results.row.0')).toBeNull();
+  });
+
+  it('shows every card from half up, and no second copy of the best driver', async () => {
     await show();
-    const peek = within(screen.getByTestId('results.sheet-peek'));
-    expect(
-      peek.getByRole('header', { name: '2 drivers going to CXA North Hill' }),
-    ).toBeOnTheScreen();
-    expect(peek.getByTestId('results.row.0')).toBeOnTheScreen();
-    expect(peek.queryByTestId('results.row.1')).toBeNull();
-    expect(
-      within(screen.getByTestId('results.sheet-content')).getByTestId('results.row.1'),
-    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('results.peek')).toBeNull();
+    const content = within(screen.getByTestId('results.sheet-content'));
+    expect(content.getByTestId('results.row.0')).toBeOnTheScreen();
+    expect(content.getByTestId('results.row.1')).toBeOnTheScreen();
+  });
+
+  it('swaps the cards for the driver row when the sheet goes back to peek', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Show less' }));
+    expect(screen.getByTestId('results.peek')).toBeOnTheScreen();
+    expect(screen.queryByTestId('results.row.0')).toBeNull();
+    expect(screen.getByTestId('results.row.1')).toBeOnTheScreen();
   });
 
   it('opens at the half height when there are several rows, and at peek otherwise', async () => {
