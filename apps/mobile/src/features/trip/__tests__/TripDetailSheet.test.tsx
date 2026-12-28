@@ -3,7 +3,7 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
-import { StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -59,6 +59,27 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
   it('opens with the title line: the day and the campus, read as a header', async () => {
     await renderWithI18n(sheet());
     expect(screen.getByText('Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
+  });
+
+  it('draws the title line at peek only: half and full open on the card (issue 1418 list C)', async () => {
+    await renderWithI18n(sheet());
+    const title = 'Monday 12 October · To CST Mar Roukoz';
+    const handle = screen.getByTestId('trip.sheet-handle');
+    await fireEvent.press(handle);
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    await fireEvent.press(handle);
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    await fireEvent.press(handle);
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+  });
+
+  it('keeps the title line with a screen reader on, which opens the sheet at full', async () => {
+    jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValueOnce(true);
+    await renderWithI18n(sheet());
+    expect(
+      await screen.findByRole('header', { name: 'Monday 12 October · To CST Mar Roukoz' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
   });
 
   it('reads the title day in full, "Monday 12 October" (a11y annotations, M26 headings)', async () => {
