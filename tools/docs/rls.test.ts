@@ -80,6 +80,26 @@ describe('renderRlsMatrix (09 §9.3, SD chapter 5)', () => {
     expect(line('| `user:`')).toBe('| `user:` | self | nobody |');
   });
 
+  it('says what the words of the topics table mean, and that no generated test covers them', () => {
+    const topics = text.slice(text.indexOf('## Realtime topics'));
+    expect(topics).toContain('`members` the members of that conversation');
+    expect(topics).toContain('hand-written');
+  });
+
+  it('refuses a topic word the page does not explain', () => {
+    expect(() =>
+      renderRlsMatrix({ ...matrix, topics: { 'x:': { select: ['friends'], insert: [] } } }),
+    ).toThrow('friends');
+  });
+
+  it('refuses defaults that let a visitor or the server key read', () => {
+    for (const defaults of [
+      { deny_writes: true, svc: 'denied' },
+      { deny_writes: true, anon: 'denied' },
+    ])
+      expect(() => renderRlsMatrix({ ...matrix, defaults })).toThrow('anon');
+  });
+
   it('refuses a matrix with no tables', () => {
     expect(() => renderRlsMatrix({ ...matrix, tables: {} })).toThrow('no tables');
   });
