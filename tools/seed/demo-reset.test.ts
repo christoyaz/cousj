@@ -53,6 +53,7 @@ describe('demo:reset legal texts', () => {
       'select private.publish_demo_privacy_v3();',
       'select private.publish_demo_privacy_v4();',
       'select private.publish_demo_privacy_v5();',
+      'select private.publish_demo_privacy_v6();',
     ]);
   });
 });
