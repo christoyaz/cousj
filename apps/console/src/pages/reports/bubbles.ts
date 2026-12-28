@@ -2,11 +2,11 @@
 // reporter's on the end side in the tint, so the side and the sender's name say who wrote it, not colour alone.
 export function bubbleSide(sender: string): string {
   return sender === 'reporter'
-    ? 'justify-self-end justify-items-end'
-    : 'justify-self-start justify-items-start';
+    ? 'min-w-0 justify-self-end justify-items-end'
+    : 'min-w-0 justify-self-start justify-items-start';
 }
 
 export function bubble(sender: string): string {
   const fill = sender === 'reporter' ? 'bg-secondary text-secondary-foreground' : 'bg-muted';
-  return `w-fit rounded-lg px-3 py-2 whitespace-pre-wrap ${fill}`;
+  return `w-fit max-w-full min-w-0 rounded-lg px-3 py-2 wrap-anywhere whitespace-pre-wrap ${fill}`;
 }

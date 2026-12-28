@@ -66,6 +66,14 @@ afterEach(cleanup);
 const block = (name: string) => screen.findByRole('region', { name });
 
 describe('UserDetailPage', () => {
+  it('keeps the back link, and the focus on it, when the member arrives', async () => {
+    setup();
+    const back = screen.getByRole('link', { name: 'Back to the member search' });
+    back.focus();
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    expect(document.activeElement).toBe(back);
+  });
+
   it('reads the member once, as admin_get_user, and names them', async () => {
     const { calls } = setup();
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Maya Khoury');

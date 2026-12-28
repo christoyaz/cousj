@@ -79,9 +79,13 @@ export function UserDetailPage() {
   }
   return (
     <div className="@container grid gap-6">
-      {member.data === undefined ? (
+      {/* One link that stays while the member loads, so the focus on it is not lost. */}
+      <div className="flex items-center gap-2">
         <BackLink to="/users" label={t('console.users.detail.back')} />
-      ) : null}
+        {member.data === undefined ? null : (
+          <h1 className="text-2xl font-semibold">{member.data.display_name}</h1>
+        )}
+      </div>
       {body}
     </div>
   );
@@ -95,10 +99,6 @@ function Detail({ member }: { member: UserDetail }) {
   const { attestations, reliability } = member;
   return (
     <>
-      <div className="flex items-center gap-2">
-        <BackLink to="/users" label={t('console.users.detail.back')} />
-        <h1 className="text-2xl font-semibold">{member.display_name}</h1>
-      </div>
       <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
         <div className="@container grid gap-4 self-start">
           <div className="grid gap-4 @xl:grid-cols-2 @xl:items-start">

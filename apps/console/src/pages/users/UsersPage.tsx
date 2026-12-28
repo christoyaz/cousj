@@ -111,28 +111,30 @@ export function UsersPage() {
       </p>
       {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>
-          <ul aria-label={t('console.users.search.results')} className={HIT_LIST}>
-            {found.data.rows.map((hit) => (
-              <li key={hit.user_id} className={HIT_ROW}>
-                <Initials name={hit.display_name} />
-                <span className="min-w-0">
-                  <UserChip member={{ id: hit.user_id, displayName: hit.display_name }} canOpen />
-                </span>
-                <span>
-                  <StatusBadge
-                    tone={accountTone(hit.account_status)}
-                    label={statusLabel(t, hit.account_status)}
-                  />
-                </span>
-                <span className="text-muted-foreground">
-                  {hit.staff_roles.map((role) => roleLabel(t, role)).join(', ')}
-                </span>
-                <span className="text-muted-foreground">
-                  {t('console.users.hit.since', { month: formatMonth(hit.member_since) })}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="@container">
+            <ul aria-label={t('console.users.search.results')} className={HIT_LIST}>
+              {found.data.rows.map((hit) => (
+                <li key={hit.user_id} className={HIT_ROW}>
+                  <Initials name={hit.display_name} />
+                  <span className="min-w-0">
+                    <UserChip member={{ id: hit.user_id, displayName: hit.display_name }} canOpen />
+                  </span>
+                  <span>
+                    <StatusBadge
+                      tone={accountTone(hit.account_status)}
+                      label={statusLabel(t, hit.account_status)}
+                    />
+                  </span>
+                  <span className="text-muted-foreground">
+                    {hit.staff_roles.map((role) => roleLabel(t, role)).join(', ')}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {t('console.users.hit.since', { month: formatMonth(hit.member_since) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
           {found.data.more_results ? <p>{t('console.users.search.more')}</p> : null}
         </>
       )}
