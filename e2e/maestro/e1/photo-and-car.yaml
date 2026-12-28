@@ -8,8 +8,8 @@
 # Android lane does both itself (tools/ci/maestro-run.ts flowSql).
 # Not covered: the photo (B58, its screens are not built), the person card, editing or removing a car, a car that is not
 # in the list.
-# NOT PASSED YET: run 52250511279 (28 Dec 2026, API 34) failed after Save, step not known; the form's checks are there to
-# name it. Ids and strings were read from the code. Android only.
+# NOT PASSED YET: run 52250511279 (28 Dec 2026, API 34) crashed after Save ("View already has a parent"); fixed since
+# (src/ui/dimmed-wrapper.test.tsx), not run again. Ids and strings were read from the code. Android only.
 appId: app.cousj.dev
 tags:
   - car
@@ -72,8 +72,8 @@ tags:
     id: 'action-bar-primary'
 # A save the server takes closes the form; a refused one stays on it, with its error line.
 - extendedWaitUntil:
-    notVisible:
-      id: 'car-form'
+    visible:
+      id: 'profile-vehicles'
     timeout: 30000
 - extendedWaitUntil:
     visible: '.*X 123456.*'
