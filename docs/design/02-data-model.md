@@ -322,7 +322,7 @@ $$;
 ```
 - Roles are read **live** from `user_roles` (instant revocation, ASVS 8.3.2), never from the JWT claims or `user_metadata` (advisor lint 0015 [V]); the `app_priv` claim of section 08 §5.5 is for the UI only.
 - `onboarded_at` is cleared for everyone in one `UPDATE` when a charter or privacy-notice version with `requires_reacceptance` is published, and set again when the member accepts, so the RLS check stays one indexed lookup [I].
-- *As built Thu 24 Dec 2026 (B43):* the exception is the demo's own migrations (`privacy@v2`, `privacy@v3`, `privacy@v4`, `privacy@v5`), which put the stamps back (08 §20.8).
+- *As built Thu 24 Dec 2026 (B43):* the exception is the demo's own migrations (`privacy@v2`, `privacy@v3`, `privacy@v4`, `privacy@v5`, `privacy@v6`), which put the stamps back (08 §20.8).
 
 ### 5.3 Blocks, trip links and the ride context
 ```sql
