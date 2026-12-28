@@ -60,5 +60,5 @@ tags:
       id: 'welcome.signIn'
     timeout: 120000
 - assertNotVisible:
-    id: 'home|charter'
+    id: 'home-page|charter'
 - takeScreenshot: auth-02-relaunched
