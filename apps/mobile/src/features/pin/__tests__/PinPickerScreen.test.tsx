@@ -7,7 +7,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, Keyboard, Platform, StyleSheet } from 'react-native';
+import { Dimensions, type ImageStyle, Keyboard, Platform, StyleSheet } from 'react-native';
 import type { PinPurpose } from '../../../lib/pin-result';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -237,6 +237,72 @@ describe('confirming', () => {
     await renderWithI18n(<PinPickerScreen {...props({ check: { status: 'error', message } })} />);
     expect(screen.getByText(message)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Confirm this point' })).toBeDisabled();
+  });
+});
+
+// A phone on its side is about 390 dp high (the Android lane's a11y/landscape, run 52202681251). Jest does no layout:
+// these prove the computed heights and what a press does, not what a member sees.
+describe('confirming on a phone on its side', () => {
+  const upright = Dimensions.get('window');
+  beforeEach(() => {
+    Dimensions.set({ window: { width: 844, height: 390, scale: 1, fontScale: 1 } });
+  });
+  afterEach(() => {
+    Dimensions.set({ window: upright });
+  });
+  const ready = { status: 'ready', label: 'Kaslik', driveS: 600, snapM: 0 } as const;
+  const refused = {
+    status: 'error',
+    message: 'This point is outside the area CoUSJ serves for now.',
+  } as const;
+  const measured = async (testID: string, height: number) =>
+    fireEvent(screen.getByTestId(testID, HIDDEN), 'layout', {
+      nativeEvent: { layout: { height } },
+    });
+  const confirm = () => screen.getByRole('button', { name: 'Confirm this point' });
+
+  it.each([
+    ['a ready point', ready, 70],
+    ['a refused point', refused, 150],
+  ] as const)('keeps the sheet inside the screen with %s', async (_, check, peek) => {
+    await renderWithI18n(<PinPickerScreen {...props({ check })} />);
+    await measured('app-bottom-sheet-bar', 104);
+    await measured('app-bottom-sheet-peek', peek);
+    const sheet = draw.mock.contexts.at(-1) as { props: { snapPoints: number[] } };
+    const [low, half, full] = sheet.props.snapPoints as [number, number, number];
+    expect(low).toBeLessThan(half);
+    expect(half).toBeLessThan(full);
+    expect(full).toBeLessThan(390);
+    expect(StyleSheet.flatten(screen.getByTestId('app-bottom-sheet-bar').props.style)).toEqual(
+      expect.objectContaining({ position: 'absolute', bottom: 0 }),
+    );
+  });
+
+  it('confirms a ready point', async () => {
+    const onConfirm = jest.fn();
+    await renderWithI18n(<PinPickerScreen {...props({ check: ready, onConfirm })} />);
+    await fireEvent.press(confirm());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  // A press that does nothing must show why: a spinner, or the message.
+  it('shows it is working, and takes no press, while the point is checked', async () => {
+    const onConfirm = jest.fn();
+    await renderWithI18n(
+      <PinPickerScreen {...props({ check: { status: 'checking' }, onConfirm })} />,
+    );
+    expect(confirm()).toBeBusy();
+    await fireEvent.press(confirm());
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('says why a refused point cannot be confirmed', async () => {
+    const onConfirm = jest.fn();
+    await renderWithI18n(<PinPickerScreen {...props({ check: refused, onConfirm })} />);
+    expect(screen.getByText(refused.message)).toBeOnTheScreen();
+    expect(confirm()).toBeDisabled();
+    await fireEvent.press(confirm());
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });
 
