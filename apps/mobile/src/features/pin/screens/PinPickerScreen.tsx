@@ -10,6 +10,7 @@
 // Pin centre: the pin sits at the map's own centre, so the point under it is the camera's centre with no
 // padding to reconcile; at half and full height the sheet covers it while the member uses the lists.
 import { tokens } from '@cousj/design-tokens';
+import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -206,13 +207,40 @@ function PinPlacer({
   );
 }
 
+/** The 36 dp disc before a tool's row (M17). */
+function Disc({ icon, tone }: { icon: AppIconName; tone?: 'tonal' }) {
+  const theme = useAppTheme();
+  const size = theme.space['7'] + theme.space['1']; // 36 dp
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: theme.radius.full,
+        backgroundColor:
+          tone === 'tonal' ? theme.colors.secondaryContainer : theme.colors.chatBubbleTheirs,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <AppIcon
+        name={icon}
+        size="sm"
+        color={tone === 'tonal' ? 'onSecondaryContainer' : 'onSurfaceVariant'}
+      />
+    </View>
+  );
+}
+
 /** One list of the sheet's tools (Common spots, Recent): a section title over rows that centre the map. */
 function SpotList({
   title,
   spots,
   onPick,
   testID,
+  icon,
 }: {
+  icon: AppIconName;
   title: string;
   spots: readonly PinSpot[];
   onPick?: (point: LatLng) => void;
@@ -226,15 +254,20 @@ function SpotList({
       <AppText role="sectionTitle" style={{ color: theme.colors.onSurfaceVariant }}>
         {title}
       </AppText>
-      {spots.map((spot) => (
-        <ListRow
-          key={spot.key}
-          title={spot.title}
-          accessibilityHint={t('pin.spot.hint')}
-          onPress={() => onPick?.(spot.point)}
-          testID={`${testID}-${spot.key}`}
-        />
-      ))}
+      <View style={{ marginHorizontal: -tokens.layout.gutter }}>
+        {spots.map((spot) => (
+          <ListRow
+            key={spot.key}
+            title={spot.title}
+            chevron={false}
+            divider
+            leading={<Disc icon={icon} />}
+            accessibilityHint={t('pin.spot.hint')}
+            onPress={() => onPick?.(spot.point)}
+            testID={`${testID}-${spot.key}`}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -365,6 +398,8 @@ export function PinPickerScreen({
         zoom={15}
         urls={mapUrls}
         askLocation={askLocation}
+        // Under the Back button: 8 dp, its 48 dp, then 8 dp.
+        explainerTop={insets.top + theme.space['2'] * 2 + theme.size.touchMin}
         hidePosition={hidePosition}
         onLocationGranted={onLocationGranted}
         attributionBottom={sheetHeight + ABOVE_SHEET}
@@ -488,24 +523,28 @@ export function PinPickerScreen({
             </>
           ) : null}
           {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
-          <AppButton
-            label={t('pin.useMyLocation')}
-            icon="locate"
-            variant="secondary"
-            onPress={() => {
-              const locate = () =>
-                void map.current?.locate().then((outcome) => {
-                  // With no map no camera moves to the position: the point is set directly, as for a row.
-                  if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
-                  onLocated?.(outcome);
-                });
-              const allowed = onUseMyLocation();
-              if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
-              else if (allowed !== false) locate();
-            }}
-            disabled={locating}
-            testID="pin-use-my-location"
-          />
+          <View style={{ marginHorizontal: -edge }}>
+            <ListRow
+              title={t('pin.useMyLocation')}
+              tint="primary"
+              chevron={false}
+              divider
+              leading={<Disc icon="locate" tone="tonal" />}
+              onPress={() => {
+                const locate = () =>
+                  void map.current?.locate().then((outcome) => {
+                    // With no map no camera moves to the position: the point is set directly, as for a row.
+                    if (mapFailed && outcome.kind === 'found') onCenterChange?.(outcome.point);
+                    onLocated?.(outcome);
+                  });
+                const allowed = onUseMyLocation();
+                if (allowed instanceof Promise) void allowed.then((yes) => yes && locate());
+                else if (allowed !== false) locate();
+              }}
+              disabled={locating}
+              testID="pin-use-my-location"
+            />
+          </View>
           {tip === 'open' ? (
             <View
               style={{
@@ -521,19 +560,23 @@ export function PinPickerScreen({
               </View>
             </View>
           ) : (
-            <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
+            <View style={{ marginHorizontal: -edge }}>
+              <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
+            </View>
           )}
           <SpotList
             title={t('pin.commonSpots')}
             spots={commonSpots}
             onPick={onPickSpot}
             testID="pin-place"
+            icon="spot"
           />
           <SpotList
             title={t('pin.recent')}
             spots={recent}
             onPick={onPickSpot}
             testID="pin-recent"
+            icon="recentPoint"
           />
         </View>
       </AppBottomSheet>
