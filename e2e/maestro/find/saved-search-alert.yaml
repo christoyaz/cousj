@@ -1,0 +1,58 @@
+# e7-02 (05 §19.2; G-X7): a saved ride alert. Rana searches the trips to CST, saves the search from the results with
+# "Alert me about new matches", a driver publishes a matching trip, the inbox says so, and the row opens the results.
+# State it needs (the Android lane makes all of it, tools/ci/maestro-run.ts): `pnpm demo:reset`, then on the LOCAL
+# database features.saved_searches on and the scripted driver (a trigger that makes the seeded trips new as the ride
+# is saved; its SQL is SAVED_RIDE_DRIVER_SQL). The matching job runs every five minutes, so the flow waits up to
+# seven. SEARCH_DAY as in search-request.yaml (the runner gives it; by hand, -e SEARCH_DAY="Mon 28 Dec").
+# Not covered: the push notification (needs a device's tray), the Saved rides page and its delete.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - x7
+---
+- runFlow:
+    file: ../common/search-to-campus.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
+      DAY: ${SEARCH_DAY}
+- assertVisible:
+    id: 'results.row.0'
+- tapOn: 'Alert me about new matches'
+- extendedWaitUntil:
+    visible: "Saved\\. We'll tell you about rides arriving by .*"
+    timeout: 30000
+- takeScreenshot: e7-02-saved
+# Back to Home, where the bell is: the app is started again, still signed in.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 120000
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: '.*A ride matches your saved ride.*'
+    timeout: 420000
+- takeScreenshot: e7-02-inbox
+- tapOn: '.*A ride matches your saved ride.*'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- takeScreenshot: e7-02-results

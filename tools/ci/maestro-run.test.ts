@@ -155,6 +155,16 @@ describe('what a flow is given', () => {
     expect(flowEnv('publish/one-day-to-campus.yaml', now)).toEqual({});
   });
 
+  // e7-02 saves the search it has just made, so it needs the searcher, the day, its switch and a driver.
+  it('gives the saved ride flow the searcher, the switch, the scripted driver and the time to hear of it', () => {
+    const flow = 'find/saved-search-alert.yaml';
+    expect(flowEnv(flow, now)).toEqual(searcher('Tomorrow'));
+    expect(flowSql(flow)).toContain("where key = 'features.saved_searches'");
+    expect(flowSql(flow)).toContain('after insert on public.saved_searches');
+    expect(flowSql(flow)).toContain('update public.trips set created_at = now()');
+    expect(flowTimeoutMs(flow)).toBe(900_000);
+  });
+
   // map-01 part 2 and priv-01 search for the same seeded trip as find-01, so the lane can run them too.
   it.each(['map/sheet-heights-results.yaml', 'privacy/location-denied-works.yaml'])(
     'gives %s the searcher and the day, as the search flow',

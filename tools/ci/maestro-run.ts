@@ -90,6 +90,7 @@ export function flowEnv(file: string, now: Date): Record<string, string> {
     'find/search-request.yaml',
     'map/sheet-heights-results.yaml',
     'privacy/location-denied-works.yaml',
+    'find/saved-search-alert.yaml',
   ];
   if (!searches.includes(file) && !campuses && !weekly) return {};
   // The search looks for the seed's T1 (Karim to CST), the one trip of his there on every run: the first day after
@@ -276,6 +277,7 @@ export function flowSql(file: string): string | undefined {
   if (file === 'find/post-pin-invited.yaml')
     return cstPinSql('a2800000-0000-4000-8000-000000000001');
   if (file === 'find/two-campuses.yaml') return cstPinSql('a2800000-0000-4000-8000-000000000002');
+  if (file === 'find/saved-search-alert.yaml') return SAVED_RIDE_DRIVER_SQL;
   if (file === 'requests/expired.yaml')
     return "select private.job_expire_requests(now() + interval '3 days');\n";
   const flag = FLOW_FLAGS[file];
@@ -283,6 +285,24 @@ export function flowSql(file: string): string | undefined {
     ? undefined
     : `update public.app_settings set value = 'true' where key = '${flag}';\n`;
 }
+
+/**
+ * e7-02's scripted driver (05 §19.2 "save; scripted driver publishes"), on the LOCAL database only: no flow can
+ * publish as another member part way through, so a trigger does it as the ride is saved. The seeded scheduled trips
+ * of that campus and direction become newly published, which is what the matching job looks for. The next reset
+ * drops the trigger with everything else.
+ */
+const SAVED_RIDE_DRIVER_SQL = `update public.app_settings set value = 'true' where key = 'features.saved_searches';
+create function public.e2e_publish_after_save() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.trips set created_at = now()
+  where status = 'scheduled' and campus_id = new.campus_id and direction = new.direction and driver_id <> new.member_id;
+  return new;
+end
+$$;
+create trigger e2e_publish_after_save after insert on public.saved_searches
+  for each row execute function public.e2e_publish_after_save();
+`;
 
 const FLOW_FLAGS: Record<string, string> = {
   'e4/double-blind.yaml': 'features.ratings',
@@ -317,6 +337,8 @@ export function flowTimeoutMs(file: string): number {
     'e4/double-blind.yaml',
     'find/post-pin-invited.yaml',
     'tripday/absent.yaml',
+    // It waits for the matching job, which pg_cron runs every five minutes.
+    'find/saved-search-alert.yaml',
   ].includes(file)
     ? 900_000
     : 600_000;
