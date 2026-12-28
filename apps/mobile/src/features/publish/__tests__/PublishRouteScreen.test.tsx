@@ -250,6 +250,24 @@ describe('PublishRouteScreen (M16)', () => {
     expect(next()).toBeDisabled();
   });
 
+  // As "Where to?" (run 52202681251): a scroll view React keeps carries the list's scroll position to the form.
+  it('gives the form a scroll view of its own after a campus is picked', async () => {
+    const scrollOf = (element: ReturnType<typeof screen.getByTestId>) => {
+      let node = element.parent;
+      while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+      if (node === null) throw new Error('not in a scroll view');
+      return node;
+    };
+    await renderWithI18n(<Screen initial={toCampus()} />);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    const list = scrollOf(screen.getByTestId('publish-campus-list'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'CXB Old Port, Old Port, Quay 4' }));
+    // A boolean: a failing toBe on two instances is too large for Jest to print.
+    expect(scrollOf(screen.getByTestId('publish-route')) === list).toBe(false);
+  });
+
   // 05 M16: with no campus yet the route card is there, its campus row empty, and it opens the list; the
   // time fields, whose labels name the campus, wait for it. The demo taps the route card.
   it('shows the route card with an empty campus row when no campus is chosen yet', async () => {
