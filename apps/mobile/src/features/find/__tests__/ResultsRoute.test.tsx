@@ -1,7 +1,7 @@
 // M23 wired (05 M23, S0-94; B30): the `(app)/find/results` route's screen. It reads the search M22 asked (the
 // find session) through useSearchTrips (faked here), shows the rows in the server's order, keeps them for the trip
 // page, and opens the trip or its driver's card by the trip id. With no search it goes back to M22.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import type { SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, prospectTrip, startSearch, type FindSearch } from '../session';
@@ -346,7 +346,9 @@ describe('ResultsRoute (M23 wired)', () => {
     expect(screen.queryByTestId('find.post.submit')).toBeNull();
     await fireEvent.press(screen.getByTestId('results.action-primary'));
     expect(await screen.findByTestId('find.post.submit')).toBeOnTheScreen();
-    expect(screen.getByText('Zouk Mosbeh, main road to CXA North Hill')).toBeOnTheScreen();
+    const summary = within(screen.getByTestId('find.post.summary'));
+    expect(summary.getByText('Zouk Mosbeh, main road')).toBeOnTheScreen();
+    expect(summary.getByText('CXA North Hill')).toBeOnTheScreen();
   });
 
   it('posts the note, closes the sheet and says "Request posted" while the member stays on M23', async () => {

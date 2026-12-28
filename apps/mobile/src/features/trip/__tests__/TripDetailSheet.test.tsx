@@ -7,6 +7,7 @@ import { StyleSheet, Text } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
+import { prospectStops } from '../prospect-stops';
 import { TripDetailSheet, type TripDetailSheetProps } from '../screens/TripDetailSheet';
 
 const { sys } = tokens.color;
@@ -82,6 +83,28 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
     expect(onRequest).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: KARIM }));
     expect(onDriverPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the peek tight above the times, as the M26 boards draw it', async () => {
+    await renderWithI18n(sheet());
+    const times = screen.getByLabelText(/^Pickup between/);
+    expect(StyleSheet.flatten(times.props.style)).toMatchObject({
+      paddingTop: tokens.space['2'],
+    });
+  });
+
+  it('says under the stop list how many riders are booked and the seats left (the M26 board)', async () => {
+    const stops = prospectStops({
+      direction: 'to_campus',
+      departureAt: '2026-10-12T04:25:00Z',
+      latestArrivalAt: '2026-10-12T04:55:00Z',
+      campus: CST.shortName,
+      originLabel: 'Achrafieh, Sassine',
+      middle: [{ type: 'area', kind: 'pickup', locality: 'Mar Mikhael' } as never],
+      unnamedArea: 'the route',
+    });
+    await renderWithI18n(sheet({ stops }));
+    expect(screen.getByText('1 rider booked · 2 seats left')).toBeOnTheScreen();
   });
 
   it('shows no state strip and no withdraw before a request is sent', async () => {

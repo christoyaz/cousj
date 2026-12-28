@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useConnection } from '../../../lib/connection';
@@ -18,6 +18,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { formatTime } from '../../../lib/time';
 import {
   ActionBar,
+  AppIcon,
   AppText,
   ListRow,
   StatusStrip,
@@ -58,6 +59,10 @@ export type TripDetailViewer =
        */
       change?: { moved: { old: Date; new: Date } | null; onReview: () => void };
     };
+
+/** The riders already in the car: the stop list has one pickup (from a campus, one drop-off) for each. */
+const riders = ({ entries }: ProspectStops) =>
+  entries.filter(({ kind }) => kind === 'pickup' || kind === 'dropoff').length;
 
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
@@ -138,7 +143,6 @@ export function TripDetailSheet({
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
-          paddingTop: theme.space['2'],
           gap: theme.space['3'],
         }}
       >
@@ -199,6 +203,28 @@ export function TripDetailSheet({
           style={{ paddingHorizontal: tokens.layout.gutter, paddingVertical: theme.space['3'] }}
         >
           <StopList stops={stops.entries} promise={stops.promise} />
+          {trip.seatsLeft === null ? null : (
+            <View
+              testID="trip.seats"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.space['3'],
+                marginTop: theme.space['3'],
+                paddingTop: theme.space['3'],
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: theme.colors.outlineVariant,
+              }}
+            >
+              <AppIcon name="seats" color="onSurfaceVariant" />
+              <AppText role="body" style={{ flex: 1, color: theme.colors.onSurface }}>
+                {t('trip.occupancy.summary', {
+                  booked: t('trip.occupancy.booked', { count: riders(stops) }),
+                  seats: t('trip.occupancy.seatsLeft', { count: trip.seatsLeft }),
+                })}
+              </AppText>
+            </View>
+          )}
         </View>
       )}
       {onTripDay === undefined ? null : (
