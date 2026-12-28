@@ -65,10 +65,9 @@ status_put() {
 # on this runtime, since a function cannot read a mounted file. The values go in as psql variables, never into the
 # SQL text. A database that does not answer is logged and never fails the backup (the row then goes stale).
 host_report() {
-  db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v name="$1" -v at="$2" -v pct="${3:-}" <<'SQL' ||
-insert into private.host_status (name, at, pct) values (:'name', :'at', nullif(:'pct', '')::smallint)
-on conflict (name) do update set at = excluded.at, pct = excluded.pct;
-SQL
+  local sql="insert into private.host_status (name, at, pct) values (:'name', :'at', nullif(:'pct', '')::smallint)
+on conflict (name) do update set at = excluded.at, pct = excluded.pct;"
+  db psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -v name="$1" -v at="$2" -v pct="${3:-}" <<<"$sql" ||
     log "backup: $1 could not be reported to the database"
 }
 
