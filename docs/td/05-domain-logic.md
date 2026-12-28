@@ -71,7 +71,7 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `impact-steps`       | 00:25 UTC        | Publishes the next step of USJ's Impact totals (extra X3)                                                                                                  |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-Of the extras' jobs, those for ratings, Impact and the fuel price are scheduled, as are the wallet release and saved-ride matching jobs.
+Of the extras' jobs, those for ratings, Impact, the fuel price, the wallet (hold release and the nightly invariant check), saved-ride matching and the photo sweep are scheduled.
 
 ## Time rules
 
