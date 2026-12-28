@@ -46,7 +46,7 @@ declare
   c_keep constant text[] := array[
     'public.app_settings', 'public.campuses', 'public.faculties', 'public.holidays', 'public.legal_documents',
     'public.places', 'public.vehicle_models', 'public.fuel_prices', 'public.electricity_prices', 'public.fx_rates',
-    'public.pricing_settings', 'private.job_runs', 'private.route_cache'
+    'public.pricing_settings', 'private.job_runs', 'private.route_cache', 'private.host_status'
   ];
   v_missing text;
   v_list text;

@@ -27,6 +27,7 @@ const KEEP = [
   'public.pricing_settings',
   'private.job_runs',
   'private.route_cache',
+  'private.host_status',
 ];
 
 /** psql as supabase_admin (a superuser: demo-wipe.sql sets session_replication_role), as deploy.sh's psql_as does. */
