@@ -25,6 +25,8 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { draftOf, fieldsOf, HolidayForm, type Draft } from './HolidayForm';
+import { StatusBadge } from '../../components/StatusBadge';
+import { CARD, CELL, HEAD_ROW, TABLE_CARD } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 // Typed before booked trips are cancelled (06 §9.8); the same in every language, as the design writes it.
@@ -266,7 +268,7 @@ export function CalendarPage() {
         ) : null}
       </div>
       {done === null ? null : (
-        <p role="status" className="rounded-md border border-border p-4">
+        <p role="status" className={CARD}>
           {done}
         </p>
       )}
@@ -392,18 +394,18 @@ function Month({
   return (
     <section className="grid gap-2">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full max-w-5xl border-collapse text-start">
+      <div className={TABLE_CARD}>
+        <table className="w-full border-collapse text-start text-sm">
           <caption className="sr-only">{title}</caption>
           <thead>
-            <tr className="border-b border-border">
+            <tr className={HEAD_ROW}>
               {(['date', 'name', 'kind', 'campus'] as const).map((column) => (
-                <th key={column} scope="col" className="p-2 text-start">
+                <th key={column} scope="col" className={`${CELL} text-start`}>
                   {t(`console.calendar.col.${column}`)}
                 </th>
               ))}
               {admin ? (
-                <th scope="col" className="p-2 text-start">
+                <th scope="col" className={`${CELL} text-start`}>
                   {t('console.calendar.col.actions')}
                 </th>
               ) : null}
@@ -412,16 +414,16 @@ function Month({
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-border align-top">
-                <td className="p-2">
+                <td className={CELL}>
                   <time dateTime={row.local_date}>
                     {format(row.local_date, { weekday: 'short', day: 'numeric', month: 'short' })}
                   </time>
                 </td>
-                <th scope="row" className="p-2 text-start font-medium">
+                <th scope="row" className={`${CELL} text-start font-medium`}>
                   {row.name}
                   {row.confirmed ? null : (
-                    <span className="ms-2 rounded-md border border-border px-2 text-xs">
-                      {t('console.calendar.unconfirmed')}
+                    <span className="ms-2">
+                      <StatusBadge tone="warning" label={t('console.calendar.unconfirmed')} />
                     </span>
                   )}
                   {row.note === null ? null : (
@@ -438,14 +440,14 @@ function Month({
                     </a>
                   )}
                 </th>
-                <td className="p-2">
+                <td className={CELL}>
                   {t(`console.calendar.kind.${row.kind}`, {
                     defaultValue: t('console.calendar.kind.unknown'),
                   })}
                 </td>
-                <td className="p-2">{row.campus_short_name ?? t('console.campus.all')}</td>
+                <td className={CELL}>{row.campus_short_name ?? t('console.campus.all')}</td>
                 {admin ? (
-                  <td className="p-2">
+                  <td className={CELL}>
                     {row.local_date < today ? null : (
                       <div className="flex gap-2">
                         <Button
