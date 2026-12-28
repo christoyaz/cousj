@@ -61,6 +61,14 @@ async function pick(name: string, iso: string) {
   });
 }
 
+/** The scroll view an element sits in. */
+function scrollOf(element: ReturnType<typeof screen.getByTestId>) {
+  let node = element.parent;
+  while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+  if (node === null) throw new Error('not in a scroll view');
+  return node;
+}
+
 describe('WhereToScreen (M22)', () => {
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
@@ -83,6 +91,16 @@ describe('WhereToScreen (M22)', () => {
     expect(
       screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
     ).toBeOnTheScreen();
+  });
+
+  // React keeps a native scroll view that stays at one place in the tree, with where it was scrolled to: the
+  // list, scrolled to reach a campus, would open the form with its route card above the top (run 52202681251).
+  it('gives the trip step a scroll view of its own, so it opens at the top', async () => {
+    await renderWithI18n(<Screen initial={initialFindForm(NOW, null, PLACE)} />);
+    const list = scrollOf(screen.getByTestId('find.campus.CXA'));
+    await fireEvent.press(screen.getByTestId('find.campus.CXA'));
+    // A boolean: a failing toBe on two instances is too large for Jest to print.
+    expect(scrollOf(screen.getByTestId('find.route')) === list).toBe(false);
   });
 
   it('shows the campus step for a campus no longer in the active rows', async () => {
