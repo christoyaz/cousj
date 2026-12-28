@@ -1,11 +1,11 @@
 -- B43: the demo's privacy notice, version 5: privacy@v5 with the line about the emergency screen and Share trip details (block E). Published only when the emergency extra goes on
--- (the student). Staging and local only, as the earlier ones.
+-- Its words need the student's yes before this lands. Staging and local only, as the earlier ones.
 create function private.publish_demo_privacy_v5() returns void
 language plpgsql set search_path = ''
 as $fn$
 declare
   v_env constant text := lower(btrim(coalesce(pg_catalog.current_setting('app.env', true), '')));
-  v_reason constant text := 'The student approved the emergency line of the privacy notice for the demo.';
+  v_reason constant text := 'The line about the emergency screen in the demo privacy notice (B43).';
   v_onboarded uuid[];
   v_stamps timestamptz[];
 begin
