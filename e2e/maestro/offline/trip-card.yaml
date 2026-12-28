@@ -3,6 +3,7 @@
 # features.offline_card on: `--suite x7+offline_card --reset` in tools/ci/maestro-run.ts, or switch it on by hand.
 # As in banner-and-queue.yaml, the Android lane pauses the local API gateway (tools/ci/link-cut.ts); by hand,
 # without LINK_URL, it is airplane mode, and COUSJ_LAN_IP (tools/dev/lan-env.ts) is then required.
+# Left out of 05 §19.2's e7-01: a queued message arriving after a relaunch (the durable chat queue is not built).
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026.
 appId: app.cousj.dev
 tags:
@@ -25,8 +26,13 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: '.*Karim.*'
     timeout: 30000
-- waitForAnimationToEnd
 - tapOn: 'Home'
+# The card is stored after the list shows (a flag read and one read per ride), and nothing on screen says when: a
+# step that waits for something never shown, to give it that time.
+- extendedWaitUntil:
+    visible: 'nothing shows this text'
+    timeout: 20000
+    optional: true
 - runFlow:
     when:
       true: ${typeof LINK_URL !== 'undefined'}
@@ -57,6 +63,10 @@ onFlowComplete:
 - takeScreenshot: e7-01-offline-card
 - tapOn:
     id: 'offline-card.back'
+- extendedWaitUntil:
+    visible:
+      id: 'home.offlineCard'
+    timeout: 20000
 - runFlow:
     when:
       true: ${typeof LINK_URL !== 'undefined'}
