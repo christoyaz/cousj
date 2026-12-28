@@ -289,7 +289,7 @@ Picture: [TO FILL] a shelf of the document covers.
 
 <!--
 8:30, 40 s. Notes: Say it before the jury asks. A development build has launched once on an Android phone (10 Nov), which proves only that it starts. The app's 6 MB size target is missed: the check warns, and no feature is removed for it (the
-student, 24 Dec; docs/td/10-mobile-app-and-console.md). The wallet, if built, is test money only; real money needs a licensed partner, a legal
+student, 24 Dec; docs/td/10-mobile-app-and-console.md). The wallet is partly built, test money only; real money needs a licensed partner, a legal
 opinion and STI's validation. Without an Apple team iOS stays simulator only.
 Proof: docs/decisions-log.md (AT-1, Thu 17 Dec 2026: "the deck says so"); docs/td/17-limitations-and-roadmap.md;
 docs/td/11-extras.md; evidence/index.md (B04d, 10 Nov 2026); evidence/load/2026-12-24-staging-reads.md;

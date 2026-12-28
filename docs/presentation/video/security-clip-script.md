@@ -18,7 +18,7 @@ Every attempt is made with fictitious personas, and each refusal is shown beside
 | 5   | Someone joins the live car of a trip they are not on | "Only the booked passengers can follow a car."                                                 |
 | 6   | An arrival report that carries a position            | "An arrival says 'arrived', never where you are."                                              |
 | 7   | A client sends its own price                         | "A phone cannot send a price: the server refuses it. Pricing is switched off in this version." |
-| 8   | The two wallet lines, printed as NOT BUILT           | "The test wallet is not built, so its two attacks are not shown yet."                          |
+| 8   | The two wallet lines, printed as NOT BUILT           | "The test wallet is only partly built, so its two attacks are not shown yet."                  |
 | 9   | A driver reads a single rating about themself        | "A member sees their own totals, never who gave what."                                         |
 | 10  | A stranger rates a ride they were not on             | "Only the two people of a ride can rate it."                                                   |
 
