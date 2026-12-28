@@ -2818,5 +2818,5 @@
   "wallet.kind.adjustment": "Adjustment by staff",
   "wallet.kind.reversal": "Correction",
   "wallet.kind.other": "Wallet change",
-  "wallet.seat.available": "{{value}} available. The price is set aside when the driver accepts."
+  "wallet.seat.available": "{{value}} available. The price may be set aside when the driver accepts."
 }
