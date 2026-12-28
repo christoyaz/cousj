@@ -6,9 +6,9 @@ The brief is met by the core. The extras are planned after the core quality gate
 
 ## How the flags stand
 
-- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), `features.vehicles` ([`20261225367400_b57_vehicles_switch.sql`](../../supabase/migrations/20261225367400_b57_vehicles_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been.
+- The extra flags are rows of `app_settings`, seeded `false`, most of them in [`20261113100000_b11b_private_helpers.sql`](../../supabase/migrations/20261113100000_b11b_private_helpers.sql). They are read-only until their step opens them ([`20261222100000_b38a_live_switch_on.sql`](../../supabase/migrations/20261222100000_b38a_live_switch_on.sql)); so far `features.urgence` ([`20261225347600_b79_urgence_switch.sql`](../../supabase/migrations/20261225347600_b79_urgence_switch.sql)), `features.ratings` ([`20261225350200_b77_ratings_switch.sql`](../../supabase/migrations/20261225350200_b77_ratings_switch.sql)), `features.vehicles` ([`20261225367400_b57_vehicles_switch.sql`](../../supabase/migrations/20261225367400_b57_vehicles_switch.sql)) and, among the comforts, `admin_stats`, `notification_preferences`, `offline_card` and `place_search` ([`20261225363200_b97_extras_switches.sql`](../../supabase/migrations/20261225363200_b97_extras_switches.sql)) have been. `features.live_traffic` is open too (`20261225367100_b64_live_traffic_switch.sql`).
 - One more flag, `features.live_location`, is **not an extra**. Live location is part of the core; the flag is `true` and editable, so an admin can switch sharing off.
-- X2 has no flag. The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
+- The X2 traffic provider has no flag (`features.live_traffic` is only the See live traffic button, which opens Google Maps on the campus). The design governs it with a setting `traffic.provider`; that row does not exist yet, and the code always uses `none`.
 - Why not enabled: the extras start only after the core quality gate (B55), and no mini-gate has passed ([steps.md](../steps.md)).
 
 ## X1 · Profile photo and car details
@@ -50,7 +50,7 @@ Flag `features.urgence`, off; an admin can switch it on from the console ([`2026
 
 ## X6 · Wallet in « MODE TEST »
 
-Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens. It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
+Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens (no menu or Profile row opens them yet). It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
 
 ## X7 · Comforts
 

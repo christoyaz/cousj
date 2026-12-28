@@ -561,8 +561,9 @@ features:
     # 05 §5 tags M36 "+X2 traffic"; 05's S0-134 note says X2 has no screens of its own.
     screens: [M36]
     console: [C02, C10]
-    # X2 has no features.* flag; traffic.provider is none by default (BUILD-STEPS.md §0).
-    settings: [traffic.provider, traffic.monthly_cap]
+    # The provider has no features.* flag: traffic.provider is none by default (BUILD-STEPS.md §0). features.live_traffic
+    # is only the See live traffic button (05 M36).
+    settings: [traffic.provider, traffic.monthly_cap, features.live_traffic]
     notifications: [] # none in 03 §3.20 or 06 §12
     # config.spec covers 06 §9.10, which holds the traffic provider group.
     # TODO(docs): no flow id covers C02's quota tile or B64's fallback with the key removed.
