@@ -86,7 +86,25 @@ tags:
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: M23-results
+- takeScreenshot: M23-results-peek
+- tapOn:
+    id: 'results.sheet-handle'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M23-results-half
+- tapOn: 'Post my request'
+- extendedWaitUntil:
+    visible:
+      id: 'find.post.sheet'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M24-post-request
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 30000
 - tapOn: 'Karim Haddad.*'
 - extendedWaitUntil:
     visible:
@@ -101,6 +119,9 @@ tags:
       id: 'trip.sheet'
     timeout: 30000
 # The sheet opens at its peek; each press of the handle is one height up.
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M26-prospect-peek
 - tapOn:
     id: 'trip.sheet-handle'
 - waitForAnimationToEnd:
@@ -120,3 +141,59 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M27-request-a-seat
+- tapOn:
+    id: 'trip.request.submit'
+- extendedWaitUntil:
+    visible: 'Request pending'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M26-request-sent
+# No trip arrives in the night: the same search at 03:00 shows the empty page.
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: 'find.route'
+    commands:
+      - pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '03'
+      MINUTE: '00'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.empty'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M23-no-match
+# The campus just searched is now under Recent.
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: 'home.whereTo'
+    commands:
+      - pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'home.whereTo'
+    timeout: 30000
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M22-choose-campus-recent
