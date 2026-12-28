@@ -6,7 +6,9 @@
 // circle's width and was cut to "K…" (B05b large text). A cap of 1 is below 05 §14's ≥ 2, so it was the
 // student's to decide: kept on Wed 9 Dec 2026, and 07 §3.3 and 05 §14 now list it (decisions log Tue 1 Dec
 // 2026).
+import { Platform } from 'react-native';
 import { Avatar as PaperAvatar } from 'react-native-paper';
+import { platformFace } from '../theme/android-medium';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
 
@@ -39,6 +41,8 @@ export interface AvatarProps {
 export function Avatar({ name, size = 'md', testID = 'avatar' }: AvatarProps) {
   const theme = useAppTheme();
   const dp = theme.size[SIZE[size]];
+  // Medium initials on Android only (issue 1418, system-1); iOS keeps Paper's regular weight.
+  const medium = Platform.OS === 'ios' ? undefined : platformFace({ fontWeight: '500' }, 'android');
   return (
     <PaperAvatar.Text
       label={initials(name)}
@@ -46,7 +50,7 @@ export function Avatar({ name, size = 'md', testID = 'avatar' }: AvatarProps) {
       color={theme.colors.onPrimaryContainer}
       style={{ backgroundColor: theme.colors.primaryContainer }}
       maxFontSizeMultiplier={INITIALS_CAP}
-      labelStyle={{ lineHeight: dp }}
+      labelStyle={[{ lineHeight: dp }, medium]}
       testID={testID}
       {...hiddenFromAccessibility}
     />

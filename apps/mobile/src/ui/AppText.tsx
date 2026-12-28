@@ -5,6 +5,7 @@ import { tokens } from '@cousj/design-tokens';
 import type { ComponentProps } from 'react';
 import { Platform, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from 'react-native-paper';
+import { platformFace } from '../theme/android-medium';
 
 export type TextRole = keyof typeof tokens.font.role;
 
@@ -21,7 +22,7 @@ export function textStyle(role: TextRole, os: 'ios' | 'android'): TextStyle {
   // The tokens are read-only; React Native's style type takes a mutable list of figures.
   if (Array.isArray(style['fontVariant']))
     style['fontVariant'] = [...(style['fontVariant'] as unknown[])];
-  return style;
+  return platformFace(style, os);
 }
 
 // `role` is the text role here (07 §3.3), so Text's ARIA `role` prop is left out; accessibilityRole stays.
