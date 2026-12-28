@@ -40,6 +40,8 @@ let mockImpact: { co2G?: number | null } | null = null;
 jest.mock('../../impact/queries', () => ({ useImpactRow: () => mockImpact }));
 
 let mockSignOut = jest.fn<Promise<void>, []>();
+let mockWallet: { balanceMinor: number } | null = null;
+jest.mock('../../wallet/queries', () => ({ useWalletRow: () => mockWallet }));
 jest.mock('../../restricted', () => ({ signOutHere: () => mockSignOut() }));
 
 const MAYA: MyProfile = {
@@ -64,6 +66,7 @@ const ROUTES = {
   'profile/edit': Stub,
   'profile/blocked': Stub,
   'profile/impact': Stub,
+  wallet: Stub,
   'profile/reports': Stub,
   'profile/vehicles': Stub,
   'profile/ratings': Stub,
@@ -81,6 +84,7 @@ async function open() {
 }
 
 beforeEach(() => {
+  mockWallet = null;
   jest.clearAllMocks();
   jest.replaceProperty(Platform, 'OS', 'android');
   mockSignOut = jest.fn(() => Promise.resolve());
@@ -259,5 +263,19 @@ describe('ProfileTab: "Your impact" (S0-130, X3)', () => {
       screen.getByRole('button', { name: 'Your impact, About 7.3 kg CO₂ saved' }),
     );
     expect(rendered.getPathname()).toBe('/profile/impact');
+  });
+});
+
+describe("ProfileTab: the test wallet's row (X6)", () => {
+  it('has no Wallet row without a test wallet', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /Wallet/u })).toBeNull();
+  });
+
+  it('with one, the row opens M51', async () => {
+    mockWallet = { balanceMinor: 2_000 };
+    const rendered = await open();
+    await fireEvent.press(screen.getByRole('button', { name: /Wallet.*\$20\.00 \(test\)/u }));
+    expect(rendered.getPathname()).toBe('/wallet');
   });
 });

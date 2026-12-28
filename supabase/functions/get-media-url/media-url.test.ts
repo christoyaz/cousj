@@ -44,11 +44,14 @@ async function run(
     new Request('http://fn.test/get-media-url', {
       method,
       headers,
-      ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+      ...(method !== 'POST'
+        ? {}
+        : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     }),
   );
-  const answer = (await response.json()) as { code?: string };
-  return { status: response.status, answer, calls, lines };
+  const text = await response.text();
+  const answer = (text === '' ? {} : JSON.parse(text)) as { code?: string };
+  return { status: response.status, headers: response.headers, answer, calls, lines };
 }
 
 Deno.test('a link for 10 minutes, only after the database said yes to this caller', async () => {
@@ -222,5 +225,25 @@ Deno.test('a report photo takes a report id and nothing else', async () => {
     const { status, calls } = await run({ body });
     assert.equal(status, 400);
     assert.equal(calls.length, 0);
+  }
+});
+
+Deno.test('the console’s preflight is answered with no call at all', async () => {
+  const { status, headers, calls } = await run({ method: 'OPTIONS', token: null });
+  assert.equal(status, 204);
+  assert.equal(headers.get('access-control-allow-origin'), '*');
+  assert.equal(headers.get('access-control-allow-methods'), 'POST, OPTIONS');
+  const allowed = (headers.get('access-control-allow-headers') ?? '').split(', ');
+  for (const name of ['authorization', 'apikey', 'content-type', 'x-client-info']) {
+    assert.ok(allowed.includes(name), name);
+  }
+  assert.equal(headers.get('access-control-allow-credentials'), null);
+  assert.equal(calls.length, 0);
+});
+
+Deno.test('a browser can read every answer, a refusal too', async () => {
+  for (const init of [{}, { token: null }, { found: Response.json(null) }]) {
+    const { headers } = await run(init);
+    assert.equal(headers.get('access-control-allow-origin'), '*');
   }
 });

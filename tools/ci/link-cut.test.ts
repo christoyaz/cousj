@@ -49,18 +49,22 @@ describe('the link a flow may cut', () => {
     expect(await get('/cut')).toBe(500);
   });
 
-  it('is given to the offline flow only', () => {
-    expect(LINK_FLOWS).toEqual(['offline/banner-and-queue.yaml']);
-    const flow = readFileSync(join(repoRoot, 'e2e/maestro', LINK_FLOWS[0] ?? ''), 'utf8');
-    expect(flow).toContain('file: ../common/link.js');
-    // By hand, with no link to cut, the flow still uses airplane mode.
-    expect(flow).toContain('setAirplaneMode: enabled');
+  it('is given to the two offline flows only', () => {
+    expect(LINK_FLOWS).toEqual(['offline/banner-and-queue.yaml', 'offline/trip-card.yaml']);
+    for (const name of LINK_FLOWS) {
+      const flow = readFileSync(join(repoRoot, 'e2e/maestro', name), 'utf8');
+      expect(flow, name).toContain('file: ../common/link.js');
+      // By hand, with no link to cut, the flow still uses airplane mode.
+      expect(flow, name).toContain('setAirplaneMode: enabled');
+    }
   });
 
   // The hook runs after a good run too, and docker refuses to unpause a running container: the flow would fail.
   it('restores once in the flow itself, never again in its hook (the runner unpauses after it)', () => {
-    const flow = readFileSync(join(repoRoot, 'e2e/maestro', LINK_FLOWS[0] ?? ''), 'utf8');
-    expect(flow.split('STEP: restore')).toHaveLength(2);
-    expect(flow.slice(0, flow.indexOf('\n---'))).not.toContain('link.js');
+    for (const name of LINK_FLOWS) {
+      const flow = readFileSync(join(repoRoot, 'e2e/maestro', name), 'utf8');
+      expect(flow.split('STEP: restore'), name).toHaveLength(2);
+      expect(flow.slice(0, flow.indexOf('\n---')), name).not.toContain('link.js');
+    }
   });
 });

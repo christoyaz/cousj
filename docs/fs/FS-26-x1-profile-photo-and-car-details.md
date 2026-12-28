@@ -19,11 +19,11 @@
 
 <!-- hand:preconditions -->
 
-Only the car details are built. **The profile photo is not built** (B58): there is no upload, no photo column or bucket, and no M45 screen. Everything below is about cars.
+**Switched off.** Cars are built. Of the profile photo only the server and console side is built (B58, B59): **the app has no photo screen**, so a member cannot add one. This card describes what is on `main` on Mon 28 Dec 2026, none of it run on a phone.
 
-- `features.vehicles` is on. It is seeded off and no migration has made it editable, so today nobody can turn it on. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
+- Cars need `features.vehicles` on, photos `features.photos` on. Both are seeded off. An admin can switch cars on from the console; no migration has made photos editable. While it is off, the car calls answer `invalid_input` (`not_available`), a publish or an edit that names a car is refused, and the app offers no car row.
 - The caller is an active member (onboarded; not suspended, banned or scheduled for deletion, except as `private.assert_active_member` allows).
-- The car list holds the eight category rows only. The full model list is not seeded (review-log X1-14), so a search finds no real model yet.
+- The car list holds the eight category rows and the ADEME models (review-log X1-14). Those are all of model year 2026, so an older car takes a category, which a moderator reviews.
 
 <!-- /hand:preconditions -->
 
@@ -33,13 +33,17 @@ Only the car details are built. **The profile photo is not built** (B58): there 
 
 **Add or edit a car (M46, M47).** M46 My cars opens from Profile's "My cars" row, the Car row of Edit profile, or M19. It lists the caller's cars, the default first, with model, year, colour and the caller's own plate. M47 takes the model (search from 2 characters) or, under "My model isn't listed", one of eight categories; then the year, a colour, the plate and the Default car switch. Save adds or changes the car. The first car is the default. An existing car can be removed after a confirm; the oldest car left becomes the default if the removed one was.
 
-**Publish with a car (M19, M20).** M19 shows the default car and opens My cars (or the new-car form when there is none). M20 names the car, and the publish sends it. A weekly trip's later dates take the series' car. A car is not required to publish.
+**Publish with a car (M19, M20).** M19 shows the default car and opens My cars (or the new-car form when there is none). M20 names the car, and the publish sends it. A weekly trip's later dates take the series' car. A car is not required to publish, unless the cost is shared (X3).
 
 **Change a ride's car (M30, Edit trip).** The driver picks another of their cars, for one day (only while the trip is scheduled) or for the dates a weekly trip still has to make. The screen offers no "no car" choice; the database allows it.
 
 **Who sees it.** The car line (colour and car) shows on the passenger's trip page (M26) and trip day, and on the driver's card (M35, the sheet on the trip page, or the person page opened for that trip). The details shared from the emergency screen name it too. Search rows and trip cards show no car (review-log X1-11). A trip with no car, the extra off or a failed read shows nothing.
 
-**Console (B59, first part).** The member page (C03) has a Vehicle block: the listed cars with make, model, year, colour and the masked plate, the default first. It is absent while the flag is off. The vehicle review queue is not built (it comes with X3's review status), and neither is photo removal.
+**Console (B59, first part).** The member page (C03) has a Vehicle block: the listed cars with make, model, year, colour and the masked plate, the default first. It is absent while the flag is off. 
+
+**Car review (B59).** A car saved as a category waits on the console's Car review page, where a moderator approves it, lowers its category or rejects it, and the driver is told. A moderator does not decide another staff member's car; an admin does.
+
+**Profile photo, server side.** `media-upload` cleans a JPEG (metadata removed, re-encoded) and stores it in a private bucket; `get-media-url` gives a 10-minute link to those who may see it; `media-sweep` deletes objects nothing holds any more. A report keeps the reported member's photo, and staff can show it and remove it from the report page. The server calls that remove a photo work with the flag off; the console's photo block shows only with it on.
 
 <!-- /hand:flows -->
 
@@ -49,7 +53,9 @@ Only the car details are built. **The profile photo is not built** (B58): there 
 
 | Rule | Value |
 | --- | --- |
-| Flag | `features.vehicles`, default `false` |
+| Flags | `features.vehicles` and `features.photos`, default `false` |
+| Photo uploads per member per day | `limits.uploads_per_day`, default `10` |
+| Photo size | at most 2 MiB |
 | Saves per member per Beirut day | `limits.vehicle_saves_per_day`, default `20` |
 | Active cars per member | at most 3 (fixed in `upsert_vehicle`) |
 | Plate | stored without spaces, upper case: one letter and one to six digits |
@@ -102,6 +108,6 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 | `idempotency_key_reused` | the same request id sent with other details to `upsert_vehicle`, or when publishing or editing a trip (single or weekly) |
 | `invalid_state` | changing the car of a single trip that is no longer scheduled |
 
-Of the car calls, only saving a car has its own limit. Changing a ride's car counts as a trip edit (`limits.trip_edits_per_day`) and publishing counts under `limits.trips_per_day`. The model search, the reads and removal have no limit of their own. `limits.uploads_per_day`, listed in the settings row above, belongs to the photo upload, which is not built.
+Of the car calls, only saving a car has its own limit. Changing a ride's car counts as a trip edit (`limits.trip_edits_per_day`) and publishing counts under `limits.trips_per_day`. The model search, the reads and removal have no limit of their own. `limits.uploads_per_day` counts photo uploads.
 
 <!-- /hand:errors -->

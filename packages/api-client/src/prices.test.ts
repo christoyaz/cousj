@@ -98,6 +98,40 @@ describe('getTripPriceBreakdown', () => {
 describe('previewSeatShare', () => {
   const input = { routeQuoteId: 'q', vehicleId: 'v', departureAt: '2027-01-11T06:00:00Z' };
 
+  it('keeps why there is no amount, and the working of one that has it', async () => {
+    const none = { state: 'unavailable', per_seat_minor: 0, per_seat_lbp: 0 };
+    const rejected = await previewSeatShare(
+      rpcClient(ok({ ...none, breakdown: { unavailable: 'vehicle_rejected' } })).client,
+      input,
+      signal(),
+    );
+    expect(rejected.data?.share).toMatchObject({ unavailable: 'vehicle_rejected' });
+    const worked = {
+      driver_mode: 'auto',
+      passengers: 1,
+      distance_m: 12000,
+      energy_per_100km: 6.5,
+      energy_unit: 'l',
+      price_lbp_per_20l: 1500000,
+      peak_factor: 1,
+      fx_lbp_per_usd: 89500,
+      energy_cost_lbp: 58500,
+      driver_weight: 1,
+      minimum_applied: false,
+    };
+    const priced = await previewSeatShare(
+      rpcClient(
+        ok({ state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000, breakdown: worked }),
+      ).client,
+      input,
+      signal(),
+    );
+    expect(priced.data?.share).toMatchObject({
+      passengers: 1,
+      working: { distanceM: 12000, energyPriceLbp: 1500000 },
+    });
+  });
+
   it('sends the quote, the car and the departure, and parses the answer', async () => {
     const { client, calls } = rpcClient(
       ok({ state: 'priced', per_seat_minor: 165, per_seat_lbp: 147000 }),

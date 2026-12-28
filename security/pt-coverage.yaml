@@ -167,7 +167,8 @@ rows:
       - supabase/tests/rls/public.profiles.test.sql
       - supabase/tests/database/32-profile.test.sql
       - supabase/tests/database/51-user-reads.test.sql
-    note: Member role and Verified timestamp are proven. Amounts do not exist until X3 and X6.
+      - tools/pentest/price/pt-price.int.test.ts
+    note: Member role, Verified timestamp and the seat amounts of X3 are proven. The wallet's amounts (X6) are not.
   # ---- PT-BFLA: functions ----------------------------------------------------------------------------------
   - id: PT-BFLA-01
     area: Functions
@@ -588,6 +589,32 @@ rows:
     proof:
       - supabase/tests/database/39-no-shows.test.sql
     note: 'A contest past contest_until is refused with too_late.'
+  # ---- PT-PRICE: pricing (08 §11) --------------------------------------------------------------------------------
+  - id: PT-PRICE-01
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+      - supabase/tests/database/99-seat-price-publish.test.sql
+      - supabase/tests/database/120-request-price-changed.test.sql
+    note: >-
+      Accept takes no price. Publish takes only the driver's lowered amount, refused above the server's. The amount
+      a passenger saw is only compared, never charged.
+  - id: PT-PRICE-02
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+    note: A car takes its consumption from the dataset only; a member can neither send one nor add a model.
+  - id: PT-PRICE-03
+    area: Pricing
+    status: proven
+    proof:
+      - tools/pentest/price/pt-price.int.test.ts
+      - supabase/tests/database/94-fuel-held.test.sql
+      - supabase/tests/rpc/admin_approve_fuel_price.test.sql
+      - supabase/tests/rpc/admin_reject_fuel_price.test.sql
+    note: A member cannot approve or reject a fuel price; the database tests cover the other roles.
   # ---- PT-AUTHZ, PT-EF: no session and no signature --------------------------------------------------------
   - id: PT-AUTHZ-01
     area: Anonymous

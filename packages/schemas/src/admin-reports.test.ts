@@ -6,6 +6,8 @@ import {
   parseReportConversation,
   parseDepartedLift,
   parseDepartedSanction,
+  parsePhotoLink,
+  parseRemovedContent,
   parseReportDetail,
   parseReportList,
   REPORT_CATEGORIES,
@@ -151,6 +153,28 @@ const detail = {
 };
 
 describe('parseReportDetail (admin_get_report)', () => {
+  it('says whether the snapshot kept a photo, never its name', () => {
+    const kept = '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f/0a000000-0000-4000-8000-000000000001.jpg';
+    const report = parseReportDetail({
+      ...detail,
+      evidence: { ...detail.evidence, photo_path: kept },
+    });
+    expect(report?.evidence?.hasPhoto).toBe(true);
+    expect(JSON.stringify(report)).not.toContain('.jpg');
+    for (const photo_path of [null, undefined]) {
+      const none = parseReportDetail({ ...detail, evidence: { ...detail.evidence, photo_path } });
+      expect(none?.evidence?.hasPhoto).toBe(false);
+    }
+  });
+
+  it('reads a photo link and a removal', () => {
+    const link = { url: 'https://api.test/x?token=a', expires_at: AT, cache_key: 'a/b.jpg' };
+    expect(parsePhotoLink(link)).toEqual({ url: link.url });
+    expect(parsePhotoLink({ ...link, url: 'javascript:alert(1)' })).toBeNull();
+    expect(parseRemovedContent({ action_id: detail.id })).toEqual({ actionId: detail.id });
+    expect(parseRemovedContent({})).toBeNull();
+  });
+
   it('reads the report, its evidence snapshot, the history and the related reports', () => {
     const report = parseReportDetail(detail);
     expect(report).toMatchObject({

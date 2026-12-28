@@ -282,15 +282,15 @@ select is(pg_temp.error_of('select private.setting(''no.such_key'')') - 'detail'
 -- 03 §1.2 feature: true only when features.<name> is true; every flag is false until its step ships.
 select is(
   (select array_agg(s.key order by s.key) from public.app_settings as s where s.key like 'features.%'),
-  array['features.admin_stats', 'features.group_chat', 'features.instant_booking', 'features.live_location', 'features.notification_preferences',
+  array['features.admin_stats', 'features.group_chat', 'features.instant_booking', 'features.live_location', 'features.live_traffic', 'features.notification_preferences',
     'features.offline_card', 'features.photos', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
     'features.urgence', 'features.vehicles', 'features.wallet'],
-  'the 14 features.* rows of 03 §1.6 exist');
+  'the 15 features.* rows of 03 §1.6 exist');
 select is(
   (select count(*)::int from public.app_settings as s
    where s.key like 'features.%' and s.key <> 'features.live_location'
-     and (s.value <> 'false'::jsonb or s.editable <> (s.key in ('features.admin_stats', 'features.notification_preferences',
-       'features.offline_card', 'features.place_search', 'features.ratings', 'features.urgence')) or s.visibility <> 'member'
+     and (s.value <> 'false'::jsonb or s.editable <> (s.key in ('features.admin_stats', 'features.live_traffic', 'features.notification_preferences',
+       'features.offline_card', 'features.place_search', 'features.pricing', 'features.ratings', 'features.urgence', 'features.vehicles')) or s.visibility <> 'member'
      or s.value_schema <> '{"type": "boolean"}'::jsonb)),
   0, 'every features.* row but live_location is false, a boolean and member-visible, and only a built extra is editable (06 §9.10)');
 select is(private.feature('wallet'), false, 'feature: wallet is off');
@@ -434,7 +434,7 @@ select is(
   array['cancel.driver_late_before', 'cancel.driver_reason_max_chars', 'cancel.grace_after_accept_min',
     'cancel.passenger_late_before', 'cancel.passenger_late_fee_pct', 'chat.max_chars', 'contest.window',
     'features.admin_stats', 'features.group_chat', 'features.instant_booking', 'features.live_location',
-    'features.notification_preferences', 'features.offline_card', 'features.photos', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
+    'features.live_traffic', 'features.notification_preferences', 'features.offline_card', 'features.photos', 'features.place_search', 'features.pricing', 'features.ratings', 'features.saved_searches',
     'features.urgence', 'features.vehicles', 'features.wallet', 'late.full_refund_after_s', 'late.grace_s',
     'late.half_refund_pct', 'late.reevaluate_window', 'noshow.absent_after_pickup', 'noshow.driver_report_after_pickup',
     'profile', 'ratings.min_for_average', 'ratings.prompt_after_arrival', 'ratings.window', 'request.note_max_chars',
@@ -487,6 +487,7 @@ select is(
 select is(
   (select count(*)::int from public.app_settings as s where s.key not like 'fixture.%'
      and s.phase <> case
+       when s.key = 'features.live_traffic' then 'X2'
        when s.key in ('features.photos', 'features.vehicles', 'limits.uploads_per_day', 'limits.vehicle_saves_per_day') then 'X1'
        when s.key in ('features.pricing') or s.key like 'limits.price\_%' then 'X3'
        when s.key in ('features.ratings') or s.key like 'ratings.%' then 'X4'

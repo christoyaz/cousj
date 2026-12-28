@@ -16,6 +16,13 @@ export interface SeatShare {
   perSeatLbp: number | null;
 }
 
+/** preview_seat_share also says why there is no amount, or how it was worked out. */
+export interface SeatPreview extends SeatShare {
+  unavailable?: string;
+  passengers?: number;
+  working?: SeatShareWorking;
+}
+
 export interface TripPrice extends SeatShare {
   tripId: string;
   /** The caller's own lock, or what their pending request showed. */
@@ -110,6 +117,26 @@ const breakdown = row.extend({
   fuel: z.object({ source: z.string(), effective_on: z.string() }).nullable(),
 });
 
+function readWorking(b: z.infer<typeof litres> | z.infer<typeof kwh>): SeatShareWorking {
+  return {
+    distanceM: b.distance_m,
+    energyPer100km: b.energy_per_100km,
+    energyUnit: b.energy_unit,
+    peakFactor: b.peak_factor,
+    lbpPerUsd: b.fx_lbp_per_usd,
+    energyCostLbp: b.energy_cost_lbp,
+    energyPriceLbp: b.energy_unit === 'l' ? b.price_lbp_per_20l : b.price_lbp_per_kwh,
+    driverWeight: b.driver_weight,
+    minimumApplied: b.minimum_applied,
+  };
+}
+
+// A working that does not parse costs the sheet its link, never the amount.
+const preview = z.object({
+  ...share,
+  breakdown: z.union([litres, kwh, notWorked]).optional().catch(undefined),
+});
+
 /** `{ price: null }` while cost sharing is off; null for a malformed answer. */
 export function parseTripPriceBreakdown(
   answer: unknown,
@@ -124,20 +151,7 @@ export function parseTripPriceBreakdown(
       passengers: b.passengers ?? null,
       driverMode: b.driver_mode ?? null,
       unavailable: 'unavailable' in b ? (b.unavailable ?? null) : null,
-      working:
-        b.distance_m === undefined
-          ? null
-          : {
-              distanceM: b.distance_m,
-              energyPer100km: b.energy_per_100km,
-              energyUnit: b.energy_unit,
-              peakFactor: b.peak_factor,
-              lbpPerUsd: b.fx_lbp_per_usd,
-              energyCostLbp: b.energy_cost_lbp,
-              energyPriceLbp: b.energy_unit === 'l' ? b.price_lbp_per_20l : b.price_lbp_per_kwh,
-              driverWeight: b.driver_weight,
-              minimumApplied: b.minimum_applied,
-            },
+      working: b.distance_m === undefined ? null : readWorking(b),
       car,
       fuel: fuel === null ? null : { source: fuel.source, effectiveOn: fuel.effective_on },
     },
@@ -145,8 +159,17 @@ export function parseTripPriceBreakdown(
 }
 
 /** `{ share: null }` while cost sharing is off; null for a malformed answer. */
-export function parseSeatShare(answer: unknown): { share: SeatShare | null } | null {
+export function parseSeatShare(answer: unknown): { share: SeatPreview | null } | null {
   if (answer === null) return { share: null };
-  const parsed = z.object(share).safeParse(answer);
-  return parsed.success ? { share: readShare(parsed.data) } : null;
+  const parsed = preview.safeParse(answer);
+  if (!parsed.success) return null;
+  const b = parsed.data.breakdown;
+  const why = b !== undefined && 'unavailable' in b ? b.unavailable : undefined;
+  return {
+    share: {
+      ...readShare(parsed.data),
+      ...(why === undefined ? {} : { unavailable: why }),
+      ...(b?.distance_m === undefined ? {} : { passengers: b.passengers, working: readWorking(b) }),
+    },
+  };
 }

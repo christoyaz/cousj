@@ -55,7 +55,7 @@ The driver ends a running trip from the trip day with Interrupt trip (`interrupt
 | Edits per trip per day | `limits.trip_edits_per_day` = 10 (`database/38-trip-edits.test.sql`) |
 | Edits refused if another device saved first | `p_expected_edit_seq` (`database/38-trip-edits.test.sql`) |
 
-Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money (no wallet). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect. (`database/39-trip-edit-quotes.test.sql`, `database/37-my-trips.test.sql`; `cancel.passenger_late_fee_pct` having no effect: no test)
+Window, horizon, promise and pin rules of FS-04 also apply to edits. A late cancel moves no money while the test wallet is off (FS-31). The list covers at most 31 days, goes back 30 days, and keeps a cancelled future entry for 24 hours. `cancel.passenger_late_fee_pct` (50) is for the wallet extra and has no effect while the test wallet is off. (`database/39-trip-edit-quotes.test.sql`, `database/37-my-trips.test.sql`; `cancel.passenger_late_fee_pct` having no effect while the wallet is off: no test)
 
 <!-- /hand:rules -->
 

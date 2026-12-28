@@ -19,7 +19,10 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+**Partly built and switched off.** What follows is what is on `main` on Mon 28 Dec 2026, with pretend money only; it has not been run on a phone. Top up, withdrawal, a wallet provider and the console pages are not built. The settings and screens listed above are the design's, so some have nothing behind them yet. The chapter with the detail is [SD 11](../sd/11-money.md); the gate record is [G-X6](../gates/G-X6.md).
+
+- `features.wallet` on, for a member to see anything; `features.pricing` and `features.wallet` on before an admin can turn `wallet.enabled` on.
+- The member is a demo member. Nobody else has a wallet.
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +30,11 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. A seat is booked from a request. If `wallet.enabled` is on, the seat has a price and both members are demo members, the price is set aside from the passenger's test balance. Each demo member starts with US$20.00.
+2. The job `release-due`, every minute, pays the driver or returns the money once the seat has ended.
+3. The member reads the balance, the held amounts and the history (M51, M54, M55). No menu or Profile row opens the Wallet yet, only a wallet notification or a link; Held amounts and History open from it.
+
+Alternative flows: a short balance refuses the booking; a cancel, an absence or a late arrival changes who gets the money (below); an admin turning paid rides off returns every open hold; deleting the account settles the holds and closes the wallet. A weekly renewal holds nothing.
 
 <!-- /hand:flows -->
 
@@ -35,7 +42,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting and seeded value |
+| --- | --- |
+| A passenger's late cancel pays the driver part of the price, rounded down to 5 cents | `cancel.passenger_late_fee_pct`, 50 |
+| On a trip to campus, a driver late by more than 5 minutes (and the grace) is paid part; late by more than the second limit, nothing | `late.grace_s`, 300; `late.half_refund_pct`, 50; `late.full_refund_after_s`, 900 |
+| A trip to campus pays no sooner than the late arrival can still be read again | `late.reevaluate_window`, 15 minutes |
+| A completed seat pays at once when the passenger confirmed, else after a clean arrival, else later | `release.t1_window`, 60 minutes; `release.t2_window`, 1440 minutes |
+| A passenger or driver marked absent moves money only once the mark is confirmed | |
+| A contest keeps the money until it is decided | |
 
 <!-- /hand:rules -->
 
@@ -43,7 +57,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+A hold is `held` until it is `settled`, with an outcome of `released`, `split` or `returned`. A seat under contest is shown to the member as under review. The other hold states of the design are in the type and nothing sets them.
 
 <!-- /hand:states -->
 
@@ -59,6 +73,8 @@ TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature'
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+- `insufficient_funds`: the passenger's test balance is lower than the seat price.
+- The admin's switch refuses with `invalid_input` when pricing or the wallet is off, the books do not add up, or it is already on; it also asks for a recent sign-in, a reason and a typed confirmation.
+- No rate limit of the wallet's own is in use: nothing adds or withdraws money.
 
 <!-- /hand:errors -->
