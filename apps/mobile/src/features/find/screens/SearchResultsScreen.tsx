@@ -257,7 +257,7 @@ export function SearchResultsScreen({
         )
       }
     >
-      {/* 05 §16: a virtualised list keyed by the trip id, the rows after the best match. */}
+      {/* 05 §16: a virtualised list keyed by the trip id; at peek the best match is the driver row above it. */}
       <SheetFlatList
         data={results.slice(atPeek ? 1 : 0)}
         keyExtractor={(result) => result.tripId}
