@@ -76,6 +76,7 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
   });
 
   const image = useFocusWhen<HTMLImageElement>(show.data !== undefined);
+  const retry = useFocusWhen<HTMLButtonElement>(broken);
   const removedLine = useFocusWhen<HTMLParagraphElement>(remove.isSuccess || gone);
 
   if (staff === undefined || staff === null || staff.flags['photos'] !== true) return null;
@@ -97,7 +98,7 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
   return (
     <div className="grid justify-items-start gap-2">
       {show.data === undefined || broken ? (
-        <Button variant="outline" onClick={ask} disabled={show.isPending}>
+        <Button ref={retry} variant="outline" onClick={ask} disabled={show.isPending}>
           {t('console.reports.photo.show')}
         </Button>
       ) : (

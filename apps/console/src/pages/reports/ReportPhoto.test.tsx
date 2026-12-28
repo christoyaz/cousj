@@ -121,7 +121,8 @@ describe('the reported photo', () => {
     fireEvent.error(await screen.findByRole('img'));
     expect(await within(await evidence()).findByRole('alert')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
-    expect(within(await evidence()).getByRole('button', SHOW)).toBeTruthy();
+    const again = within(await evidence()).getByRole('button', SHOW);
+    await waitFor(() => expect(document.activeElement).toBe(again));
   });
 
   it('stops offering removal when the member has no photo now', async () => {
