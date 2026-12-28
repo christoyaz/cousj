@@ -21,6 +21,8 @@ const require = createRequire(import.meta.url);
 const plist = (require('@expo/plist') as { default: { parse(xml: string): unknown } }).default;
 // @xmldom/xmldom 0.9 (already in the lockfile through Expo's tools): a namespace-aware XML reader
 interface XmlElement {
+  tagName: string;
+  getElementsByTagName(name: string): ArrayLike<XmlElement>;
   getAttribute(name: string): string | null;
   getAttributeNS(namespace: string, name: string): string | null;
   hasAttributeNS(namespace: string, name: string): boolean;
@@ -222,6 +224,38 @@ export function iosTarget(pbxproj: string): { infoPlist: string | null; problems
   return { infoPlist: plists[0] ?? null, problems: [] };
 }
 
+// PT-MOB-04 (08 §25.4): what another app may reach in the release build. The launcher, which also takes the app's
+// links, and two receivers that only the system may call: each must keep the permission named here.
+const COMPONENTS = ['activity', 'activity-alias', 'service', 'receiver', 'provider'];
+const EXPORTED_BEHIND = new Map([
+  ['com.google.firebase.iid.FirebaseInstanceIdReceiver', 'com.google.android.c2dm.permission.SEND'],
+  ['androidx.profileinstaller.ProfileInstallReceiver', 'android.permission.DUMP'],
+]);
+
+/** The components the merged manifest opens to other apps beyond that list. */
+function exportedProblems(env: string, pkg: string, components: XmlElement[]): string[] {
+  return components.flatMap((el) => {
+    const name = el.getAttributeNS(ANDROID, 'name') ?? '';
+    const exported = el.getAttributeNS(ANDROID, 'exported');
+    // Android 12 refuses a filtered component that does not say; counted as open all the same.
+    const open =
+      exported === 'true' ||
+      (!el.hasAttributeNS(ANDROID, 'exported') &&
+        el.getElementsByTagName('intent-filter').length > 0);
+    const permission = EXPORTED_BEHIND.get(name);
+    const listed =
+      (el.tagName === 'activity' && name === `${pkg}.MainActivity`) ||
+      (el.tagName === 'receiver' &&
+        permission !== undefined &&
+        el.getAttributeNS(ANDROID, 'permission') === permission);
+    return open && !listed
+      ? [
+          `${env}: the merged release manifest exports ${name} to other apps, which PT-MOB-04 does not list`,
+        ]
+      : [];
+  });
+}
+
 /**
  * The manifest Gradle merges from the app and every library (processReleaseMainManifest; B04d), which the
  * release APK ships: a library adds its permissions there, where the source-set check never looks. The
@@ -258,6 +292,10 @@ export function mergedManifestProblems(env: string, text: string | null): string
   if (application?.hasAttributeNS(ANDROID, 'networkSecurityConfig') === true) {
     problems.push(`${env}: the merged release manifest names a network security config`);
   }
+  if (application?.getAttributeNS(ANDROID, 'allowBackup') !== 'false') {
+    problems.push(`${env}: the merged release manifest does not set android:allowBackup="false"`);
+  }
+  problems.push(...exportedProblems(env, pkg, COMPONENTS.flatMap(elements)));
   return problems;
 }
 
