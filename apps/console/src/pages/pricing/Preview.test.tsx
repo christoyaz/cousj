@@ -66,6 +66,12 @@ const previews = (calls: Call[]) => calls.filter((c) => c.name === 'admin_previe
 afterEach(cleanup);
 
 describe('the cost-share preview', () => {
+  it('sits on a card like the rest of the tab (look B)', async () => {
+    setup();
+    const title = await screen.findByRole('heading', { name: 'Try the rules on a sample trip' });
+    expect(title.closest('.shadow-card')).not.toBeNull();
+  });
+
   it('sends the form as typed, unsaved, with the sample', async () => {
     const { calls } = setup();
     await sample();

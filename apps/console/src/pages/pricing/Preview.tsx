@@ -10,12 +10,13 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { lbp, usd } from './format';
+import { CARD, SELECT } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 /** The sample's bounds, as the server holds them. */
 const MAX_KM = 500;
 const MAX_USE = 999.9999;
-const SELECT = 'min-h-12 w-full min-w-0 rounded-md border border-input bg-background px-3';
+const PICK = `${SELECT} w-full min-w-0`;
 /** 1 January 2024 was a Monday. */
 const dayName = (n: number) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(
@@ -132,7 +133,7 @@ export function Preview({
     </div>
   );
   return (
-    <section aria-labelledby={`${id}-title`} className="grid max-w-md grid-cols-1 gap-3">
+    <section aria-labelledby={`${id}-title`} className={`grid max-w-md grid-cols-1 gap-3 ${CARD}`}>
       <h2 id={`${id}-title`} className="text-lg font-semibold">
         {t('console.pricing.preview.title')}
       </h2>
@@ -142,7 +143,7 @@ export function Preview({
         <label className="grid grid-cols-1 gap-1">
           {t('console.pricing.preview.energy')}
           <select
-            className={SELECT}
+            className={PICK}
             value={energy}
             onChange={(event) => {
               setEnergy(event.target.value === 'ev' ? 'ev' : 'fuel');
@@ -167,7 +168,7 @@ export function Preview({
         <label className="grid grid-cols-1 gap-1">
           {t('console.pricing.preview.weekday')}
           <select
-            className={SELECT}
+            className={PICK}
             value={weekday}
             onChange={(event) => setWeekday(event.target.value)}
           >
@@ -185,7 +186,7 @@ export function Preview({
         <label className="grid grid-cols-1 gap-1">
           {t('console.pricing.preview.passengers')}
           <select
-            className={SELECT}
+            className={PICK}
             value={passengers}
             onChange={(event) => setPassengers(event.target.value)}
           >
