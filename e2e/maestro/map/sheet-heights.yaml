@@ -53,10 +53,11 @@ tags:
     env:
       TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
       WAIT_ID: 'trip.driver.sheet'
-- extendedWaitUntil:
-    visible:
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
       id: 'trip.driver.find'
-    timeout: 30000
+    timeout: 60000
 - tapOn: 'Find passengers'
 - extendedWaitUntil:
     visible:
