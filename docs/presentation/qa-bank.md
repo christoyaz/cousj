@@ -174,7 +174,7 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026. A staging build for phones was made on 28 Dec; no run of the flows on a phone is recorded. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
+One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026. A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
 
 Proof: `android-e2e.yml` run 52112021596 (the `core` suite, API 34); `eas-android-build.yml` run 52362491817 (staging); issue 74 (the iPhone simulator runs); `docs/gates/G-Q.md`, line 1.
 Not proven: the flows on any phone; the whole set on iOS.
