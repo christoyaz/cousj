@@ -57,6 +57,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 - tapOn:
     point: '50%,30%'
@@ -71,6 +73,9 @@ tags:
             id: 'publish-route'
           timeout: 5000
 # Tomorrow, so that no time of the day is too soon (the fault "Leave at least … min from now" is for today).
+- scrollUntilVisible:
+    element: 'Tomorrow'
+    timeout: 60000
 - tapOn: 'Tomorrow'
 - runFlow:
     file: ../common/set-time.yaml

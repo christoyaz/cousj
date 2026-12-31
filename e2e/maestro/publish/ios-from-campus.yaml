@@ -45,6 +45,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 # The picker jumps to the member's latest point once it has loaded: let it settle before the tap.
 - waitForAnimationToEnd:

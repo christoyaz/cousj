@@ -40,10 +40,11 @@ appId: app.cousj.dev
           visible:
             id: 'find.route'
           timeout: 5000
-- extendedWaitUntil:
-    visible:
-      id: 'find.time'
-    timeout: 30000
+# Below the fold on a small screen or at large text, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: 'find.day'
+    timeout: 60000
 # The chips are a horizontal row of eight days: the one asked for may be off screen to the right.
 - repeat:
     times: 4

@@ -57,6 +57,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 - extendedWaitUntil:
     visible:

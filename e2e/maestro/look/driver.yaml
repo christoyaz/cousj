@@ -99,6 +99,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 - tapOn:
     point: '50%,30%'

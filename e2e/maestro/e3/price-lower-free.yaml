@@ -53,6 +53,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 # The picker jumps to the driver's newest recent pin (Kaslik on the seed), far enough from CST for a share above the
 # US$1.00 minimum, which could not be lowered. Waiting for it keeps the tap off the map's first view of Beirut.

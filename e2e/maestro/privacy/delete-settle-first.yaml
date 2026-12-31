@@ -73,6 +73,10 @@ tags:
     timeout: 60000
 - assertVisible: 'Your account is being deleted'
 - takeScreenshot: priv-03-goodbye
+- scrollUntilVisible:
+    element:
+      id: 'privacy-goodbye-done'
+    timeout: 60000
 - tapOn:
     id: 'privacy-goodbye-done'
 - extendedWaitUntil:

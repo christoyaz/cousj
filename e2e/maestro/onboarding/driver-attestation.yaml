@@ -54,6 +54,8 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: 'Not now'
       - tapOn: 'Not now'
 - tapOn:
     point: '50%,30%'
@@ -66,6 +68,9 @@ tags:
           visible:
             id: 'publish-route'
           timeout: 5000
+- scrollUntilVisible:
+    element: 'Tomorrow'
+    timeout: 60000
 - tapOn: 'Tomorrow'
 - runFlow:
     file: ../common/set-time.yaml
