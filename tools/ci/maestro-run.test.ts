@@ -217,7 +217,6 @@ describe('what a flow is given', () => {
 
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.
   it.each([
-    ['e1/photo-and-car.yaml', 'features.vehicles'],
     ['e4/double-blind.yaml', 'features.ratings'],
     ['e5/emergency.yaml', 'features.urgence'],
   ])('%s runs with %s switched on, after the reset', (flow, key) => {
@@ -226,17 +225,26 @@ describe('what a flow is given', () => {
     );
   });
 
-  // e3-01 needs both price switches, the impact one and a driver with a car; the demo seed gives Karim none yet.
-  it('switches prices and cars on for the price flow, and gives the driver a car', () => {
+  // e3-01 needs both price switches, the impact one and a driver with a car, which the demo seed gives Karim.
+  it('switches prices, cars and impact on for the price flow, and checks the driver has a car', () => {
     const sql = flowSql('e3/price-lower-free.yaml') ?? '';
     for (const part of [
       "where key in ('features.vehicles', 'features.pricing', 'features.impact')",
-      'insert into public.vehicles',
+      'from public.vehicles',
       "where u.email = 'karim.haddad@net.demo.usj.test'",
-      "m.slug = 'ademe-kia-picanto-ice-1.2-at-2026'",
       'raise exception',
     ])
       expect(sql).toContain(part);
+    expect(sql).not.toContain('insert into public.vehicles');
+  });
+
+  // e1-01 is the flow that adds the car, from an empty list: the seeded one is removed first.
+  it('removes the seeded car before the car flow adds it', () => {
+    expect(flowSql('e1/photo-and-car.yaml')).toBe(
+      "update public.app_settings set value = 'true' where key = 'features.vehicles';\n" +
+        'delete from public.vehicles as v using auth.users as u\n' +
+        "where u.id = v.owner_id and u.email = 'karim.haddad@net.demo.usj.test';\n",
+    );
   });
 
   it('gives the two-persona rating flow a cleared browser and the longer limit', () => {
