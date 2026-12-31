@@ -35,10 +35,11 @@ tags:
           visible:
             id: 'find.route'
           timeout: 5000
-- extendedWaitUntil:
-    visible:
-      id: 'find.time'
-    timeout: 30000
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: 'find.day'
+    timeout: 60000
 - repeat:
     times: 4
     while:

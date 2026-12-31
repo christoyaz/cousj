@@ -35,10 +35,11 @@ tags:
       id: 'trip.sheet-handle'
       text: 'Show less'
     timeout: 30000
-- extendedWaitUntil:
-    visible:
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
       id: 'trip.cancelSeat'
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     id: 'trip.cancelSeat'
 - extendedWaitUntil:
