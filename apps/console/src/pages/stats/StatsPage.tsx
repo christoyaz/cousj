@@ -14,6 +14,7 @@ import { CampusFilter, type CampusOption } from '../../components/CampusFilter';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { formatDay } from '../users/dates';
 import { co2Amount, groupedCount, kmAmount, usdAmount } from './impact-format';
+import { CARD, SELECT } from '../look';
 
 const PRESETS = ['week', 'month', 'year', 'custom'] as const;
 type Preset = (typeof PRESETS)[number];
@@ -25,8 +26,6 @@ interface Period {
 
 const DAY_MS = 86_400_000;
 const BEIRUT_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Beirut' });
-const FIELD =
-  'min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
 
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
 const daysBefore = (day: string, days: number) =>
@@ -150,7 +149,7 @@ function Stats() {
       {t(`console.stats.period.${end}`)}
       <input
         type="date"
-        className={FIELD}
+        className={SELECT}
         aria-invalid={!valid}
         aria-describedby={valid ? undefined : errorId}
         value={custom[end]}
@@ -171,7 +170,7 @@ function Stats() {
           </label>
           <select
             id={periodId}
-            className={FIELD}
+            className={SELECT}
             value={preset}
             onChange={(event) => {
               refreshToday();
@@ -218,19 +217,21 @@ function useSpelled() {
 
 function Figures({ name, rows }: { name: string; rows: [string, ReactNode][] }) {
   return (
-    <table className="w-full max-w-xl border-collapse text-start">
-      <caption className="p-2 text-start text-lg font-semibold">{name}</caption>
-      <tbody>
-        {rows.map(([label, figure]) => (
-          <tr key={label} className="border-b border-border">
-            <th scope="row" className="p-2 text-start font-normal">
-              {label}
-            </th>
-            <td className="p-2 text-end">{figure}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className={`max-w-xl ${CARD}`}>
+      <table className="w-full border-collapse text-start">
+        <caption className="p-2 text-start text-lg font-semibold">{name}</caption>
+        <tbody>
+          {rows.map(([label, figure]) => (
+            <tr key={label} className="border-b border-border">
+              <th scope="row" className="p-2 text-start font-normal">
+                {label}
+              </th>
+              <td className="p-2 text-end">{figure}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -278,7 +279,7 @@ function Impact({ impact: { since, through, totals } }: { impact: StatsImpact })
     ],
   ];
   return (
-    <section aria-labelledby={headingId} className="grid max-w-xl gap-2">
+    <section aria-labelledby={headingId} className={`grid max-w-xl gap-2 ${CARD}`}>
       <h2 id={headingId} className="text-lg font-semibold">
         {t('console.stats.impact.title', { since: formatDay(since) })}
       </h2>
@@ -367,7 +368,7 @@ function Numbers({ stats }: { stats: AdminStats }) {
       />
       <Figures name={t('console.stats.sanctions.title')} rows={figures('sanctions', sanctions)} />
       <div
-        className="overflow-x-auto"
+        className={`overflow-x-auto ${CARD}`}
         role="region"
         aria-label={t('console.stats.byCampus.title')}
         tabIndex={0}
