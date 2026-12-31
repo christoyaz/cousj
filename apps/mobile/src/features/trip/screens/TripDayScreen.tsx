@@ -177,7 +177,12 @@ function LaterStop({
           gap: theme.space['3'],
         }}
       >
-        {n === null ? null : <StopNumber n={n} />}
+        {/* The row's own words already say the stop's number. */}
+        {n === null ? null : (
+          <View {...hiddenFromAccessibility}>
+            <StopNumber n={n} />
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           {riders.map((rider) => (
             <View

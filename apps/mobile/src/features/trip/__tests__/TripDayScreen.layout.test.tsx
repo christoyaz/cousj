@@ -121,7 +121,9 @@ describe('TripDayScreen, the driver sheet as the M36 boards draw it', () => {
     await show();
     expect(screen.getByText('Rami Fares')).toBeOnTheScreen();
     expect(screen.getByText('Dekwaneh, by the pharmacy · 07:47')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Stop 2')).toHaveTextContent('2');
+    // The number is drawn, and not a second stop for a screen reader: the row already says it.
+    expect(screen.queryByLabelText('Stop 2')).toBeNull();
+    expect(screen.getByLabelText('Stop 2', { includeHiddenElements: true })).toHaveTextContent('2');
     expect(screen.getByTestId('tripday.campus-mark', { includeHiddenElements: true })).toBeTruthy();
   });
 });
