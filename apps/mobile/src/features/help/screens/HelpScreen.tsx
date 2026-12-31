@@ -73,7 +73,6 @@ export function HelpScreen(props: HelpScreenProps) {
           icon="back"
           accessibilityLabel={t('common.back')}
           onPress={onBack}
-          color="onSurface"
           testID="help.back"
         />
         {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}

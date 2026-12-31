@@ -11,7 +11,7 @@ import { Link } from 'react-router';
 import { DateTime } from '../../components/DateTime';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from '../reports/labels';
+import { REPORT_STATUS_ICON, REPORT_STATUS_TONE } from '../reports/labels';
 import { categoryName, stepLabel } from '../sanctions/labels';
 import { Block, Row } from './blocks';
 
@@ -104,6 +104,12 @@ function statusTone(status: string): StatusTone {
     : 'neutral';
 }
 
+function statusIcon(status: string) {
+  return Object.hasOwn(REPORT_STATUS_ICON, status)
+    ? REPORT_STATUS_ICON[status as keyof typeof REPORT_STATUS_ICON]
+    : undefined;
+}
+
 function reportStatusLabel(t: TFunction, status: string): string {
   return t(`console.reports.status.${status}`, {
     defaultValue: t('console.users.reports.statusUnknown'),
@@ -148,7 +154,11 @@ function ReportList({ label, links }: { label: string; links: ReportLink[] }) {
             >
               {categoryLabel(t, link.category)}
             </Link>
-            <StatusBadge tone={statusTone(link.status)} label={reportStatusLabel(t, link.status)} />
+            <StatusBadge
+              tone={statusTone(link.status)}
+              icon={statusIcon(link.status)}
+              label={reportStatusLabel(t, link.status)}
+            />
             <DateTime at={link.created_at} />
           </li>
         ))}

@@ -73,4 +73,5 @@ printf '%s\n' "$stamp" >"$COUSJ_ROOT/backups/backup_ok.partial"
 mv "$COUSJ_ROOT/backups/backup_ok.partial" "$COUSJ_ROOT/backups/backup_ok"
 record_disk "$status_dir" "$data_dir"
 status_put "$status_dir" backup_ok "$stamp" || die 'backup_ok is written, but its copy for ops-health is not'
+host_report backup_ok "$stamp"
 log 'backup: done'

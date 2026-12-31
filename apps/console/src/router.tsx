@@ -71,6 +71,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'car-reviews',
+          lazy: async () => ({
+            Component: (await import('./pages/car-reviews/CarReviewsPage')).CarReviewsPage,
+          }),
+        },
+        {
           path: 'contests/:id',
           lazy: async () => ({
             Component: (await import('./pages/contests/ContestDetailPage')).ContestDetailPage,
@@ -86,6 +92,12 @@ export function createRoutes(
           path: 'pricing',
           lazy: async () => ({
             Component: (await import('./pages/pricing/PricingPage')).PricingPage,
+          }),
+        },
+        {
+          path: 'wallet',
+          lazy: async () => ({
+            Component: (await import('./pages/wallet/WalletPage')).WalletPage,
           }),
         },
         {

@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, AppTextField, StatusStrip, ToggleChip } from '../../../ui';
+import { sheetTitleRole } from '../../../ui/SheetTitle';
 import { CONTEST_REASONS, contestReasonKey } from '../contest';
 import { useConnection } from '../../../lib/connection';
 import { OfflineReason } from '../../connection';
@@ -62,14 +63,15 @@ export function ContestSheet({
       style={{
         backgroundColor: theme.colors.surface,
         paddingHorizontal: tokens.layout.gutter,
-        paddingVertical: theme.space['4'],
+        // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
+        paddingBottom: theme.space['4'],
         gap: theme.space['4'],
       }}
     >
       <View>
         {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
         <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
-          <AppText role="screenTitle" accessibilityRole="none">
+          <AppText role={sheetTitleRole()} accessibilityRole="none">
             {title}
           </AppText>
         </View>

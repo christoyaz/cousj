@@ -1,6 +1,6 @@
 // ConfirmSheet (07 §5.10 as amended Sat 10 Oct 2026, S0-67, D2; ADR 0013): a confirmation with a consequence
 // is a modal sheet from the bottom, `@gorhom/bottom-sheet`'s BottomSheetModal over a scrim (the `backdrop`
-// token). White, the top corners `radius.xl` and a handle; the title asking the question (`screenTitle`, a
+// token). White, the top corners `radius.xl` and a handle; the title asking the question (`sheetTitleRole`, a
 // header), the body as the S8-Accept board draws it, then two full-width 56 dp buttons stacked: the action on
 // top (filled, or destructive) and the way out under it (outlined `tertiary`). The scrim, back and a swipe
 // down keep: they call onCancel, never the action. While the action runs (`busy`) the action shows its
@@ -13,12 +13,10 @@ import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tokens } from '@cousj/design-tokens';
 import {
   BottomSheetBackdrop,
-  BottomSheetHandle,
   BottomSheetModal,
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
-  type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
@@ -26,7 +24,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
+import { SheetHandle } from './SheetHandle';
+import { sheetTitleRole } from './SheetTitle';
 import { hiddenFromAccessibility } from './state';
+import { useBottomInset } from './useBottomInset';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
 const NO_LABEL = null;
@@ -61,17 +62,8 @@ function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
 }
 
 /** The grabber, drawn only: a confirmation has one height, so there is nothing to adjust. */
-function Handle(props: BottomSheetHandleProps) {
-  const theme = useAppTheme();
-  return (
-    <View testID="confirm-sheet-handle" {...hiddenFromAccessibility}>
-      <BottomSheetHandle
-        {...props}
-        accessible={false}
-        indicatorStyle={{ backgroundColor: theme.colors.onSurfaceVariant }}
-      />
-    </View>
-  );
+function Handle() {
+  return <SheetHandle testID="confirm-sheet-handle" />;
 }
 
 export interface SheetAction {
@@ -113,6 +105,7 @@ export function ConfirmSheet({
 }: ConfirmSheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const foot = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
   const heading = useRef<View>(null);
   // Mounted from the moment it opens until the library says the closing animation ended.
@@ -216,15 +209,14 @@ export function ConfirmSheet({
           testID={testID}
           style={{
             paddingHorizontal: tokens.layout.gutter,
-            paddingTop: theme.space['2'],
-            paddingBottom: theme.space['3'] + insets.bottom,
+            paddingBottom: theme.space['3'] + foot,
             gap: theme.space['3'],
           }}
         >
           {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
           <View ref={heading} accessible accessibilityRole="header" accessibilityLabel={title}>
             <AppText
-              role="screenTitle"
+              role={sheetTitleRole()}
               accessibilityRole="none"
               style={{ color: theme.colors.onSurface }}
             >

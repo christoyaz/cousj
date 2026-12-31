@@ -9,6 +9,7 @@
 // action (07 §5.11). The app bar and its title are the route's.
 import { useEffect, useRef, type ReactElement } from 'react';
 import { FlatList, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { LinkResult } from '../../../lib/links';
 import { notificationRoute } from '../../../lib/notification-route';
@@ -72,6 +73,7 @@ type Item =
 
 export function InboxScreen({ state, now, campusCodes, onSeen, onOpen, onHelp }: InboxScreenProps) {
   const theme = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   const { t } = useTranslation();
   const seen = useRef(false);
   const ready = state.kind === 'ready';
@@ -157,6 +159,7 @@ export function InboxScreen({ state, now, campusCodes, onSeen, onOpen, onHelp }:
     <FlatList
       testID="inbox.list"
       style={page}
+      contentContainerStyle={{ paddingBottom: bottom }}
       data={items}
       keyExtractor={(item) => item.key}
       // Older pages: one at a time, never after a failure (Try again asks again), never past the last.

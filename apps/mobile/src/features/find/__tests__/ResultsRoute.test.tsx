@@ -1,13 +1,16 @@
 // M23 wired (05 M23, S0-94; B30): the `(app)/find/results` route's screen. It reads the search M22 asked (the
 // find session) through useSearchTrips (faked here), shows the rows in the server's order, keeps them for the trip
 // page, and opens the trip or its driver's card by the trip id. With no search it goes back to M22.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import type { SearchTrip } from '@cousj/api-client';
 import { renderWithI18n } from '../../../test/render';
 import { forgetFind, prospectTrip, startSearch, type FindSearch } from '../session';
 import { ResultsRoute } from '../screens/ResultsRoute';
 
 const mockPush = jest.fn<undefined, [unknown]>();
+const mockBack = jest.fn();
+let mockPoints: unknown = { status: 'loading' };
+jest.mock('../../campuses', () => ({ useCampusPoints: () => mockPoints }));
 let mockRedirect: string | null = null;
 let mockQuery: unknown = { status: 'loading' };
 const mockAsked: unknown[] = [];
@@ -22,18 +25,25 @@ jest.mock('../../../lib/supabase', () => ({
 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: mockBack }),
   Redirect: ({ href }: { href: string }) => {
     mockRedirect = href;
     return null;
   },
 }));
-const mockMap = jest.fn<undefined, [{ data: Record<string, unknown>; sheetHeight?: number }]>();
+const mockMap = jest.fn<
+  undefined,
+  [{ data: Record<string, unknown>; sheetHeight?: number; topCover?: number }]
+>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     ...jest.requireActual<object>('../../../map'),
-    TripRouteMap: (props: { data: Record<string, unknown>; sheetHeight?: number }) => {
+    TripRouteMap: (props: {
+      data: Record<string, unknown>;
+      sheetHeight?: number;
+      topCover?: number;
+    }) => {
       mockMap(props);
       return <View testID="trip-route-map" />;
     },
@@ -112,6 +122,8 @@ describe('ResultsRoute (M23 wired)', () => {
     mockRedirect = null;
     mockAsked.length = 0;
     mockQuery = { status: 'loading' };
+    mockPoints = { status: 'loading' };
+    mockBack.mockClear();
     mockPost.mockReset();
     mockSubmitting = false;
     forgetFind();
@@ -172,6 +184,8 @@ describe('ResultsRoute (M23 wired)', () => {
       args: [],
     });
     await renderWithI18n(<ResultsRoute />);
+    // One match opens at peek, its driver row only: the card and its price show from half up.
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByText('US$1.65')).toBeOnTheScreen();
   });
 
@@ -251,6 +265,35 @@ describe('ResultsRoute (M23 wired)', () => {
     expect((mockMap.mock.lastCall?.[0].data.parts as unknown[]).length).toBe(1);
   });
 
+  it('keeps the map when no driver matches, with my point and the campus (S0-94)', async () => {
+    startSearch(SEARCH);
+    mockPoints = {
+      status: 'ready',
+      points: [{ id: CAMPUS_ID, code: 'CXA', shortName: 'CXA', at: { lat: 33.87, lng: 35.56 } }],
+    };
+    mockQuery = { status: 'ready', trips: [] };
+    await renderWithI18n(<ResultsRoute />);
+    expect(mockMap.mock.lastCall?.[0].data).toMatchObject({
+      myStop: { lat: 33.96512, lng: 35.61234 },
+      campus: { at: { lat: 33.87, lng: 35.56 }, code: 'CXA' },
+    });
+  });
+
+  it('has no title bar: a round Back floats over the map (the M23 board)', async () => {
+    startSearch(SEARCH);
+    mockPoints = {
+      status: 'ready',
+      points: [{ id: CAMPUS_ID, code: 'CXA', shortName: 'CXA', at: { lat: 33.87, lng: 35.56 } }],
+    };
+    mockQuery = { status: 'ready', trips: [] };
+    await renderWithI18n(<ResultsRoute />);
+    expect(screen.queryByRole('header', { name: 'Where to?' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalled();
+    // The camera keeps the trip below the Back: its 48 dp and the gap above it.
+    expect(mockMap.mock.lastCall?.[0].topCover).toBeGreaterThanOrEqual(56);
+  });
+
   it('gives each other row a grey chip with its pickup estimate, never the start time', async () => {
     startSearch(SEARCH);
     const ends = [
@@ -305,7 +348,9 @@ describe('ResultsRoute (M23 wired)', () => {
     expect(screen.queryByTestId('find.post.submit')).toBeNull();
     await fireEvent.press(screen.getByTestId('results.action-primary'));
     expect(await screen.findByTestId('find.post.submit')).toBeOnTheScreen();
-    expect(screen.getByText('Zouk Mosbeh, main road to CXA North Hill')).toBeOnTheScreen();
+    const summary = within(screen.getByTestId('find.post.summary'));
+    expect(summary.getByText('Zouk Mosbeh, main road')).toBeOnTheScreen();
+    expect(summary.getByText('CXA North Hill')).toBeOnTheScreen();
   });
 
   it('posts the note, closes the sheet and says "Request posted" while the member stays on M23', async () => {

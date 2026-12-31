@@ -92,6 +92,12 @@ workflows:
       - out/ios/*.png
       - out/ios/*.json
       - out/junit-*.xml
+      # Why a suite failed when the app stopped (issue #74; tools/ci/ios-sim-run.ts).
+      - out/ios/*.ips
+      - out/ios/*.crash
+      - out/ios/*.log
+      # maestro.log only, never the folder: its commands.json may hold the values given to the flows.
+      - out/ios/debug/**/maestro.log
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app
   # The signed-in suite (DS-12): sign in, map, search and a trip page against staging, so it takes the secure group
   # `ios_lane` (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, and MAESTRO_PERSONA_PASSWORD of a
@@ -143,4 +149,7 @@ workflows:
       - out/ios/*.json
       - out/junit-*.xml
       - out/ios/debug/**/*.png
+      # The app's crash reports only: no log here, as it may hold what a member saw.
+      - out/ios/*.ips
+      - out/ios/*.crash
       - apps/mobile/ios/build/Build/Products/Release-iphonesimulator/*.app

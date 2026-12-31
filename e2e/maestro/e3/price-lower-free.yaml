@@ -1,0 +1,193 @@
+# e3-01 (05 §19.2, M19, M57, M15b; demo scene DS-X3-1; S0-130): a driver offers a ride to campus, sees the suggested
+# cost share per seat, cannot raise it, reads how it is calculated, lowers it, publishes, then opens Profile, Your
+# impact, and finds the figures for all of USJ. Persona: karim.haddad (the default).
+# State it needs: the local stack; a fresh `pnpm demo:reset --target local`; then, on the LOCAL database only,
+# features.vehicles and features.pricing on and a car for Karim. On the Android lane the reset is --reset's and the rest
+# tools/ci/maestro-run.ts's flowSql (only with --reset).
+# The car is a 2026 Picanto from the car list, not the script's 2021 one, and the route is the flow's own, not the
+# script's 20.3 km: the demo data has neither yet.
+# Not covered: the passenger's side of DS-X3-1 (M57 from the trip page), and DS-X3-2's own figures of a member (Karim
+# has no ride as a passenger on the seed, so theirs read "Not available yet"). UNVERIFIED: never run on an emulator or a
+# device. Android only (set-time.yaml cannot set the iOS wheels).
+appId: app.cousj.dev
+tags:
+  - pricing
+  - e3-01
+  - scene:DS-X3-1
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route'
+    timeout: 30000
+- tapOn: '(To|From) · campus|(To|From) .*\. Change the campus'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-campus'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'publish-campus.CST'
+- tapOn:
+    id: 'publish-campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-leave-at'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'publish-route-swap'
+- tapOn: 'From · your start|Where do you start\? Choose the point|From .*\. Change the point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+# The picker jumps to the driver's newest recent pin (Kaslik on the seed), far enough from CST for a share above the
+# US$1.00 minimum, which could not be lowered. Waiting for it keeps the tap off the map's first view of Beirut.
+- extendedWaitUntil:
+    visible: '.*Kaslik.*'
+    timeout: 30000
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'publish-route'
+          timeout: 5000
+- tapOn: 'Tomorrow'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-leave-at'
+      HOUR: '12'
+      MINUTE: '00'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-arrive-by'
+      HOUR: '14'
+      MINUTE: '00'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route-action-primary'
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: 'publish-route-action'
+# The seats step: the driver's car and the suggestion.
+- extendedWaitUntil:
+    visible:
+      id: 'publish-cost-share'
+    timeout: 60000
+- assertVisible:
+    id: 'publish-car'
+- assertVisible: '.*per seat.*'
+- takeScreenshot: e3-01-suggestion
+- tapOn:
+    id: 'publish-cost-share'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-price-field'
+    timeout: 30000
+# Raising is refused: the sheet stays, with the range it takes.
+- tapOn:
+    id: 'publish-price-field'
+- inputText: '99.00'
+- hideKeyboard
+- tapOn: 'Done'
+- extendedWaitUntil:
+    visible: '.*in steps of 5 cents.*'
+    timeout: 10000
+- takeScreenshot: e3-01-no-raise
+# The receipt, and back.
+- tapOn: 'How is this calculated\?'
+- extendedWaitUntil:
+    visible: '.*Fuel price.*'
+    timeout: 30000
+- assertVisible: '.*Shared by.*'
+- takeScreenshot: e3-01-breakdown
+- tapOn:
+    text: 'Back'
+    below: '.*Shared by.*'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-price-field'
+    timeout: 30000
+- tapOn:
+    id: 'publish-price-field'
+- eraseText
+- inputText: '1.00'
+- hideKeyboard
+- tapOn: 'Done'
+- extendedWaitUntil:
+    visible: '.*\$1\.00 per seat.*'
+    timeout: 30000
+- takeScreenshot: e3-01-lowered
+- tapOn:
+    id: 'publish-seats-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-review-action'
+    timeout: 30000
+- scrollUntilVisible:
+    element: '.*\$1\.00.*'
+    timeout: 20000
+- tapOn:
+    id: 'publish-review-action'
+- extendedWaitUntil:
+    visible: 'Your trip is published'
+    timeout: 60000
+- evalScript: ${output.published = true}
+- extendedWaitUntil:
+    visible:
+      id: 'notifications-prompt'
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'notifications-prompt'
+    commands:
+      - tapOn:
+          id: 'notifications-prompt-cancel'
+- tapOn:
+    id: 'published-done'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: 'home-page'
+    timeout: 30000
+# Your impact, with the figures for all of USJ.
+- tapOn: 'Profile.*'
+- scrollUntilVisible:
+    element: '.*Your impact.*'
+    timeout: 20000
+- tapOn: '.*Your impact.*'
+- extendedWaitUntil:
+    visible:
+      id: 'impact'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'All of USJ this semester'
+    timeout: 20000
+- takeScreenshot: e3-01-impact

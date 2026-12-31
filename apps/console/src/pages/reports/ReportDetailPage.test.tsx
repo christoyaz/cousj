@@ -92,7 +92,12 @@ describe('ReportDetailPage', () => {
       { name: 'admin_get_report', args: { p_report_id: ID } },
     ]);
     const header = screen.getByRole('region', { name: 'Report' });
-    expect(within(header).getByText('In review')).toBeTruthy();
+    // The state sits beside the title, with the reported member's name.
+    const title = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    // In review is an eye, not the plain tone icon (the PC manager's set on PR 1431).
+    const badge = within(title).getByText('In review');
+    expect(badge.querySelector('svg')?.getAttribute('class')).toContain('lucide-eye');
+    expect(within(title).getByText('· about Maya Khoury')).toBeTruthy();
     expect(within(header).getByText('Chat')).toBeTruthy();
     expect(within(header).getByText('Maya Khoury')).toBeTruthy();
     expect(within(header).getByText('Karim Saad')).toBeTruthy();

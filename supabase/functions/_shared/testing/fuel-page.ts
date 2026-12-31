@@ -2,7 +2,9 @@
 // not be read where they were written. It holds only what design 04 §7.7.1 and research 11 §1.1 record of the page seen
 // on 27 Sep 2026: the heading with its date in a <span>, and a table with the rows UNL 95, UNL 98, Diesel and
 // Gas (LPG) in L.L. per 20 L, with that day's values. The layout around them (the header row, where "L.L." stands, the
-// attributes, the menu, the scripts) is a guess. A real page must replace it before features.pricing goes on.
+// attributes, the menu, the scripts) is a guess. The real page is not kept here (it is not ours to
+// publish): a run of the reader on it is recorded in docs/gates/G-X3.md,
+// and features.pricing stays off until the student accepts that (item 1 there).
 
 export const ROWS: readonly (readonly [string, string])[] = [
   ['UNL 95', '2,845,000 L.L.'],
@@ -34,14 +36,15 @@ ${parts.table ?? table()}
 }
 
 // The second synthetic page: the STRUCTURE of the real page as the PC manager described it on 26 Dec 2026 (comments
-// on PR 1145), with invented names, dates and figures. Nothing is copied from the page.
+// on PR 1145), with the first page's date and prices and invented calendar months and attribute values. Its elements
+// and attributes were matched by hand to the page read on 27 Dec 2026; nothing is copied from it.
 export const LAYOUT_HEADING =
   '<h5 class><span class><span><strong>Weekly Fuel Prices</strong></span> <span>25 / 09 / 2026</span></span></h5>';
 
 const caption = (text: string): string =>
   `<caption><span style='display:none;'>${text}</span></caption>`;
 const arrow = (to: string): string => `<td><a id="n" class title="${to}" href="#">${to}</a></td>`;
-const NAVIGATION = `<table cellspacing="0">${caption('Title and navigation')}
+const NAVIGATION = `<table id="n" cellspacing="0" class="nav" style="width:125px;">${caption('Title and navigation')}
 <thead><tr style="display:none;"><th scope="col">Title and navigation</th></tr></thead>
 <tbody><tr>${arrow('&lt;&lt;')}${arrow('&lt;')}<td id="t" class>September 2026</td>${arrow('&gt;')}${arrow('&lt;&lt;')}</tr></tbody></table>`;
 
@@ -53,7 +56,7 @@ const week = (number: number, at: number): string =>
   `<tr class><th id="w" scope="row">${number}</th>${DATES.slice(at * 7, at * 7 + 7)
     .map((day) => `<td class="rcOtherMonth" title="day"><a href="#">${day}</a></td>`)
     .join('')}</tr>`;
-const DAYS = `<table id="d" class cellspacing="0">${caption('September 2026')}
+const DAYS = `<table id="d" class cellspacing="0" style="width:125px;">${caption('September 2026')}
 <thead><tr class><th class scope="col">&nbsp;</th>${['M', 'T', 'W', 'T', 'F', 'S', 'S']
   .map((day) => `<th id="h" title="day" scope="col">${day}</th>`)
   .join('')}</tr></thead>
@@ -94,7 +97,7 @@ export function layoutRow(
 export function layoutTable(
   rows: string = LAYOUT_ROWS.map((row) => layoutRow(row)).join('\n'),
 ): string {
-  return `<div id class="pricesTable addressSection"><table><tbody><tr><td colspan="5"></td></tr>\n${rows}</tbody></table></div>`;
+  return `<div id class="pricesTable addressSection">\n<table width="100%" border="0" cellpadding="0" cellspacing="0">\n<tr><td colspan="5"></td></tr>\n${rows}\n</table></div>`;
 }
 
 /** The ancestors of the real page, with the two inline styles it has. */
@@ -103,7 +106,7 @@ export function layoutPage(
 ): string {
   return `<!DOCTYPE html>
 <html><head><title>Synthetic test page</title></head>
-<body><form method="post" action="./fuel-prices"><div><div style="height:100%;width:100%;">
+<body><form method="post" action="./fuel-prices" onsubmit="return send();"><div><div style="height:100%;width:100%;">
 <div style="border-width:1px;border-style:None;"><div><div><h1>Fuel Prices</h1>
 ${parts.heading ?? LAYOUT_HEADING}
 ${parts.filter ?? FILTER}

@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(29);
+select plan(30);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -40,6 +40,8 @@ where p.id in (pg_temp.uid('U-DRV'), pg_temp.uid('U-ACC'), pg_temp.uid('U-CXL'))
 
 select is(pg_temp.ask('U-DRV', 'U-DRV'), 'invalid_input', 'off: no photo is read');
 update public.app_settings set value = 'true' where key = 'features.vehicles';
+select is(pg_temp.ask('U-DRV', 'U-DRV'), 'invalid_input', 'cars on does not open photo links');
+update public.app_settings set value = 'true' where key = 'features.photos';
 
 select is(pg_temp.ask('U-DRV', 'U-DRV'), pg_temp.path('U-DRV'), 'their own');
 select is(pg_temp.ask('U-REQ', 'U-DRV'), pg_temp.path('U-DRV'), 'a pending request is a ride context');

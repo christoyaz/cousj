@@ -51,6 +51,15 @@ describe('AuditTrail', () => {
     ]);
   });
 
+  it('sits on a white card, as the other blocks of look B', async () => {
+    const { client } = fakeClient(() => ok([]));
+    renderPage(client, routes, '/');
+    const card = await screen.findByRole('region', { name: 'Audit trail' });
+    expect(card.className).toContain('bg-card');
+    expect(card.className).toContain('shadow-card');
+    expect(card.className).not.toContain('border');
+  });
+
   it('says "System" for a system row and "Deleted member" for an actor with no profile', async () => {
     const { client } = fakeClient(() =>
       ok([entry({ actor: null }), entry({ actor: { user_id: null, display_name: null } })]),

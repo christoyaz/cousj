@@ -23,6 +23,7 @@ import { Button } from '../../components/ui/Button';
 import { useStaff } from '../../auth/useStaff';
 import { CallFailed, useReadAfterFailure } from '../sanctions/decide-shared';
 import { useFocusWhen } from './use-focus-when';
+import { CARD, CHOICE, RADIO } from '../look';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog.
 export const CALL_LIMIT_MS = 20_000;
@@ -119,8 +120,9 @@ function Choice({
   onSelect: () => void;
 }) {
   return (
-    <label className="flex min-h-12 items-center gap-3">
+    <label className={CHOICE}>
       <input
+        className={RADIO}
         type="radio"
         name="report-action"
         value={value}
@@ -251,10 +253,7 @@ export function DecidePanel({ d }: { d: ReportDetail }) {
     );
   }
   return (
-    <section
-      aria-labelledby="decide-title"
-      className="grid gap-4 rounded-md border border-border p-4"
-    >
+    <section aria-labelledby="decide-title" className={`grid gap-4 ${CARD}`}>
       <h2 id="decide-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.decide.title')}
       </h2>

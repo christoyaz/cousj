@@ -14,6 +14,7 @@ import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget } from '../test/touch-target';
 import { AppButton } from './AppButton';
 import { StatusStrip, type StripKind } from './StatusStrip';
+import { androidFace } from '../test/android-face';
 
 const { ext, sys } = tokens.color;
 const ID = 'strip';
@@ -99,7 +100,11 @@ describe('StatusStrip: the five kinds (07 §5.9)', () => {
       await renderWithI18n(<StatusStrip kind="info" text={MOVED} />);
       const { fontSize, lineHeight, fontWeight } = tokens.font.role.chip[os];
       expect({ fontSize, lineHeight }).toEqual({ fontSize: 12, lineHeight: 16 });
-      expect(screen.getByText(MOVED)).toHaveStyle({ fontSize, lineHeight, fontWeight });
+      expect(screen.getByText(MOVED)).toHaveStyle({
+        fontSize,
+        lineHeight,
+        ...androidFace(fontWeight, os),
+      });
       expect(tokens.size.iconStrip).toBe(16);
       expect(icon('edit')).toHaveStyle({ fontSize: 16 });
     },
@@ -114,7 +119,11 @@ describe('StatusStrip: the five kinds (07 §5.9)', () => {
       expect({ fontSize, lineHeight }).toEqual(
         os === 'ios' ? { fontSize: 15, lineHeight: 20 } : { fontSize: 14, lineHeight: 20 },
       );
-      expect(screen.getByText(FAILED)).toHaveStyle({ fontSize, lineHeight, fontWeight });
+      expect(screen.getByText(FAILED)).toHaveStyle({
+        fontSize,
+        lineHeight,
+        ...androidFace(fontWeight, os),
+      });
       expect(tokens.size.iconStripLarge).toBe(20);
       expect(icon('status.error')).toHaveStyle({ fontSize: 20 });
       expect(screen.queryByRole('header')).toBeNull();

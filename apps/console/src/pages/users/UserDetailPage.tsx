@@ -23,7 +23,9 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
 import { DecideControls } from '../sanctions/DecideControls';
-import { statusLabel } from '../sanctions/labels';
+import { accountTone, statusLabel } from '../sanctions/labels';
+import { StatusBadge } from '../../components/StatusBadge';
+import { BackLink, LINK } from '../look';
 import { roleLabel } from '../staff/labels';
 import { Block, Row } from './blocks';
 import { formatDay } from './dates';
@@ -58,11 +60,12 @@ export function UserDetailPage() {
       </Button>
     </div>
   ) : null;
-  let body: ReactNode;
-  if (
+  // Also after a re-read: the member read before is then not named any more, in the title or below it.
+  const gone =
     !valid ||
-    (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found')
-  ) {
+    (member.isError && member.error instanceof ReadFailure && member.error.code === 'not_found');
+  let body: ReactNode;
+  if (gone) {
     body = <p role="alert">{t('console.users.detail.notFound')}</p>;
   } else if (member.data === undefined) {
     body = member.isError ? failed : <p role="status">{t('console.users.detail.loading')}</p>;
@@ -77,12 +80,13 @@ export function UserDetailPage() {
   }
   return (
     <div className="@container grid gap-6">
-      <Link
-        to="/users"
-        className="min-h-12 w-fit underline focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {t('console.users.detail.back')}
-      </Link>
+      {/* One link that stays while the member loads, so the focus on it is not lost. */}
+      <div className="flex items-center gap-2">
+        <BackLink to="/users" label={t('console.users.detail.back')} />
+        {gone || member.data === undefined ? null : (
+          <h1 className="text-2xl font-semibold">{member.data.display_name}</h1>
+        )}
+      </div>
       {body}
     </div>
   );
@@ -96,81 +100,89 @@ function Detail({ member }: { member: UserDetail }) {
   const { attestations, reliability } = member;
   return (
     <>
-      <h1 className="text-2xl font-semibold">{member.display_name}</h1>
-      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
-        <div className="grid gap-6">
-          <Block title={t('console.users.block.identity')}>
-            <Row label={t('console.users.row.faculty')}>{member.faculty ?? notGiven}</Row>
-            <Row label={t('console.users.row.account')}>
-              <span>{statusLabel(t, member.account_status)}</span>
-              {member.suspended_until === null ? null : (
-                <>
-                  {' '}
-                  {t('console.users.row.until')} <DateTime at={member.suspended_until} />
-                </>
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_22rem] @3xl:items-start">
+        <div className="@container grid gap-4 self-start">
+          <div className="grid gap-4 @xl:grid-cols-2 @xl:items-start">
+            <Block title={t('console.users.block.identity')}>
+              <Row label={t('console.users.row.faculty')}>{member.faculty ?? notGiven}</Row>
+              <Row label={t('console.users.row.account')}>
+                <StatusBadge
+                  tone={accountTone(member.account_status)}
+                  label={statusLabel(t, member.account_status)}
+                />
+                {member.suspended_until === null ? null : (
+                  <>
+                    {' '}
+                    {t('console.users.row.until')} <DateTime at={member.suspended_until} />
+                  </>
+                )}
+              </Row>
+              <Row label={t('console.users.row.since')}>{formatDay(member.member_since)}</Row>
+              <Row label={t('console.users.row.signIn')}>
+                {member.last_sign_in === null
+                  ? t('console.users.row.never')
+                  : formatDay(member.last_sign_in)}
+              </Row>
+              {member.email === undefined || member.email === null ? null : (
+                <Row label={t('console.users.row.email')}>{member.email}</Row>
               )}
-            </Row>
-            <Row label={t('console.users.row.since')}>{formatDay(member.member_since)}</Row>
-            <Row label={t('console.users.row.signIn')}>
-              {member.last_sign_in === null
-                ? t('console.users.row.never')
-                : formatDay(member.last_sign_in)}
-            </Row>
-            {member.email === undefined || member.email === null ? null : (
-              <Row label={t('console.users.row.email')}>{member.email}</Row>
-            )}
-          </Block>
-          <Block title={t('console.users.block.verified')}>
-            <p>
-              {member.verified && member.verified_on !== null
-                ? t('console.users.verified.since', { date: formatDay(member.verified_on) })
-                : t('console.users.verified.none')}
-            </p>
-          </Block>
-          <Block title={t('console.users.block.attestations')}>
-            <Row label={t('console.users.attestation.age')}>
-              {attestations.age_18_plus === null ? notGiven : formatDay(attestations.age_18_plus)}
-            </Row>
-            <Row label={t('console.users.attestation.driving')}>
-              {attestations.driving === null ? notGiven : formatDay(attestations.driving)}
-            </Row>
-            <Row label={t('console.users.attestation.charter')}>
-              {attestations.charter === null
-                ? notGiven
-                : t('console.users.attestation.charterValue', {
-                    version: attestations.charter.version,
-                    date: formatDay(attestations.charter.on),
-                  })}
-            </Row>
-          </Block>
-          <SanctionsBlock rows={member.sanctions} />
-          <ReportsBlock reports={member.reports} />
-          <Block title={t('console.users.block.reliability')}>
-            <p className="text-muted-foreground">
-              {t('console.users.reliability.window', { months: reliability.window_months })}
-            </p>
-            <Row label={t('console.users.reliability.noShows')}>{reliability.no_shows}</Row>
-            <Row label={t('console.users.reliability.late')}>{reliability.late_cancellations}</Row>
-            <Row label={t('console.users.reliability.lateArrivals')}>
-              {reliability.late_arrivals}
-            </Row>
-          </Block>
-          {member.vehicles === null ? null : <VehicleBlock vehicles={member.vehicles} />}
-          {member.ratings === null ? null : <RatingsBlock ratings={member.ratings} />}
-          <Block title={t('console.users.block.blocks')}>
-            <Row label={t('console.users.blocks.system')}>{member.blocks.system_cancellations}</Row>
-          </Block>
-          <Block title={t('console.users.block.roles')}>
-            {member.staff_roles.length === 0 ? (
-              <p>{t('console.users.roles.none')}</p>
-            ) : (
-              <ul>
-                {member.staff_roles.map((role) => (
-                  <li key={role}>{roleLabel(t, role)}</li>
-                ))}
-              </ul>
-            )}
-          </Block>
+            </Block>
+            <Block title={t('console.users.block.verified')}>
+              <p>
+                {member.verified && member.verified_on !== null
+                  ? t('console.users.verified.since', { date: formatDay(member.verified_on) })
+                  : t('console.users.verified.none')}
+              </p>
+            </Block>
+            <Block title={t('console.users.block.attestations')}>
+              <Row label={t('console.users.attestation.age')}>
+                {attestations.age_18_plus === null ? notGiven : formatDay(attestations.age_18_plus)}
+              </Row>
+              <Row label={t('console.users.attestation.driving')}>
+                {attestations.driving === null ? notGiven : formatDay(attestations.driving)}
+              </Row>
+              <Row label={t('console.users.attestation.charter')}>
+                {attestations.charter === null
+                  ? notGiven
+                  : t('console.users.attestation.charterValue', {
+                      version: attestations.charter.version,
+                      date: formatDay(attestations.charter.on),
+                    })}
+              </Row>
+            </Block>
+            <SanctionsBlock rows={member.sanctions} />
+            <ReportsBlock reports={member.reports} />
+            <Block title={t('console.users.block.reliability')}>
+              <p className="text-muted-foreground">
+                {t('console.users.reliability.window', { months: reliability.window_months })}
+              </p>
+              <Row label={t('console.users.reliability.noShows')}>{reliability.no_shows}</Row>
+              <Row label={t('console.users.reliability.late')}>
+                {reliability.late_cancellations}
+              </Row>
+              <Row label={t('console.users.reliability.lateArrivals')}>
+                {reliability.late_arrivals}
+              </Row>
+            </Block>
+            {member.vehicles === null ? null : <VehicleBlock vehicles={member.vehicles} />}
+            {member.ratings === null ? null : <RatingsBlock ratings={member.ratings} />}
+            <Block title={t('console.users.block.blocks')}>
+              <Row label={t('console.users.blocks.system')}>
+                {member.blocks.system_cancellations}
+              </Row>
+            </Block>
+            <Block title={t('console.users.block.roles')}>
+              {member.staff_roles.length === 0 ? (
+                <p>{t('console.users.roles.none')}</p>
+              ) : (
+                <ul>
+                  {member.staff_roles.map((role) => (
+                    <li key={role}>{roleLabel(t, role)}</li>
+                  ))}
+                </ul>
+              )}
+            </Block>
+          </div>
           <AuditTrail entity="user" id={member.user_id} />
         </div>
         <div className="grid gap-4 lg:sticky lg:top-4">
@@ -188,10 +200,7 @@ function Detail({ member }: { member: UserDetail }) {
             />
           </Block>
           {admin ? (
-            <Link
-              to="/staff"
-              className="flex min-h-12 w-fit items-center underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <Link to="/staff" className={`w-fit ${LINK}`}>
               {t('console.users.decide.manageRoles')}
             </Link>
           ) : null}

@@ -1,0 +1,95 @@
+# look (a driver's first publish; issue 1418): the picture of "Before you drive" (M08), as rana.nassar, who has not
+# made the driver statement. The statement is not accepted and nothing is published. The steps to it are
+# onboarding/driver-attestation's. Android only.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 28 Dec 2026.
+appId: app.cousj.dev
+tags:
+  - look
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route'
+    timeout: 30000
+- tapOn: '(To|From) · campus|(To|From) .*\. Change the campus'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-campus'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
+- tapOn:
+    id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
+- extendedWaitUntil:
+    visible:
+      id: 'publish-leave-at'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'publish-route-swap'
+- tapOn: 'From · your start|To · where you.re heading|Where do you start\? Choose the point|Where are you heading\? Choose the point|From .*\. Change the point|To .*\. Change the point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- tapOn:
+    point: '50%,30%'
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'publish-route'
+          timeout: 5000
+- tapOn: 'Tomorrow'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-leave-at'
+      HOUR: '12'
+      MINUTE: '00'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-arrive-by'
+      HOUR: '13'
+      MINUTE: '30'
+- tapOn:
+    id: 'publish-route-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-seats-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-seats-action'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-review-action'
+    timeout: 30000
+- tapOn:
+    id: 'publish-review-action'
+- extendedWaitUntil:
+    visible:
+      id: 'driver-attestation'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M08-before-you-drive

@@ -3,7 +3,14 @@
 // campus matches" line. The rows are fictitious, so nothing here can come from a hard-coded campus.
 import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Keyboard, Platform, StyleSheet, type ViewStyle, AccessibilityInfo } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+  AccessibilityInfo,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { useState } from 'react';
@@ -58,13 +65,21 @@ describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
     expect(radios()).toEqual([NAMES.CXA, NAMES.CXB, NAMES.CXC, NAMES.CXD]);
   });
 
-  it('writes the short name in the titleMedium role (§5.2)', async () => {
+  it('writes the short name in the body role (§5.2; the S6-WhereTo board)', async () => {
     await renderWithI18n(<Picker />);
-    const { fontSize, fontWeight } = textStyle('cardTitle', 'ios');
+    const { fontSize, fontWeight } = textStyle('body', 'ios');
     expect(screen.getByText('CXA North Hill', { includeHiddenElements: true })).toHaveStyle({
       fontSize,
       fontWeight,
     });
+  });
+
+  it('leads a recent row with the history mark and every campus with the campus mark (M22)', async () => {
+    await renderWithI18n(<Picker recentIds={['id-CXB']} />);
+    const marks = (kind: string) =>
+      screen.queryAllByTestId(`campus-picker-mark-${kind}`, { includeHiddenElements: true });
+    expect(marks('history')).toHaveLength(1);
+    expect(marks('campus')).toHaveLength(4);
   });
 
   it('shows the short name over the address line on each row', async () => {
@@ -232,6 +247,17 @@ describe('CampusPicker: the local search (07 §5.2)', () => {
     // The phone's own placeholder, which wraps, is not drawn.
     expect(search()).toHaveProp('placeholderTextColor', 'transparent');
     expect(search()).toHaveProp('accessibilityLabel', 'Search a campus');
+  });
+
+  // Issue 1418 (find-2): Paper insets an input with a leading icon by a margin, not a padding, so the drawn
+  // placeholder sat on the magnifier.
+  it('starts its drawn placeholder after the magnifier, where the typed text starts', async () => {
+    await renderWithI18n(<Picker />);
+    const margin = (node: { props: { style?: unknown } } | null | undefined) =>
+      StyleSheet.flatten(node?.props.style as StyleProp<ViewStyle>)?.marginLeft;
+    const input = margin(search());
+    expect(input).toBeGreaterThan(0);
+    expect(margin(drawnPlaceholder()?.parent)).toBe(input);
   });
 
   it('hides the drawn placeholder while the search holds text, and shows it again when emptied', async () => {

@@ -3,9 +3,12 @@
 import {
   parsePricingRules,
   parseRulesPublished,
+  parseSharePreview,
   type PricingRules,
   type PricingRulesBody,
   type RulesPublished,
+  type SharePreview,
+  type ShareSample,
 } from '@cousj/schemas';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
 
@@ -44,4 +47,24 @@ export async function adminPublishPricingSettings(
     })
     .abortSignal(signal);
   return settle(answer, signal, parseRulesPublished);
+}
+
+export interface PreviewShareClient {
+  rpc(
+    name: 'admin_preview_seat_share',
+    args: { p_body: PricingRulesBody; p_sample: { [K in keyof ShareSample]: ShareSample[K] } },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+/** Prices a sample with rules as typed, published or not. It saves nothing. */
+export async function adminPreviewSeatShare(
+  client: PreviewShareClient,
+  body: PricingRulesBody,
+  sample: ShareSample,
+  signal: AbortSignal,
+): Promise<RpcResult<SharePreview>> {
+  const answer = await client
+    .rpc('admin_preview_seat_share', { p_body: body, p_sample: sample })
+    .abortSignal(signal);
+  return settle(answer, signal, parseSharePreview);
 }

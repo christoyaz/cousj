@@ -103,6 +103,14 @@ tags:
 # The ranked rows: the heading counts the drivers, a row shows the driver's full name and the times, and no role,
 # faculty or phone number is anywhere (05 M23, S1-People).
 - assertVisible: '\d+ drivers? (going to|leaving) .*'
+# With one match it opens at peek, its driver row only (05 §4.9): up one height for the card.
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - assertVisible:
     id: 'results.row.0'
 - assertVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
