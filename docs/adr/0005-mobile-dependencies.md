@@ -135,8 +135,8 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
      `glob@7: 15.0.14`, `glob@14: 15.0.14` (Expo's tools ask for ^14), `minimatch@10: 11.0.26`,
      `minimatch@11: 11.0.26`, `ws@7: 7.5.16`, `ws@8: 8.23.4`, `js-yaml@3: 3.15.3` and `js-yaml@4: 4.3.3`;
      in the EAS CLI lockfile also tar 8.2.3 (8.2.1 has its own advisory). No ignore entry. glob 14 has no
-     release free of GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3. glob 15 is ES modules only: Node 24
-     requires it, and the two patches that call `sync()` through Babel's interop now call `.default.sync()`.
+     release free of GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3. Node 24 loads the ES module build of glob 15 (its
+     `module-sync` export condition), and the two patches that call `sync()` through Babel's interop now call `.default.sync()`.
      `glob@15.0.14`, `minimatch@11.0.26` and `@isaacs/nonrecursive-glob-match@1.1.13` were 6 days old, so
      they are dated `minimumReleaseAgeExclude` entries (the EAS lockfile also takes tar 8.2.3, 3 days old,
      and keeps the same path-scurry 4.1.5 and nonrecursive-glob-match 1.1.13 as the root): the same
