@@ -512,6 +512,7 @@ describe('banning from the sanctions page', () => {
       { target: { value: 'BAN' } },
     );
     fireEvent.click(radio('console.sanctions.category.harassment'));
+    expect(confirmIn(title, 'console.sanctions.ban.confirm').className).toContain('bg-destructive');
     fireEvent.click(confirmIn(title, 'console.sanctions.ban.confirm'));
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.ban.done'));

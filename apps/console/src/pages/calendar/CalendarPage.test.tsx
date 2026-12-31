@@ -341,6 +341,7 @@ describe('CalendarPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Armenian Christmas' }));
     expect(screen.getByText(/Trips already cancelled are not restored/)).toBeTruthy();
     type(/^Reason/, REASON);
+    expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('bg-destructive');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(calls.find((c) => c.name === 'admin_delete_holiday')?.args).toEqual({

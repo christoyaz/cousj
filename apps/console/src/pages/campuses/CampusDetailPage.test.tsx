@@ -201,6 +201,10 @@ describe('CampusDetailPage', () => {
   it('closes an open campus with a reason, as its own save', async () => {
     const { writes } = setup();
     await press('Close campus');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Close campus' }).className).toContain(
+      'bg-destructive',
+    );
     await confirm('Close campus');
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]?.args).toEqual({

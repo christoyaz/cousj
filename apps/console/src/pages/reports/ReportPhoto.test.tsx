@@ -176,6 +176,7 @@ describe('the reported photo', () => {
         target: { value: message },
       });
     }
+    expect(within(dialog).getByRole('button', REMOVE).className).toContain('bg-destructive');
     fireEvent.click(within(dialog).getByRole('button', REMOVE));
     return dialog;
   }

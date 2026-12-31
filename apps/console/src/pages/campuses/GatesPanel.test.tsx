@@ -204,6 +204,10 @@ describe('GatesPanel', () => {
   it('closes a gate with a reason, and never offers to delete it', async () => {
     const { sent } = setup();
     await press('Close Main gate');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Close gate' }).className).toContain(
+      'bg-destructive',
+    );
     await confirm('Close gate');
     await waitFor(() => expect(sent('admin_set_place_active')).toHaveLength(1));
     expect(sent('admin_set_place_active')[0]?.args).toEqual({
