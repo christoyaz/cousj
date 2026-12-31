@@ -93,8 +93,8 @@ describe('the build', () => {
 
   // GitHub's alerts on this lockfile (24 Dec 2026). The scan (osv.ts) reads it too; this holds floors in unit tests.
   it.each([
-    ['tar', '8.0.2'],
-    ['ws', '8.23.0'],
+    ['tar', '8.2.3'],
+    ['ws', '8.23.4'],
     ['node-forge', '1.5.0'],
     ['uuid', '11.1.1'],
   ])('keeps every %s in that lockfile at %s or newer', (name, floor) => {

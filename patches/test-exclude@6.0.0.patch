@@ -7,7 +7,7 @@ index aecb72d02adcc32a77824b4f61428e2a5234124f..f1d8a5d3f60079f060f40de93b837e58
  const path = require('path');
  const { promisify } = require('util');
 -const glob = promisify(require('glob'));
-+// Patched (CoUSJ, Dec 2026): glob 14 replaces glob 7 (GHSA-c6wh-w8c3-cv3g); its glob() returns a promise
++// Patched (CoUSJ, Dec 2026): glob 15 replaces glob 7 (GHSA-c6wh-w8c3-cv3g); its glob() returns a promise
 +// and keeps glob.sync().
 +const glob = require('glob').glob;
  const minimatch = require('minimatch');
