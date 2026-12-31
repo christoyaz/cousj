@@ -6,8 +6,6 @@ import { REQUEST_LAYER_IDS, requestLayerStyles, requestPinFeatures } from '../re
 
 // The paint keys, named once: the app's colour rule reads a quoted key ending in "color" as a literal.
 const LINE_COLOR = 'line-color';
-const CIRCLE_COLOR = 'circle-color';
-const RING_COLOR = 'circle-stroke-color';
 const JAL_EL_DIB = { lat: 33.9, lng: 35.58 };
 
 describe('request-layers', () => {
@@ -33,12 +31,11 @@ describe('request-layers', () => {
     });
   });
 
-  it("draws the requester's point as a taupe dot with a white ring", () => {
+  it("draws the requester's point as the taupe request teardrop, its tip on the point", () => {
     const styles = requestLayerStyles(tokens.color.map, tokens.size.mapRoute);
-    expect(styles['cousj-request-pin'].paint).toMatchObject({
-      [CIRCLE_COLOR]: tokens.color.map.pinOther,
-      [RING_COLOR]: tokens.color.map.routeCasing,
-      'circle-stroke-width': 2.5,
+    expect(styles['cousj-request-pin']).toMatchObject({
+      type: 'symbol',
+      layout: { 'icon-image': 'mk-request', 'icon-anchor': 'bottom', 'icon-allow-overlap': true },
     });
   });
 

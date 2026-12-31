@@ -16,6 +16,7 @@ import myStop1 from '../../assets/map/markers/mk-stop-you-1.png';
 import myStop2 from '../../assets/map/markers/mk-stop-you-2.png';
 import myStop3 from '../../assets/map/markers/mk-stop-you-3.png';
 import myStop4 from '../../assets/map/markers/mk-stop-you-4.png';
+import request from '../../assets/map/markers/mk-request.png';
 import chip from '../../assets/map/markers/mk-chip.png';
 import other from '../../assets/map/markers/mk-other.png';
 import cluster from '../../assets/map/markers/mk-cluster.png';
@@ -29,6 +30,7 @@ export const MARKER_IMAGES: ImagesProps['images'] = {
   [CHIP_IMAGE]: chip,
   [OTHER_IMAGE]: other,
   [CLUSTER_IMAGE]: cluster,
+  [MARKER_IMAGE.request]: request,
   [MARKER_IMAGE.departure]: start,
   [MARKER_IMAGE.stop(1, false)]: stop1,
   [MARKER_IMAGE.stop(1, true)]: myStop1,
