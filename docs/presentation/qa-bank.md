@@ -174,10 +174,10 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. An Android development build has started on a phone, and on an Android emulator at least 26 of the 35 core flows had passed at least once by 26 Dec 2026; they have never all passed in one run. iOS has never been run.
+One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026. A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
 
-Proof: `evidence/index.md` (B04d, 10 Nov 2026: launch only); `docs/AI-USAGE.md` (B06, 23 Dec 2026: no iOS run made); `android-e2e.yml` run 52000362322 (26 Dec 2026, `main`: 31 of 33 flows); `docs/gates/G-C.md` has the older count.
-Not proven: the full flows on any phone; anything on iOS.
+Proof: `android-e2e.yml` run 52112021596 (the `core` suite, API 34); `eas-android-build.yml` run 52362491817 (staging); issue 74 (the iPhone simulator runs); `docs/gates/G-Q.md`, line 1.
+Not proven: the flows on any phone; the whole set on iOS.
 
 ### 25. Are several campuses and repeating trips supported?
 
@@ -202,7 +202,7 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Not built: USJ sign-in, photo screens, instant booking, live traffic, and anything proven on iOS. Built but switched off: car details, ratings, the emergency screen, part of cost sharing and impact, a test wallet with pretend money, and several comforts. No money moves in this version.
+Not built: USJ sign-in, photo screens, instant booking, live traffic, and a full run or a video on iOS. Built but switched off: car details, ratings, the emergency screen, part of cost sharing and impact, a test wallet with pretend money, and several comforts. No money moves in this version.
 
 The app's 6 MB size target is also missed; it stays a warning.
 

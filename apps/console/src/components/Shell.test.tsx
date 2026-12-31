@@ -214,6 +214,7 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Campuses', '/campuses'],
     ['Calendar', '/calendar'],
     ['Sanctions', '/sanctions'],
+    ['Unusual searching', '/search-flags'],
     ['Staff and roles', '/staff'],
     ['Fuel and rates', '/pricing'],
     ['Rules', '/rules'],

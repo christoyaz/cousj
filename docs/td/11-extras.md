@@ -27,7 +27,7 @@ The code always uses the `none` provider (the setting `traffic.provider` does no
 
 ## X3 · Fair pricing and Impact USJ
 
-Flag `features.pricing`, off; an admin can turn it on. Largely built (B69 to B72), switched off, not run on a phone or staging; the gate record is [G-X3](../gates/G-X3.md), the feature card [FS-28](../fs/FS-28-x3-fair-pricing-and-impact-usj.md).
+Flags `features.pricing` and `features.impact` (Your impact and the Impact USJ block), both off; an admin can turn them on. Largely built (B69 to B72), switched off, not run on a phone or staging; the gate record is [G-X3](../gates/G-X3.md), the feature card [FS-28](../fs/FS-28-x3-fair-pricing-and-impact-usj.md).
 
 - **Price data.** Fuel, electricity, exchange-rate and rule tables; the hourly reader of IPT's page (idle while the flag is off), manual entry and approval ([`20261225348100_b69_price_tables.sql`](../../supabase/migrations/20261225348100_b69_price_tables.sql), [`20261225349200_b69_fuel_price_job.sql`](../../supabase/migrations/20261225349200_b69_fuel_price_job.sql)).
 - **Amounts.** One server formula; publish choice, lock at acceptance, edits that only lower, settlement when the trip stops ([`20261225349300_b70_seat_price.sql`](../../supabase/migrations/20261225349300_b70_seat_price.sql), [`20261225351700_b70_settlement.sql`](../../supabase/migrations/20261225351700_b70_settlement.sql)). The request refuses a dearer amount than shown ([`20261225365000_b71_request_price.sql`](../../supabase/migrations/20261225365000_b71_request_price.sql)).
@@ -50,7 +50,7 @@ Flag `features.urgence`, off; an admin can switch it on from the console ([`2026
 
 ## X6 · Wallet in « MODE TEST »
 
-Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads and the app's wallet screens (no menu or Profile row opens them yet). It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider and the console's wallet pages are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
+Flag `features.wallet`, off and read-only. Partly built (B82 to B85, B87) on Mon 28 Dec 2026: the ledger and test accounts, holds on a booking, release after arrival, the money rules for late cancellations, no-shows and late arrivals, the kill switch, the member reads, the app's wallet screens (a Wallet row on Profile opens them for a member who has a wallet, while the flag is on) and the console's Wallet page, which shows whether paid rides are on and turns them off. It is for demo members only and no real money moves. Top up, withdraw, the MockWallet provider, the console's ledger explorer and its blocked releases are not built. Not run on a phone. What is left is listed in [G-X6](../gates/G-X6.md). Design: 03 §3.19, 08 §10.
 
 ## X7 · Comforts
 
