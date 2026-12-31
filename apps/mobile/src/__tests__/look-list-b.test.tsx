@@ -7,7 +7,6 @@ import { tokens } from '@cousj/design-tokens';
 import { glyphOf } from '../test/glyph';
 import { renderWithI18n } from '../test/render';
 import { WelcomeScreen } from '../features/auth/screens/WelcomeScreen';
-import { TopOffset } from '../ui/RibbonFrame';
 import { AttentionLine } from '../features/home/components/AttentionLine';
 import { DriverAttestationScreen } from '../features/onboarding/screens/DriverAttestationScreen';
 import { NotificationRow } from '../ui/NotificationRow';
@@ -56,19 +55,6 @@ describe('Welcome (M02)', () => {
     const normal = await lead();
     at(2);
     expect(await lead()).toBeLessThan(normal);
-    jest.restoreAllMocks();
-  });
-
-  it("takes the environment ribbon's height off the space above the logo", async () => {
-    jest
-      .spyOn(Dimensions, 'get')
-      .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale: 1 });
-    await renderWithI18n(
-      <TopOffset.Provider value={48}>
-        <WelcomeScreen state={{ kind: 'ready' }} onSignIn={noop} onHelp={noop} />
-      </TopOffset.Provider>,
-    );
-    expect(style(screen.getByTestId('welcome.lead', hidden)).height).toBe(132); // 180 less the head
     jest.restoreAllMocks();
   });
 

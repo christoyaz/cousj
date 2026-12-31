@@ -4,6 +4,7 @@
 import type { CampusPoint, Home } from '@cousj/api-client';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import type { Ref } from 'react';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import type { HomeFocusQuery } from '../home-focus';
@@ -81,11 +82,13 @@ jest.mock('../../offline-card', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { OfflineCardEntry: () => <Text testID="home.offlineCard" /> };
 });
+const mockZoomBy = jest.fn();
 let mockMapProps: { focus?: unknown; showPosition?: boolean } = {};
 let mockAttributionBottom: number | undefined;
 let mockOnLoadState: ((state: 'loaded' | 'failed') => void) | undefined;
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   return {
     CampusesMap: ({
       campuses,
@@ -94,6 +97,7 @@ jest.mock('../../../map', () => {
       focus,
       showPosition,
       attributionBottom,
+      ref,
     }: {
       campuses: CampusPoint[];
       onSelect: (id: string) => void;
@@ -101,7 +105,9 @@ jest.mock('../../../map', () => {
       focus: unknown;
       showPosition: boolean;
       attributionBottom?: number;
+      ref: Ref<unknown>;
     }) => {
+      useImperativeHandle(ref, () => ({ zoomBy: mockZoomBy }));
       mockOnLoadState = onLoadState;
       mockMapProps = { focus, showPosition };
       mockAttributionBottom = attributionBottom;
@@ -211,6 +217,7 @@ describe('HomeScreen (M11)', () => {
     mockFocus = { status: 'ready', focus: null, position: false };
     mockMapProps = {};
     mockAttributionBottom = undefined;
+    mockZoomBy.mockReset();
     mockOnLoadState = undefined;
   });
 
@@ -270,13 +277,14 @@ describe('HomeScreen (M11)', () => {
     ).toBe('CST,CSH');
   });
 
-  it('draws the map only once the card is measured, so the credit never starts low', async () => {
+  it('draws the map and the zoom buttons only once the card is measured, so the credit never starts low', async () => {
     mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
     await renderUnmeasured();
     expect(screen.queryByTestId('home.map', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     await measureCard();
     expect(screen.getByTestId('home.map', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
     // 8 dp above the card
     expect(mockAttributionBottom).toBe(CARD_HEIGHT + 8);
   });
@@ -296,7 +304,7 @@ describe('HomeScreen (M11)', () => {
     expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
   });
 
-  it('says "Map unavailable" over a map whose style failed, and clears when it loads', async () => {
+  it('says "Map unavailable" over a map whose style failed, hides the zoom buttons, and clears when it loads', async () => {
     mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
     await render();
     expect(screen.queryByText('Map unavailable')).toBeNull();
@@ -305,14 +313,15 @@ describe('HomeScreen (M11)', () => {
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     await act(() => mockOnLoadState?.('loaded'));
     expect(screen.queryByText('Map unavailable')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
   });
 
-  it('draws no zoom buttons over the map, as the boards of M11 draw none', async () => {
+  it('steps the zoom from two buttons named Zoom in and Zoom out', async () => {
     mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
     await render();
-    expect(screen.getByTestId('home.map', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Zoom in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(mockZoomBy.mock.calls).toEqual([[1], [-1]]);
   });
 
   it('opens the map only once the camera reads have answered, and hands it the focus and the dot', async () => {
