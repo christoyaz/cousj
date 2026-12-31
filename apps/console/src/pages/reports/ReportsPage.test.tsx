@@ -53,6 +53,44 @@ describe('ReportsPage', () => {
     });
   });
 
+  it('sets the filters on a card', () => {
+    const { client } = fakeClient(() => ok({ rows: [], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const filters = screen.getByRole('form', { name: 'Report filters' });
+    expect(filters.className).toContain('bg-card');
+    expect(filters.className).toContain('shadow-card');
+  });
+
+  it('keeps the filters in one row from 1280 px, each with a drawn chevron', () => {
+    const { client } = fakeClient(() => ok({ rows: [], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const filters = screen.getByRole('form', { name: 'Report filters' });
+    expect(filters.className).toContain('xl:grid-cols-');
+    const boxes = within(filters).getAllByRole('combobox');
+    expect(boxes).toHaveLength(5);
+    for (const box of boxes) {
+      expect(box.className).toContain('appearance-none');
+      expect(box.parentElement?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('names the default status shortly enough for its box in the one row', () => {
+    const { client } = fakeClient(() => ok({ rows: [], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const status = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Status' });
+    expect(status.options[status.selectedIndex]?.text).toBe('All open');
+  });
+
+  it('sets the count of open reports on a member to the right, header and number', async () => {
+    const { client } = fakeClient(() => ok({ rows: [row], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const header = screen.getByRole('columnheader', { name: 'Open on this member' });
+    expect(header.className).toContain('text-end');
+    await screen.findByRole('link', { name: /./ });
+    const cells = within(screen.getAllByRole('row')[1] as HTMLElement).getAllByRole('cell');
+    expect(cells[5]?.className).toContain('text-end');
+  });
+
   it('shows a charter report with its label and offers charter in the category filter', async () => {
     const { client, calls } = fakeClient(() =>
       ok({ rows: [{ ...row, category: 'charter' }], next_cursor: null }),

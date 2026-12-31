@@ -91,7 +91,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 - Live regions: offline strip once (P13); "Ride hasn't started yet" → "On the way · live" changes are polite; ETA changes only when they move by ≥ 2 min (§9.1 4.1.3). Loading: "Loading your next ride" once (P15) [P]. "Map unavailable": `text`, not announced (the card keeps working) [P].
 - "How CoUSJ works": P9 with no Close by design (only "Got it" closes it, S0-88); focus starts on its title and stays inside until Got it.
 - Hit slop: the iPhone bell 44 pt (2 pt each side).
-- Zoom buttons on the Home map: `button` "Zoom in", "Zoom out" above the attribution (decided r2-12, checklist G15, X11); the map itself stays hidden from the reader (P6).
+- Zoom buttons on the Home map: `button` "Zoom in", "Zoom out" above the attribution (decided r2-12, checklist G15, X11); the map itself stays hidden from the reader (P6). *Removed Thu 31 Dec 2026 (issue 1418 H1: the bell covered them; "Where to?" lists the same campuses), from this line and from the focus order above.*
 
 ### M12 · My trips (S8-Trips, S3-Lists, S3-Shell#0/#1, S3-States)
 - Headings: "Trips" (level 1, not marked today) → "Upcoming", "Past" (level 2, marked [B]) → day headers "Mon 12 Oct" (level 3) [P].

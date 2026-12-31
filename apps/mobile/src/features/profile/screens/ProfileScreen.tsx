@@ -4,7 +4,7 @@
 // profile), then the rows grouped under their headers, and Sign out alone at the end: a row with the logout
 // icon and the label in red, no fill and no chevron, as the S11-Profile board draws it. No role
 // (S0-19, S0-37) and no "New" tag (S0-35). "Your rides" holds only extras (My cars X1, Ratings X4, Wallet
-// X6, Your impact X3); the group is drawn once one of them is on, "Your impact" behind features.pricing with the
+// X6, Your impact X3); the group is drawn once one of them is on, "Your impact" behind features.impact with the
 // member's CO₂ figure under it (S0-130). The large title "Profile" is the tab's top
 // bar. ProfileTab (ProfileTab.tsx) feeds it from useMyProfile and confirms Sign out in a sheet.
 import { tokens } from '@cousj/design-tokens';
@@ -45,7 +45,7 @@ export interface ProfileScreenProps {
   showCars?: boolean;
   /** features.ratings is on: "Your rides" has the Ratings & reliability row (X4). */
   ratings?: boolean;
-  /** "Your impact" (X3); left out while features.pricing is not on: no row (S-FLAG). */
+  /** "Your impact" (X3); left out while features.impact is not on: no row (S-FLAG). */
   impact?: ImpactRow;
   /** The test wallet (X6); left out while features.wallet is off or the member has none. */
   wallet?: WalletRow;

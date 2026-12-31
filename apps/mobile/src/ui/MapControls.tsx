@@ -1,11 +1,10 @@
 // MapControls (07 §5.3; 05 §4.9; S0-66): the column of 48 dp round buttons over a map, white (`surface`) at
-// 07's elevation level 2 with a 1 dp outlineVariant edge (AppIconButton's outlined form), each named: Zoom in
+// 07's elevation level 2 with no edge (AppIconButton's floating form; issue 1418 system-7), each named: Zoom in
 // and Zoom out, the single-pointer alternative to pinch (WCAG 2.5.1), then Show the whole route and My
 // location where the screen gives their action. 8 dp between buttons. The screen places the column at its
 // end side above the attribution (S0-66); it is hidden while the sheet is at full height (`hidden`).
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { View } from 'react-native';
-import { Surface } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { AppIconButton } from './AppIconButton';
@@ -63,20 +62,14 @@ export function MapControls({
   return (
     <View testID={testID} style={{ gap: theme.space['2'] }}>
       {buttons.map((button) => (
-        <Surface
+        <AppIconButton
           key={button.key}
-          elevation={2}
-          style={{ borderRadius: theme.radius.full, backgroundColor: theme.colors.surface }}
-        >
-          <AppIconButton
-            icon={button.icon}
-            accessibilityLabel={button.label}
-            onPress={button.onPress}
-            outlined
-            color="onSurface"
-            testID={`${testID}-${button.key}`}
-          />
-        </Surface>
+          icon={button.icon}
+          accessibilityLabel={button.label}
+          onPress={button.onPress}
+          floating
+          testID={`${testID}-${button.key}`}
+        />
       ))}
     </View>
   );

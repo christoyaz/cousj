@@ -9,7 +9,7 @@
 | Steps | B68, B69, B70, B71, B72, B73 |
 | Screens | M57, M11, M15, M19, M23, M26, M27, M29 |
 | Console pages | C02, C12, C13, C14 |
-| Settings | features.pricing, limits.price_reads_per_10min, limits.price_breakdowns_per_10min, limits.price_previews_per_10min |
+| Settings | features.impact, features.pricing, limits.price_reads_per_10min, limits.price_breakdowns_per_10min, limits.price_previews_per_10min |
 | Notifications | vehicle.review_decided, staff.fuel_price_pending, staff.fuel_price_failed |
 | Test flows | e3-01, pricing.spec, vehicles.spec, stats.spec |
 | Brief and addendum rows | O-00, O-09, O-10, O-11, ADD-DOC-FEAT |
@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-**Switched off.** `features.pricing` is seeded `false`. An admin can turn it on since B71; it stays off until the conditions in G-X3 are met. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
+**Switched off.** `features.pricing` and `features.impact` (Your impact) are seeded `false`. An admin can turn each on; each stays off until the conditions in G-X3 are met. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
 
 - A trip shares its cost only when the driver names a car that was not rejected, so it also needs the car details ([FS-26](FS-26-x1-profile-photo-and-car-details.md)).
 - A seat needs an approved fuel price (or an electricity price for an electric car) and an exchange rate. Without them it is free.
@@ -40,7 +40,7 @@
 
 **Cars in review.** A car saved as a category is priced with a cap until a moderator decides on the console's Car review page. A rejected car shares no cost: a new publish with it must be free, and seats already accepted on it become free.
 
-**Impact USJ.** Each completed seat on a measured route leaves a record of the distance and the estimated fuel, CO₂ and money saved. The member sees their own and USJ's totals on the Your impact screen; staff see the block on the Stats page.
+**Impact USJ.** Each completed seat on a measured route leaves a record of the distance and the estimated fuel, CO₂ and money saved. The member sees their own and USJ's totals on the Your impact screen; staff see the block on the Stats page. Both hang on `features.impact` (default `false`), apart from the price switch.
 
 <!-- /hand:flows -->
 
@@ -50,7 +50,7 @@
 
 | Rule | Value |
 | --- | --- |
-| Flag | `features.pricing`, default `false` |
+| Flags | `features.pricing` (cost sharing) and `features.impact` (Your impact), both default `false` |
 | Who computes | the server only; a client never sends a price or a consumption |
 | Formula | energy cost of the road from home to campus, without detours, shared by the paid seats plus the driver counted as 0.5 |
 | Rush hour | the consumption is multiplied by 1.14 in the peak windows (not for an electric car) |
