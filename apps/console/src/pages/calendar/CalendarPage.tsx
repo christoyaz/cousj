@@ -416,7 +416,7 @@ function Month({
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-border align-top">
-                <td className={CELL}>
+                <td className={`${CELL} whitespace-nowrap`}>
                   <time dateTime={row.local_date}>
                     {format(row.local_date, { weekday: 'short', day: 'numeric', month: 'short' })}
                   </time>
@@ -443,7 +443,7 @@ function Month({
                   })}
                 </td>
                 <td className={CELL}>{row.campus_short_name ?? t('console.campus.all')}</td>
-                <td className={CELL}>
+                <td className={`${CELL} whitespace-nowrap`}>
                   <StatusBadge
                     tone={row.confirmed ? 'neutral' : 'warning'}
                     label={

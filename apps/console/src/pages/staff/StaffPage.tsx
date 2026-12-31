@@ -240,13 +240,15 @@ function StaffTable({
                       {isStaffRole(role.role) ? (
                         <RevokeButton member={member} role={role.role} onRevoke={onRevoke} />
                       ) : null}
-                      <span className="text-muted-foreground">
-                        {role.granted_by === null
-                          ? t('console.staff.grantedByNone')
-                          : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
-                      </span>
-                      <span className="text-muted-foreground">
-                        <DateTime at={role.granted_at} />
+                      <span className="inline-flex flex-col text-xs text-muted-foreground">
+                        <span>
+                          {role.granted_by === null
+                            ? t('console.staff.grantedByNone')
+                            : t('console.staff.grantedBy', { name: role.granted_by.display_name })}
+                        </span>
+                        <span>
+                          <DateTime at={role.granted_at} />
+                        </span>
                       </span>
                     </li>
                   ))}
