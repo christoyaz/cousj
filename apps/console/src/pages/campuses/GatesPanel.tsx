@@ -19,8 +19,10 @@ import { useStaff } from '../../auth/useStaff';
 import { DialogRefusal, isSignInRefusal } from '../../components/DialogRefusal';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
+import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
+import { DESTRUCTIVE_OUTLINE } from '../look';
 import { checkGate, DISTRICTS, emptyGate, gateChanges, gateOf, type GateDraft } from './gate-draft';
 import { unanswered } from './lost';
 
@@ -283,14 +285,14 @@ export function GatesPanel({ campusId }: { campusId: string }) {
           {t('console.campuses.gates.add')}
         </Button>
       ) : (
-        <div className="grid max-w-2xl gap-4">
+        <div className="grid max-w-2xl gap-4 rounded-lg bg-card p-4 shadow-card sm:grid-cols-2">
           <GateFields
             idPrefix={ids}
             draft={editing.draft}
             existing={editing.gate !== null}
             onChange={(draft) => setEditing({ ...editing, draft })}
           />
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 sm:col-span-2">
             <Button
               className="aria-disabled:opacity-50"
               aria-disabled={off !== null}
@@ -306,7 +308,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
             </Button>
           </div>
           {off === null ? null : (
-            <p id={`${ids}-off`} className="text-sm text-muted-foreground">
+            <p id={`${ids}-off`} className="text-sm text-muted-foreground sm:col-span-2">
               {off}
             </p>
           )}
@@ -364,18 +366,18 @@ function GateTable({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full max-w-6xl border-collapse text-start">
+    <div className="overflow-x-auto rounded-lg bg-card shadow-card">
+      <table className="w-full border-collapse text-start text-sm">
         <caption className="sr-only">{t('console.campuses.gates.caption')}</caption>
         <thead>
-          <tr className="border-b border-border">
+          <tr className="border-b border-border bg-page text-xs text-muted-foreground">
             {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="p-2 text-start">
+              <th key={column} scope="col" className="px-3 py-2 text-start">
                 {t(`console.campuses.gates.col.${column}`)}
               </th>
             ))}
             {admin ? (
-              <th scope="col" className="p-2 text-start">
+              <th scope="col" className="px-3 py-2 text-start">
                 {t('console.campuses.gates.col.actions')}
               </th>
             ) : null}
@@ -384,17 +386,20 @@ function GateTable({
         <tbody>
           {gates.map((gate) => (
             <tr key={gate.id} className="border-b border-border align-top">
-              <th scope="row" className="p-2 text-start font-medium">
+              <th scope="row" className="px-3 py-2 text-start font-medium">
                 {gate.name}
               </th>
-              <td className="p-2">{gate.locality}</td>
-              <td className="p-2">{gate.district}</td>
-              <td className="p-2">{[...gate.location.coordinates].reverse().join(', ')}</td>
-              <td className="p-2">
-                {gate.active ? t('console.campuses.open') : t('console.campuses.closed')}
+              <td className="px-3 py-2">{gate.locality}</td>
+              <td className="px-3 py-2">{gate.district}</td>
+              <td className="px-3 py-2">{[...gate.location.coordinates].reverse().join(', ')}</td>
+              <td className="px-3 py-2">
+                <StatusBadge
+                  tone={gate.active ? 'success' : 'neutral'}
+                  label={gate.active ? t('console.campuses.open') : t('console.campuses.closed')}
+                />
               </td>
               {admin ? (
-                <td className="flex flex-wrap gap-2 p-2">
+                <td className="flex flex-wrap gap-2 px-3 py-2">
                   <Button
                     id={`${idPrefix}-${gate.id}`}
                     variant="outline"
@@ -405,6 +410,7 @@ function GateTable({
                   </Button>
                   <Button
                     variant="outline"
+                    className={gate.active ? DESTRUCTIVE_OUTLINE : undefined}
                     aria-label={
                       gate.active
                         ? t('console.campuses.gates.close', { name: gate.name })
