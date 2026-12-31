@@ -1517,3 +1517,78 @@ describe('the user: topic, what the app hears of the real notification.created (
     inbox?.unsubscribe();
   });
 });
+
+describe('the trip group: topic, live (B92; 05 M71; 08 §6.8 PT-RT-03, the group part)', () => {
+  const sql = (query: string): string =>
+    execFileSync('docker', [...PSQL, '-v', 'ON_ERROR_STOP=1'], {
+      input: `${query}\n`,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }).trim();
+  const flag = (value: boolean): string =>
+    sql(
+      `update public.app_settings set value = '${String(value)}' where key = 'features.group_chat';`,
+    );
+
+  it('a cancelled passenger loses the group at once; who remains is told and reads the new topic', async () => {
+    flag(true);
+    onTestFinished(() => void flag(false));
+    // The confirmed seat opens the group, as in the app (the bookings trigger).
+    const { conversationId, undo } = plantConversation(karimId, mayaId);
+    const trip = `(select trip_id from public.conversations where id = '${conversationId}')`;
+    const [tripId = '', groupId = '', firstKey = ''] = sql(
+      `select c.trip_id, c.id, c.topic_key from public.conversations as c
+       where c.trip_id = ${trip} and c.kind = 'trip_group';`,
+    ).split('|');
+    const topics = new Set<string>([`conversation:${firstKey}`]);
+    onTestFinished(() => {
+      const sent = [...topics].map((topic) => `'${topic}'`).join(', ');
+      sql(`delete from realtime.messages where topic in (${sent});
+        delete from public.messages where conversation_id = '${groupId}';
+        delete from public.conversations where id = '${groupId}';`);
+      undo();
+    });
+    expect(groupId).toMatch(UUID);
+    expect(firstKey).toMatch(UUID);
+
+    const driverUser = await join(karim, `user:${karimId}`);
+    const passengerUser = await join(maya, `user:${mayaId}`);
+    const driver = await join(karim, `conversation:${firstKey}`);
+    const passenger = await join(maya, `conversation:${firstKey}`);
+    writeMessage(groupId, karimId, 'A fictitious group line before the cancel.');
+    await until(
+      () => driver.received.length === 1 && passenger.received.length === 1,
+      'both members receive the group line',
+    );
+
+    sql(
+      `update public.bookings set status = 'cancelled_by_passenger', cancelled_at = now()
+       where trip_id = '${tripId}' and passenger_id = '${mayaId}';`,
+    );
+    const rosterNews = (joined: Joined) =>
+      joined.received.filter((m) => m.event === 'roster_changed');
+    await until(() => rosterNews(driverUser).length === 1, 'the driver is told the roster changed');
+    expect(rosterNews(driverUser)[0]?.payload).toMatchObject({ conversation_id: groupId });
+    const nextKey = sql(`select topic_key from public.conversations where id = '${groupId}';`);
+    expect(nextKey).toMatch(UUID);
+    expect(nextKey).not.toBe(firstKey);
+    topics.add(`conversation:${nextKey}`);
+
+    // Who left joins neither the new topic nor, again, the old one; who remains joins the new one.
+    await expect(join(maya, `conversation:${nextKey}`)).rejects.toThrow(
+      /^CHANNEL_ERROR: .*Unauthorized/,
+    );
+    const next = await join(karim, `conversation:${nextKey}`);
+    writeMessage(groupId, karimId, 'A fictitious group line after the cancel.');
+    await until(() => next.received.length === 1, 'the driver receives on the new topic');
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Her channel, still open on the old topic with the old token, got nothing more, and no news of the roster.
+    expect(passenger.received).toHaveLength(1);
+    expect(rosterNews(passengerUser)).toHaveLength(0);
+    expect(driver.received).toHaveLength(1);
+    await maya.removeChannel(passenger.channel);
+    await expect(join(maya, `conversation:${firstKey}`)).rejects.toThrow(
+      /^CHANNEL_ERROR: .*Unauthorized/,
+    );
+  });
+});

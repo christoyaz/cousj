@@ -62,7 +62,7 @@
     "demo:drive": "node tools/demo/drive.ts",
     "drill:restore": "node tools/ops/restore-drill-local.ts",
     "demo:reset": "node tools/seed/demo-reset.ts",
-    "db:test": "supabase test db",
+    "db:test": "node tools/ci/db-test.ts",
     "functions:test": "node tools/ci/functions-test.ts",
     "db:lint": "supabase db lint --schema public,private,svc,wallet --level warning --fail-on error",
     "db:advisors": "node tools/checks/advisors.ts",

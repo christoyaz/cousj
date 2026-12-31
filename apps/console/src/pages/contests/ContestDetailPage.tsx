@@ -18,11 +18,9 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
 import { DecidePanel } from './DecidePanel';
 import { contestLabel } from './labels';
+import { BackLink, CARD, LINK } from '../look';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LINK =
-  'inline-flex min-h-12 items-center rounded-md text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-ring';
-
 // A ReadFailure carries the server's code, so the route guard can see reauth_required and mfa_required.
 class ReadFailed extends ReadFailure {}
 
@@ -31,7 +29,7 @@ const chip = (member: DisputeMember | null) =>
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-2 rounded-md border border-border p-4">
+    <section className={`grid content-start gap-2 ${CARD}`}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -67,11 +65,7 @@ export function ContestDetailPage() {
     },
   });
 
-  const back = (
-    <Link to="/contests" className={LINK}>
-      {t('console.contests.back')}
-    </Link>
-  );
+  const back = <BackLink to="/contests" label={t('console.contests.back')} />;
   // A failed re-read keeps the contest already shown (and the open dialog with its text): only a failed first read is an error page.
   if (!valid || (query.isError && query.data === undefined)) {
     const code = !valid
@@ -132,13 +126,13 @@ function Detail({ d, now, back }: { d: DisputeDetail; now: Date; back: ReactNode
   }, [panelGone]);
   return (
     <div className="@container grid gap-4">
-      {back}
       {outcome === 'changed' && d.status !== 'open' ? (
         <p role="alert" className="font-medium text-destructive">
           {t('console.contests.decide.changed')}
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
+        {back}
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
           {contestLabel(t, 'subject', d.subject)}
         </h1>

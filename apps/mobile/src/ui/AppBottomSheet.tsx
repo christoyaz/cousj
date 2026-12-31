@@ -6,7 +6,7 @@
 // line is the bar's own top edge. The handle is the button (S0-93: no chevron): a 48 dp row around the grabber
 // that steps peek → half → full → peek, named "Show more", or "Show less" at full. Dragging still works.
 // `enableDynamicSizing` is off so the snap points stay three (the open point of B27's S0-66 bullet). Top
-// corners: 28 dp (`radius.xl`); the iPhone's 34 pt and the sheet's upward shadow have no token yet (open).
+// corners: 28 dp (`radius.xl`); the iPhone's 34 pt has no token yet (open).
 import BottomSheet, {
   BottomSheetFlatList,
   BottomSheetScrollView,
@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { UP_SHADOW } from './up-shadow';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
 import { hiddenFromAccessibility } from './state';
@@ -100,6 +101,11 @@ export interface AppBottomSheetProps {
   name?: string;
   /** The peek's content, fitted: the screen's one-line summary (M17: the place and the drive time). */
   peek: ReactNode;
+  /**
+   * A part of the peek drawn at the peek height only, the content taking its place from half up (M23's best driver
+   * row, 05 §4.9). `height` sizes the peek until the part is first measured.
+   */
+  peekOnly?: { node: ReactNode; height: number };
   /** The screen's ActionBar, pinned under the sheet at every height. */
   bar: ReactNode;
   /** The half and full content (lists), scrolling under the bar. */
@@ -116,6 +122,7 @@ export interface AppBottomSheetProps {
 export function AppBottomSheet({
   name,
   peek,
+  peekOnly,
   bar,
   children,
   scrolls = true,
@@ -135,12 +142,13 @@ export function AppBottomSheet({
   const [start, setStart] = useState<SheetIndex>(initialIndex);
   const [barHeight, setBarHeight] = useState(FIRST_BAR);
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
+  const [onlyHeight, setOnlyHeight] = useState<number>();
   const snapPoints = sheetSnapPoints({
     screen,
     head,
     insetTop: insets.top,
     bar: barHeight,
-    peek: peekHeight,
+    peek: peekHeight + (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)),
   });
 
   // The screen hears the height the sheet rests at, again when a measure changes it.
@@ -239,6 +247,7 @@ export function AppBottomSheet({
           backgroundColor: theme.colors.surface,
           borderTopStartRadius: theme.radius.xl,
           borderTopEndRadius: theme.radius.xl,
+          boxShadow: UP_SHADOW,
         }}
         accessible={false}
       >
@@ -278,6 +287,9 @@ export function AppBottomSheet({
           <View testID={`${testID}-peek`} onLayout={measure(setPeekHeight)}>
             {peek}
           </View>
+          {peekOnly === undefined || index !== 0 ? null : (
+            <View onLayout={measure(setOnlyHeight)}>{peekOnly.node}</View>
+          )}
           {scrolls ? (
             <BottomSheetScrollView contentContainerStyle={{ paddingBottom: barHeight }}>
               {children}

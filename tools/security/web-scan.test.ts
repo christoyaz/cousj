@@ -215,6 +215,35 @@ describe('the scanners', () => {
   });
 });
 
+// A scanner runs for minutes with the process blocked, so a kept connection is closed by the time it is used
+// again: the first call on it throws "other side closed" (run 52137300184, at the API scan).
+describe('after a long scan', () => {
+  const closedOnce = (): typeof fetch => {
+    let calls = 0;
+    return () => {
+      calls += 1;
+      return calls === 1
+        ? Promise.reject(new TypeError('fetch failed'))
+        : Promise.resolve(new Response('id="root"', { status: 200 }));
+    };
+  };
+  const who = { apiUrl: 'http://127.0.0.1:54321', publishableKey: 'k', token: 't' };
+
+  it('asks once more, on a new connection, whether the persona is still a member', async () => {
+    await expect(stillMember(closedOnce(), who)).resolves.toBeUndefined();
+  });
+
+  it('asks once more whether the next target answers', async () => {
+    await expect(answers(closedOnce(), LOCAL_CONSOLE, 'id="root"')).resolves.toBe(true);
+  });
+
+  it('still fails when the second try fails too', async () => {
+    const down: typeof fetch = () => Promise.reject(new TypeError('fetch failed'));
+    await expect(stillMember(down, who)).rejects.toThrow('fetch failed');
+    await expect(answers(down, LOCAL_CONSOLE)).resolves.toBe(false);
+  });
+});
+
 describe('what comes out', () => {
   const report = (name: string, codes: string[]): string =>
     JSON.stringify({

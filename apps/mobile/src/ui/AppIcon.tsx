@@ -20,6 +20,7 @@ const SIZE = {
   lg: 'iconLg',
   strip: 'iconStrip',
   stripLarge: 'iconStripLarge',
+  mark: 'iconTileRow', // 44 dp: the check of the published page (M21)
 } as const;
 
 export interface AppIconProps {

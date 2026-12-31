@@ -1,4 +1,4 @@
-// M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map credits,
+// M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map and car-data credits,
 // the open-source licences, which open in place, the authors (when the build names them) and the AI-use line. The full USJ logo waits for USJ's files (07 B-3).
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -55,7 +55,6 @@ export function AboutScreen() {
               if (router.canGoBack()) router.back();
               else router.replace('/');
             }}
-            color="onSurface"
             testID="about-back"
           />
           <AppText role="screenTitle" style={ink}>
@@ -79,6 +78,10 @@ export function AboutScreen() {
           <AttributionControl testID="about-map-credit" />
           <AppText role="body" style={ink}>
             {t('settings.about.mapStyle')}
+          </AppText>
+          {/* ADEME's Licence Ouverte asks for the source and the date of its data (the car list). */}
+          <AppText role="body" style={ink}>
+            {t('settings.about.carData')}
           </AppText>
         </View>
         <Pressable

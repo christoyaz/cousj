@@ -140,7 +140,7 @@ describe('ademeRows', () => {
     expect(cat('BERLINE', 'INFERIEURE')).toMatchObject({
       powertrain: 'hev',
       category: 'compact',
-      variant: '2.5 CVT',
+      variant: '2.5 CVT hybrid',
     });
     expect(cat('BERLINE', 'SUPERIEURE')?.category).toBe('family_sedan');
     expect(cat('TS TERRAINS/CHEMINS', 'MOYENNE INFERIEURE')?.category).toBe('compact_suv');

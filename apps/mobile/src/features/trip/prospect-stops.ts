@@ -22,6 +22,8 @@ export interface ProspectStopsInput {
 
 export interface ProspectStops {
   entries: StopEntry[];
+  /** The riders already in the car: in the `area` setting one row stands for every stop of its cell. */
+  booked: number;
   /** To a campus, the driver's fixed promise, shown last. */
   promise?: { campus: string; at: Date };
 }
@@ -38,7 +40,11 @@ export function prospectStops(input: ProspectStopsInput): ProspectStops {
     })),
     ...(toCampus ? [{ kind: 'campus' as const, campus: input.campus }] : []),
   ];
+  const booked = input.middle.reduce(
+    (sum, stop) => sum + (stop.type === 'area' ? stop.count : 1),
+    0,
+  );
   return input.latestArrivalAt === null || !toCampus
-    ? { entries }
-    : { entries, promise: { campus: input.campus, at: new Date(input.latestArrivalAt) } };
+    ? { entries, booked }
+    : { entries, booked, promise: { campus: input.campus, at: new Date(input.latestArrivalAt) } };
 }

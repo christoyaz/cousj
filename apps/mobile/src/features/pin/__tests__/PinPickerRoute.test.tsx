@@ -452,7 +452,8 @@ describe('Use my location (05 §10.1; 08 L-2)', () => {
     await settle();
     await settle();
     await settle();
-    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    // It starts under the Back button, never over its words (M17).
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toHaveStyle({ top: 64 });
     await press('Continue');
     expect(mockRpcs).toEqual([
       {
@@ -945,7 +946,8 @@ describe('the consent while the picker is open', () => {
     await act(() => Promise.resolve(mockGate.release[1]?.()));
     await settle();
     await settle();
-    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toBeOnTheScreen();
+    // It starts under the Back button, never over its words (M17).
+    expect(screen.getByTestId('map-location-explainer', HIDDEN)).toHaveStyle({ top: 64 });
     await press('Continue');
     expect(position).toHaveBeenCalled();
   });

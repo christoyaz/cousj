@@ -317,6 +317,50 @@ describe('PassengerTrip (M26, a passenger)', () => {
     mockPriceRead.mockResolvedValue({ data: [], error: null });
   });
 
+  it('M27 sends the amount shown, and a dearer one needs a second tap (x3 §3.3)', async () => {
+    const priced = {
+      tripId: TRIP,
+      state: 'priced',
+      perSeatMinor: 165,
+      perSeatLbp: null,
+      lockedMinor: null,
+      finalMinor: null,
+    };
+    mockPriceRead.mockResolvedValue({ data: [priced], error: null });
+    mockRequest.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'price_changed', params: { price_minor: 190 } },
+    });
+    mockRequest.mockResolvedValueOnce({ ok: true, requestId: REQUEST });
+    searched();
+    await renderWithI18n(
+      <PassengerTrip
+        tripId={TRIP}
+        page={null}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+        now={NOW}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('trip.action-primary'));
+    await screen.findByText('at most US$1.65 (locked when accepted)');
+    mockPriceRead.mockResolvedValue({ data: [{ ...priced, perSeatMinor: 190 }], error: null });
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(await screen.findByText('at most US$1.90 (locked when accepted)')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'The cost share went up since you looked. Check the new amount, then send again.',
+      ),
+    ).toBeOnTheScreen();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('trip.request.submit'));
+    expect(mockRequest.mock.calls.map(([ask]) => ask as Record<string, unknown>)).toEqual([
+      expect.objectContaining({ expectedPriceMinor: 165 }),
+      expect.objectContaining({ expectedPriceMinor: 190 }),
+    ]);
+    mockPriceRead.mockResolvedValue({ data: [], error: null });
+  });
+
   it('reads the cost share again when a seat is taken (x3 §4.2)', async () => {
     let take = () => {};
     function Live() {

@@ -11,7 +11,7 @@ Tunable values live in one table, `public.app_settings` ([`20261018040000_b03b_s
 | `key`, `value`                                  | a dotted name and a JSON value                                                                                                                                                                                           |
 | `value_schema`                                  | the type and bounds; a table constraint refuses a value that does not match                                                                                                                                              |
 | `visibility`                                    | `public`, `member` or `staff` (default). Members read only `public` and `member` rows, by row-level security (`supabase/tests/database/01-settings-helpers.test.sql`, `supabase/tests/rls/public.app_settings.test.sql`) |
-| `editable`                                      | whether the console may change it                                                                                                                                                                                        |
+| `editable`                                      | whether the settings save accepts a change                                                                                                                                                                               |
 | `setting_group`, `phase`, `description_key`     | console grouping, the build phase, the i18n key of the description                                                                                                                                                       |
 | `version`, `updated_by`, `reason`, `updated_at` | who last saved what, and why                                                                                                                                                                                             |
 
@@ -22,19 +22,17 @@ Tunable values live in one table, `public.app_settings` ([`20261018040000_b03b_s
 
 ## Groups
 
-The migrations insert 126 keys. Counted on 26 Dec 2026 by reading the `insert into public.app_settings` statements of `supabase/migrations/`.
+The table below groups the keys by prefix.
 
-| Prefix (keys)                                                                                                     | Covers                                                                                                   |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `features` (12), `limits` (17), `wallet` (11), `trip` (10)                                                        | feature flags; daily and per-minute limits; wallet values (no wallet is built); trip timing and distance |
-| `request` (6), `match` (6), `route` (6), `invite` (4), `pin` (3)                                                  | requests, search and matching, routing, invitations, passenger pins                                      |
-| `chat` (5), `cancel` (5), `moderation` (5), `noshow` (2), `contest` (1), `late` (4), `arrival` (4), `release` (2) | the ride rules                                                                                           |
-| `series` (2), `notify` (2), `eta` (2), `reliability` (1), `ratings` (3), `visibility` (2)                         | repeating trips, notifications, ETA model, other                                                         |
-| `app` (3), `map` (4), `auth` (1), `profile` (1), `support` (1), `urgence` (1)                                     | app version and maintenance, tile URLs, sign-in provider, timing profile, support contact                |
+| Prefix                                                                            | Covers                                                                                                                        |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `features`, `limits`, `wallet`, `trip`                                            | feature flags; daily and per-minute limits; test wallet values (the wallet is partly built and off); trip timing and distance |
+| `request`, `match`, `route`, `invite`, `pin`                                      | requests, search and matching, routing, invitations, passenger pins                                                           |
+| `chat`, `cancel`, `moderation`, `noshow`, `contest`, `late`, `arrival`, `release` | the ride rules                                                                                                                |
+| `series`, `notify`, `eta`, `reliability`, `ratings`, `visibility`                 | repeating trips, notifications, ETA model, other                                                                              |
+| `app`, `map`, `auth`, `profile`, `support`, `urgence`                             | app version and maintenance, tile URLs, sign-in provider, timing profile, support contact                                     |
 
-Defaults and their meanings are listed in [design 03 §1.6](../design/03-domain-logic.md). A generated settings reference (design 09 §9.3) is **not built yet**: there is no `tools/docs/settings.ts`, and the [configuration reference](../generated/config-reference.md) does not list the settings' defaults.
-
-TODO(docs): link the generated settings reference once its generator exists (B105).
+Defaults and their meanings are listed in [design 03 §1.6](../design/03-domain-logic.md). [The generated settings reference](../generated/settings.md) (`tools/docs/settings.ts`) lists every key with the default the migrations leave, its allowed values and its meaning.
 
 ## Changing a setting
 

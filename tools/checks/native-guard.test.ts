@@ -171,13 +171,18 @@ describe('androidProblems: the generated Android files of a release profile (Cod
 
 // B04d: the manifest Gradle merges from the app and every library (processReleaseMainManifest), which is
 // what the release APK ships. A library adds its permissions there, where the source-set check never looks.
-const merged = (permissions: string, application = 'android:usesCleartextTraffic="false"') =>
+const merged = (
+  permissions: string,
+  application = 'android:usesCleartextTraffic="false"',
+  components = '',
+  backup = 'android:allowBackup="false"',
+) =>
   `<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.cousj.staging">
   <uses-permission android:name="android.permission.INTERNET" />
   <permission android:name="app.cousj.staging.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
   <uses-permission android:name="app.cousj.staging.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
   ${permissions}
-  <application android:name=".MainApplication" ${application} />
+  <application android:name=".MainApplication" ${backup} ${application}>${components}</application>
 </manifest>`;
 const REFERRER =
   '<uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" />';
@@ -231,6 +236,99 @@ describe('mergedManifestProblems: the Gradle-merged release manifest (B04d; 08 ย
       'staging: the merged release manifest is not well-formed XML',
     ]);
   });
+});
+
+// PT-MOB-04 and -06 (B50; 08 ยง25.4): what a library adds at the merge can open the app to other apps.
+const launcher =
+  '<activity android:name="app.cousj.staging.MainActivity" android:exported="true" />';
+const receiver = (name: string, permission: string) =>
+  `<receiver android:name="${name}" android:exported="true"${permission === '' ? '' : ` android:permission="${permission}"`} />`;
+const FIREBASE = 'com.google.firebase.iid.FirebaseInstanceIdReceiver';
+const C2DM = 'com.google.android.c2dm.permission.SEND';
+const PROFILE = 'androidx.profileinstaller.ProfileInstallReceiver';
+const withComponents = (components: string) =>
+  mergedManifestProblems('staging', merged('', 'android:usesCleartextTraffic="false"', components));
+
+describe('mergedManifestProblems: exported components and backup (PT-MOB-04, PT-MOB-06)', () => {
+  it('accepts the launcher and the two receivers only the system may call', () => {
+    expect(
+      withComponents(
+        launcher +
+          receiver(FIREBASE, C2DM) +
+          receiver(PROFILE, 'android.permission.DUMP') +
+          '<service android:name="com.lib.Quiet" android:exported="false" />',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'an activity',
+      '<activity android:name="com.lib.Open" android:exported="true" />',
+      'com.lib.Open',
+    ],
+    [
+      'a service',
+      '<service android:name="com.lib.Sync" android:exported="true" />',
+      'com.lib.Sync',
+    ],
+    [
+      'a provider',
+      '<provider android:name="com.lib.Files" android:exported="true" />',
+      'com.lib.Files',
+    ],
+    [
+      'an alias',
+      '<activity-alias android:name="com.lib.Alias" android:exported="true" />',
+      'com.lib.Alias',
+    ],
+    [
+      'a component that only an intent filter opens',
+      '<receiver android:name="com.lib.Boot"><intent-filter /></receiver>',
+      'com.lib.Boot',
+    ],
+    ['an allowed receiver without its permission', receiver(FIREBASE, ''), FIREBASE],
+    ['an allowed receiver with another permission', receiver(PROFILE, C2DM), PROFILE],
+    [
+      'an export written in capitals',
+      '<service android:name="com.lib.Loud" android:exported="TRUE" />',
+      'com.lib.Loud',
+    ],
+    [
+      'an export left to a resource',
+      '<service android:name="com.lib.Ref" android:exported="@bool/open" />',
+      'com.lib.Ref',
+    ],
+  ])('refuses %s that a library exports', (_what, component, name) => {
+    expect(withComponents(launcher + component)).toEqual([
+      `staging: the merged release manifest exports ${name} to other apps, which PT-MOB-04 does not list`,
+    ]);
+  });
+
+  it("refuses a permission the merge declares in another package's name", () => {
+    const declared = merged(
+      `<permission android:name="${C2DM}" android:protectionLevel="normal" />`,
+      'android:usesCleartextTraffic="false"',
+      launcher + receiver(FIREBASE, C2DM),
+    );
+    expect(mergedManifestProblems('staging', declared)).toEqual([
+      `staging: the merged release manifest declares ${C2DM}, a permission outside the app's own name`,
+    ]);
+  });
+
+  it.each([['android:allowBackup="true"'], ['']])(
+    'refuses a merge that leaves Android backup on (%s)',
+    (backup) => {
+      expect(
+        mergedManifestProblems(
+          'production',
+          merged('', 'android:usesCleartextTraffic="false"', '', backup),
+        ),
+      ).toEqual([
+        'production: the merged release manifest does not set android:allowBackup="false"',
+      ]);
+    },
+  );
 });
 
 // B25: what expo-notifications brings into the merged manifest (its own manifest, firebase-messaging's and

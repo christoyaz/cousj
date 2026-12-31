@@ -1,6 +1,6 @@
 # pub-01 (05 §19.2; demo scene DS-02): a driver offers one day's trip to a campus, on tomorrow at 12:00 (a slot free on
-# the seed: the publish is refused within 30 minutes of the driver's own trip, and Karim's seeded trips leave at 07:25, 07:30 and 17:30; DS-02's
-# Monday 07:25 needs the Monday chip, which sits off screen in the chip row). The campus is the one CAMPUS_CODE names
+# the seed: the publish is refused within 30 minutes of the driver's own trip, and Karim's seeded trips leave at 07:05, 07:20, 07:30 and 17:30; DS-02's
+# Monday 07:20 needs the Monday chip, which sits off screen in the chip row). The campus is the one CAMPUS_CODE names
 # (09 §4.5: CST by default, then CSH), never a hard-coded name; the point is placed by a tap on the map; an arrival time
 # the drive cannot meet shows its inline fault and keeps Next inactive (asserted); a time it can meet lets the trip be published, and
 # the Trips tab then shows the trip under that campus. Run it signed in as the driver: MAESTRO_PERSONA_USERNAME=
@@ -160,10 +160,10 @@ tags:
           end: '80%,50%'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # The Trips tab lists the new trip: its day's section holds a row that leaves at the chosen time (12:00 is free on the
-# seed: Karim's own trips leave at 07:25, 07:30 and 17:30), and the campus is the one asked for.
+# seed: Karim's own trips leave at 07:05, 07:20, 07:30 and 17:30), and the campus is the one asked for.
 - tapOn: 'Trips.*'
 - extendedWaitUntil:
     visible:

@@ -113,7 +113,6 @@ export function TripsScreen() {
         style={{
           flex: 1,
           backgroundColor: theme.colors.background,
-          paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'],
         }}
       >
         <OfflineNotice loaded={query.status === 'ready'} />
@@ -123,13 +122,19 @@ export function TripsScreen() {
           </View>
         ) : null}
         {query.status === 'error' && failure !== null ? (
-          <ErrorState
-            text={t(failure.key, failure.params)}
-            onRetry={refetch}
-            onHelp={() => router.push('/help')}
-            retrying={query.retrying}
-            testID="trips.error"
-          />
+          // The full error stands clear of the title; only the list sits right under it.
+          <View
+            testID="trips.error-room"
+            style={{ flex: 1, paddingTop: offline ? 0 : theme.space['9'] + theme.space['3'] }}
+          >
+            <ErrorState
+              text={t(failure.key, failure.params)}
+              onRetry={refetch}
+              onHelp={() => router.push('/help')}
+              retrying={query.retrying}
+              testID="trips.error"
+            />
+          </View>
         ) : (
           <TripsList
             filter={filter}

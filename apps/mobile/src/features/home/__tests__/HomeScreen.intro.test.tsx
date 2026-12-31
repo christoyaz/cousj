@@ -71,7 +71,7 @@ describe('Home: How CoUSJ works once, after the first run (05 M11, S0-88)', () =
     await renderWithI18n(<HomeScreen />);
     expect(screen.queryByRole('button', { name: GOT_IT })).toBeNull();
     expect(
-      isHiddenFromAccessibility(screen.getByTestId('home', { includeHiddenElements: true })),
+      isHiddenFromAccessibility(screen.getByTestId('home-page', { includeHiddenElements: true })),
     ).toBe(false);
   });
 
@@ -81,7 +81,7 @@ describe('Home: How CoUSJ works once, after the first run (05 M11, S0-88)', () =
     expect(screen.getByText(TITLE)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: GOT_IT })).toBeOnTheScreen();
     expect(
-      isHiddenFromAccessibility(screen.getByTestId('home', { includeHiddenElements: true })),
+      isHiddenFromAccessibility(screen.getByTestId('home-page', { includeHiddenElements: true })),
     ).toBe(true);
   });
 
@@ -103,7 +103,7 @@ describe('Home: How CoUSJ works once, after the first run (05 M11, S0-88)', () =
     await fireEvent.press(screen.getByRole('button', { name: GOT_IT }));
     expect(screen.queryByRole('button', { name: GOT_IT })).toBeNull();
     expect(
-      isHiddenFromAccessibility(screen.getByTestId('home', { includeHiddenElements: true })),
+      isHiddenFromAccessibility(screen.getByTestId('home-page', { includeHiddenElements: true })),
     ).toBe(false);
     await view.unmount();
     await renderWithI18n(<HomeScreen />);

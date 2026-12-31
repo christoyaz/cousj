@@ -2,11 +2,17 @@
 // build has no label for reads as the group's generic label and never as the raw value.
 import { SANCTION_REASON_CODES, type SanctionReasonCode } from '@cousj/api-client';
 import type { TFunction } from 'i18next';
+import type { StatusTone } from '../../components/StatusBadge';
 
 export function statusLabel(t: TFunction, status: string): string {
   return t(`console.sanctions.status.${status}`, {
     defaultValue: t('console.sanctions.status.unknown'),
   });
+}
+
+/** The badge colour of an account state: only the states that restrict the member stand out. */
+export function accountTone(status: string): StatusTone {
+  return status === 'suspended' || status === 'banned' ? 'error' : 'neutral';
 }
 
 export function stepLabel(t: TFunction, step: string): string {

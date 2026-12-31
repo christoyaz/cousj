@@ -134,6 +134,7 @@ describe('the lane of the signed-in suite', () => {
 
   it.each([
     ['ios-signed-in', 'ios-sim-signed-in'],
+    ['ios-sign-in', 'ios-sim-signed-in'],
     ['ios-evidence', 'ios-sim-lane'],
   ])('suite %s starts %s', (suite, workflow) => {
     const request = buildRequest({ token: 't', appId: 'a1', branch: 'main', suite });
@@ -156,6 +157,15 @@ describe('the flows of the signed-in suite', () => {
       'map/sheet-heights.yaml',
       'trips/trip-page.yaml',
     ]);
+  });
+
+  // A tag of its own, so that a run can prove the sign-in alone before the other flows cost minutes (issue #74).
+  it('can run the sign-in alone', () => {
+    const alone = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.yaml'))
+      .filter((file) => /^ {2}- ios-sign-in$/m.test(read(`e2e/maestro/${file}`)));
+    expect(alone).toEqual(['auth/sign-in.yaml']);
   });
 
   it('answer the "Open in" question iOS asks after each link', () => {

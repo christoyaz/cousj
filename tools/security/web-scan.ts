@@ -210,13 +210,27 @@ export async function signIn(
 }
 
 /**
+ * One more try when a request fails before any answer. A scanner runs for minutes with this process blocked, so a
+ * kept connection is closed by the time it is used again, and only the next request opens a new one.
+ */
+async function reach(get: () => Promise<Response>): Promise<Response> {
+  try {
+    return await get();
+  } catch {
+    return get();
+  }
+}
+
+/**
  * Whether the target is there before it is scanned. Over https the certificate must verify, so an IP address that has
  * passed to someone else is not probed; that does not cover the DNS name itself passing to another holder, who can get
  * a certificate for it. With a marker, the target must also serve our own page. No redirect is followed.
  */
 export async function answers(get: typeof fetch, url: string, marker?: string): Promise<boolean> {
   try {
-    const response = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+    const response = await reach(() =>
+      get(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) }),
+    );
     if (marker === undefined) return true;
     return response.status === 200 && (await response.text()).includes(marker);
   } catch {
@@ -248,11 +262,13 @@ export async function stillMember(
   get: typeof fetch,
   who: { apiUrl: string; publishableKey: string; token: string },
 ): Promise<void> {
-  const response = await get(`${who.apiUrl}/rest/v1/rpc/get_my_recent_campuses`, {
-    method: 'POST',
-    headers: { apikey: who.publishableKey, authorization: `Bearer ${who.token}` },
-    signal: AbortSignal.timeout(30_000),
-  });
+  const response = await reach(() =>
+    get(`${who.apiUrl}/rest/v1/rpc/get_my_recent_campuses`, {
+      method: 'POST',
+      headers: { apikey: who.publishableKey, authorization: `Bearer ${who.token}` },
+      signal: AbortSignal.timeout(30_000),
+    }),
+  );
   if (!response.ok) fail('the persona is no longer a member');
 }
 

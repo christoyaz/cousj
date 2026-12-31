@@ -108,7 +108,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   return (
     <View style={{ flex: 1 }}>
       <View
-        testID="home"
+        testID="home-page"
         {...(intro.visible ? hiddenFromAccessibility : {})}
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.background }}
       >

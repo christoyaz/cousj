@@ -33,6 +33,7 @@ import { driverDay, type DayStop } from '../trip-day-driver';
 import { AbsentSheet } from './AbsentSheet';
 import { CodeEntry } from './CodeEntry';
 import { InterruptTripHost } from './InterruptTripHost';
+import { LiveTrafficButton } from './LiveTrafficButton';
 import type { InterruptReason } from '../interrupt-trip';
 import { useContestWindow } from '../useContestWindow';
 import type { TripDayActions } from '../useTripDayActions';
@@ -277,7 +278,7 @@ function TripDayView({
           stops={stops}
           chips={chips}
           campus={{ at: campusAt, code: trip.campus.code }}
-          attributionBottom={sheetHeight}
+          attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />
       ) : null}
@@ -294,7 +295,6 @@ function TripDayView({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
           outlined
         />
       </View>
@@ -451,9 +451,12 @@ function TripDayView({
             {over !== undefined ||
             (next === null ? campusTime : time(next.stop)) === null ? null : (
               // the driver's times are the planned ones: no traffic has a part in them (05 M36)
-              <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('tripday.eta.estimate')}
-              </AppText>
+              <>
+                <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {t('tripday.eta.estimate')}
+                </AppText>
+                {campusAt === undefined ? null : <LiveTrafficButton campus={campusAt} />}
+              </>
             )}
           </View>
         }

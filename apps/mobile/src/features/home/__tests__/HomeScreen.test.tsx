@@ -406,10 +406,10 @@ describe('HomeScreen (M11)', () => {
     await render();
     expect(screen.getByText('Leaves')).toBeOnTheScreen();
     expect(screen.queryByText('Arrives by')).toBeNull();
-    expect(screen.getByText('2 passengers, 1 seat left')).toBeOnTheScreen();
+    expect(screen.getByText('2 passengers · 1 seat left')).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', {
-        name: /^Tomorrow · From CST Mar Roukoz, leaves at .*, 2 passengers, 1 seat left$/,
+        name: /^Tomorrow · Driving from CST Mar Roukoz, leaves at .*, 2 passengers, 1 seat left$/,
       }),
     );
     expect(mockPush.mock.calls).toEqual([
@@ -450,7 +450,9 @@ describe('HomeScreen (M11)', () => {
       mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
       await renderWithI18n(<HomeScreen />);
       await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
-      await fireEvent.press(screen.getByRole('button', { name: /^Today · From CST Mar Roukoz,/ }));
+      await fireEvent.press(
+        screen.getByRole('button', { name: /^Today · Driving from CST Mar Roukoz,/ }),
+      );
       expect(mockPush.mock.calls).toEqual([
         [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
         [{ pathname: '/trip/[tripId]', params: { tripId: TRIP } }],
