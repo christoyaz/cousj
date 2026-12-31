@@ -2074,6 +2074,7 @@
   "settings.eta.tod_factors.help": "The traffic factors by day and hour that stretch the travel time of a route.",
   "settings.features.admin_stats.help": "Shows or hides the Stats page to staff. Keep it off until the extras are signed off.",
   "settings.features.group_chat.help": "Will turn on the group chat of a trip. Not available yet, and it cannot be changed here.",
+  "settings.features.impact.help": "Shows or hides Your impact in the app and the USJ totals on the Stats page. It works without cost sharing. Keep it off until the privacy notice names the savings records, the money saved and the travel answer.",
   "settings.features.instant_booking.help": "Will turn on booking without the driver's approval. Not available yet, and it cannot be changed here.",
   "settings.features.live_location.help": "Turns live location sharing on or off. Turning it off ends every sharing session at once and stops new ones.",
   "settings.features.live_traffic.help": "Shows or hides the See live traffic button on the trip day, which opens Google Maps on the campus. Keep it off until the privacy notice says so.",

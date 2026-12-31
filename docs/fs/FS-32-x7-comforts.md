@@ -36,7 +36,7 @@
 
 **Place search (B94).** The pin screen shows "Search for a place". It finds landmarks, meeting points, highway exits and town names in the app's own list; choosing one moves the map. No outside geocoder is called. On `main` the town and village names are not in the demo data yet (pull request #1378 was open).
 
-**Statistics page (B95).** The console's Stats page shows counts for a period and a campus: members, trips, seats, requests, reliability events, reports and sanctions, and, only while `features.pricing` is on, the Impact USJ block, which the period and campus filters do not change.
+**Statistics page (B95).** The console's Stats page shows counts for a period and a campus: members, trips, seats, requests, reliability events, reports and sanctions, and, only while `features.impact` is on, the Impact USJ block, which the period and campus filters do not change.
 
 **Offline trip card (B96).** When the Trips tab reads the member's trips, it keeps a card on the phone for each booked seat, and each trip with a passenger, leaving within 24 hours; a member who has not opened Trips in that time has no card. While the server cannot be reached, Home shows "Your next ride", which opens the card (M70): names, pickup place and times.
 
