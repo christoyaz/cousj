@@ -647,6 +647,7 @@ Paper derives radii from `theme.roundness`: buttons use 5 × roundness and cards
 | `offline` | `cloud-off-outline` | `cloud-off` | no |
 | `refresh` | `refresh` | `refresh-cw` | no |
 | `settings` / `help` / `logout` / `export` | `cog-outline` / `help-circle-outline` / `logout` / `download-outline` | `settings` / `circle-help` / `log-out` / `download` | logout: yes |
+| `language` / `document` (M64's Language and Privacy notice rows, issue 1418) | `translate` / `file-document-outline` | `languages` / `file-text` | no |
 | `signIn` (new Fri 2 Oct 2026: M02's "Sign in with your USJ account" button, as drawn on S1-People) | `login-variant` | `log-in` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | yes |
 | `overflow` (new Fri 2 Oct 2026: the overflow menu of the person card and the chat header: Report, Block) | `dots-vertical` | `ellipsis-vertical` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | no |
 | `chevron.next` / `chevron.expand` | `chevron-right` / `chevron-down` | `chevron-right` / `chevron-down` | next: yes |
@@ -1218,7 +1219,7 @@ Our overlay colours on style D (variant D's `overlay`, equal to the `color.map.*
 | 2.3.1 Three flashes | A | Pulse at 1600 ms; nothing flashes | Review |
 | 2.4.3 / 2.4.7 Focus order and visible | A / AA | Order follows the visual order; focus ring 2 dp `primary` | Keyboard pass |
 | 2.4.11 Focus not obscured | AA | Sticky bars and sheets never cover the focused element (`KeyboardAvoidingView`, scroll-into-view) | Keyboard pass on forms |
-| 2.5.1 Pointer gestures | A | Pinch zoom has +/−; no swipe-only actions (swipe-to-cancel is not used) | DR-9 |
+| 2.5.1 Pointer gestures | A | Pinch zoom has +/− (Home's map excepted since Thu 31 Dec 2026, issue 1418 H1: "Where to?" lists the same campuses); no swipe-only actions (swipe-to-cancel is not used) | DR-9 |
 | 2.5.2 Pointer cancellation | A | Actions fire on release (`Pressable` `onPress`) | — |
 | 2.5.3 Label in name | A | The visible label starts the accessible name | RNTL |
 | 2.5.7 Dragging movements | AA | Pin by tap / location / named place; sheets have buttons; no slider without buttons | DR-9 |

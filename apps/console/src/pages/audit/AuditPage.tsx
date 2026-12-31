@@ -22,6 +22,7 @@ import { DetailSheet } from '../../components/DetailSheet';
 import { UserChip } from '../../components/UserChip';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
+import { CARD } from '../look';
 
 const ACTIONS = [
   'account',
@@ -236,7 +237,7 @@ export function AuditPage() {
       <p className="text-muted-foreground">{t('console.auditLog.hint')}</p>
       <form
         aria-label={t('console.auditLog.filter.title')}
-        className="flex flex-wrap items-end gap-3"
+        className={`flex flex-wrap items-end gap-3 ${CARD}`}
         noValidate
         onSubmit={submit}
       >

@@ -94,6 +94,8 @@ export interface CousjMapProps {
   onLocationGranted?: () => void;
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
+  /** Where the compass sits (shown when the map is turned), for a screen with its own button at the top. */
+  compassPosition?: { top: number; right: number };
   /** Where the location explainer starts, for a screen with its own button at the top (M17's Back). */
   explainerTop?: number;
   children?: ReactNode;
@@ -128,6 +130,7 @@ export function CousjMap({
   onLoadState,
   onLocationGranted,
   attributionBottom,
+  compassPosition,
   explainerTop,
   children,
   cover,
@@ -250,6 +253,7 @@ export function CousjMap({
           attribution={false}
           logo={false}
           tintColor={theme.colors.primary}
+          {...(compassPosition === undefined ? {} : { compassPosition })}
           onPress={(event: NativeSyntheticEvent<PressEvent>) => {
             const [lng, lat] = event.nativeEvent.lngLat;
             onPress?.({ lat, lng });
@@ -276,8 +280,22 @@ export function CousjMap({
         </Map>
       )}
       {cover}
-      <View style={{ position: 'absolute', end: edge, bottom: attributionBottom ?? edge }}>
-        <AttributionControl />
+      {/* Held off both edges, so a credit long enough to wrap never runs into a rounded corner (M20). */}
+      <View
+        testID="map-attribution-row"
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          start: edge,
+          end: edge,
+          bottom: attributionBottom ?? edge,
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <AttributionControl />
+        </View>
       </View>
       {explainer !== null && (
         <View

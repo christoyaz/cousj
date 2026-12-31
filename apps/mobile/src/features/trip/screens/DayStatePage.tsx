@@ -43,7 +43,7 @@ export function DayStatePage({
       >
         <AppIconButton
           icon="back"
-          outlined
+          floating
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
           testID={`${testID}.back`}
