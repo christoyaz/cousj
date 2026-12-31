@@ -156,8 +156,8 @@
 	log_append request_id {http.request.uuid}
 
 	# A browser may read an answer from the console's origin only (ASVS 3.4.2): the gateway allows any origin, so its
-	# allow headers are dropped for every other one. The apps send no Origin. Behind a WAF the browser's scheme is
-	# still https.
+	# allow headers are dropped for every other one. CORS does not apply to the apps, which are not browsers. Behind a
+	# WAF the browser's scheme is still https.
 	@foreign_origin {
 		header Origin *
 		not header Origin https://console.{$PUBLIC_BASE_DOMAIN}
