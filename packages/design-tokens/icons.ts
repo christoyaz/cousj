@@ -139,6 +139,8 @@ export const icons = {
   'status.ok': { mdi: 'check-circle-outline', lucide: 'circle-check', mirrorInRtl: false },
   'status.error': { mdi: 'alert-circle-outline', lucide: 'circle-alert', mirrorInRtl: false },
   'status.warning': { mdi: 'alert-outline', lucide: 'triangle-alert', mirrorInRtl: false },
+  language: { mdi: 'translate', lucide: 'languages', mirrorInRtl: false },
+  document: { mdi: 'file-document-outline', lucide: 'file-text', mirrorInRtl: false },
   'status.info': { mdi: 'information-outline', lucide: 'info', mirrorInRtl: false },
   offline: { mdi: 'cloud-off-outline', lucide: 'cloud-off', mirrorInRtl: false },
   refresh: { mdi: 'refresh', lucide: 'refresh-cw', mirrorInRtl: false },

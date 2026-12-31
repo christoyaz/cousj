@@ -1,4 +1,4 @@
-// The route of M15b and Profile's "Your impact" row, both behind features.pricing (05 §4.5 S-FLAG): the flag
+// The route of M15b and Profile's "Your impact" row, both behind features.impact (05 §4.5 S-FLAG): the flag
 // and the two RPCs are fakes at the api-client, so the hooks run as built. Fictitious figures.
 import type * as ApiClient from '@cousj/api-client';
 import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
@@ -75,10 +75,11 @@ const refocus = async () => {
 };
 
 describe('ImpactRoute', () => {
-  it('reads features.pricing, then the figures, under its own bar', async () => {
+  it('reads features.impact, not the price switch, then the figures, under its own bar', async () => {
     await renderWithI18n(<ImpactRoute />);
     await settle();
-    expect(mockFlag).toHaveBeenCalledWith(expect.anything(), 'pricing', expect.anything());
+    expect(mockFlag).toHaveBeenCalledWith(expect.anything(), 'impact', expect.anything());
+    expect(mockFlag).not.toHaveBeenCalledWith(expect.anything(), 'pricing', expect.anything());
     expect(screen.getByText('Your impact')).toBeOnTheScreen();
     expect(screen.getByLabelText('CO₂ saved, about 7.3 kg')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));

@@ -1,5 +1,5 @@
 // The data of M15b and of Profile's "Your impact" row (05 M15, M15b), each call under 05 §4.4's 10 s. Both
-// hang on features.pricing (lib/feature-flags.ts): get_impact_summary() is not called unless the flag is on,
+// hang on features.impact (lib/feature-flags.ts): get_impact_summary() is not called unless the flag is on,
 // since switched off it answers "no figures", which would read as "Not available yet". The page shows a saved
 // commute answer only once the server has stored it.
 import {
@@ -29,7 +29,7 @@ const read = (controller: AbortController) =>
   withinLimit((signal) => getImpactSummary(getSupabase(), signal), controller);
 
 export interface ImpactPage {
-  /** features.pricing is off: the route leaves. */
+  /** features.impact is off: the route leaves. */
   off: boolean;
   state: ImpactState;
   saving: boolean;
@@ -39,7 +39,7 @@ export interface ImpactPage {
 }
 
 export function useImpact(): ImpactPage {
-  const flag = useFeatureFlag('pricing');
+  const flag = useFeatureFlag('impact');
   const [state, setState] = useState<ImpactState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -121,11 +121,11 @@ export interface ImpactRow {
 const UNSURE: readonly string[] = ['timeout', 'network', 'unknown'];
 
 /**
- * null while features.pricing is not on: no row (S-FLAG). Read again each time the tab comes into view, the
+ * null while features.impact is not on: no row (S-FLAG). Read again each time the tab comes into view, the
  * flag too when it could not be read.
  */
 export function useImpactRow(): ImpactRow | null {
-  const { state: flag, retry } = useFeatureFlag('pricing');
+  const { state: flag, retry } = useFeatureFlag('impact');
   const [row, setRow] = useState<ImpactRow>({});
   // A ref, so that the retry runs when the tab comes into view and not each time a read fails.
   const flagNow = useRef(flag);

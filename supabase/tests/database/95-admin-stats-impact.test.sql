@@ -40,9 +40,9 @@ create function pg_temp.since() returns date language sql as $$
   select private.semester_start((now() at time zone 'Asia/Beirut')::date) $$;
 
 update public.app_settings set value = 'true' where key = 'features.admin_stats';
-select is(pg_temp.impact(), 'null'::jsonb, 'pricing off: no Impact block');
+select is(pg_temp.impact(), 'null'::jsonb, 'impact off: no Impact block');
 
-update public.app_settings set value = 'true' where key = 'features.pricing';
+update public.app_settings set value = 'true' where key = 'features.impact';
 delete from private.impact_steps;
 select is(pg_temp.impact(), jsonb_build_object('since', pg_temp.since(), 'through', null, 'totals', null),
   'before the first step there is no figure, only the semester');

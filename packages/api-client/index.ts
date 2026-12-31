@@ -774,6 +774,9 @@ export {
   type RoleClient,
   type RoleInput,
 } from './src/admin-staff.ts';
+// B50: members who search unusually often.
+export type { SearchFlags } from '@cousj/schemas';
+export { adminListSearchFlags, type SearchFlagsClient } from './src/admin-search-flags.ts';
 // B41: the console's Users search and detail.
 export type { UserDetail, UserHit, UserSearch } from '@cousj/schemas';
 export {

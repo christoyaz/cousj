@@ -75,10 +75,11 @@ tags:
           visible:
             id: 'find.route'
           timeout: 5000
-- extendedWaitUntil:
-    visible:
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
       id: 'find.time'
-    timeout: 30000
+    timeout: 60000
 # The time: Android's dialog closes on OK; the iOS wheels take the time they show when the field is pressed again.
 - tapOn:
     id: 'find.time'
