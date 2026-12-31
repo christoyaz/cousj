@@ -6,6 +6,7 @@
 // tools/seed/seed-safety.ts, and the rest of 02 §14.4 arrives with its steps. Prints the script with `node tools/seed/seed.ts --now <iso>`.
 import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
+import { carsSql } from './seed-cars.ts';
 import { extrasSql } from './seed-extras.ts';
 import { impactSql } from './seed-impact.ts';
 import { ridesSql } from './seed-rides.ts';
@@ -688,6 +689,7 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
   out.push(marksSql(plan, now));
   out.push(ratingsSql(plan, now));
   out.push(extrasSql(plan, now));
+  out.push(carsSql(plan));
   out.push(impactSql(plan, now));
   return out.join('\n');
 }

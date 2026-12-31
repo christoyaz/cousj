@@ -4,8 +4,8 @@
 # CLEAR_CHROME=yes (an emulator only: it deletes all of Chrome's data).
 # SAFETY: the plate is a sentinel `X` plate. Type no real one.
 # State it needs: the local stack; `pnpm demo:reset --target local --today-in 220`; then, on the LOCAL database only,
-# features.vehicles on (psql: update public.app_settings set value = 'true' where key = 'features.vehicles';). The
-# Android lane does both itself (tools/ci/maestro-run.ts flowSql).
+# features.vehicles on and Karim's seeded car removed (tools/ci/maestro-run.ts CAR_FLOW_SQL). The Android lane does
+# both itself (flowSql).
 # Not covered: the photo (B58, its screens are not built), the person card, editing or removing a car, a car that is not
 # in the list.
 # NOT PASSED YET: run 52250511279 (28 Dec 2026, API 34) crashed after Save ("View already has a parent"); fixed since
@@ -25,7 +25,7 @@ tags:
     timeout: 30000
 - tapOn:
     id: 'profile-row-myCars'
-# The seed gives nobody a car.
+# The run has removed Karim's seeded car (flowSql).
 - extendedWaitUntil:
     visible:
       id: 'my-cars.empty'

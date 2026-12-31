@@ -211,20 +211,23 @@ end
 $$;
 `;
 
-// e3-01: both price switches on, "Your impact" too, and a car for Karim. A block, so a seed with no such driver or model fails the step
-// instead of running the flow with no car.
+// e3-01: both price switches on and "Your impact" too. The demo seed gives Karim a car; a block, so a seed without it
+// fails the step instead of running the flow with no car.
 const PRICE_SQL = `update public.app_settings set value = 'true' where key in ('features.vehicles', 'features.pricing', 'features.impact');
 do $$
 begin
-  insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, is_default)
-  select u.id, m.id, 2026, 'grey', 'X123', true
-  from auth.users as u, public.vehicle_models as m
-  where u.email = 'karim.haddad@net.demo.usj.test' and m.slug = 'ademe-kia-picanto-ice-1.2-at-2026';
-  if not found then
-    raise exception 'the seed has no driver or model for the price flow';
+  if not exists (select 1 from public.vehicles as v join auth.users as u on u.id = v.owner_id
+    where u.email = 'karim.haddad@net.demo.usj.test' and v.is_default and v.archived_at is null) then
+    raise exception 'the seed gives the driver of the price flow no car';
   end if;
 end
 $$;
+`;
+
+// e1-01 adds Karim's car by hand, from an empty "My cars": the seeded one is removed first, on the local database.
+const CAR_FLOW_SQL = `update public.app_settings set value = 'true' where key = 'features.vehicles';
+delete from public.vehicles as v using auth.users as u
+where u.id = v.owner_id and u.email = 'karim.haddad@net.demo.usj.test';
 `;
 
 /**
@@ -285,6 +288,7 @@ $$;
  * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
  */
 export function flowSql(file: string): string | undefined {
+  if (file === 'e1/photo-and-car.yaml') return CAR_FLOW_SQL;
   if (file === 'e3/price-lower-free.yaml') return PRICE_SQL;
   if (file === 'notifications/inbox-routes.yaml') return TRIP_CHANGE_SQL;
   // Dated back (resetArgs), the trip is already due to be closed by the job, which would leave no late mark.
@@ -302,7 +306,6 @@ export function flowSql(file: string): string | undefined {
 }
 
 const FLOW_FLAGS: Record<string, string> = {
-  'e1/photo-and-car.yaml': 'features.vehicles',
   'e4/double-blind.yaml': 'features.ratings',
   'e5/emergency.yaml': 'features.urgence',
 };
