@@ -6,7 +6,7 @@
 // the sign-in and gives the state. Help sits at the bottom (S0-76) and "cancelled" is said aloud (07 4.1.3).
 // The Privacy notice and Community charter links wait for the bundled copy M66 shows before sign-in (Q84 b).
 import { tokens } from '@cousj/design-tokens';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Image,
@@ -23,6 +23,10 @@ import { errorText, type AppError, type ErrorText } from '../../../lib/errors';
 import { useBrandStyle } from '../../../theme/brand-font';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ErrorState, StatusStrip } from '../../../ui';
+import { useTopOffset } from '../../../ui/RibbonFrame';
+
+/** Wider than an Inter ExtraBold lower-case letter runs, as a share of the font size. */
+const EM_PER_LETTER = 0.65;
 
 const LOGO_WIDTH = 200; // S0-75: "USJ's full logo (200 wide)"
 // Both sides are set: with only a width, Yoga took the picture's own height and drew it about 1024 wide.
@@ -60,8 +64,32 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
   const brand = useBrandStyle('headline');
   // The logo sits 180 dp down an 800 dp board (M02), status bar included; less on a shorter screen, and large
   // text takes its room from here (a scroll view cannot shrink a child).
-  const { height, fontScale } = useWindowDimensions();
-  const lead = Math.max(0, Math.round((height * 180) / 800 / Math.max(1, fontScale)) - top);
+  const { width, height, fontScale } = useWindowDimensions();
+  // Under the environment ribbon the page starts lower by the ribbon's head, status bar included.
+  const head = useTopOffset();
+  // Once the page does not fit, nothing is kept above the logo: at large text that room only pushes the button
+  // further down. Latched per window and text size, so the page does not flip between the two.
+  const size = `${width}x${height}x${fontScale}`;
+  // The two come from separate callbacks, in either order.
+  const viewport = useRef(0);
+  const content = useRef(0);
+  const [overflows, setOverflows] = useState<string>();
+  const lead =
+    overflows === size
+      ? 0
+      : Math.max(
+          0,
+          Math.round((height * 180) / 800 / Math.max(1, fontScale)) - Math.max(top, head),
+        );
+  // A word never breaks: the headline grows with the phone's text size only while its longest word fits the
+  // column (07 §3.3's capped places).
+  const headline = t('auth.welcome.headline');
+  const longest = Math.max(...headline.split(/\s+/).map((word) => word.length));
+  const column = width - 2 * theme.space['7'];
+  const cap = Math.max(1, column / (longest * EM_PER_LETTER * Number(brand.fontSize)));
+  const measured = () => {
+    if (viewport.current > 0 && content.current > viewport.current + 1) setOverflows(size);
+  };
   const page = { flex: 1, backgroundColor: theme.colors.surface };
   const cancelled =
     state.kind === 'ready' && state.notice === 'cancelled' ? t('errors.auth.cancelled') : null;
@@ -92,9 +120,17 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
   // The inset pads around the scroll area, not its content: at large text the button would else start under
   // the system bar, where a tap on it is a tap on Home.
   return (
-    <View style={{ ...page, paddingBottom: bottom }}>
+    <View testID="welcome.frame" style={{ ...page, paddingBottom: bottom }}>
       <ScrollView
         testID="welcome.page"
+        onLayout={(event) => {
+          viewport.current = event.nativeEvent.layout.height;
+          measured();
+        }}
+        onContentSizeChange={(_width, tall) => {
+          content.current = tall;
+          measured();
+        }}
         contentContainerStyle={{
           flexGrow: 1,
           paddingTop: top,
@@ -112,6 +148,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
             style={{ width: LOGO_WIDTH, height: LOGO_HEIGHT, alignSelf: 'center' }}
           />
           <Text
+            maxFontSizeMultiplier={cap}
             accessibilityRole="header"
             textBreakStrategy="balanced"
             style={{
@@ -121,7 +158,7 @@ export function WelcomeScreen({ state, onSignIn, onHelp }: WelcomeScreenProps) {
               marginTop: theme.space['6'] + theme.space['1'],
             }}
           >
-            {t('auth.welcome.headline')}
+            {headline}
           </Text>
           {state.kind === 'refused' || state.kind === 'offline' ? (
             <View style={{ height: theme.space['7'] }} />
