@@ -187,6 +187,13 @@ describe('SettingsScreen as the M64 board draws it', () => {
     expect(style(screen.getByTestId('settings-language'))).toMatchObject({
       flexDirection: 'row',
     });
+    // Under the row, not a column of it (it would be 0 wide there).
+    expect(
+      within(screen.getByTestId('settings-language')).queryByTestId(
+        'settings-language-divider',
+        hidden,
+      ),
+    ).toBeNull();
     expect(screen.getByTestId('settings-language-divider', hidden)).toHaveStyle({
       marginStart: 16,
       marginEnd: 16,

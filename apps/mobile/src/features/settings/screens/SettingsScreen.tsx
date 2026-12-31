@@ -190,8 +190,8 @@ export function SettingsScreen({
                   {[t('settings.language.value'), t('settings.language.later')].join(SEPARATOR)}
                 </AppText>
               </View>
-              <InsetDivider testID="settings-language-divider" />
             </View>
+            <InsetDivider testID="settings-language-divider" />
           </View>
           <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
             <SectionHeader title={t('settings.group.about')} />
