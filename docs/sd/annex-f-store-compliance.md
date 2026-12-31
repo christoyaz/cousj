@@ -33,7 +33,7 @@ The draft text is [`docs/runbooks/play-foreground-service-declaration.md`](../ru
 
 > The driver's position is also sent to our server to work out arrival times, which the booked passengers receive, also while the position is hidden.
 
-The runbook's text does not yet hold these two sentences; it must before any submission. Still open:
+The runbook holds both sentences. Still open:
 
 - the rest of the text is a draft for the student to approve;
 - the [Play check](../gates/G-C-play-check.md) asks for a sentence on what happens to the user if the service is interrupted, and for the use-case choice;
@@ -48,16 +48,17 @@ The runbook's text does not yet hold these two sentences; it must before any sub
 
 These describe the app with the extras switched off.
 
-| Data                                                   | Answer                                                                                                                                                                                                                                                     |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Precise location                                       | Collected. Live position: shared with the trip's passengers, processed without being stored, required for drivers on a trip they drive. Pins, stops, routes and a saved home point: **stored**, and shown to other members as the privacy notice describes |
-| Name, e-mail address, account identifiers              | Collected, stored, required. The name is shown to other members; the e-mail only to administrators                                                                                                                                                         |
-| Messages and other user content (notes, reports)       | Collected, stored, optional except what a trip needs                                                                                                                                                                                                       |
-| Push token and device identifiers                      | Collected, stored, optional; used for notifications                                                                                                                                                                                                        |
-| Phone number, photos, contacts, health, financial data | Not collected                                                                                                                                                                                                                                              |
-| Advertising, analytics, tracking                       | None                                                                                                                                                                                                                                                       |
-| Encrypted in transit                                   | Yes on the deployed server; the development build alone allows plain HTTP                                                                                                                                                                                  |
-| Deletion request                                       | In the app: built. The web link Google asks for is not published, so this cannot be answered "yes" yet                                                                                                                                                     |
+| Data                                                   | Answer                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Precise location                                       | Collected. Live position: shared with the trip's passengers, processed without being stored, required for drivers on a trip they drive. Pins, stops and routes: **stored**, and shown to other members as the privacy notice describes. A saved home point: **stored**, shown only to the member who saved it |
+| Name, e-mail address, account identifiers              | Collected, stored, required. The name is shown to other members; the e-mail only to administrators                                                                                                                                                                                                            |
+| Messages and other user content (notes, reports)       | Collected, stored, optional except what a trip needs                                                                                                                                                                                                                                                          |
+| Push token and device identifiers                      | Collected, stored, optional; used for notifications                                                                                                                                                                                                                                                           |
+| Phone number, photos, contacts, health, financial data | Not collected                                                                                                                                                                                                                                                                                                 |
+| Advertising, analytics, tracking                       | None                                                                                                                                                                                                                                                                                                          |
+| Encrypted in transit                                   | Yes on the deployed server; the development build alone allows plain HTTP                                                                                                                                                                                                                                     |
+| Deletion request                                       | In the app: built. The web link Google asks for is not published, so this cannot be answered "yes" yet                                                                                                                                                                                                        |
+| Other data types and app activity                      | Collected, linked to the member, for app functionality: faculty, home campus, consents, blocks, trips, requests, bookings and reliability records. The exact Google categories are to be chosen at submission                                                                                                 |
 
 How Google's "shared" applies to the push services and map apps: [to be filled in by the project owner after reading the form's definitions]. Turning on cars or photos changes these answers.
 
@@ -79,5 +80,5 @@ It does not mention showing your own position on the home map, arrival detection
 
 1. Publish the web page for account deletion; try the deletion screen on a phone.
 2. Fill the filter's word list, the support contact and the moderation contact.
-3. Put the two approved sentences in the runbook; record the video; run on devices. No iPhone behaviour of sharing has been checked.
+3. Record the video; run on devices. No iPhone behaviour of sharing has been checked.
 4. Demo review account, privacy notice web address and store accounts: [to be filled in by the project owner].
