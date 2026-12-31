@@ -62,7 +62,7 @@ select is((select (v ->> 'departure_at')::timestamptz = t.departure_at
     and (v ->> 'latest_arrival_at')::timestamptz = t.latest_arrival_at
   from p1, public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'), true, 'the departure and the promise');
 select is((select v -> 'driver' from p1),
-  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false),
+  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false, 'has_photo', false),
   'the driver: the full name and the verified boolean only (S0-34, S0-35)');
 select is((select v ->> 'route' from p1),
   (select st_asencodedpolyline(t.route_line::geometry, 5) from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001'),
@@ -77,7 +77,7 @@ select is((select (v #> '{stops,0}') - 'eta_at'::text from p1),
 select is((select row(v #>> '{stops,1,kind}', v #>> '{stops,1,label}', v #>> '{stops,1,point,lat}', v #>> '{stops,1,point,lng}')::text from p1),
   '(pickup,"Zouk Mosbeh roundabout",33.9532,35.6106)', 'B1''s pickup at its exact point');
 select is((select v #> '{stops,1,rider}' from p1),
-  jsonb_build_object('id', pg_temp.uid('U-ACC'), 'first_name', 'Maya', 'last_name', 'Khoury', 'verified', false),
+  jsonb_build_object('id', pg_temp.uid('U-ACC'), 'first_name', 'Maya', 'last_name', 'Khoury', 'verified', false, 'has_photo', false),
   'its rider: the full name and the mark (02 §7.1, S0-35)');
 select is((select v #> '{stops,2,rider}' from p1), 'null'::jsonb, 'the campus has no rider');
 select ok((select bool_and((e ->> 'eta_at')::timestamptz is not distinct from s.planned_eta_at
@@ -119,7 +119,7 @@ update public.bookings as b set pickup_stop_id = s.id from public.trip_stops as 
 where s.booking_id = b.id and b.id = 'a3300000-0000-4000-8000-0000000000e1';
 update public.trips set seats_booked = 2 where id = 'a2800000-0000-4000-8000-000000000001';
 select is((pg_temp.t1('U-ACC') #> '{ok,co_riders}'),
-  jsonb_build_array(jsonb_build_object('id', pg_temp.uid('U-PIN'), 'first_name', 'Nour', 'last_name', 'Salameh', 'verified', false)),
+  jsonb_build_array(jsonb_build_object('id', pg_temp.uid('U-PIN'), 'first_name', 'Nour', 'last_name', 'Salameh', 'verified', false, 'has_photo', false)),
   'U-ACC''s co-rider: U-PIN''s full name and mark');
 select is((select row(r #>> '{ok,stops,2,label}', r #>> '{ok,stops,2,point,lat}', r #>> '{ok,stops,2,rider,first_name}')::text
     from (select pg_temp.t1('U-ACC') as r) as x), '("Jounieh highway exit",33.9708,Nour)',

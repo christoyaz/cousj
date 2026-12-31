@@ -312,7 +312,8 @@ counted too, and the function says `not_found`. The answer is
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.
 *As built, Thu 31 Dec 2026 (B58):* `get_my_profile` and `get_person_card` carry `has_photo` (false while
-`features.photos` is off); the trip reads, the request lists and `search_trips` still wait.
+`features.photos` is off), and so do the other member a ride read names (`private.person`) and
+`search_trips`' driver.
 *Amended Sun 27 Dec 2026 (B59):* staff do not use the `avatar` kind. `get-media-url(kind 'report_photo', report_id)`
 gives a moderator or admin the photo that report kept, not the member's current one, through `admin_get_report_photo`,
 while the report is `open`, `in_review` or `escalated` (`invalid_state` after), never to a party to it, audited.

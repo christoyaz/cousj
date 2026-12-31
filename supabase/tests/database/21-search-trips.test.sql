@@ -207,7 +207,7 @@ select is((select array_agg(k order by k) from r1, jsonb_object_keys(r1.v) as k)
     'latest_arrival_at', 'route_fraction', 'route_parts', 'route_version', 'seats_left', 'series_weekdays', 'stops',
     'time_delta_s', 'trip_id'],
   'the row''s keys, exactly: no driver id, owner, booking, role, badge, faculty or note, and the weekly rule only as series_weekdays (78)');
-select is((select v -> 'driver' from r1), '{"first_name": "Karim", "last_name": "Haddad", "verified": true}'::jsonb,
+select is((select v -> 'driver' from r1), '{"first_name": "Karim", "last_name": "Haddad", "verified": true, "has_photo": false}'::jsonb,
   'the driver: the full name and the verified boolean only (S0-35; no id, no date of the mark)');
 -- B76 (05 M23, a prospect's card is built from the search row): with ratings on, the driver also carries the
 -- counts and the grouped public average.
@@ -424,7 +424,7 @@ select is(pg_temp.has(55, pg_temp.q('CST', 5, '08:00')), false, 'a full trip is 
 select is(pg_temp.has(56, pg_temp.q('CST', 5, '08:00')), true, 'a trip with one seat left is');
 select is((select r.x -> 'driver' from jsonb_array_elements(pg_temp.s(pg_temp.q('CST', 5, '08:00'))) as r (x)
     where r.x ->> 'trip_id' = pg_temp.tid(56)),
-  '{"first_name": "Hadi", "last_name": "Maalouf", "verified": false}'::jsonb,
+  '{"first_name": "Hadi", "last_name": "Maalouf", "verified": false, "has_photo": false}'::jsonb,
   'a driver without the mark: verified false, and nothing else (round 1)');
 select is(pg_temp.has(57, pg_temp.q('CST', 5, '08:00')), false, 'a trip with no route line is not (E6)');
 select is((select st_distance(pg_temp.line(2999), 'SRID=4326;POINT(35.59512 33.92353)'::geography) < 3000

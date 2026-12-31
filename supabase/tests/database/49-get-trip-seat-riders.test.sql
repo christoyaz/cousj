@@ -56,7 +56,7 @@ create temp table d1 as select pg_temp.t1('U-DRV') as v;
 select is((select jsonb_array_length(v -> 'seats') from d1), 2, 'two seats: B1 and U-PIN''s');
 select is((select v #> '{seats,0,rider}' from d1),
   jsonb_build_object('id', pg_temp.uid('U-ACC'), 'first_name', 'Maya', 'last_name', 'Khoury',
-    'verified', private.is_verified(pg_temp.uid('U-ACC'))),
+    'verified', private.is_verified(pg_temp.uid('U-ACC')), 'has_photo', false),
   'seat 0: U-ACC''s full name, id and mark');
 select is((select v #> '{seats,0,rider,verified}' from d1), 'false'::jsonb, 'no completed ride yet: not verified, a plain boolean');
 select is((select array_agg(x -> 'rider' order by o) from d1, jsonb_array_elements(v -> 'seats') with ordinality as q (x, o)),
@@ -65,11 +65,11 @@ select is((select array_agg(x -> 'rider' order by o) from d1, jsonb_array_elemen
 update public.profiles set verified_at = now() where id = pg_temp.uid('U-ACC');
 select is((select pg_temp.t1('U-DRV') #> '{seats,0,rider,verified}'), 'true'::jsonb, 'the mark once given shows as true (S0-35)');
 select is((select array_agg(k order by k) from d1, jsonb_object_keys(v #> '{seats,0,rider}') as k),
-  array['first_name', 'id', 'last_name', 'verified'],
-  'the rider has exactly the four person keys: no e-mail, badge, faculty, role or phone');
+  array['first_name', 'has_photo', 'id', 'last_name', 'verified'],
+  'the rider has exactly the five person keys: no e-mail, badge, faculty, role or phone');
 select is((select v #> '{seats,1,rider}' from d1),
   jsonb_build_object('id', pg_temp.uid('U-PIN'), 'first_name', 'Nour', 'last_name', 'Salameh',
-    'verified', private.is_verified(pg_temp.uid('U-PIN'))),
+    'verified', private.is_verified(pg_temp.uid('U-PIN')), 'has_photo', false),
   'seat 1 (a no_show seat with no pickup stop) names its rider as well');
 select is((select (v #> '{seats,0}') - 'rider' - 'code_state' from d1),
   (select jsonb_build_object('booking_id', 'a3300000-0000-4000-8000-000000000001'::uuid, 'status', 'confirmed',
@@ -104,7 +104,7 @@ select is((select pg_temp.t1('U-DRV') #>> '{seats,1,rider,last_name}'), 'Salameh
 create temp table p1 as select pg_temp.t1('U-ACC') as v;
 select ok((select not (v ? 'seats') from p1), 'U-ACC reads no seats list, so no rider of one');
 select is((select array_agg(k order by k) from p1, jsonb_array_elements(v -> 'co_riders') as c, jsonb_object_keys(c) as k),
-  array['first_name', 'id', 'last_name', 'verified'], 'its co_riders carry the person keys only, as before');
+  array['first_name', 'has_photo', 'id', 'last_name', 'verified'], 'its co_riders carry the person keys only, as before');
 
 -- 5. A requester sees no rider and no rider's name.
 create temp table r1 as select pg_temp.t1('U-REQ') as v;

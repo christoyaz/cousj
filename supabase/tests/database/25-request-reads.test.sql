@@ -76,7 +76,7 @@ select is((select string_agg(e ->> 'kind', ',' order by o) from rv, jsonb_array_
 select is((select string_agg(pg_temp.keys(e), ' / ') from rv, jsonb_array_elements(v -> 'ends') as e), 'kind,label,point / kind,label,point',
   'each end with its kind, label and point only: no seq, leg, ETA or owner (round 2)');
 select is((select v #> '{ends,0,point}' from rv), '{"lat": 33.9817, "lng": 35.6267}'::jsonb, 'the start exact (S0-100)');
-select is((select pg_temp.keys(v -> 'driver') from rv), 'first_name,id,last_name,verified', 'the driver: the name and the mark');
+select is((select pg_temp.keys(v -> 'driver') from rv), 'first_name,has_photo,id,last_name,verified', 'the driver: the name and the mark');
 select is((select row(v #>> '{my_request,id}', v #>> '{my_request,status}', v #>> '{my_request,pickup_label}',
     v #> '{my_request,pickup,lat}', (v #>> '{my_request,expires_at}')::timestamptz = r.expires_at)::text
   from rv, public.ride_requests as r where r.id = 'a3100000-0000-4000-8000-000000000001'),
@@ -135,7 +135,7 @@ select is((select pg_temp.keys(v) from gr),
   'closed_reason,created_at,decided_at,expires_at,id,kind,note,other_member,pickup,scope,status,trip',
   'the request''s keys');
 select is((select v -> 'other_member' from gr),
-  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false),
+  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false, 'has_photo', false),
   'for the passenger, the other member is the driver: the name and the mark only');
 select is((select pg_temp.keys(v -> 'trip') from gr),
   'campus,departure_at,direction,edit_seq,id,latest_arrival_at,route_version,seats_left,status', 'the trip card');

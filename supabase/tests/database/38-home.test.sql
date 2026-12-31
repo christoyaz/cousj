@@ -121,7 +121,7 @@ select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.home('U
 -- 3. The passenger: U-ACC's seat B1 on T1.
 select is(pg_temp.next(pg_temp.home('U-ACC')), 'riding:01', 'a held seat is the next occurrence');
 select is(pg_temp.home('U-ACC') -> 'next_occurrence' -> 'driver',
-  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false),
+  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false, 'has_photo', false),
   'the driver by full name and the verified boolean (02 §7.1)');
 select is((select concat_ws(' ', (h -> 'next_occurrence' ->> 'pickup_eta_at')::timestamptz = s.planned_eta_at,
       (h -> 'next_occurrence' ->> 'promised_pickup_at')::timestamptz = s.promised_at)

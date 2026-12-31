@@ -159,7 +159,7 @@ select is(pg_temp.pick(pg_temp.list('U-ACC', now(), now() + interval '7 days'), 
   'a riding row: the booking''s status, no seat or request counts');
 select is(pg_temp.pick(pg_temp.list('U-ACC', now(), now() + interval '7 days'), 'a2800000-0000-4000-8000-000000000001')
     -> 'driver',
-  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false),
+  jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', false, 'has_photo', false),
   'the driver by full name and the verified boolean (02 §7.1)');
 select is((select concat_ws(' ', (r ->> 'pickup_eta_at')::timestamptz = s.planned_eta_at,
       (r ->> 'promised_pickup_at')::timestamptz = s.promised_at)
