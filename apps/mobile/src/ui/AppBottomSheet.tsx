@@ -228,6 +228,17 @@ export function AppBottomSheet({
     if (height > 0) set(height);
   };
 
+  const summary = (
+    <>
+      <View testID={`${testID}-peek`} onLayout={measure(setPeekHeight)}>
+        {peek}
+      </View>
+      {peekOnly === undefined || index !== 0 ? null : (
+        <View onLayout={measure(setOnlyHeight)}>{peekOnly.node}</View>
+      )}
+    </>
+  );
+
   return (
     <View testID={testID} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <BottomSheet
@@ -284,18 +295,22 @@ export function AppBottomSheet({
               }}
             />
           </Pressable>
-          <View testID={`${testID}-peek`} onLayout={measure(setPeekHeight)}>
-            {peek}
-          </View>
-          {peekOnly === undefined || index !== 0 ? null : (
-            <View onLayout={measure(setOnlyHeight)}>{peekOnly.node}</View>
-          )}
           {scrolls ? (
-            <BottomSheetScrollView contentContainerStyle={{ paddingBottom: barHeight }}>
+            // The peek scrolls with the rest: at large text it can be taller than the sheet (the trip card),
+            // and outside the scroll view it would hold what is under it out of reach.
+            <BottomSheetScrollView
+              testID={`${testID}-scroll`}
+              keyboardShouldPersistTaps="handled" // a tap in the peek still acts with the keyboard up
+              contentContainerStyle={{ paddingBottom: barHeight }}
+            >
+              {summary}
               {children}
             </BottomSheetScrollView>
           ) : (
-            <BarHeight.Provider value={barHeight}>{children}</BarHeight.Provider>
+            <BarHeight.Provider value={barHeight}>
+              {summary}
+              {children}
+            </BarHeight.Provider>
           )}
         </View>
       </BottomSheet>
