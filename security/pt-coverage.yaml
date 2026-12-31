@@ -322,12 +322,11 @@ rows:
     note: 'The 61st search in ten minutes is HTTP 429 with retry_after_s and a refused call uses no hit.'
   - id: PT-RATE-02
     area: Limits
-    status: proven
+    status: partial
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/83-search-flags.test.sql
-      - apps/console/e2e-stack/search-flags.stack.spec.ts
-    note: 'A grid of pins stops at the same cap and the scan counts towards the day. A member scanning pins past limits.search_flag_per_day is listed on /search-flags and is not at the limit (the console spec; it clears the ten-minute counter between batches, standing in for the wait).'
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day on /search-flags. A scan past the limit being listed (and not at the limit) is tested by apps/console/e2e-stack/search-flags.stack.spec.ts, which this register cannot cite (it takes .test files only); it clears the ten-minute counter between batches, standing in for the wait.'
   - id: PT-RATE-03
     area: Limits
     status: proven
