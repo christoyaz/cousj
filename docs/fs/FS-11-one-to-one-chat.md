@@ -79,11 +79,41 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.conversations` | `c1` (`id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `ccx` (`id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `cblk` (`id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `g1` (`id = 'a3500000-0000-4000-8000-000000000004'`): U-DRV, U-ACC, U-BLK | `closed_reason`: nobody; `legal_hold`: nobody |
+| `public.messages` | `m1` (`conversation_id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `mcx` (`conversation_id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `mblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `mg1` (`conversation_id = 'a3500000-0000-4000-8000-000000000004'`): nobody | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `list_conversations` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` |
+| `list_messages` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` |
+| `send_message` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `mark_conversation_read` | U-DRV, U-ACC | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.conversations` | `kind`, `topic_key` | P | as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7) |
+| `public.conversations` | `id`, `trip_id`, `booking_id`, `driver_id`, `passenger_id`, `opened_at`, `read_only_at`, `purge_after`, `closed_reason`, `legal_hold`, `last_message_at`, `driver_read_at`, `passenger_read_at`, `created_at`, `updated_at` | P | read-only a week (168 h) after the trip window ends; deleted with its messages at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.messages` | `id`, `conversation_id`, `sender_id`, `kind`, `body`, `quick_reply_code`, `client_msg_id`, `hidden_at`, `created_at` | P | read-only with its conversation a week (168 h) after the trip window ends; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
 
 ## Errors and rate limits
 
