@@ -8,6 +8,16 @@
 # set this way; the box ids (`input_hour`, `input_minute`) are taken from the Android sources, not from a device.
 appId: app.cousj.dev
 ---
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- runFlow:
+    when:
+      notVisible:
+        id: '${FIELD}'
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: '${FIELD}'
+          timeout: 30000
 - tapOn:
     id: '${FIELD}'
 - runFlow:

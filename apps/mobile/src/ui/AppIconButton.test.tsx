@@ -36,6 +36,22 @@ describe('AppIconButton (07 §5.1)', () => {
     jest.restoreAllMocks();
   });
 
+  it('floats over a map with a shadow and no edge (issue 1418, system-7)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(
+      <AppIconButton icon="back" accessibilityLabel={NAME} onPress={jest.fn()} floating />,
+    );
+    expect(screen.getByTestId('app-icon-button-float')).toBeOnTheScreen();
+    // Android draws by elevation: unless the button keeps its own view, the circle covers a badge beside it.
+    expect(screen.getByTestId('app-icon-button-box').props.collapsable).toBe(false);
+    expect(screen.getByTestId('app-icon-button-container')).toHaveStyle({
+      borderWidth: 0,
+      backgroundColor: sys.surface,
+    });
+    expectTouchTarget(button());
+    jest.restoreAllMocks();
+  });
+
   it('cannot be written without an accessible name', async () => {
     await renderWithI18n(
       // @ts-expect-error -- accessibilityLabel is required (07 §5.1)

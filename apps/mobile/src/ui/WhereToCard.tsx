@@ -115,7 +115,7 @@ export function WhereToCard({
           >
             <AppIcon name="action.offer" color="onPrimaryContainer" />
           </View>
-          <AppText role="body" style={{ flex: 1, color: theme.colors.primary }}>
+          <AppText role="cardTitle" style={{ flex: 1, color: theme.colors.primary }}>
             {offer}
           </AppText>
           <AppIcon name="chevron.next" />

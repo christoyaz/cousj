@@ -36,7 +36,7 @@ tags:
     id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:
     visible:
-      id: 'publish-leave-at'
+      id: 'publish-route'
     timeout: 30000
 - runFlow:
     when:
