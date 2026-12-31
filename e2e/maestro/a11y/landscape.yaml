@@ -17,7 +17,7 @@ onFlowComplete:
 - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 - assertVisible:
     id: 'home.whereTo'
@@ -35,7 +35,7 @@ onFlowComplete:
     id: 'publish-back'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 - tapOn: 'Trips.*'
 - extendedWaitUntil:
@@ -61,10 +61,11 @@ onFlowComplete:
       id: 'profile-edit'
     timeout: 30000
 - takeScreenshot: a11y-02-profile
-- tapOn: 'Home.*'
+- tapOn:
+    id: 'tabs.home'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 - runFlow: ../common/open-pin-picker.yaml
 - assertVisible:

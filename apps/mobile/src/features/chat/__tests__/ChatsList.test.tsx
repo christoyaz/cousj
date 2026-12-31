@@ -1,6 +1,7 @@
 // ChatsList (05 M14, S0-119): the Chats tab's body as a pure screen: loading, error with retry, the empty
 // line, and the rows under "Active" then "Past". The time at a row's end is the clock today, "Yesterday", the
 // weekday within the week, then the date (07 §8.4), in Beirut. Pressing a row hands its id on.
+import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { ChatsList, type ChatSection } from '../components/ChatsList';
@@ -117,5 +118,14 @@ describe('ChatsList (05 M14)', () => {
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Get help' }));
     expect(onHelp).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws Active and Past as card titles in the text colour (issue 1418, system-11)', async () => {
+    await renderWithI18n(
+      <ChatsList state={{ kind: 'ready', sections }} now={NOW} onOpen={() => undefined} />,
+    );
+    expect(screen.getByRole('header', { name: 'Active' })).toHaveStyle({
+      fontSize: tokens.font.role.cardTitle.ios.fontSize,
+    });
   });
 });

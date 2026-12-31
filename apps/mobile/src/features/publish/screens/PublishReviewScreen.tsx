@@ -6,12 +6,14 @@
 // (the route sends one idempotency key per Publish, 05 M20 Accept). The car is X1's (B57); no price or instant booking before
 // B71 and B90.
 import { tokens } from '@cousj/design-tokens';
+import type { AppIconName } from '@cousj/design-tokens/icons';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { ActionBar, AppText, ListRow } from '../../../ui';
+import { ActionBar, AppIcon, AppText, ListRow } from '../../../ui';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { PublishTopBar } from '../components/PublishTopBar';
 import type { PublishForm } from '../form';
 import { beirutInstant, weekdayName, type LocalDate } from '../when';
@@ -40,19 +42,59 @@ export interface PublishReviewScreenProps {
   onPublish: () => void;
 }
 
-/** One fact: its small muted caption over the value. */
-function Fact({ caption, value }: { caption?: string; value: string }) {
+/** One fact: an icon on a grey disc, then a line and a grey second line, over a divider (M20). */
+function Fact({
+  icon,
+  title,
+  second,
+  testID,
+}: {
+  icon: AppIconName;
+  title: string;
+  second?: ReactNode;
+  testID: string;
+}) {
   const theme = useAppTheme();
+  const disc = theme.space['7'] + theme.space['1']; // 36 dp
   return (
-    <View style={{ gap: theme.space['1'], minHeight: tokens.layout.listRowOneLine }}>
-      {caption === undefined ? null : (
-        <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
-          {caption}
+    <View
+      testID={testID}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space['4'],
+        minHeight: tokens.layout.listRowOneLine,
+        paddingVertical: theme.space['2'],
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.chatBubbleTheirs,
+      }}
+    >
+      <View
+        testID={`${testID}-disc`}
+        {...hiddenFromAccessibility}
+        style={{
+          width: disc,
+          height: disc,
+          borderRadius: theme.radius.full,
+          backgroundColor: theme.colors.chatBubbleTheirs,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <AppIcon name={icon} size="sm" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText role="body" style={{ color: theme.colors.onSurface }}>
+          {title}
         </AppText>
-      )}
-      <AppText role="body" style={{ color: theme.colors.onSurface }}>
-        {value}
-      </AppText>
+        {typeof second === 'string' ? (
+          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+            {second}
+          </AppText>
+        ) : (
+          second
+        )}
+      </View>
     </View>
   );
 }
@@ -92,29 +134,37 @@ export function PublishReviewScreen({
       <PublishTopBar step={3} onBack={onBack} />
       <ScrollView contentContainerStyle={{ padding: tokens.layout.gutter, gap: theme.space['4'] }}>
         {map}
-        {toCampus ? (
-          <>
-            <Fact caption={t('route.from.start')} value={place} />
-            <Fact caption={t('route.to.campus')} value={campus.short_name} />
-          </>
-        ) : (
-          <>
-            <Fact caption={t('route.from.campus')} value={campus.short_name} />
-            <Fact caption={t('route.to.destination')} value={place} />
-          </>
-        )}
-        <Fact value={day} />
-        <Fact value={times} />
-        <Fact value={t('common.seats.value', { count: form.seats })} />
-        {car === undefined ? null : <Fact value={car} />}
-        {cost === undefined ? null : (
-          <View>
-            <Fact caption={t('costShare.perSeat')} value={cost} />
-            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {t('costShare.indicative')}
-            </AppText>
-          </View>
-        )}
+        <View>
+          {/* The campus comes first on the way from it. */}
+          <Fact
+            testID="publish-fact-place"
+            icon="tripPath"
+            title={toCampus ? place : t('publish.review.fromCampus', { campus: campus.short_name })}
+            second={toCampus ? t('publish.review.toCampus', { campus: campus.short_name }) : place}
+          />
+          <Fact testID="publish-fact-when" icon="date" title={day} second={times} />
+          <Fact
+            testID="publish-fact-seats"
+            icon="seats"
+            title={t('common.seats.value', { count: form.seats })}
+            second={
+              cost === undefined ? undefined : (
+                <View>
+                  <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {t('costShare.perSeat')}
+                  </AppText>
+                  <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                    {cost}
+                  </AppText>
+                  <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {t('costShare.indicative')}
+                  </AppText>
+                </View>
+              )
+            }
+          />
+          {car === undefined ? null : <Fact testID="publish-fact-car" icon="car" title={car} />}
+        </View>
         {onCarsRetry === undefined ? null : (
           <ListRow
             testID="publish-car-error"
@@ -137,6 +187,7 @@ export function PublishReviewScreen({
       <ActionBar
         primary={{
           label: t('publish.review.publish'),
+          icon: 'action.publish',
           onPress: () => {
             if (!publishing) onPublish();
           },

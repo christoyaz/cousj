@@ -31,7 +31,7 @@
   ids), **Maestro** (05 §19.2 ids), **fallback**, **live from** (the build step that makes it real).
 - Quoted copy comes from the locked canvas boards, or from 05 and 06 where no board draws it (then the card says
   so). The boards' sample places, cars and times are replaced by the seed's (Kaslik exit, the Kia Picanto,
-  Karim's 07:25 with the promise 08:05, §3 and §8). Where a
+  Karim's 07:20 with the promise 08:05, §3 and §8). Where a
   board's copy breaks a higher source, the card quotes the corrected copy and points to the conflict
   ("§10 #19"). Copy is checked again at each step's PR, and the built screen wins over this script where they
   differ (09 §9.2 "kept current").
@@ -85,9 +85,9 @@ extra block of §5. Each backup clip is recorded after its own `demo:reset`, on 
 
 | Persona                                    | Role in the demo                                                                                                                                                                  | ✓ Verified shows?                          | Why (02 §14.3, S0-38)                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| **Karim Haddad**                           | The driver: publishes his Monday commute live (Kaslik exit → CST Mar Roukoz, leave 07:25, at CST by 08:05; his seeded series keeps Tuesday to Friday, §8.1 (1)); Grey Kia Picanto | **Yes**                                    | He drove T0 and T3, each with a completed booking                                                             |
+| **Karim Haddad**                           | The driver: publishes his Monday commute live (Kaslik exit → CST Mar Roukoz, leave 07:20, at CST by 08:05; his seeded series keeps Tuesday to Friday, §8.1 (1)); Grey Kia Picanto | **Yes**                                    | He drove T0 and T3, each with a completed booking                                                             |
 | **Maya Khoury**                            | The passenger, pickup at « Kaslik exit »; wallet at US$0, so she tops up in the X6 video                                                                                          | **Yes**                                    | Her completed booking B3 on T3                                                                                |
-| **Léa Azar**                               | A requester on T1 (07:30 on the first day after the reset that is not a Monday, §8.1 (5)), seen in DS-04's list; her person card in DS-10                                         | **Yes**, and it stays                      | Her completed T0 booking; her later confirmed no-show RE1 on T4 does not remove it (a milestone, not a score) |
+| **Léa Azar**                               | A requester on T1 (07:05 on the first day after the reset that is not a Monday, §8.1 (5)), seen in DS-04's list; her person card in DS-10                                         | **Yes**, and it stays                      | Her completed T0 booking; her later confirmed no-show RE1 on T4 does not remove it (a milestone, not a score) |
 | **Jad Tannous**                            | A new member; his request RQ1 on T1 is the one Karim sees without a mark (DS-04 row, DS-10 card)                                                                                  | **No**: nothing in its place, no "New" tag | No completed trip yet                                                                                         |
 | A generated driver with no completed drive | A second result on Maya's Monday CST search (DS-03)                                                                                                                               | **No**                                     | 02 §14.3 seeds at least one on a CST morning trip (05 `find-01`); §8.2 (1) puts it on Monday                  |
 | A generated driver Maya rode with          | The member Maya reports in DS-08 (never Karim or Maya, 02 §14.4)                                                                                                                  | Yes (he drove her), not shown in the scene | §8.1 (4)                                                                                                      |
@@ -149,20 +149,21 @@ then screenshots.
 - **State:** after `demo:reset`. Karim has no Monday morning trip (§8.1 (1)). His `live_location@v2` consent
   is current (the seed's T0 has an ended live session, 02 §14.4; publishing needs it, 03 §4.2 step 11), so no
   consent sheet comes; the sheet is shown in DS-11 from `day-03`'s video. Notifications are already allowed
-  (§2). His promise is 08:05, not 07:55: with the default traffic factors his drive reaches CST at about 08:02
-  (04 §3.4: Kaslik → CST is 1,200 s free-flow, × 1.80 on a weekday 07:00–08:30, plus the 60 s pickup stop), so
+  (§2). His promise is 08:05 and he leaves at 07:20: with the default traffic factors his drive reaches CST at
+  about 08:01 (Kaslik → CST is 1,339 s free-flow on staging's route server, read on Sun 27 Dec 2026, × 1.80 on
+  a weekday 07:00–08:30, plus the 60 s pickup stop). Leaving at 07:25 would put him past 08:05, and
   a 07:55 promise would show every request as late for it (04 §2.3 `breaks_promise`; S0-109's red line and
   "Accept anyway?").
 - **Screens:** M11, M16 (with M17 if the start is not pre-filled), M19, M20, M21, M26.
 - **Sees:** Home → **Offer a ride** → "1 of 3": the route card From "Kaslik exit" (his Home point, S0-124b,
-  §8.2 (5)) To "CST Mar Roukoz", the day chips, "Leave at 07:25", "At CST Mar Roukoz by 08:05", "Every week" on,
+  §8.2 (5)) To "CST Mar Roukoz", the day chips, "Leave at 07:20", "At CST Mar Roukoz by 08:05", "Every week" on,
   "Every Monday · holidays are skipped" (M16, S0-100, S0-101) → "2 of 3": Seats 3 (with X1 the car row "Kia
   Picanto" over "Grey · your default car"; with X3 the row "$1.65 per seat" over "Drops as more join"; with
   X7 "Instant booking", off) → "3 of 3": the route map and the facts, **Publish** → "Your trip is published",
   "Mon …, then every Monday · To CST Mar Roukoz", with Find passengers now, Add the return trip, Done (M21,
   S0-103).
 - **Taps:** Offer a ride (after 12:00 Beirut, tap swap first) → To: CST Mar Roukoz (from Recent, if his last campus shows) → the Monday chip → Leave
-  at 07:25 → At CST by 08:05 → Every week → Next → Next → Publish → Done. If no Home point is set: From → Recent
+  at 07:20 → At CST by 08:05 → Every week → Next → Next → Publish → Done. If no Home point is set: From → Recent
   "Kaslik exit" → Confirm this point (M17), one tap more.
 - **Proves:** a driver publishes a repeating trip with a time promise; the campus is picked from the list, never
   typed; holidays are skipped; one weekly trip per weekday (S0-101).
@@ -204,7 +205,7 @@ then screenshots.
 - **Who:** Karim on the emulator, then Maya on the phone.
 - **Campus:** CST Mar Roukoz.
 - **State:** after DS-03, the emulator locked at the end of DS-02. Karim's To answer holds exactly three
-  requests: Maya's on the Monday trip, and Léa Azar's and Jad Tannous's on T1, at 07:30 (§8.1 (2) and (5)).
+  requests: Maya's on the Monday trip, and Léa Azar's and Jad Tannous's on T1, at 07:05 (§8.1 (2) and (5)).
 - **Screens:** the lock-screen push; M13, M29; on the phone the lock-screen push and M26.
 - **Sees:** the emulator's lock screen: a push that says the kind and the trip's time, no name or place (S0-122)
   → the Requests tab with its red count (M13): **To answer**: **Maya Khoury ✓** "Asks for a seat · Mon …, to
@@ -213,7 +214,7 @@ then screenshots.
   (M29): the map with the way through her stop dashed, "Maya Khoury asks for a seat", "Mon … · to CST", "Kaslik
   exit", "Adds … · at CST …, your promise 08:05", her note, Decline and **Accept** side by side (S0-108); no red
   late line, so Accept asks no "Accept anyway?" (S0-109; the promise holds, DS-02) → **Accept**. On the phone:
-  "Request accepted" over "Your Mon 07:25 trip is booked" (S10-Push, S0-122); her trip is booked and a chat with
+  "Request accepted" over "Your Mon 07:20 trip is booked" (S10-Push, S0-122); her trip is booked and a chat with
   Karim Haddad exists (05 M29).
 - **Taps:** unlock → Requests → Maya's row → Accept.
 - **Proves:** the driver manages requests with the full picture; notifications about requests and trips; the
@@ -227,7 +228,7 @@ then screenshots.
 - **Campus:** CST Mar Roukoz.
 - **State:** after DS-04 (the booking opened the chat; a chat is per booking, 02 §6.5.1).
 - **Screens:** M14, M42.
-- **Sees:** Chats → the chat for Monday's trip (M42): the header "Karim Haddad ✓" with "Mon … · To CST 07:25"
+- **Sees:** Chats → the chat for Monday's trip (M42): the header "Karim Haddad ✓" with "Mon … · To CST 07:20"
   under it (S0-120); Maya types "Hi Karim, I'll be at the Kaslik exit, by the bus stop."; Karim answers
   "Perfect, see you Monday!" (members' own words, not app copy); no phone number anywhere. No quick-reply chips
   today: they show only on trip day (S0-120), as in DS-07.
@@ -323,14 +324,14 @@ then screenshots.
   setups (`trips-02`, `trips-03` script the other side, 05 §19.2), because no seeded trip is within 12 h or 2 h at
   an unknown demo hour.
 - **Screens:** M26, M30, M31, M32 (a sheet, S0-111); the lock-screen push.
-- **Sees:** Karim on Monday's trip: **Edit trip** → "Only Mon …" / "Every Monday" → Only Mon … → "Leave at 07:35"
+- **Sees:** Karim on Monday's trip: **Edit trip** → "Only Mon …" / "Every Monday" → Only Mon … → "Leave at 07:30"
   → "At CST Mar Roukoz by 08:15" → **Save changes** (S0-111). Both times move by 10 min, as on S8-Changes. The edit
-  keeps the publish rules (03 §4.2 `update_trip`): the promise must be at least the 20-min free-flow drive after
+  keeps the publish rules (03 §4.2 `update_trip`): the promise must be at least the free-flow drive (about 22 min on the measured route) after
   the departure (03 §4.2 step 6; 04 §3.8 ETA-1), or the edit is refused, and 08:15 also stays after the estimate
-  with traffic, about 08:12 (as in DS-02), so no late-risk confirmation comes. Maya: a push with the kind and the
-  trip's time (S0-122; its copy is not drawn on S10-Push) → the strip "Departure moved: 07:25 → 07:35 · Review"
+  with traffic, about 08:11 (as in DS-02), so no late-risk confirmation comes. Maya: a push with the kind and the
+  trip's time (S0-122; its copy is not drawn on S10-Push) → the strip "Departure moved: 07:20 → 07:30 · Review"
   (S8-Changes, S0-67) → the sheet "Karim Haddad changed Monday's trip" (05 M32; the board says "Karim", §10 #19),
-  each change struck through → the new value (the departure 07:25 → 07:35, her pickup, "At CST by" 08:05 →
+  each change struck through → the new value (the departure 07:20 → 07:30, her pickup, "At CST by" 08:05 →
   08:15), **Keep my seat** / **Cancel for free**. A driver who cancels within 12 h must give a reason, and the
   passenger sees it (`trips-03`). A passenger who cancels within 2 h sees the late terms from the server before confirming
   (`trips-02`).
@@ -495,7 +496,7 @@ Each block is recorded after its own `demo:reset`, on the state its card names.
   / $20 → $20 → Continue → the MockWallet test page in the system browser (CoUSJ never asks for a card or account
   number) → back: "Completed", "+$20.00 (test)" (05 M53) → she requests Karim's Monday seat → Karim accepts → the
   wallet card: "$1.65 held for Monday's ride" (the board has no "(test)", §10 #22), balance $18.35 (test)
-  (S0-132); Held amounts: "Held for Monday 07:25 with Karim Haddad · $1.65 (test)" (05 M54).
+  (S0-132); Held amounts: "Held for Monday 07:20 with Karim Haddad · $1.65 (test)" (05 M54).
 - **Proves:** an in-app wallet built and tested with fictitious money only; the seat is held at acceptance; no
   paid service and no real payment data.
 
@@ -581,16 +582,16 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
 
 ### 8.1 Rows the reset changes
 
-1. **Karim's morning series S1** (02 §12.1; 02 §14.3 "series Mon–Fri 07:25 Kaslik → CST"): weekdays Tuesday to
+1. **Karim's morning series S1** (02 §12.1; 02 §14.3 "series Mon–Fri 07:25 Kaslik → CST", at 07:20 since Sun 27 Dec 2026): weekdays Tuesday to
    Friday, Monday removed, so DS-02 can publish his Monday commute live without an overlap (03 §4.2 step 8).
    Maya's standing seat SB1 stays on S1. His 17:30 return series is unchanged. Counts unchanged.
-2. **Léa Azar's pending request on T1** (Karim, to CST, 07:30, 02 §12.1; its day as in (5)), from Zouk Mosbeh:
+2. **Léa Azar's pending request on T1** (Karim, to CST, 07:05, 02 §12.1; its day as in (5)), from Zouk Mosbeh:
    one of the 12 pending requests of 02 §14.4, beside Jad Tannous's RQ1. No other pending request is on any of Karim's trips,
    so DS-04's To answer holds exactly Maya (live), Léa and Jad.
 3. **Karim's trip today**, for DS-07: one of the 16 one-off upcoming trips, Kaslik exit → CST Mar Roukoz,
-   departing at reset + 8 min, promise departure + 50 min
+   departing at reset + 8 min, promise departure + 55 min
    (past 02 §14.4's 20–40 min on purpose: DS-07 starts the car up to about 10 minutes after its departure, and the
-   estimate with traffic, at most 37 min at the 1.80 factor of 04 §3.4, must not show "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
+   estimate with traffic, at most 42 min at the 1.80 factor of 04 §3.4, must not show "Running late"), 3 seats, with Maya Khoury's confirmed booking (one of the 18 upcoming confirmed),
    pickup Kaslik exit. The reset runs 10 to 15 minutes before the demo (`docs/runbooks/demo-reset.md`), so the trip has left by DS-07:
    Start trip is still offered on it (PR 756), and the arrival comes after the departure. The runbook says what Karim
    confirms if the arrival comes very early.
@@ -599,7 +600,7 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    (not the one of §8.2 (1)); Maya's completed booking on it is one of the 3 unnamed completed bookings, and its
    conversation is one of the 10, with an English template message from the driver asking for cash on top of
    the share. Counts unchanged.
-5. **T1 and T2 never fall on a Monday, nor on the same day.** 02 §12.1 dates T1 "tomorrow 07:30" and T2 "in two
+5. **T1 and T2 never fall on a Monday, nor on the same day.** 02 §12.1 dates T1 "tomorrow 07:30" (07:05 in the demo seed, (6) below) and T2 "in two
    days 07:30". On a Sunday demo T1 would fall on the Monday that DS-02 publishes; on a Saturday demo T2 would,
    and the new series would then skip that Monday (`conflict_skip`, 03 §3.2), so DS-03 would find no Monday trip.
    The reset therefore dates T1 on the first day after the reset that is not a Monday, and T2 on the first such
@@ -607,6 +608,13 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    occurrence of Karim's series S1 or of his 17:30 return that overlaps T1, T2 or his trip today is a
    `conflict_skip` row, as materialisation would make it (03 §3.2; 03 §4.2 step 8), so no two of Karim's trips
    overlap, and neither do Maya's B1 on T1 and her standing seat SB1 on S1.
+
+6. **The morning times fit the measured roads** (Sun 27 Dec 2026). Free-flow on staging's route server (graph
+   20261226), Kaslik exit → CST: 1,339 s direct; via Zouk Mosbeh 264 + 1,330 s; via Jal el Dib 659 + 928 s; via
+   both 264 + 650 + 928 s; from Ghazir via Kaslik exit 520 + 1,339 s. So Karim's Monday and S1 leave at 07:20
+   (not 07:25), T1 at 07:05 (not 07:30) and the driver of §8.2 (1) at 07:15 (not 07:25); every promise is
+   unchanged and each is met with at least 3 minutes to spare (`tools/seed/demo-times.test.ts`). The trip of (3),
+   for DS-07, promises 55 min (not 50), so a late start at 1.80 still arrives in time.
 
 ### 8.2 Placements the seed must meet (rows 02 §14.4 already has)
 
@@ -616,7 +624,7 @@ recommended option and is recorded for the Step 0 log (§9 OQ-DS-9); the 02 text
    search lists him below Karim.
 2. The CSH to-campus series of 02 §14.4 starts in Kesrouan and runs on Wednesdays, arriving at CSH around 08:00,
    so DS-06's Wednesday search from Kaslik exit returns it.
-3. No trip leaves CST on Wednesday between 12:30 and 13:30 towards Dbayeh exit (DS-X7-1); Karim's Wednesday 07:25
+3. No trip leaves CST on Wednesday between 12:30 and 13:30 towards Dbayeh exit (DS-X7-1); Karim's Wednesday 07:20
    and 17:30 trips leave 13:00 clear by more than 30 min.
 4. Karim's car V1: Kia Picanto 1.2 AT 2021 (02 §14.3), Grey (the boards disagree, §10 #5; most of them draw Grey),
    a sentinel `X` plate.
@@ -637,20 +645,20 @@ The student's standing instruction is not to stop and ask: each question below w
 option (the one the sources support best, or the simplest that meets them). Each row is one decision for the
 Step 0 log; the doc text it changes is in `design-fixes.md`.
 
-| Id       | Question                                                                                                                                                                                                                                        | Choice                                                                                                                                                                                                                         | Why                                                                                                                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OQ-DS-1  | The scene ids `DS-nn` / `DS-Xn-m` and the flow tag `scene:DS-nn`?                                                                                                                                                                               | Yes                                                                                                                                                                                                                            | 09 §2.4 already defines the `scene:<demo scene id>` tag and names no id form; these are short and sort in scene order                                                             |
-| OQ-DS-2  | 09 §4.12 says every scene has a Maestro flow, but the console parts are Playwright specs (06 §13.3): `moderation.spec` (DS-08), `contests.spec` (DS-10), `config.spec` (DS-08's tail, DS-X2-1), `stats.spec` (DS-X3-2), `wallet.spec` (DS-X6-2) | `scene-coverage.ts` accepts a Playwright spec for a console part; each scene keeps a Maestro flow for its app part                                                                                                             | The console is web and 06 §13.3 tests it with Playwright; a Maestro flow cannot drive it                                                                                          |
-| OQ-DS-3  | No 05 §19.2 flow asserts the passenger-side marks: Maya ✓ and Léa ✓ on M13 (DS-04), Léa's card with the mark and Jad's without (DS-10)                                                                                                          | Add the assertions to `req-01`                                                                                                                                                                                                 | `req-01` already opens M13 and M29, the two screens these marks are on; no new flow id                                                                                            |
-| OQ-DS-4  | DS-X2-1's and DS-X3-2's app halves have no Maestro flow (X2 lost its flows to `day-03` … `day-05`, S0-58; Impact has none)                                                                                                                      | DS-X3-2: `e3-01` gains an Impact step in B72 (Profile → Your impact). DS-X2-1: B66 adds `e2-04` (`e2/traffic-hint.yaml`) only if S-TRF-1 passes; while `traffic.provider` is `none` the scene is a deck line and needs no flow | Extending the X3 flow is the smallest change; X2 has no screens (S0-134) and may never ship; `e2-04` does not reuse the retired `e2-01` … `e2-03`                                 |
-| OQ-DS-5  | Second campus: 09 §4.5 runs `pub-01` and `find-01` for CST and CSH (`CAMPUS_CODE`, 09 OQ-10); 05 §19.2's `pub-01` still names "fixture CSM"                                                                                                     | CSH (09 OQ-10 closed); DS-06 maps to `find-01`'s CSH run; `pub-01` takes `CAMPUS_CODE` (never a hard-coded campus); `find-03` keeps CST and CSM for its separation check                                                       | 09 OQ-10's own default and 09 §4.5                                                                                                                                                |
-| OQ-DS-6  | Maya's pickup: 02 §14.3 puts her and Karim's start both at « Kaslik exit », so "adds … min" reads about zero and DS-07 shows no approach to her pickup; the boards use a pickup along the route (Jal el Dib)                                    | Keep 02 §14.3                                                                                                                                                                                                                  | The higher source; moving her pin changes the seed and the timing                                                                                                                 |
-| OQ-DS-7  | DS-01 live, or a 20-second clip in the pitch?                                                                                                                                                                                                   | A clip in the pitch                                                                                                                                                                                                            | Live needs the phone signed out of Yara's account and into Maya's before DS-03 (about 15 s more) inside a 5-minute demo                                                           |
-| OQ-DS-8  | 02 §14.3 allows only the student personas in demo scenes; 02 DQ-10 lets console mock-ups show the staff by name only. A console part of a scene needs a signed-in staff member                                                                  | DQ-10 answered with its own default: staff by name only, no affiliation, on console screens only (never on app screens); Lina Fares (moderator) for DS-08 and DS-10, Joseph Chahine (admin) for DS-X2-1 and DS-X6-2            | DQ-10's own default (02 DQ-10); it keeps the seed's staff as 02 §14.3 names them and changes no seed row; no staff member reaches an app screen                                   |
-| OQ-DS-9  | The seed changes of §8.1 and the placements of §8.2                                                                                                                                                                                             | All taken as written                                                                                                                                                                                                           | Each is the smallest change that makes a scene possible on 02 §14 (§8)                                                                                                            |
-| OQ-DS-10 | Karim's car colour, which the boards draw both ways (§10 #5)                                                                                                                                                                                    | Grey                                                                                                                                                                                                                           | 8 boards draw a grey Kia Picanto (S1-People, S2-Cards, S3-MapSheet, S3-Messages, S3-States, Screen-M11, Screen-M23, Screen-M26), 3 a white one (S11-Profile, S12-Cars, S13-Users) |
-| OQ-DS-11 | The copy for the banned "price" strings (§10 #21)                                                                                                                                                                                               | "Cost share per seat" (sheet title), "Per seat (up to $1.65)" (field), "Official fuel price, 25 Sep 2026" (receipt source line)                                                                                                | 07 §8.2 names the amount a "cost share"; "fuel price" is the one allowed use of the word (07 §8.3)                                                                                |
-| OQ-DS-12 | Karim's Monday promise                                                                                                                                                                                                                          | 08:05, not the boards' 07:55                                                                                                                                                                                                   | DS-02: the default ETA model puts his arrival at about 08:02, so 07:55 would mark every request late; 08:05 is inside 02 §14.4's 20–40 min                                        |
+| Id       | Question                                                                                                                                                                                                                                        | Choice                                                                                                                                                                                                                         | Why                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OQ-DS-1  | The scene ids `DS-nn` / `DS-Xn-m` and the flow tag `scene:DS-nn`?                                                                                                                                                                               | Yes                                                                                                                                                                                                                            | 09 §2.4 already defines the `scene:<demo scene id>` tag and names no id form; these are short and sort in scene order                                                                   |
+| OQ-DS-2  | 09 §4.12 says every scene has a Maestro flow, but the console parts are Playwright specs (06 §13.3): `moderation.spec` (DS-08), `contests.spec` (DS-10), `config.spec` (DS-08's tail, DS-X2-1), `stats.spec` (DS-X3-2), `wallet.spec` (DS-X6-2) | `scene-coverage.ts` accepts a Playwright spec for a console part; each scene keeps a Maestro flow for its app part                                                                                                             | The console is web and 06 §13.3 tests it with Playwright; a Maestro flow cannot drive it                                                                                                |
+| OQ-DS-3  | No 05 §19.2 flow asserts the passenger-side marks: Maya ✓ and Léa ✓ on M13 (DS-04), Léa's card with the mark and Jad's without (DS-10)                                                                                                          | Add the assertions to `req-01`                                                                                                                                                                                                 | `req-01` already opens M13 and M29, the two screens these marks are on; no new flow id                                                                                                  |
+| OQ-DS-4  | DS-X2-1's and DS-X3-2's app halves have no Maestro flow (X2 lost its flows to `day-03` … `day-05`, S0-58; Impact has none)                                                                                                                      | DS-X3-2: `e3-01` gains an Impact step in B72 (Profile → Your impact). DS-X2-1: B66 adds `e2-04` (`e2/traffic-hint.yaml`) only if S-TRF-1 passes; while `traffic.provider` is `none` the scene is a deck line and needs no flow | Extending the X3 flow is the smallest change; X2 has no screens (S0-134) and may never ship; `e2-04` does not reuse the retired `e2-01` … `e2-03`                                       |
+| OQ-DS-5  | Second campus: 09 §4.5 runs `pub-01` and `find-01` for CST and CSH (`CAMPUS_CODE`, 09 OQ-10); 05 §19.2's `pub-01` still names "fixture CSM"                                                                                                     | CSH (09 OQ-10 closed); DS-06 maps to `find-01`'s CSH run; `pub-01` takes `CAMPUS_CODE` (never a hard-coded campus); `find-03` keeps CST and CSM for its separation check                                                       | 09 OQ-10's own default and 09 §4.5                                                                                                                                                      |
+| OQ-DS-6  | Maya's pickup: 02 §14.3 puts her and Karim's start both at « Kaslik exit », so "adds … min" reads about zero and DS-07 shows no approach to her pickup; the boards use a pickup along the route (Jal el Dib)                                    | Keep 02 §14.3                                                                                                                                                                                                                  | The higher source; moving her pin changes the seed and the timing                                                                                                                       |
+| OQ-DS-7  | DS-01 live, or a 20-second clip in the pitch?                                                                                                                                                                                                   | A clip in the pitch                                                                                                                                                                                                            | Live needs the phone signed out of Yara's account and into Maya's before DS-03 (about 15 s more) inside a 5-minute demo                                                                 |
+| OQ-DS-8  | 02 §14.3 allows only the student personas in demo scenes; 02 DQ-10 lets console mock-ups show the staff by name only. A console part of a scene needs a signed-in staff member                                                                  | DQ-10 answered with its own default: staff by name only, no affiliation, on console screens only (never on app screens); Lina Fares (moderator) for DS-08 and DS-10, Joseph Chahine (admin) for DS-X2-1 and DS-X6-2            | DQ-10's own default (02 DQ-10); it keeps the seed's staff as 02 §14.3 names them and changes no seed row; no staff member reaches an app screen                                         |
+| OQ-DS-9  | The seed changes of §8.1 and the placements of §8.2                                                                                                                                                                                             | All taken as written                                                                                                                                                                                                           | Each is the smallest change that makes a scene possible on 02 §14 (§8)                                                                                                                  |
+| OQ-DS-10 | Karim's car colour, which the boards draw both ways (§10 #5)                                                                                                                                                                                    | Grey                                                                                                                                                                                                                           | 8 boards draw a grey Kia Picanto (S1-People, S2-Cards, S3-MapSheet, S3-Messages, S3-States, Screen-M11, Screen-M23, Screen-M26), 3 a white one (S11-Profile, S12-Cars, S13-Users)       |
+| OQ-DS-11 | The copy for the banned "price" strings (§10 #21)                                                                                                                                                                                               | "Cost share per seat" (sheet title), "Per seat (up to $1.65)" (field), "Official fuel price, 25 Sep 2026" (receipt source line)                                                                                                | 07 §8.2 names the amount a "cost share"; "fuel price" is the one allowed use of the word (07 §8.3)                                                                                      |
+| OQ-DS-12 | Karim's Monday promise                                                                                                                                                                                                                          | 08:05, not the boards' 07:55                                                                                                                                                                                                   | DS-02: the default ETA model puts his arrival at about 08:01 (leaving 07:20), so 07:55 would mark every request late; 08:05 is 45 min after 07:20, past 02 §14.4's 20–40 min on purpose |
 
 ## 10. Conflicts found while drafting
 

@@ -19,7 +19,7 @@ import { DataTable, type DataTableColumn } from '../../components/DataTable';
 import { DateTime } from '../../components/DateTime';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from './labels';
+import { REPORT_STATUS_ICON, REPORT_STATUS_TONE } from './labels';
 import { Reporter } from './Reporter';
 
 const SELECT =
@@ -142,6 +142,7 @@ export function ReportsPage() {
       cell: (r) => (
         <StatusBadge
           tone={REPORT_STATUS_TONE[r.status]}
+          icon={REPORT_STATUS_ICON[r.status]}
           label={t(`console.reports.status.${r.status}`)}
         />
       ),

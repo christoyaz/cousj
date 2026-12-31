@@ -7,6 +7,8 @@
 import {
   parseDepartedLift,
   parseDepartedSanction,
+  parsePhotoLink,
+  parseRemovedContent,
   parseRemovedMessage,
   parseReportAction,
   parseReportConversation,
@@ -23,8 +25,10 @@ import {
   type ReportSource,
   type ReportStatus,
 } from '@cousj/schemas';
+import { parseRpcError } from '@cousj/schemas';
 import type { Json } from './database.types.ts';
 import { settle, type Pending, type RpcResult } from './first-run-reads.ts';
+import { transportError } from './transport-error.ts';
 
 /** What the queue's filters hold; whatever is left out takes the design's default (06 §9.3). */
 export interface ReportFilter {
@@ -256,6 +260,100 @@ export async function adminRemoveMessage(
       .abortSignal(signal),
     signal,
     parseRemovedMessage,
+  );
+}
+
+/** The part of a client adminGetReportPhoto uses. */
+export interface ReportPhotoClient {
+  functions: {
+    invoke(
+      name: 'get-media-url',
+      options: { body: Record<string, string>; signal: AbortSignal },
+    ): Promise<{ data: unknown; error: unknown; response?: Response }>;
+  };
+}
+
+/** The function's own refusal is `{ code, detail }`; anything else is read as it came. */
+async function refusalBody(response: Response): Promise<unknown> {
+  try {
+    const body = JSON.parse(await response.text()) as { code?: unknown; detail?: unknown } | null;
+    if (typeof body?.code !== 'string') return body;
+    return {
+      message: body.code,
+      details: body.detail === undefined ? null : JSON.stringify(body.detail),
+      hint: `errors.${body.code}`,
+    };
+  } catch {
+    return { message: '' };
+  }
+}
+
+/** A 10-minute link to the photo a report kept (audited `report.view`); `invalid_state` once the report is closed. */
+export async function adminGetReportPhoto(
+  client: ReportPhotoClient,
+  reportId: string,
+  signal: AbortSignal,
+): Promise<RpcResult<{ url: string }>> {
+  const { data, error, response } = await client.functions.invoke('get-media-url', {
+    body: { kind: 'report_photo', report_id: reportId },
+    signal,
+  });
+  if (error === null || error === undefined) {
+    return settle({ data, error: null, status: 200 }, signal, parsePhotoLink);
+  }
+  if (response === undefined) {
+    return settle({ data: null, error, status: 0 }, signal, parsePhotoLink);
+  }
+  const body = await refusalBody(response);
+  return {
+    data: null,
+    error: transportError(body, response.status, signal) ?? parseRpcError(body),
+  };
+}
+
+/** The part of a client adminRemovePhoto uses. */
+export interface RemovePhotoClient {
+  rpc(
+    name: 'admin_remove_content',
+    args: {
+      p_kind: string;
+      p_target_id: string;
+      p_reason: string;
+      p_user_message?: string;
+      p_report_ids: string[];
+      p_client_request_id: string;
+    },
+  ): { abortSignal(signal: AbortSignal): Pending };
+}
+
+export interface RemovePhotoRequest {
+  memberId: string;
+  reportId: string;
+  reason: string;
+  /** Shown to the member; null for the standard text alone. */
+  userMessage: string | null;
+  clientRequestId: string;
+}
+
+/** Removes the reported member's current profile photo (the report must be taken). */
+export async function adminRemovePhoto(
+  client: RemovePhotoClient,
+  { memberId, reportId, reason, userMessage, clientRequestId }: RemovePhotoRequest,
+  signal: AbortSignal,
+): Promise<RpcResult<{ actionId: string }>> {
+  return settle(
+    await client
+      .rpc('admin_remove_content', {
+        p_kind: 'profile_photo',
+        p_target_id: memberId,
+        p_reason: reason,
+        ...(userMessage === null ? {} : { p_user_message: userMessage }),
+        p_report_ids: [reportId],
+        p_client_request_id: clientRequestId,
+      })
+      .abortSignal(signal),
+    signal,
+    parseRemovedContent,
   );
 }
 

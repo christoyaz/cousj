@@ -85,7 +85,7 @@ select is((pg_temp.job(svc.ops_health('2026-12-15 18:00:00+00'), 'push-receipts'
 
 -- 4. Nothing about a member: only these keys, and no job command text.
 select is((select array_agg(k order by k) from jsonb_object_keys(svc.ops_health('2026-12-15 18:00:00+00')) as k),
-  array['jobs', 'outbox_failed_24h', 'outbox_lag_s'], 'only counts, times and job names');
+  array['host', 'jobs', 'outbox_failed_24h', 'outbox_lag_s'], 'only counts, times and job names');
 select ok(not (svc.ops_health('2026-12-15 18:00:00+00')::text ~ '(select|perform|private\.job_)'),
   'no job command text');
 

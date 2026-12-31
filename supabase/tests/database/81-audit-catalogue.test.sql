@@ -15,6 +15,7 @@ create temp table codes (rpc text, code text);
 insert into codes values
   ('admin_grant_role', 'role.grant'), ('admin_revoke_role', 'role.revoke'), ('admin_whoami', 'console.access_denied'),
   ('admin_session_start', 'console.session_start'), ('admin_get_report', 'report.view'),
+  ('admin_get_report_photo', 'report.view'),
   ('admin_assign_report', 'report.assign'), ('admin_dismiss_report', 'report.dismiss'),
   ('admin_escalate_report', 'report.escalate'), ('admin_reopen_report', 'report.reopen'),
   ('admin_get_dispute', 'dispute.view'), ('admin_resolve_dispute', 'dispute.resolve'),
@@ -27,7 +28,8 @@ insert into codes values
   ('admin_enter_fuel_price', 'fuel_price.enter'), ('admin_approve_fuel_price', 'fuel_price.approve'),
   ('admin_reject_fuel_price', 'fuel_price.reject'),
   ('admin_set_electricity_price', 'electricity_price.set'), ('admin_set_fx_rate', 'fx_rate.set'),
-  ('admin_publish_pricing_settings', 'pricing.update');
+  ('admin_publish_pricing_settings', 'pricing.update'),
+  ('admin_preview_seat_share', 'pricing.preview');
 
 select is_empty($$
   select c.rpc, c.code from codes as c

@@ -202,7 +202,7 @@ Proof: `docs/AI-USAGE.md` (dated session log).
 
 ### 28. What is not built?
 
-Not built: USJ sign-in, photo screens, wallet, instant booking, live traffic, and anything proven on iOS. Built but switched off: car details, ratings, the emergency screen, part of cost sharing and impact, and several comforts. No money moves in this version.
+Not built: USJ sign-in, photo screens, instant booking, live traffic, and anything proven on iOS. Built but switched off: car details, ratings, the emergency screen, part of cost sharing and impact, a test wallet with pretend money, and several comforts. No money moves in this version.
 
 The app's 6 MB size target is also missed; it stays a warning.
 

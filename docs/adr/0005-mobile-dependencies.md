@@ -71,8 +71,13 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
    - `node-forge` (the 1.4.0 and 1.4.1 advisories, GHSA-86w9-cpqp-85rv among them): `node-forge: 1.4.4`
      (1.4.1 from Tue 3 Nov 2026, #60; 1.4.3 from Wed 11 Nov 2026, #70; 1.4.4 from Tue 1 Dec 2026, for
      GHSA-w73w-hhm4-q25p, 8 days old, the same maintainers, no install script and no provenance on
-     either version). Expo's CLI and its code-signing package use it, in development and CI only, never
-     in the app.
+     either version). `node-forge: 1.5.0` from Mon 28 Dec 2026, for GHSA-4f24-j528-49r3 and the other advisories of
+     27 Dec (in the root lockfile and the EAS CLI one): 1 day old, so a `minimumReleaseAgeExclude` entry,
+     as for `cross-spawn` below: the same publisher as 1.4.4, no dependencies, no install script and no
+     provenance on either version; of its 59 files, 53 are byte-identical to tag v1.5.0 and the other 6
+     are the `dist/` bundles, built at publish and not in the repository (nothing here loads them: the
+     package's entry point is `lib/`). The exclusion goes once 1.5.0 is older than 7 days. Expo's CLI and
+     its code-signing package use it, in development and CI only, never in the app.
    - `glob` (GHSA-3g3m-2fjr-6pw4) and `minimatch` (GHSA-g3hv-75wg-m249), from Mon 16 Nov 2026
      (`evidence/deps/osv-december.md`): Expo 57.0.32 moves its own tooling to glob 14 and minimatch 11. Two
      overrides move the users left behind: `@expo/fingerprint>glob: 14.0.6` (14.0.4 until Tue 1 Dec 2026,

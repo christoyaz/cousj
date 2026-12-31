@@ -1,6 +1,6 @@
 # 05 · Authorization
 
-> Sources: 08 §24 (chapter 5); 08 §6, §7; `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` (⚙ by `security/rls-gen.ts --docs`, 09 §9.3). Written at: B51 (core), B106 (complete).
+> Sources: 08 §24 (chapter 5); 08 §6, §7; `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` (⚙ by `tools/docs/rls.ts` and `tools/docs/rpc.ts`; 09 §9.3 names `security/rls-gen.ts --docs`). Written at: B51 (core), B106 (complete).
 >
 > Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
@@ -36,9 +36,9 @@ Two files are the source of truth for who may do what:
 - [`security/rls-matrix.yaml`](../../security/rls-matrix.yaml): per table and column, which fictitious persona reads which rows, and the Realtime topics;
 - [`security/rpc-matrix.yaml`](../../security/rpc-matrix.yaml): per function, who is allowed and which error everyone else gets.
 
-`security/rls-gen.ts` turns them into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`). CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
+`security/rls-gen.ts` turns the table and function rows into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`); who receives on a topic is tested by hand-written files, among them `supabase/tests/database/12-realtime`, `20-trip-read`, `35-conversation-topic`, `49-live-topic`, `53-purged-thread-reads`, `64-trip-participant`, `104-group-chat`. CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The design also asks for a rendered copy of both matrices and their results in this chapter. That is **not built**, and no result figures are pasted here.
+A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. The design asks for the results of the latest run here too; that is **not built**, as no generator writes them. CI runs the generated and the hand-written database tests in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
 
 Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 
@@ -63,7 +63,7 @@ Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](
 | Fuel, electricity and exchange rates (extra 3, off) | Members, approved and replaced values only                                                                                                                                                                                                                                                                                                                         |
 | Impact records                                      | The passenger of the booking                                                                                                                                                                                                                                                                                                                                       |
 
-Wallet tables do not exist.
+The wallet tables belong to extra X6, partly built and switched off. No client has a grant on them; a member reads their own test wallet through three functions ([chapter 11](11-money.md)).
 
 ## Ride context
 
@@ -116,6 +116,4 @@ Server messages carry identifiers and states, not message text or positions. Tes
 
 ## Storage
 
-A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. Photo upload and its buckets (extra 1) are not built.
-
-TODO(docs): generated permission matrix and matrix results, B106.
+A second private bucket, `fuel-snapshots` (extra 3, off), holds copies of fetched price pages and no member data. The private bucket `exports` holds a member's own data export. Only the export function writes it, with the server key; the member gets a signed, expiring link. The private `avatars` bucket (extra 1, off) has no client policy: `media-upload` writes a member's own photo, and `get-media-url` signs a 10-minute link for who may see it.

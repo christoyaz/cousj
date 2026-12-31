@@ -63,25 +63,33 @@ export function PassengerPinRow({
         alignItems: 'center',
         gap: theme.space['3'],
         borderRadius: theme.radius.md,
-        backgroundColor: selected ? theme.colors.primaryContainer : theme.colors.surface,
+        // Lighter than the initials' circle, which would vanish on its own colour (M28).
+        backgroundColor: selected ? theme.colors.chatBubbleTheirs : theme.colors.surface,
       }}
     >
       <Avatar name={name} />
       <View style={{ flex: 1 }}>
-        <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
-          {name}
-          {pin.passenger.verified ? (
-            <>
-              {NBSP}
-              <VerifiedBadge verified variant="inline" decorative />
-            </>
-          ) : null}
-        </AppText>
+        {/* The detour ends the top line, and wraps under the name when large text needs the room. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.space['2'] }}>
+          <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
+            {name}
+            {pin.passenger.verified ? (
+              <>
+                {NBSP}
+                <VerifiedBadge verified variant="inline" decorative />
+              </>
+            ) : null}
+          </AppText>
+          <AppText
+            testID={`${testID}-detour`}
+            role="secondary"
+            style={{ marginStart: 'auto', color: theme.colors.onSurfaceVariant }}
+          >
+            {detour}
+          </AppText>
+        </View>
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {line}
-        </AppText>
-        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-          {detour}
         </AppText>
         {pin.invited ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}>

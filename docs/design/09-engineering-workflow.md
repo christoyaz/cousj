@@ -261,7 +261,7 @@ Root `package.json` scripts (cross-platform Node; names shared with 01 §5.2.5, 
 | `demo:reset --target <name>` | the demo generator (§4.6); `<name>` is `local` or `staging` (staging goes through `infra/scripts/demo-reset.sh` on the host); any other target is refused |
 | `lint` / `format` / `format:check` / `typecheck` | ESLint, Prettier, `tsc -b` |
 | `test` | unit tests of every workspace (Vitest and Jest) |
-| `db:test` | `supabase test db` |
+| `db:test` | `supabase test db`, with no scheduled job launching (`tools/ci/db-test.ts`) |
 | `functions:test` | `deno test` on `supabase/functions` |
 | `int:test` | Vitest integration suites against the running local stack |
 | `e2e:android -- --suite <name>` / `e2e:console` | Maestro on the running emulator or phone / Playwright |
@@ -2224,7 +2224,7 @@ Every extra runs: design pass → build steps → mini-gate. Its `features.*` fl
 - **Done when:** Playwright + axe; review decisions audited.
 
 **B60 · X1 mini-gate (G-X1)** · Depends on B59
-- **Checks:** the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note (informational) and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
+- **Checks:** the photo and the car appear only in ride contexts (search results, requests and invites, the trip page, chat); the core suite green; `features.vehicles` and `features.photos` ON in staging; the UG, TD and SD sections; a clip; the remaining-work note (informational) and the next-extra-or-Phase-5 choice. Tag `v0.4.0`.
 
 #### X2 · Traffic provider (amended Thu 8 Oct 2026, S0-58: live location, live ETAs, arrival detection and late-arrival marks moved to the core, B38a–B38c)
 

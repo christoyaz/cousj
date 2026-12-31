@@ -1,6 +1,7 @@
 // M13, the Requests tab (05 M13 as amended by S0-69, S0-99, S0-107, S0-109; the S8-Requests boards): one
 // list with the sections To answer, Sent and History, in that order; the states of 05 §4.1. The cards
 // themselves are tested in RequestCards.test.tsx; here, what the screen adds. Fictitious personas only.
+import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { cousjTheme } from '../../../theme/theme';
@@ -211,5 +212,12 @@ describe('RequestsScreen: every visible string is a key (05 §13.2 pseudo-locale
     expect(visibleTexts().join(' ')).not.toMatch(/Pickup|Invalid|NaN/);
     await fireEvent.press(screen.getByRole('button', { name: 'Withdraw' }));
     expect(p.onWithdraw).toHaveBeenCalledWith('inv-2');
+  });
+
+  it('draws the section headings as card titles (issue 1418, system-11)', async () => {
+    await renderWithI18n(<RequestsScreen {...props(READY)} />);
+    expect(screen.getByText('Sent')).toHaveStyle({
+      fontSize: tokens.font.role.cardTitle.ios.fontSize,
+    });
   });
 });

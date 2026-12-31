@@ -216,4 +216,14 @@ describe('AppButton: states (07 §5.1)', () => {
     expect(screen.getByRole('button', { name: spoken })).toBeOnTheScreen();
     expect(screen.getByText(LABEL)).toBeOnTheScreen();
   });
+
+  it('counts the outlined edge in its 56 dp (issue 1418, system-12)', async () => {
+    await renderWithI18n(
+      <AppButton size="lg" variant="tertiary" label={LABEL} onPress={jest.fn()} />,
+    );
+    expect(screen.getByRole('button', { name: LABEL })).toHaveStyle({
+      minHeight: tokens.size.buttonLg,
+      marginVertical: -1,
+    });
+  });
 });

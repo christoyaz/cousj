@@ -10,6 +10,10 @@ tags:
   - scene:DS-01
 ---
 - runFlow: ../common/start-dev-client.yaml
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 - runFlow:
@@ -43,7 +47,7 @@ tags:
     id: 'charter-continue'
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks.gotIt'
+      id: 'about-you-screen|home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -65,7 +69,7 @@ tags:
       - tapOn: 'Continue'
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks.gotIt'
+      id: 'home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -76,5 +80,5 @@ tags:
           id: 'home.howItWorks.gotIt'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000

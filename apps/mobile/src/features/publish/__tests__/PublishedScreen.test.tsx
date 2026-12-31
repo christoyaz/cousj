@@ -1,14 +1,36 @@
 // M21, the Published page (05 M21, S0-103; the S7-Published F0 board): the pale-teal disc with the teal check,
 // "Your trip is published", the trip in one line, then Find passengers now, Add the return trip (after a trip
 // to the campus only) and Done. An action whose screen is not built yet is not drawn (05 M12: no dead link).
+import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
 import { PublishedScreen } from '../screens/PublishedScreen';
 
 const handlers = { onAddReturn: jest.fn(), onDone: jest.fn(), onFindPassengers: jest.fn() };
 const trip = { day: '2026-12-15', campus: 'CST Mar Roukoz' } as const;
 
+// Three-button navigation: the system's bar lies over the bottom 48 dp of the page.
+const UNDER_BAR = {
+  ...safeArea.initialWindowMetrics,
+  insets: { ...safeArea.initialWindowMetrics.insets, bottom: 48 },
+};
+
 describe('PublishedScreen (M21)', () => {
+  // Android 11 run 52243240956: "Done" lay under the system's buttons, where a tap on it is theirs.
+  it('keeps the actions above the system bar', async () => {
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={UNDER_BAR}>
+        <PublishedScreen {...trip} direction="to_campus" {...handlers} />
+      </SafeAreaProvider>,
+    );
+    let around = screen.getByTestId('published-done').parent;
+    while (around !== null && around.props['testID'] !== 'published-actions')
+      around = around.parent;
+    expect(around).toHaveStyle({ paddingBottom: tokens.space[4] + 48 });
+  });
+
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
   it('says the trip is published, as a header, with the trip in one line', async () => {

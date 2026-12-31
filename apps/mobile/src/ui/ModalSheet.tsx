@@ -6,19 +6,19 @@
 import { tokens } from '@cousj/design-tokens';
 import {
   BottomSheetBackdrop,
-  BottomSheetHandle,
   BottomSheetModal,
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
   type BottomSheetBackgroundProps,
-  type BottomSheetHandleProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { SheetTitleContext } from './SheetTitle';
+import { SheetHandle } from './SheetHandle';
 import { hiddenFromAccessibility } from './state';
+import { useBottomInset } from './useBottomInset';
 
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
 const NO_LABEL = null;
@@ -35,17 +35,8 @@ function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
   return <View pointerEvents={pointerEvents} style={style} {...hiddenFromAccessibility} />;
 }
 
-function Handle(props: BottomSheetHandleProps) {
-  const theme = useAppTheme();
-  return (
-    <View {...hiddenFromAccessibility}>
-      <BottomSheetHandle
-        {...props}
-        accessible={false}
-        indicatorStyle={{ backgroundColor: theme.colors.onSurfaceVariant }}
-      />
-    </View>
-  );
+function Handle() {
+  return <SheetHandle />;
 }
 
 export interface ModalSheetProps {
@@ -66,6 +57,7 @@ export function ModalSheet({
 }: ModalSheetProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const foot = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
   const [mounted, setMounted] = useState(visible);
   const latest = useRef({ visible, busy, onDismiss });
@@ -157,7 +149,7 @@ export function ModalSheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View testID={testID} style={{ paddingBottom: insets.bottom + tokens.layout.gutter / 2 }}>
+        <View testID={testID} style={{ paddingBottom: foot + tokens.layout.gutter / 2 }}>
           <SheetTitleContext.Provider value={holdTitle}>{children}</SheetTitleContext.Provider>
         </View>
       </BottomSheetScrollView>

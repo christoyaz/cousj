@@ -73,6 +73,8 @@ describe('TripsList (05 M12)', () => {
   it('opens with the chips All · Driving · Riding as one radio group, the current one selected', async () => {
     await renderWithI18n(list({ filter: 'riding' }));
     expect(screen.getByTestId('trips.filter-group')).toHaveProp('accessibilityRole', 'radiogroup');
+    // The chips' 8 dp of touch slop stays inside the list: nothing clips it or lies over it.
+    expect(screen.getByTestId('trips.filter-room')).toHaveStyle({ paddingVertical: 8 });
     expect(screen.getAllByRole('radio')).toHaveLength(3);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(screen.getByRole('radio', { name: 'All' })).not.toBeSelected();

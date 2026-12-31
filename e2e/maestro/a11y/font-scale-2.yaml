@@ -36,7 +36,7 @@ tags:
     id: 'publish-back'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # The tab bar: Trips, Chats and Home open from their labels, whatever the scale.
 - tapOn: 'Trips.*'
@@ -51,10 +51,11 @@ tags:
       id: 'chats'
     timeout: 30000
 - takeScreenshot: a11y-01-chats
-- tapOn: 'Home.*'
+- tapOn:
+    id: 'tabs.home'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # Where to? to the pin picker (the shared sub-flow ends on M17 with its Confirm).
 - runFlow: ../common/open-pin-picker.yaml

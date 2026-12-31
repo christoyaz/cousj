@@ -8,6 +8,7 @@ import { DateTime } from '../../components/DateTime';
 import { Button } from '../../components/ui/Button';
 import { words } from './labels';
 import { useRemoveMessage } from './remove-message';
+import { bubble, bubbleSide } from './bubbles';
 
 export function EvidenceMessages({
   d,
@@ -51,17 +52,12 @@ export function EvidenceMessages({
         className="grid gap-2"
       >
         {messages.map((m) => (
-          <li
-            key={m.id}
-            className={`grid max-w-prose gap-1 rounded-md border border-border p-2 ${
-              m.sender === 'target' ? 'justify-self-start' : 'justify-self-end'
-            }`}
-          >
+          <li key={m.id} className={`grid max-w-prose gap-1 ${bubbleSide(m.sender)}`}>
             <span className="text-sm text-muted-foreground">
               {t(`console.reports.sender.${m.sender}`)} <DateTime at={m.sentAt} />
               {removed.has(m.id) ? ` (${t('console.reports.conversation.removed')})` : ''}
             </span>
-            <span id={`${baseId}-${m.id}`} className="whitespace-pre-wrap">
+            <span id={`${baseId}-${m.id}`} className={bubble(m.sender)}>
               {text(m.body)}
             </span>
             {remove.ask === null || m.sender === 'other' || removed.has(m.id) ? null : (

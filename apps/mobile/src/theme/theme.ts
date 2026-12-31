@@ -4,6 +4,7 @@
 import { tokens } from '@cousj/design-tokens';
 import { Platform } from 'react-native';
 import { MD3LightTheme, configureFonts, useTheme, type MD3Theme } from 'react-native-paper';
+import { platformFace } from './android-medium';
 
 type Os = 'ios' | 'android';
 
@@ -14,7 +15,13 @@ type Os = 'ios' | 'android';
  */
 export function themeFonts(os: Os): MD3Theme['fonts'] {
   const fonts = configureFonts({ config: tokens.font.paper[os] });
-  if (os === 'android') return fonts;
+  if (os === 'android') {
+    const faced = Object.entries(fonts).map(([variant, style]) => [
+      variant,
+      platformFace(style, os),
+    ]);
+    return Object.fromEntries(faced) as MD3Theme['fonts'];
+  }
   const stripped = Object.fromEntries(
     Object.entries(fonts).map(([variant, style]) => [
       variant,
