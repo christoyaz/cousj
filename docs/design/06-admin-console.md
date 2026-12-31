@@ -699,6 +699,8 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 
 ### 9.7 Campuses and places (Core; X7; the geofence used for arrival Core since Thu 8 Oct 2026, S0-58)
 
+*As built Thu 31 Dec 2026 (look B):* the list's columns follow board C07 (campus, code, the counts, area, state). The calendar (§9.8) has a Status column, "Confirmed" or "To be confirmed", and "Add a date" is on the title's line.
+
 **Campuses (`/campuses`):** every row of `campuses`, several active at once (S0-30, AC-19). The seed holds the 9 USJ teaching campuses and sites researched in `ui-design/docs/design/campuses.md` (CSM, CFDSS, CST, CSH, CIS, CLN, CLS, CZB, CZB-TAA), all active by default (OQ-C10). An active campus is a destination in the app's "Where to?" list and in search; a closed (inactive) one is neither, and its row stays.
 
 **List view:** `admin_list_campuses()` returns, per row: `code`, `short_name`, `active`, trip occurrences in the next 7 days, active series, open passenger pins, active gates, and whether the geofence is an outline or a fallback circle. Moderators see the list read-only. Counts only, never a member or a pin (R-8).

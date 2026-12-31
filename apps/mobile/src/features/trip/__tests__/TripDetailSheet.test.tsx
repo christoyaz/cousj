@@ -6,6 +6,7 @@ import { tokens } from '@cousj/design-tokens';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { glyphOf } from '../../../test/glyph';
 import { expectTouchTarget } from '../../../test/touch-target';
 import type { SearchAreaStop } from '@cousj/api-client';
 import { prospectStops } from '../prospect-stops';
@@ -246,8 +247,12 @@ describe('TripDetailSheet, the driver (05 §4.2 P1, §4.3)', () => {
 
 describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
   it('shows "You\'re booked" with the card and no action bar when the page offers no cancel', async () => {
+    const [check, pencil] = [await glyphOf('accept'), await glyphOf('edit')];
     await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed' } }));
     expect(screen.getByText("You're booked")).toBeOnTheScreen();
+    // The confirmed check, as the Trips card: the strip's own pencil read as "edited".
+    expect(screen.getByText(check, { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByText(pencil, { includeHiddenElements: true })).toBeNull();
     expect(screen.getByRole('button', { name: KARIM })).toBeOnTheScreen();
     expect(screen.queryByTestId('trip.action-primary')).toBeNull();
     expect(screen.queryByText('Request pending')).toBeNull();

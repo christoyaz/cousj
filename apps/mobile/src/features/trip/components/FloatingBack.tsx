@@ -22,7 +22,7 @@ export function FloatingBack({ onBack, testID }: { onBack: () => void; testID: s
     >
       <AppIconButton
         icon="back"
-        outlined
+        floating
         accessibilityLabel={t('common.back.a11y')}
         onPress={onBack}
         testID={testID}
