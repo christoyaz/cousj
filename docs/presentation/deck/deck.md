@@ -6,7 +6,7 @@ These notes are what to say. The picture slides are made separately; **Slide** s
 
 "Built" means code and automated tests in this repository. It does not mean a run on a phone. The Android runs named below used an emulator, and the iPhone runs used a simulator.
 
-Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked on 27 Dec; where they differ from these notes (phone, iPhone and push results), these notes are newer.
+Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked in full on 27 Dec, with some rows and answers updated on 31 Dec (web and TLS scans, Android runs, push); where they differ from these notes, check the record named.
 
 **Re-check before presenting** (these can change): slide 6 (accessibility and usability), slide 9 (security scans and server tests), slide 10 (phone, iPhone and load results), slide 12 (documents), slide 13 (limits), slide 15 (demo runs).
 
@@ -111,8 +111,8 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 - Architecture: `docs/td/02-architecture.md`, `infra/compose/`; campuses: `supabase/tests/database/78-admin-upsert-campus`.
 - Chained demo: `android-e2e` run 52059501039, suite `demo-chain`, 27 Dec 2026. It leaves out the lock-screen pushes, the car moving on the passenger's screen, the navigation app and the console's decision.
-- iPhone 17 simulator, against the test server, 28 Dec 2026: issue #74; `docs/notes/b06-ios-run-record.md`, or `docs/AI-USAGE.md` once folded.
-- Real Android phone, 30 Dec 2026: **reported by the student** on 31 Dec 2026. The repository holds the send of the test push (`push-test` run 52735649668), not what the phone showed, and no record of the sign-in.
+- iPhone 17 simulator, against the test server, 28 Dec 2026: issue #74; `docs/AI-USAGE.md`.
+- Real Android phone, 30 Dec 2026: **reported by the student** on 31 Dec 2026. A run shows the test push was queued on staging (`push-test` run 52735649668), not that it was sent or what the phone showed; no record of the sign-in.
 
 **If asked about capacity:** not proven. With 20 invented members searching at once on the test server, all 20 searches succeeded, median 1.4 s including the network (half of them had searched shortly before) (`evidence/load/2026-12-26-staging-stepped-search.md`). Our 300 ms target was missed on 24 Dec (`evidence/load/2026-12-24-staging-reads.md`). Production would use USJ's Microsoft sign-in; that switch has never been tried.
 
