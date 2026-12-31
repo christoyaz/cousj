@@ -17,7 +17,7 @@ import { Plus } from 'lucide-react';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CELL, HEAD_ROW, TABLE_CARD, TITLE_ROW } from '../look';
 
-const COLUMNS = ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'] as const;
+const COLUMNS = ['campus', 'code', 'trips', 'series', 'pins', 'gates', 'area', 'state'] as const;
 
 export function CampusesPage() {
   const { t } = useTranslation();
@@ -80,6 +80,10 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
         <tbody>
           {campuses.map((campus) => (
             <tr key={campus.id} className="border-b border-border align-top">
+              <td className={CELL}>
+                <span className="block font-medium">{campus.short_name}</span>
+                <span className="block text-muted-foreground">{campus.name}</span>
+              </td>
               <th scope="row" className={`${CELL} text-start font-medium`}>
                 <Link
                   to={`/campuses/${campus.id}`}
@@ -88,16 +92,6 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
                   {campus.code}
                 </Link>
               </th>
-              <td className={CELL}>
-                <span className="block font-medium">{campus.short_name}</span>
-                <span className="block text-muted-foreground">{campus.name}</span>
-              </td>
-              <td className={CELL}>
-                <StatusBadge
-                  tone="neutral"
-                  label={campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
-                />
-              </td>
               <td className={CELL}>{campus.trips_next_7d}</td>
               <td className={CELL}>{campus.active_series}</td>
               <td className={CELL}>{campus.open_pins}</td>
@@ -106,6 +100,12 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
                 {campus.geofence_kind === 'outline'
                   ? t('console.campuses.area.outline')
                   : t('console.campuses.area.fallback')}
+              </td>
+              <td className={CELL}>
+                <StatusBadge
+                  tone="neutral"
+                  label={campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
+                />
               </td>
             </tr>
           ))}

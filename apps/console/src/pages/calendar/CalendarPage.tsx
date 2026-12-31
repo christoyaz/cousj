@@ -25,8 +25,9 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { draftOf, fieldsOf, HolidayForm, type Draft } from './HolidayForm';
+import { Plus } from 'lucide-react';
 import { StatusBadge } from '../../components/StatusBadge';
-import { CARD, CELL, HEAD_ROW, TABLE_CARD } from '../look';
+import { CARD, CELL, HEAD_ROW, TABLE_CARD, TITLE_ROW } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 // Typed before booked trips are cancelled (06 §9.8); the same in every language, as the design writes it.
@@ -258,15 +259,16 @@ export function CalendarPage() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">{t('console.calendar.title')}</h1>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <CampusFilter campuses={campuses} value={campusId} onChange={setCampusId} />
+      <div className={TITLE_ROW}>
+        <h1 className="text-2xl font-semibold">{t('console.calendar.title')}</h1>
         {admin ? (
           <Button onClick={(event) => open(null, event.currentTarget)}>
+            <Plus aria-hidden="true" className="size-4" />
             {t('console.calendar.add')}
           </Button>
         ) : null}
       </div>
+      <CampusFilter campuses={campuses} value={campusId} onChange={setCampusId} />
       {done === null ? null : (
         <p role="status" className={CARD}>
           {done}
@@ -399,7 +401,7 @@ function Month({
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr className={HEAD_ROW}>
-              {(['date', 'name', 'kind', 'campus'] as const).map((column) => (
+              {(['date', 'name', 'kind', 'campus', 'status'] as const).map((column) => (
                 <th key={column} scope="col" className={`${CELL} text-start`}>
                   {t(`console.calendar.col.${column}`)}
                 </th>
@@ -421,11 +423,6 @@ function Month({
                 </td>
                 <th scope="row" className={`${CELL} text-start font-medium`}>
                   {row.name}
-                  {row.confirmed ? null : (
-                    <span className="ms-2">
-                      <StatusBadge tone="warning" label={t('console.calendar.unconfirmed')} />
-                    </span>
-                  )}
                   {row.note === null ? null : (
                     <p className="text-sm font-normal text-muted-foreground">{row.note}</p>
                   )}
@@ -446,6 +443,16 @@ function Month({
                   })}
                 </td>
                 <td className={CELL}>{row.campus_short_name ?? t('console.campus.all')}</td>
+                <td className={CELL}>
+                  <StatusBadge
+                    tone={row.confirmed ? 'neutral' : 'warning'}
+                    label={
+                      row.confirmed
+                        ? t('console.calendar.confirmed')
+                        : t('console.calendar.unconfirmed')
+                    }
+                  />
+                </td>
                 {admin ? (
                   <td className={CELL}>
                     {row.local_date < today ? null : (
