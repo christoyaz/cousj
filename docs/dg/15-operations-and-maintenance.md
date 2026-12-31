@@ -78,7 +78,7 @@ The runbook index (`docs/runbooks/README.md`) is the single list; the annex of t
 - **Covered by a chapter, not a runbook:** the rollback (chapter 06c); the identity setup (chapter 05); the host preparation (chapter 02, the "Docker install runbook" the build steps mention).
 - **Written by B100, most never run:** the [index](../runbooks/README.md) lists them with their state: rotation, incident, MFA reset, deletion requests, map files and routing graph, patching, the two upgrades, certificates, calendar and campuses, jobs, disk, scale-out, the client ID stub and the release checklist (`release.md`, never run).
 
-The "kill switch" runbook that design 06 §13.5 asks every console step to update is not a separate file: the levers are in [DG 13, "Contain"](13-incident-response.md#2-contain). The design's list of runbooks (09 §9.2) does not name it; RB-IR's containment table (chapter 13) is where its content is today.
+The "kill switch" runbook that design 06 §13.5 asks every console step to update is not a separate file: the levers are in [DG 13, "Contain"](13-incident-response.md#2-contain). The design's list of runbooks (09 §9.2) does not name it.
 
 ## What STI owns after the hand-over
 
