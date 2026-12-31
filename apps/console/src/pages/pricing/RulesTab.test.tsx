@@ -56,6 +56,13 @@ const sent = (calls: Call[]) =>
 afterEach(cleanup);
 
 describe('RulesTab', () => {
+  it('sets the form and the versions on cards (look B)', async () => {
+    setup();
+    const versions = await screen.findByRole('table');
+    expect(versions.closest('.shadow-card')).not.toBeNull();
+    expect(document.querySelector('form')?.className).toContain('shadow-card');
+  });
+
   it('fills the form from the version in force and lists the versions', async () => {
     setup();
     expect(await screen.findByLabelText('Peak factor')).toHaveProperty('value', '1.14');

@@ -55,6 +55,17 @@ function setup(answer: (call: Call) => Answer = () => ok(body()), queries?: Quer
 afterEach(cleanup);
 
 describe('FuelPage', () => {
+  it('sets the price in use, the history and the manual entry on cards (look B)', async () => {
+    setup();
+    const inUse = await screen.findByRole('heading', { name: 'Fuel price in use' });
+    expect(inUse.closest('.shadow-card')).not.toBeNull();
+    const form = screen.getByRole('form', { name: /./ });
+    expect(form.closest('.shadow-card')).not.toBeNull();
+    for (const table of screen.getAllByRole('table')) {
+      expect(table.closest('.shadow-card')).not.toBeNull();
+    }
+  });
+
   it('shows the fuel price in use and says it is up to date', async () => {
     setup();
     const inUse = await screen.findByRole('region', { name: 'Fuel price in use' });
