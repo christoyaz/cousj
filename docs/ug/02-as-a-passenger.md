@@ -19,7 +19,7 @@ Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to
 
 > **Built on `main`:** the campus step, the pin page, the day and time fields, the **Every week** switch, the search. **Switched off:** Saved rides (an extra, [section 6.7](06-extras.md)).
 >
-> **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
+> **Route estimates.** Staging has had a road-routing server since 26 December 2026. Where there is none, or it does not answer, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat those as rough.
 
 ## 2.2 Read the results
 
@@ -38,7 +38,7 @@ A **✓ Verified** mark next to a name means that member has completed a ride (a
 ## 2.3 Request a seat
 
 1. On the trip page tap **Request a seat**.
-2. The sheet shows your pickup range (for example "7:40 – 7:44, adds 3 min for the driver"), your drop-off, and an optional **Note to the driver** (200 characters).
+2. The sheet shows your pickup range (for example "7:40 – 7:44 · adds 3 min for the driver"), your drop-off, and an optional **Note to the driver** (200 characters).
 3. On a repeating trip, switch on **Every Monday** (the trip's weekday) if you want the seat every week. It is already on if you searched with **Every week**.
 4. Tap **Request a seat** again to send it.
 
