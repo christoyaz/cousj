@@ -57,6 +57,8 @@ describe('the MFA page, enrolling', () => {
   it('shows the QR code, the key for manual entry and a six-digit field', async () => {
     renderMfa();
     const input = (await field()) as HTMLInputElement;
+    // Look B: on a card over the page colour.
+    expect(input.closest('.shadow-card')).not.toBeNull();
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('autocomplete')).toBe('one-time-code');
     expect(screen.getByRole('heading', { name: t('console.mfa.title.enroll') })).toBeTruthy();

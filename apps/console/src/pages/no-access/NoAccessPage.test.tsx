@@ -60,6 +60,13 @@ describe('the no-access page', () => {
     },
   );
 
+  it('sits on a card over the page colour (look B)', () => {
+    renderAt('/no-access');
+    const button = screen.getByRole('button', { name: t('common.signOut') });
+    expect(button.closest('.shadow-card')).not.toBeNull();
+    expect(button.closest('main')?.className).toContain('bg-page');
+  });
+
   it('signs out of this tab and goes to the sign-in page with the denied reason', async () => {
     const { endLocal, router } = renderAt('/no-access?cause=restricted');
     fireEvent.click(screen.getByRole('button', { name: t('common.signOut') }));

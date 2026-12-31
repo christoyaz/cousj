@@ -49,6 +49,12 @@ async function renderLogin(
 }
 
 describe('the sign-in page', () => {
+  it('sits on a card over the page colour (look B)', async () => {
+    const button = await renderLogin(vi.fn());
+    expect(button.closest('.shadow-card')).not.toBeNull();
+    expect(button.closest('main')?.className).toContain('bg-page');
+  });
+
   it('shows one sign-in button and no password field', async () => {
     await renderLogin(vi.fn());
     expect(screen.getByRole('heading', { name: t('console.login.title') })).toBeTruthy();
