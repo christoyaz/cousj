@@ -25,7 +25,7 @@ import { REPORT_STATUS_ICON, REPORT_STATUS_TONE } from './labels';
 import { Reporter } from './Reporter';
 
 // The browser's own arrow is replaced by the drawn chevron, so the select leaves room for it.
-const FILTER = `${SELECT} w-full min-w-0 appearance-none pe-10`;
+const FILTER = `${SELECT} w-full min-w-0 appearance-none pe-8`;
 
 /** The address's value when it is one of the page's choices, else undefined (an unknown value is ignored). */
 function choice<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
@@ -89,7 +89,7 @@ export function ReportsPage() {
           </select>
           <ChevronDown
             aria-hidden="true"
-            className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2"
+            className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2"
           />
         </div>
       </div>
@@ -162,7 +162,7 @@ export function ReportsPage() {
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold">{t('console.reports.title')}</h1>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-lg bg-card p-4 shadow-card xl:grid xl:grid-cols-[1fr_1fr_1.9fr_1fr_1fr]"
+        className="flex flex-wrap items-end gap-3 rounded-lg bg-card p-4 shadow-card xl:grid xl:grid-cols-[124fr_156fr_279fr_167fr_136fr]"
         aria-label={t('console.reports.filters')}
         onSubmit={(event) => {
           event.preventDefault();
