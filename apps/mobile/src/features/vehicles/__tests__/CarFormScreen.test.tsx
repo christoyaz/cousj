@@ -107,7 +107,7 @@ describe('CarFormScreen (M47)', () => {
       await press('Blue', 'radio');
       await type('Plate', plate);
       expect(save()).toBeDisabled();
-      expect(screen.getByText('One letter and up to 6 digits, like B 123456.')).toBeOnTheScreen();
+      expect(screen.getByText('One letter and up to 6 digits, like X 123456.')).toBeOnTheScreen();
     },
   );
 

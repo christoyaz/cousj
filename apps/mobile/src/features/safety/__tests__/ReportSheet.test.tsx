@@ -3,8 +3,10 @@
 // chosen category as its title, the optional note (at most 1,000 characters), "Also block <full name>", the
 // moderator line and Send report. A pure component fed by props (the RPC comes with the database part).
 // Fictitious personas only (02 §12.1).
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { tokens } from '@cousj/design-tokens';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -32,6 +34,23 @@ const send = () => screen.getByRole('button', { name: 'Send report' });
 async function openStep2(label: string) {
   await fireEvent.press(screen.getByRole('button', { name: label }));
 }
+
+describe('ReportSheet, as the board draws step 2 (issue 1418, day-safety-26 and 27)', () => {
+  it('has full-width checkbox rows, a details box of at least 88 dp and a 16 sp category title', async () => {
+    await renderWithI18n(<ReportSheet {...props({ canAttachConversation: true })} />);
+    await openStep2('Other');
+    for (const box of screen.getAllByRole('checkbox')) {
+      expect(StyleSheet.flatten(box.props.style as object)).toMatchObject({ minHeight: 56 });
+    }
+    expect(StyleSheet.flatten(noteField().props.style as object)).toMatchObject({ minHeight: 88 });
+    expect(
+      StyleSheet.flatten(
+        within(screen.getByRole('header', { name: 'Other' })).getByText('Other').props
+          .style as object,
+      ),
+    ).toMatchObject({ fontSize: tokens.font.role.cardTitle.android.fontSize });
+  });
+});
 
 describe('ReportSheet, step 1 (S11-Safety F1)', () => {
   it('names the member in full as the header and asks "What happened?"', async () => {

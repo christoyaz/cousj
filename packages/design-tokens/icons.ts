@@ -98,6 +98,10 @@ export const icons = {
   'message.read': { mdi: 'check-all', lucide: 'check-check', mirrorInRtl: false },
   report: { mdi: 'flag-outline', lucide: 'flag', mirrorInRtl: false },
   block: { mdi: 'cancel', lucide: 'ban', mirrorInRtl: false },
+  // M58's and M59's rows (issue 1418, day-safety-21 and 25).
+  'consent.charter': { mdi: 'handshake-outline', lucide: null, mirrorInRtl: false },
+  'consent.notice': { mdi: 'file-document-outline', lucide: null, mirrorInRtl: false },
+  mail: { mdi: 'email-outline', lucide: null, mirrorInRtl: false },
   privacy: { mdi: 'shield-lock-outline', lucide: 'shield', mirrorInRtl: false },
   emergency: { mdi: 'alert-octagon-outline', lucide: 'alert-octagon', mirrorInRtl: false },
   call: { mdi: 'phone', lucide: 'phone', mirrorInRtl: false },

@@ -13,7 +13,16 @@ export const SheetTitleContext = createContext<((node: View | null) => void) | n
 export const sheetTitleRole = (): TextRole =>
   Platform.OS === 'android' ? 'screenTitleLarge' : 'screenTitle';
 
-export function SheetTitle({ title, style }: { title: string; style?: StyleProp<ViewStyle> }) {
+export function SheetTitle({
+  title,
+  style,
+  role,
+}: {
+  title: string;
+  style?: StyleProp<ViewStyle>;
+  /** A step's title inside a sheet, drawn smaller (M62's category). */
+  role?: TextRole;
+}) {
   const theme = useAppTheme();
   const hold = useContext(SheetTitleContext);
   return (
@@ -26,7 +35,7 @@ export function SheetTitle({ title, style }: { title: string; style?: StyleProp<
       style={style}
     >
       <AppText
-        role={sheetTitleRole()}
+        role={role ?? sheetTitleRole()}
         accessibilityRole="none"
         style={{ color: theme.colors.onSurface }}
       >

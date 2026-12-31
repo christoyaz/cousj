@@ -35,6 +35,15 @@ describe('PrivacyCentreScreen (M58)', () => {
     expect(onOpen).toHaveBeenCalledWith(destination);
   });
 
+  it('draws an icon on every row, so the titles line up (issue 1418, day-safety-25)', async () => {
+    await renderWithI18n(<PrivacyCentreScreen contact onOpen={jest.fn()} onBack={jest.fn()} />);
+    for (const row of ['whatWeKeep', 'consents', 'export', 'notice', 'contact', 'delete']) {
+      expect(
+        screen.getByTestId(`privacy-icon-${row}`, { includeHiddenElements: true }),
+      ).toBeTruthy();
+    }
+  });
+
   it('has no contact row while the config holds no address', async () => {
     await renderWithI18n(
       <PrivacyCentreScreen contact={false} onOpen={jest.fn()} onBack={jest.fn()} />,

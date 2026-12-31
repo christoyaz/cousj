@@ -18,9 +18,9 @@ import {
   AppIconButton,
   AppText,
   AppTextField,
+  AttestationItem,
   ListRow,
   StatusStrip,
-  ToggleChip,
 } from '../../../ui';
 import { PAYMENT_ROW, PICKABLE_ROWS, type ReportCategoryRow } from '../categories';
 import type { ReportSendStatus, ReportSubmission } from '../types';
@@ -55,8 +55,11 @@ export interface ReportSheetProps {
   groupLine?: boolean;
 }
 
-function Heading({ text }: { text: string }) {
-  return <SheetTitle title={text} style={{ flex: 1 }} />;
+/** The details box's least height (the S11-Safety board). */
+const NOTE_HEIGHT = 88;
+
+function Heading({ text, role }: { text: string; role?: 'cardTitle' }) {
+  return <SheetTitle title={text} style={{ flex: 1 }} {...(role === undefined ? {} : { role })} />;
 }
 
 export function ReportSheet({
@@ -145,7 +148,7 @@ export function ReportSheet({
           }}
           testID="report-back"
         />
-        <Heading text={t(picked.label)} />
+        <Heading text={t(picked.label)} role="cardTitle" />
       </View>
       <View>
         {/* AppTextField's own counter shows at every length, so the limit is kept here and the counter drawn
@@ -157,6 +160,7 @@ export function ReportSheet({
             setNote(text.slice(0, REPORT_NOTE_MAX));
           }}
           multiline
+          minHeight={NOTE_HEIGHT}
           readOnly={sending}
           testID="report-note"
         />
@@ -170,11 +174,10 @@ export function ReportSheet({
           </AppText>
         )}
       </View>
-      {/* 16 dp apart: each checkbox's touch area reaches 8 dp beyond its chip. */}
       {canAttachConversation || canBlock ? (
-        <View testID="report-options" style={{ gap: theme.space['4'] }}>
+        <View testID="report-options" style={{ marginHorizontal: -tokens.layout.gutter }}>
           {canAttachConversation ? (
-            <ToggleChip
+            <AttestationItem
               label={
                 groupLine
                   ? t('report.attachNearby')
@@ -187,7 +190,7 @@ export function ReportSheet({
             />
           ) : null}
           {canBlock ? (
-            <ToggleChip
+            <AttestationItem
               label={t('report.alsoBlock', { name: subjectName })}
               checked={alsoBlock}
               onChange={setAlsoBlock}

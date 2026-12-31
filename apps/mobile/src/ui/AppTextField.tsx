@@ -38,6 +38,8 @@ export interface AppTextFieldProps {
   /** false: keep the limit but draw no counter (a year or a plate). */
   counter?: boolean;
   multiline?: boolean;
+  /** The box is at least this tall, for a multiline field that asks for more than a line (M62's details). */
+  minHeight?: number;
   /**
    * The message field's face (M42): a pill with the label as its placeholder and no floating label. The
    * label stays the field's accessible name.
@@ -71,6 +73,7 @@ export function AppTextField({
   maxLength,
   counter = true,
   multiline = false,
+  minHeight,
   pill = false,
   onFocus,
   onBlur,
@@ -189,7 +192,10 @@ export function AppTextField({
         outlineStyle={{
           borderRadius: pill ? theme.space['6'] : theme.radius.md,
         }}
-        style={{ backgroundColor: theme.colors.surface }}
+        style={{
+          backgroundColor: theme.colors.surface,
+          ...(minHeight === undefined ? {} : { minHeight }),
+        }}
         // Without a label Paper leaves no room above and below the words, and its box is 56 dp: the pill
         // is drawn dense, at 48 dp, with its own padding (M42).
         dense={pill}

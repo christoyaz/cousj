@@ -63,6 +63,22 @@ export function formatDate(at: Date): string {
   return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
+let recordFormat: Intl.DateTimeFormat | undefined;
+
+/** A date in Beirut with its year, "12 Oct 2026": for a record that stays, as a consent's (05 M59). */
+export function formatRecordDate(at: Date): string {
+  recordFormat ??= new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Beirut',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const parts = recordFormat.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((piece) => piece.type === type)?.value ?? '';
+  return `${part('day')} ${part('month')} ${part('year')}`;
+}
+
 // B31: the day as a screen reader says it, built on first use too.
 let spokenFormat: Intl.DateTimeFormat | undefined;
 

@@ -17,9 +17,9 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
-import { formatDate } from '../../../lib/time';
+import { formatRecordDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton, AppIcon } from '../../../ui';
 import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
@@ -76,6 +76,15 @@ const TITLES = {
   wallet_terms: tk('privacy.consents.wallet'),
 } as const;
 
+const ICONS = {
+  charter: 'consent.charter',
+  privacy_notice: 'consent.notice',
+  location_pin: 'spot',
+  live_location: 'live',
+  notifications: 'inbox',
+  wallet_terms: 'wallet',
+} as const;
+
 /** "1" from "charter@v1": the number the member reads. */
 function shortVersion(version: string): string {
   const at = version.lastIndexOf('@v');
@@ -106,7 +115,7 @@ export function ConsentsScreen({
   }, [busy]);
 
   const supporting = (c: Consent): string => {
-    const date = c.at === null ? '' : formatDate(new Date(c.at));
+    const date = c.at === null ? '' : formatRecordDate(new Date(c.at));
     const version = c.version === null ? '' : shortVersion(c.version);
     switch (c.purpose) {
       case 'charter':
@@ -201,6 +210,9 @@ export function ConsentsScreen({
                   key={c.purpose}
                   title={t(TITLES[c.purpose])}
                   supporting={supporting(c)}
+                  leading={
+                    <AppIcon name={ICONS[c.purpose]} testID={`privacy-consent-icon-${c.purpose}`} />
+                  }
                   onPress={action ?? (() => undefined)}
                   disabled={action === null}
                   testID={`privacy-consent-${c.purpose}`}

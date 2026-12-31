@@ -2799,7 +2799,7 @@
   "vehicles.form.noModel": "No model found.",
   "vehicles.form.notListed": "My model isn't listed",
   "vehicles.form.plate": "Plate",
-  "vehicles.form.plate.help": "One letter and up to 6 digits, like B 123456.",
+  "vehicles.form.plate.help": "One letter and up to 6 digits, like X 123456.",
   "vehicles.form.save": "Save",
   "vehicles.form.search": "Search the models",
   "vehicles.form.searchAgain": "Try again",
