@@ -129,6 +129,12 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       AI_USE,
       'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
     ]);
+    const reports = screen.getByLabelText(
+      'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
+    );
+    expect(reports).toHaveTextContent(
+      /privacy\u2060@\u2060demo\u2060\.\u2060usj\u2060\.\u2060test\. /,
+    );
   });
 
   it('shows no hard-coded text under the pseudo-locale (05 §13.2)', async () => {

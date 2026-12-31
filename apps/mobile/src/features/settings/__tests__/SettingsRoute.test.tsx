@@ -7,6 +7,9 @@ import { renderWithI18n } from '../../../test/render';
 import { SettingsRoute } from '../screens/SettingsRoute';
 import type { PhonePorts } from '../phone-ports';
 
+jest.mock('../../../lib/buildInfo', () => ({
+  getBuildInfo: () => ({ version: '1.0.0', build: '1', commit: null, environment: null }),
+}));
 jest.mock('../../../lib/push-native', () => ({ expoPushPort: () => ({}) }));
 
 // X7's per-type switches: the row shows only while features.notification_preferences is on.
@@ -167,7 +170,7 @@ describe('SettingsRoute (M64)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Privacy notice' }));
     expect(mockPush).toHaveBeenLastCalledWith('/legal/privacy_notice');
     await fireEvent.press(
-      screen.getByRole('button', { name: /^About, Version .* · licences · map credits$|^About$/ }),
+      screen.getByRole('button', { name: 'About, Version 1.0.0 · licences · map credits' }),
     );
     expect(mockPush).toHaveBeenLastCalledWith('/settings/about');
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
