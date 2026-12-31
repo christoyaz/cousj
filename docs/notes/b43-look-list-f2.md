@@ -14,6 +14,6 @@
 
 ## decisions-log
 
-| Date       | Decision                                                                                                                            | Why                               | Source |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------ |
-| 2026-12-31 | The consent and notice icons are MDI (handshake-outline, file-document-outline, email-outline) and record dates read "12 Oct 2026". | The approved boards draw them so. |        |
+| Date       | Decision                                                                                                                                                       | Why                               | Source |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------ |
+| 2026-12-31 | The consent and notice icons are MDI (check-decagram-outline and handshake-outline, file-document-outline, email-outline) and record dates read "12 Oct 2026". | The approved boards draw them so. |        |

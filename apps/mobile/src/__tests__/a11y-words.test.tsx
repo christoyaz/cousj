@@ -244,7 +244,11 @@ describe('controls and names', () => {
     await fireEvent.press(screen.getByTestId('report-category-harassment'));
     const boxes = screen.getAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
-    // Full-width rows of their own height: 48 dp each, with no hitSlop to overlap.
-    for (const box of boxes) expectTouchTarget(box);
+    // Full-width rows of their own height: 48 dp each. They touch, so a hitSlop would make their touch
+    // areas overlap, and the later one would take the touch.
+    for (const box of boxes) {
+      expectTouchTarget(box);
+      expect(box.props['hitSlop']).toBeUndefined();
+    }
   });
 });

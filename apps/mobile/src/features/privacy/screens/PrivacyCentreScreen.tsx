@@ -33,7 +33,7 @@ export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreSc
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const choices: Row[] = [
-    { destination: 'consents', title: t('privacy.row.consents'), icon: 'consent.charter' },
+    { destination: 'consents', title: t('privacy.row.consents'), icon: 'privacy.consents' },
     { destination: 'export', title: t('privacy.row.downloadData'), icon: 'export' },
     { destination: 'notice', title: t('legal.doc.privacy_notice'), icon: 'consent.notice' },
     ...(contact
