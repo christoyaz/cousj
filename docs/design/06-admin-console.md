@@ -697,6 +697,8 @@ Late cancellations are not contestable (APP-CONCEPT §2 gives a contest only for
 - **Rules:** §5.3 (`self_action_forbidden`, `last_admin`, `target_not_active`, `already_has_role`); granting `admin` notifies every other admin (`staff.admin_granted`); a new staff member must enrol MFA at the next console sign-in; roles never come from the IdP (research 03 §4.6).
 - **Acceptance:** [ ] granting then revoking writes `role.grant` and `role.revoke`; [ ] the revoked moderator's next RPC returns `forbidden` without waiting for token expiry; [ ] revoking the only admin returns `last_admin`; [ ] a moderator calling `admin_grant_role` gets `forbidden`.
 
+*As built Thu 31 Dec 2026 (B50, page):* `/search-flags` ("Unusual searching", moderator and admin, sidebar after Sanctions) shows `admin_list_search_flags` for today or one of the two days before: the threshold, each member above it with their count, and that each read is recorded. It reads once per choice, never again on focus or reconnect.
+
 ### 9.7 Campuses and places (Core; X7; the geofence used for arrival Core since Thu 8 Oct 2026, S0-58)
 
 *As built Thu 31 Dec 2026 (look B):* the list's columns follow board C07 (campus, code, the counts, area, state). The calendar (§9.8) has a Status column, "Confirmed" or "To be confirmed", and "Add a date" is on the title's line.
