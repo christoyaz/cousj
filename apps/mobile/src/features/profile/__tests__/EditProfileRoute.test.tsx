@@ -5,7 +5,7 @@
 // line and the page stays; success goes back, M15 already holding the saved profile. The hooks are fakes.
 import type { Faculty } from '@cousj/api-client';
 import type { MyProfile } from '@cousj/schemas';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import type { CampusesQuery } from '../../campuses';
@@ -103,16 +103,8 @@ beforeEach(() => {
   mockSaveHome.mockResolvedValue(true);
 });
 
-// The page has two drop-down fields; a field's radios are in its sheet, which a choice closes.
-const openList = (which: 'faculty' | 'campus') =>
-  fireEvent.press(screen.getByTestId(`profile-edit-${which}-field`));
-const close = () => fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-async function pick(which: 'faculty' | 'campus', name: string) {
-  await openList(which);
-  await fireEvent.press(screen.getByRole('radio', { name }));
-}
-const holds = (title: 'Faculty' | 'Campus', name: string) =>
-  screen.getByRole('button', { name: `${title}, ${name}` });
+// The page has two radio groups, the faculty's and the campus's.
+const facultyGroup = () => within(screen.getByLabelText('Faculty'));
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 describe('EditProfileRoute: M44', () => {
@@ -121,12 +113,9 @@ describe('EditProfileRoute: M44', () => {
     expect(screen.getByRole('header', { name: 'Edit profile' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Full name, Maya Khoury')).toBeOnTheScreen();
     expect(screen.getByLabelText('USJ e-mail, maya.khoury@net.demo.usj.test')).toBeOnTheScreen();
-    expect(holds('Faculty', 'Faculty of Testing')).toBeOnTheScreen();
-    await openList('faculty');
     expect(
       screen.getByRole('radio', { name: 'Faculty of Testing', checked: true }),
     ).toBeOnTheScreen();
-    await close();
     expect(screen.queryByRole('button', { name: /Home/u })).toBeNull();
   });
 
@@ -142,15 +131,15 @@ describe('EditProfileRoute: M44', () => {
   it('Save is disabled until the faculty changes, and enabled again as it returns, not sent', async () => {
     await renderWithI18n(<EditProfileRoute />);
     expect(saveButton()).toBeDisabled();
-    await pick('faculty', 'School of Fixtures');
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     expect(saveButton()).toBeEnabled();
-    await pick('faculty', 'Faculty of Testing');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     expect(saveButton()).toBeDisabled();
   });
 
   it('Save sends the chosen faculty with the unchanged home campus, then goes back', async () => {
     await renderWithI18n(<EditProfileRoute />);
-    await pick('faculty', 'School of Fixtures');
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     await fireEvent.press(saveButton());
     expect(save).toHaveBeenCalledWith({ facultyCode: 'SFIX', homeCampusId: CAMPUS });
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
@@ -158,16 +147,13 @@ describe('EditProfileRoute: M44', () => {
 
   it('offers no way to clear the faculty (02 S0-124b: it is required)', async () => {
     await renderWithI18n(<EditProfileRoute />);
-    await openList('faculty');
-    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { name: 'None' })).toBeNull();
   });
 
   it('a member with no faculty stored opens the page with nothing checked and can choose one', async () => {
     mockProfile = { kind: 'ready', profile: { ...MAYA, faculty: null } };
     await renderWithI18n(<EditProfileRoute />);
-    await openList('faculty');
-    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(facultyGroup().queryByRole('radio', { checked: true })).toBeNull();
     expect(screen.getByRole('radio', { name: 'School of Fixtures' })).toBeOnTheScreen();
     expect(screen.getByTestId('profile-edit-faculty-SFIX')).toBeOnTheScreen();
   });
@@ -175,12 +161,8 @@ describe('EditProfileRoute: M44', () => {
   it('a member with no faculty and no campus can add one', async () => {
     mockProfile = { kind: 'ready', profile: { ...MAYA, faculty: null, homeCampusId: null } };
     await renderWithI18n(<EditProfileRoute />);
-    for (const which of ['faculty', 'campus'] as const) {
-      await openList(which);
-      expect(screen.queryByRole('radio', { checked: true })).toBeNull();
-      await close();
-    }
-    await pick('faculty', 'Faculty of Testing');
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     await fireEvent.press(saveButton());
     expect(save).toHaveBeenCalledWith({ facultyCode: 'FTEST', homeCampusId: null });
   });
@@ -191,13 +173,15 @@ describe('EditProfileRoute: M44', () => {
     // The hook holds the refusal once Save answers null (a fake cannot change its own state).
     mockSave = { busy: false, error: refused, save };
     await renderWithI18n(<EditProfileRoute />);
-    await pick('faculty', 'School of Fixtures');
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     await fireEvent.press(saveButton());
     expect(
       screen.getByText("Something here isn't valid. Check it and try again."),
     ).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(holds('Faculty', 'School of Fixtures')).toBeOnTheScreen();
+    expect(
+      screen.getByRole('radio', { name: 'School of Fixtures', checked: true }),
+    ).toBeOnTheScreen();
   });
 
   it('while Save runs it is busy', async () => {
@@ -223,10 +207,10 @@ describe('EditProfileRoute: M44', () => {
     expect(mockRetryProfile).toHaveBeenCalledTimes(1);
   });
 
-  it('the faculties still loading or failed: no field, Save disabled; Try again reads them again', async () => {
+  it('the faculties still loading or failed: no chip, Save disabled; Try again reads them again', async () => {
     mockFaculties = { status: 'loading' };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByTestId('profile-edit-faculty-field')).toBeNull();
+    expect(screen.queryByLabelText('Faculty')).toBeNull();
     expect(saveButton()).toBeDisabled();
     mockFaculties = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
     await screen.unmount();
@@ -251,23 +235,21 @@ describe('EditProfileRoute: M44', () => {
 
   it('shows the campus as a required choice, and saves the new one with the same faculty', async () => {
     await renderWithI18n(<EditProfileRoute />);
-    expect(holds('Campus', 'Campus of Testing')).toBeOnTheScreen();
-    expect(screen.getByText('Only you see your campus.')).toBeOnTheScreen();
-    await openList('campus');
+    expect(screen.getByLabelText('Campus')).toBeOnTheScreen();
     expect(
       screen.getByRole('radio', { name: 'Campus of Testing', checked: true }),
     ).toBeOnTheScreen();
-    await close();
-    await pick('campus', 'Campus of Fixtures');
+    expect(screen.getByText('Only you see your campus.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Campus of Fixtures' }));
     await fireEvent.press(saveButton());
     expect(save).toHaveBeenCalledWith({ facultyCode: 'FTEST', homeCampusId: OTHER_CAMPUS });
   });
 
-  it('the campuses still loading or failed: no campus field, Save waits; Try again reads them again', async () => {
+  it('the campuses still loading or failed: no campus chip, Save waits; Try again reads them again', async () => {
     mockCampuses = { status: 'loading' };
     await renderWithI18n(<EditProfileRoute />);
-    expect(screen.queryByTestId('profile-edit-campus-field')).toBeNull();
-    await pick('faculty', 'School of Fixtures');
+    expect(screen.queryByLabelText('Campus')).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     expect(saveButton()).toBeDisabled();
     mockCampuses = { status: 'error', error: { code: 'network', params: {} }, retrying: false };
     await screen.unmount();
@@ -280,7 +262,7 @@ describe('EditProfileRoute: M44', () => {
     setConnection({ offline: true });
     await renderWithI18n(<EditProfileRoute />);
     expect(screen.getByText("You're offline.")).toBeOnTheScreen();
-    await pick('faculty', 'School of Fixtures');
+    await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     expect(saveButton()).toBeDisabled();
   });
 

@@ -297,24 +297,6 @@ export const catalogue: Record<string, ComponentType> = {
     );
   },
   Divider: () => <ui.Divider />,
-  DropdownField: () => {
-    const { seats, setSeats } = useSample();
-    return (
-      <Stack>
-        <ui.DropdownField
-          label={S.seats}
-          placeholder={S.seats}
-          options={[
-            { value: '1', label: S.onMyWay },
-            { value: '2', label: S.atTheGate },
-          ]}
-          selected={String(seats)}
-          onSelect={(value) => setSeats(Number(value))}
-          testID="gallery-dropdown"
-        />
-      </Stack>
-    );
-  },
   EmptyState: () => (
     <Stack>
       <ui.EmptyState icon="inbox" text={S.nothingHereYet} />

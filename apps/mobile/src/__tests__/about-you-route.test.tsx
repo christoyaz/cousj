@@ -1,6 +1,6 @@
 // The About you route file (05 §3.2: `(onboarding)/about-you.tsx`, M06b; B24): expo-router's SDK 57 helper
 // renders the real route file, which only re-exports the feature's screen. The reads are a fake client.
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { renderRouter, screen } from 'expo-router/testing-library';
 import AboutYou from '../app/(onboarding)/about-you';
 import { TestRootLayout } from '../test/TestRootLayout';
 
@@ -54,8 +54,7 @@ describe('the About you route (05 §3.2, M06b; B24)', () => {
     );
     await Promise.resolve(rendered);
     expect(await screen.findByRole('header', { name: 'About you' })).toBeOnTheScreen();
-    await fireEvent.press(await screen.findByTestId('about-you-faculty-field'));
-    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
     expect(rendered.getPathname()).toBe('/about-you');
   });
 });

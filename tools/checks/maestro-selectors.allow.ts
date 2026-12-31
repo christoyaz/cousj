@@ -68,7 +68,7 @@ export const ALLOW: Allow[] = [
   ),
   ...because(
     "a faculty row's testID, from the faculties table",
-    'about-you-faculty-(?!loading|error|field|group|sheet).*',
+    'about-you-faculty-(?!loading|error).*',
   ),
   ...because(
     'a spoken line with a campus of the seed inside',

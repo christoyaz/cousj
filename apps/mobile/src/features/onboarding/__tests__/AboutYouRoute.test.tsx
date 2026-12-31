@@ -121,18 +121,8 @@ function served(held: ReturnType<typeof profile>) {
 const sent = () => mockCalls.map(({ name, args }) => ({ name, args }));
 const writes = () => sent().filter(({ name }) => name === 'update_my_profile');
 const CONTINUE = 'Continue';
-type Which = 'faculty' | 'campus';
-const openList = async (which: Which) =>
-  fireEvent.press(await screen.findByTestId(`about-you-${which}-field`));
-const close = () => fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-/** Opens the field's sheet and takes the option. */
-async function pick(which: Which, name: string) {
-  await openList(which);
-  await fireEvent.press(screen.getByRole('radio', { name }));
-}
-/** The field holds that choice; with none, its placeholder. */
-const holds = (title: 'Faculty' | 'Campus', name: string) =>
-  screen.findByRole('button', { name: `${title}, ${name}` });
+const radio = (name: string, checked?: boolean) =>
+  screen.getByRole('radio', checked === undefined ? { name } : { name, checked });
 
 beforeEach(() => {
   mockCalls.length = 0;
@@ -151,26 +141,19 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
   it('a member with neither: shows both lists with nothing chosen and Continue grey', async () => {
     await renderWithI18n(<AboutYouRoute />);
     expect(await screen.findByRole('header', { name: 'About you' })).toBeOnTheScreen();
-    expect(await holds('Faculty', 'Faculty')).toBeOnTheScreen();
-    expect(await holds('Campus', 'Campus')).toBeOnTheScreen();
-    await openList('faculty');
-    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
-    await close();
-    await openList('campus');
-    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
-    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
-    await close();
     expect(screen.getByRole('button', { name: CONTINUE })).toBeDisabled();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('choosing both and Continue sends update_my_profile with both, then leaves for the index', async () => {
     await renderWithI18n(<AboutYouRoute />);
-    await pick('faculty', 'School of Fixtures');
-    await pick('campus', 'Campus Two');
-    expect(await holds('Faculty', 'School of Fixtures')).toBeOnTheScreen();
-    expect(await holds('Campus', 'Campus Two')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'School of Fixtures' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Campus Two' }));
+    expect(radio('School of Fixtures', true)).toBeOnTheScreen();
+    expect(radio('Campus Two', true)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(writes()).toEqual([
@@ -182,10 +165,12 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
   it('the sign-in gave the faculty only: it shows chosen, and the campus is still needed', async () => {
     mockRespond = served(profile({ code: 'FTEST', name: 'Faculty of Testing' }, null));
     await renderWithI18n(<AboutYouRoute />);
-    expect(await holds('Faculty', 'Faculty of Testing')).toBeOnTheScreen();
-    await screen.findByTestId('about-you-campus-field');
+    expect(
+      await screen.findByRole('radio', { name: 'Faculty of Testing', checked: true }),
+    ).toBeOnTheScreen();
+    await screen.findByRole('radio', { name: 'Campus One' });
     expect(screen.getByRole('button', { name: CONTINUE })).toBeDisabled();
-    await pick('campus', 'Campus One');
+    await fireEvent.press(radio('Campus One'));
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(writes()).toEqual([
@@ -208,8 +193,8 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
         ? Promise.resolve(raised('invalid_input', 400, { field: 'home_campus_id', rule: 'one_of' }))
         : answers(call);
     await renderWithI18n(<AboutYouRoute />);
-    await pick('faculty', 'Faculty of Testing');
-    await pick('campus', 'Campus One');
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
     expect(
       await screen.findByText("Something here isn't valid. Check it and try again."),
@@ -231,8 +216,8 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
           : answers(call);
       mockRerun.mockResolvedValue({ kind, offline: false });
       await renderWithI18n(<AboutYouRoute />);
-      await pick('faculty', 'Faculty of Testing');
-      await pick('campus', 'Campus One');
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+      await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
       await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
       await waitFor(() => expect(mockRerun).toHaveBeenCalledTimes(1));
       if (leaves) {
@@ -255,8 +240,8 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
           })
         : answers(call);
     await renderWithI18n(<AboutYouRoute />);
-    await pick('faculty', 'Faculty of Testing');
-    await pick('campus', 'Campus One');
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
     await waitFor(() => expect(screen.getByRole('button', { name: CONTINUE })).toBeBusy());
     await fireEvent.press(screen.getByRole('button', { name: CONTINUE }));
@@ -284,8 +269,7 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     ).toBeOnTheScreen();
     failing = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    await openList('campus');
-    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
   });
 
   it('a campus list that cannot be read is S-ERR in its group; the faculties stay and Try again reads it again', async () => {
@@ -300,16 +284,13 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
           })
         : answers(call);
     await renderWithI18n(<AboutYouRoute />);
-    await openList('faculty');
-    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
-    await close();
+    expect(await screen.findByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
     expect(
       await screen.findByText('No connection. Check your network and try again.'),
     ).toBeOnTheScreen();
     failing = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    await openList('campus');
-    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
   });
 
   it('no faculty to choose from: goes on to the index with nothing saved, never a dead end', async () => {
@@ -327,8 +308,8 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     mockRespond = (call) =>
       call.name === 'list_faculties' ? Promise.resolve(ok([])) : answers(call);
     await renderWithI18n(<AboutYouRoute />);
-    await pick('campus', 'Campus One');
-    expect(await holds('Faculty', 'Faculty Kept')).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Campus One' }));
+    expect(radio('Faculty Kept', true)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: CONTINUE })).toBeEnabled();
     expect(mockReplace).not.toHaveBeenCalled();
   });
@@ -337,8 +318,8 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
     // The home campus is not in the list of active campuses (C1, C2); no faculty yet, so the page shows.
     mockRespond = served(profile(null, '7c000000-0000-4000-8000-00000000dead'));
     await renderWithI18n(<AboutYouRoute />);
-    await pick('faculty', 'Faculty of Testing');
-    await openList('campus');
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+    await screen.findByRole('radio', { name: 'Campus One' });
     const campusChecked = ['Campus One', 'Campus Two'].some(
       (name) => screen.queryByRole('radio', { name, checked: true }) !== null,
     );
@@ -348,9 +329,7 @@ describe('AboutYouRoute: M06b reads and saves (05 M06b, S0-141)', () => {
 
   it('offline, the page says so before Continue is pressed (05 §4.1 S-OFF)', async () => {
     await renderWithI18n(<AboutYouRoute />);
-    await openList('campus');
-    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeOnTheScreen();
-    await close();
+    await screen.findByRole('radio', { name: 'Campus One' });
     await act(() => setConnection({ offline: true }));
     expect(screen.getByText(/You're offline\./)).toBeOnTheScreen();
   });

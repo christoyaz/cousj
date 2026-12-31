@@ -1,5 +1,6 @@
-// M06b "About you" (05 M06b, S0-141): the second first-run page. Faculty and Campus are two drop-down fields,
-// each option a radio by its name in the field's sheet; Continue stays grey until both are chosen. A group that has not loaded is a placeholder, a failed one S-ERR with Try again. Fictitious data.
+// M06b "About you" (05 M06b, S0-141): the second first-run page. Faculty and Campus are two groups of radio
+// chips (no dropdown in `src/ui`, as M44's faculty is), each option by its name; Continue stays grey until both
+// are chosen. A group that has not loaded is a placeholder, a failed one S-ERR with Try again. Fictitious data.
 import { fireEvent, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -37,41 +38,38 @@ function props(over: Partial<AboutYouScreenProps> = {}): AboutYouScreenProps {
   };
 }
 
-const open = (which: 'faculty' | 'campus') =>
-  fireEvent.press(screen.getByTestId(`about-you-${which}-field`));
-const close = () => fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-
 describe('AboutYouScreen (M06b)', () => {
-  it('shows the headline, then Faculty and Campus, each a field holding its choice', async () => {
+  // A view gives no touch outside itself, so the chips' 8 dp slop needs room inside their group (05 §14).
+  it('gives a one-row group of chips its 48 dp touch area', async () => {
+    await renderWithI18n(<AboutYouScreen {...props()} />);
+    for (const name of ['Faculty', 'Campus']) {
+      const group = screen.getByLabelText(name);
+      expect(group.props.accessibilityRole).toBe('radiogroup');
+      expect(group).toHaveStyle({ paddingVertical: 8, rowGap: 16 });
+    }
+  });
+
+  it('shows the headline, then Faculty and Campus, each option a radio, the chosen ones checked', async () => {
     await renderWithI18n(
       <AboutYouScreen
         {...props({ faculty: ready(FACULTIES, 'SFIX'), campus: ready(CAMPUSES, 'c-one') })}
       />,
     );
     expect(screen.getByRole('header', { name: 'About you' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Faculty, School of Fixtures' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Campus, Campus One' })).toBeOnTheScreen();
-    await open('faculty');
-    expect(screen.getByTestId('about-you-faculty-group').props.accessibilityRole).toBe(
-      'radiogroup',
-    );
-    expect(screen.getByTestId('about-you-faculty-group').props.accessibilityLabel).toBe('Faculty');
+    expect(screen.getByRole('header', { name: 'Faculty' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Campus' })).toBeOnTheScreen();
     expect(
       screen.getByRole('radio', { name: 'School of Fixtures', checked: true }),
     ).toBeOnTheScreen();
     expect(
       screen.getByRole('radio', { name: 'Faculty of Testing', checked: false }),
     ).toBeOnTheScreen();
-    await close();
-    await open('campus');
     expect(screen.getByRole('radio', { name: 'Campus One', checked: true })).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'Campus Two', checked: false })).toBeOnTheScreen();
   });
 
   it('has no None option: both choices are needed', async () => {
     await renderWithI18n(<AboutYouScreen {...props()} />);
-    await open('faculty');
-    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { name: 'None' })).toBeNull();
   });
 
@@ -85,7 +83,7 @@ describe('AboutYouScreen (M06b)', () => {
     expect(screen.getByText('Only you see your campus.')).toBeOnTheScreen();
   });
 
-  it('choosing an option tells the caller; the chosen one is not sent again', async () => {
+  it('choosing an option tells the caller; the chosen chip is not toggled off', async () => {
     const onFaculty = jest.fn();
     const onCampus = jest.fn();
     await renderWithI18n(
@@ -96,14 +94,11 @@ describe('AboutYouScreen (M06b)', () => {
         })}
       />,
     );
-    await open('faculty');
     await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     expect(onFaculty).toHaveBeenLastCalledWith('FTEST');
-    await open('campus');
     await fireEvent.press(screen.getByRole('radio', { name: 'Campus Two' }));
     expect(onCampus).toHaveBeenLastCalledWith('c-two');
     onFaculty.mockClear();
-    await open('faculty');
     await fireEvent.press(screen.getByRole('radio', { name: 'School of Fixtures' }));
     expect(onFaculty).not.toHaveBeenCalled();
   });
@@ -166,7 +161,7 @@ describe('AboutYouScreen (M06b)', () => {
     expect(onContinue).not.toHaveBeenCalled();
   });
 
-  it('while it saves, the fields are locked: a press opens nothing', async () => {
+  it('while it saves, the chips are locked: a press changes nothing', async () => {
     const onFaculty = jest.fn();
     await renderWithI18n(
       <AboutYouScreen
@@ -177,11 +172,9 @@ describe('AboutYouScreen (M06b)', () => {
         })}
       />,
     );
-    expect(screen.getByRole('button', { name: /^Faculty,/u })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Campus,/u })).toBeDisabled();
-    await open('faculty');
-    await open('campus');
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Campus One' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
     expect(onFaculty).not.toHaveBeenCalled();
   });
 
@@ -203,17 +196,13 @@ describe('AboutYouScreen (M06b)', () => {
     expect(screen.getByTestId('fixture-notice')).toBeOnTheScreen();
   });
 
-  it('each field and each option is a 48 dp target', async () => {
+  it('each chip is a 48 dp target', async () => {
     await renderWithI18n(<AboutYouScreen {...props()} />);
-    expectTouchTarget(screen.getByTestId('about-you-campus-field'));
-    await open('faculty');
     expectTouchTarget(screen.getByRole('radio', { name: 'Faculty of Testing' }));
-    await close();
-    await open('campus');
     expectTouchTarget(screen.getByRole('radio', { name: 'Campus One' }));
   });
 
-  it('a group that has not loaded is a placeholder with no field; Continue is grey', async () => {
+  it('a group that has not loaded is a placeholder with no chip; Continue is grey', async () => {
     await renderWithI18n(
       <AboutYouScreen
         {...props({ faculty: { status: 'loading' }, campus: { status: 'loading' } })}
@@ -241,7 +230,6 @@ describe('AboutYouScreen (M06b)', () => {
     expect(screen.getByText('No connection.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
-    await open('faculty');
     expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
   });
 });
