@@ -7,7 +7,7 @@ index 1048868f809169c51691cb107f90fb1d0d840b52..2005c2d93fd6dea3f4c5855a98bc2c84
        const slashedDirname = (0, _slash().default)(dirname);
        const matches = _glob()
 -        .default.sync(`${pathToModule}.*`)
-+        .sync(`${pathToModule}.*`, {windowsPathsNoEscape: true}) // Patched (CoUSJ): glob 14, no default export
++        .default.sync(`${pathToModule}.*`, {windowsPathsNoEscape: true}) // Patched (CoUSJ): glob 15, ESM, so interop gives .default
          .map(match => (0, _slash().default)(match))
          .map(match => {
            const relativePath = path().posix.relative(slashedDirname, match);
