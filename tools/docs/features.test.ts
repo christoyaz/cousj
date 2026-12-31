@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cardPath, HAND_SECTIONS, loadFeatures, renderCard, type Feature } from './features.ts';
+import {
+  cardPath,
+  HAND_SECTIONS,
+  loadFeatures,
+  renderCard,
+  type CardSources,
+  type Feature,
+} from './features.ts';
 
 const feature: Feature = {
   id: 'FS-01',
@@ -15,6 +22,40 @@ const feature: Feature = {
   flows: ['auth-01'],
   rcm: ['F-01'],
   status: 'designed',
+  tables: [],
+  rpcs: [],
+};
+
+const sources: CardSources = {
+  rls: {
+    version: 1,
+    defaults: { deny_writes: true, anon: 'denied', svc: 'denied' },
+    tables: {
+      'public.trips': {
+        rows: { own: 'driver_id = :uid' },
+        select: { own: ['U-DRV'] },
+      },
+    },
+  },
+  rpc: {
+    version: 1,
+    rpcs: {
+      publish_trip: {
+        call: 'public.publish_trip()',
+        allow: ['U-DRV'],
+        deny: { anon: '42501' },
+        others: 'forbidden',
+      },
+    },
+  },
+  inventory: {
+    entries: [
+      { table: 'public.trips', column: 'id', sensitivity: 'R', retention: '1 year' },
+      { table: 'public.trips', column: 'driver_id', sensitivity: 'P', retention: '1 year' },
+      { table: 'public.trips', column: 'status', sensitivity: 'R', retention: '1 year' },
+      { table: 'public.other', column: 'secret', sensitivity: 'S', retention: '1 day' },
+    ],
+  },
 };
 
 describe('cardPath', () => {
@@ -56,12 +97,8 @@ describe('renderCard', () => {
   it('generates the permissions and the data collected, which have no hand markers', () => {
     expect(card).not.toContain('hand:permissions');
     expect(card).not.toContain('hand:data');
-    expect(card).toMatch(
-      /## Permissions\n\nTODO\(docs\): generated from `security\/rls-matrix\.yaml`/,
-    );
-    expect(card).toMatch(
-      /## Data collected\n\nTODO\(docs\): generated from `docs\/data-inventory\.yaml`/,
-    );
+    expect(card).toMatch(/## Permissions\n\nThis feature lists no table and no function/);
+    expect(card).toMatch(/## Data collected\n\nThis feature lists no table/);
   });
 
   it('keeps the hand-written parts of an existing card when regenerated', () => {
@@ -151,5 +188,41 @@ describe('loadFeatures and an emptied hand part (B02c coverage)', () => {
     expect(renderCard(feature, emptied)).toMatch(
       /<!-- hand:flows -->\n\nTODO\(docs\): written in the feature's own pull request/,
     );
+  });
+});
+
+describe('renderCard: permissions and data collected (09 §9.3; B105)', () => {
+  const card = renderCard(
+    { ...feature, tables: ['public.trips'], rpcs: ['publish_trip'] },
+    undefined,
+    sources,
+  );
+
+  it('says who reads which rows of each table and who may call each function', () => {
+    expect(card).toContain('| `public.trips` | `own` (`driver_id = :uid`): U-DRV | — |');
+    expect(card).toContain('| `publish_trip` | U-DRV | `42501`: anon | `forbidden` |');
+  });
+
+  it('lists the columns of the listed tables only, grouped by class and retention', () => {
+    expect(card).toContain('| `public.trips` | `id`, `status` | R | 1 year |');
+    expect(card).toContain('| `public.trips` | `driver_id` | P | 1 year |');
+    expect(card).not.toContain('secret');
+  });
+
+  it('refuses a table or a function that the sources do not know', () => {
+    const render = (change: Partial<Feature>): string =>
+      renderCard({ ...feature, ...change }, undefined, sources);
+    expect(() => render({ tables: ['public.gone'] })).toThrow(/unknown table public\.gone/);
+    // In the RLS matrix or in the inventory alone is not enough.
+    expect(() => render({ tables: ['public.other'] })).toThrow(/unknown table public\.other/);
+    expect(() => render({ rpcs: ['gone'] })).toThrow(/unknown function gone/);
+    expect(() => render({ rpcs: ['constructor'] })).toThrow(/unknown function constructor/);
+  });
+
+  it('resolves every name in docs/features.yaml against the real sources', () => {
+    const real = loadFeatures();
+    expect(real.every((one) => Array.isArray(one.tables) && Array.isArray(one.rpcs))).toBe(true);
+    for (const one of real) expect(() => renderCard(one)).not.toThrow();
+    expect(real.some((one) => one.tables.length > 0 && one.rpcs.length > 0)).toBe(true);
   });
 });
