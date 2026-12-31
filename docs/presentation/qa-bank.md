@@ -43,7 +43,7 @@ Proof: `supabase/tests/rls/00-structure.test.sql` (RLS on every table); `supabas
 
 ### 6. Did you test it against attacks?
 
-Partly. Mostly on our own local stack: injection, malformed input, leaked fields, sessions and rate limits. The register says which tests are complete, partial or not built. On 31 Dec 2026 a web scan of staging found no high, medium or low alert on the signed-out console (3 informational): it only listens, it sends no attacks.
+Partly. Mostly on our own local stack: injection, malformed input, leaked fields, sessions and rate limits. The register says which tests are complete, partial or not built. On 31 Dec 2026 a web scan of staging found no high, medium or low alert on the signed-out console (3 informational): it only listens, it sends no attacks. The same run also scanned our local stack; those results are still being looked at and are not quoted here.
 
 Proof: `tools/pentest/inj/pt-inj.int.test.ts`, `tools/pentest/err/pt-err.int.test.ts`, `tools/pentest/sess/pt-sess.int.test.ts`, `tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml`; `evidence/security/b50-2026-12-26.md` (local run); `evidence/pentest/2026-12-26/pt-rate-05.md` (one rate check on staging); `web-scan.yml` run 53035910133 (31 Dec 2026, ZAP baseline of the staging console).
 Not proven: no external penetration test, no signed-in web scan of staging, no scan of a release build of the app (`evidence/security/mobsf-android-2026-12-25.md` scans a debug-signed build).
