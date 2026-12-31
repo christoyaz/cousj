@@ -219,3 +219,21 @@ describe("formatWeekdays (a series' weekdays on the person card, 05 M35)", () =>
     expect(formatWeekdays([])).toBeNull();
   });
 });
+
+describe('formatDate on a phone that writes a comma (issue 1418, home-auth-18)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('joins the parts with spaces', () => {
+    jest
+      .spyOn(
+        Intl.DateTimeFormat.prototype as unknown as { readonly format: unknown },
+        'format',
+        'get',
+      )
+      .mockReturnValue(() => 'Mon, 12 Oct');
+    jest.isolateModules(() => {
+      const fresh = jest.requireActual<typeof import('./time')>('./time');
+      expect(fresh.formatDate(new Date('2026-10-12T07:12:00+03:00'))).toBe('Mon 12 Oct');
+    });
+  });
+});

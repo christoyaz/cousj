@@ -68,7 +68,6 @@ export function NotificationPreferencesScreen({
           icon="back"
           accessibilityLabel={t('common.back')}
           onPress={onBack}
-          color="onSurface"
           testID="settings-types-back"
         />
         <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>

@@ -278,4 +278,11 @@ describe('CountBadge (07 §5.7)', () => {
       expect(screen.getByText('4 requests').props.dynamicTypeRamp).toBe(ramp);
     });
   });
+
+  it('takes a lower text cap where it sits on an icon (issue 1418, requests-chat-21)', async () => {
+    await renderWithI18n(<CountBadge count={2} testID="badge" maxScale={1.2} />);
+    expect(
+      screen.getByTestId('badge', { includeHiddenElements: true }).props.maxFontSizeMultiplier,
+    ).toBe(1.2);
+  });
 });

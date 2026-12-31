@@ -242,4 +242,18 @@ describe('AppTextField (07 §5.2)', () => {
     await renderWithI18n(<Field maxLength={40} value="Kia" />, { pseudo: true });
     expect(visibleTexts().some((text) => text.startsWith('[3 / 40'))).toBe(true);
   });
+
+  it('limits without a counter when asked (issue 1418, day-safety-28)', async () => {
+    await renderWithI18n(
+      <AppTextField
+        label={LABEL}
+        value="2020"
+        onChangeText={jest.fn()}
+        maxLength={4}
+        counter={false}
+      />,
+    );
+    expect(screen.queryByText('4 / 4')).toBeNull();
+    expect(input().props.maxLength).toBe(4);
+  });
 });

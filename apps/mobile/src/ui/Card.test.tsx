@@ -3,6 +3,7 @@
 // 48 dp target checked on the styles.
 import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { expectTouchTarget } from '../test/touch-target';
 import { AppText } from './AppText';
@@ -64,6 +65,15 @@ describe('Card (05 §4.6)', () => {
       borderRadius: tokens.radius.md,
     });
     expect(screen.getByTestId('card-content')).toHaveStyle({ padding: tokens.space['4'] });
+  });
+
+  it('casts no shadow (issue 1418, system-4)', async () => {
+    await renderWithI18n(<Card>{body}</Card>);
+    const style = StyleSheet.flatten(
+      screen.getByTestId('card-container').props.style as StyleProp<ViewStyle>,
+    );
+    expect(style.shadowOpacity ?? 0).toBe(0);
+    expect(style.elevation ?? 0).toBe(0);
   });
 
   it('carries a hint when given', async () => {

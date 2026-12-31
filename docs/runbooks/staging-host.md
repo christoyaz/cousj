@@ -140,8 +140,11 @@ RESTIC_REPOSITORY AZURE_ACCOUNT_NAME AZURE_ACCOUNT_SAS AZURE_ACCOUNT_KEY`. It re
     (ADR 0023): an install (network, the package store `/opt/cousj/cache/pnpm-store`, no dependency script) and a
     build (no network, no store). Each has no host value and no Docker socket, drops every capability, has a
     read-only root, 2.5 GB of memory and swap, Node's heap capped at 1.5 GB and 20 minutes at most; the deploy is
-    refused before anything changes when `MemAvailable` is under 2.5 GB, and a container left by a timeout is removed
-    by name. Nothing is uploaded: the deploy key carries a commit name only. The result (a plain folder tree with an
+    refused before anything changes when `MemAvailable` is under 2.5 GB (the refusal prints the available and total
+    memory and the five largest containers), and a container left by a timeout is removed by name. A release whose
+    console inputs are byte for byte those of the live console is not built at all: `/opt/cousj/console-record` holds
+    what the live console was built from and its bytes, only `config.js` is written again, and removing that file
+    makes the next deploy build. Nothing is uploaded: the deploy key carries a commit name only. The result (a plain folder tree with an
     `index.html`, no link, no setuid bit) waits in `/opt/cousj/console-incoming` and goes live after the smoke test:
     the contents of `/opt/cousj/data/console` (the folder Caddy mounts, never renamed) are saved in
     `/opt/cousj/console-previous`, then replaced. A failed build refuses the deploy with nothing changed; a failed

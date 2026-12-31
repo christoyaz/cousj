@@ -5,6 +5,7 @@
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 import { useAppTheme } from '../../theme/theme';
+import { AppText } from '../../ui';
 
 export function TabStack() {
   const theme = useAppTheme();
@@ -14,8 +15,20 @@ export function TabStack() {
       screenOptions={{
         headerLargeTitleEnabled: true,
         headerLargeTitleStyle: { color: theme.colors.onSurface },
-        headerTitleStyle: { color: ios ? theme.colors.onSurface : theme.colors.primary },
-        ...(ios ? {} : { headerStyle: { backgroundColor: theme.colors.surface } }),
+        // Android's stopgap until AppTopBar: Material's 24 sp regular title on a flat bar (07 §5.12).
+        ...(ios
+          ? { headerTitleStyle: { color: theme.colors.onSurface } }
+          : {
+              headerTitleStyle: { color: theme.colors.primary },
+              // Our own text: the phone drew the toolbar's title in medium whatever its style said.
+              headerTitle: ({ children }: { children: string }) => (
+                <AppText role="screenTitleLarge" style={{ color: theme.colors.primary }}>
+                  {children}
+                </AppText>
+              ),
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: theme.colors.surface },
+            }),
         contentStyle: { backgroundColor: theme.colors.background },
       }}
     />

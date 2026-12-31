@@ -62,10 +62,10 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     expect(screen.getByTestId(`${ID}-line2`, hidden)).toContainElement(message);
   });
 
-  it('draws the 40 dp initials avatar (size.avatar.md), which the screen reader skips', async () => {
+  it('draws the 48 dp initials avatar, which the screen reader skips', async () => {
     await renderWithI18n(<ConversationRow {...base} />);
     const avatar = screen.getByTestId(`${ID}-avatar`, hidden);
-    expect(avatar).toHaveStyle({ width: tokens.size.avatarMd, height: tokens.size.avatarMd });
+    expect(avatar).toHaveStyle({ width: 48, height: 48 });
     expect(isHiddenFromAccessibility(avatar)).toBe(true);
     expect(screen.getByText('KH', hidden)).toBeTruthy();
   });
@@ -107,14 +107,16 @@ describe('ConversationRow (05 M14, S0-119)', () => {
     expect(badge).toHaveStyle({ backgroundColor: sys.error, color: sys.onError });
     expect(screen.getByText('1', hidden)).toBeTruthy();
     const strong = styleOf('new-message');
-    expect(strong.fontWeight).toBe(tokens.font.role.cardTitle.ios.fontWeight);
+    expect(strong.fontWeight).toBe(tokens.font.role.sectionTitle.ios.fontWeight);
+    expect(strong.fontSize).toBe(tokens.font.role.secondary.ios.fontSize);
     expect(strong.color).toBe(sys.onSurface);
     expect(styleOf('new-time').color).toBe(sys.primary);
 
     await renderWithI18n(<ConversationRow {...base} testID="read" />);
     expect(screen.queryByTestId('read-unread', hidden)).toBeNull();
     const plain = styleOf('read-message');
-    expect(plain.fontWeight).toBe(tokens.font.role.body.ios.fontWeight);
+    expect(plain.fontWeight).toBe(tokens.font.role.secondary.ios.fontWeight);
+    expect(plain.fontSize).toBe(tokens.font.role.secondary.ios.fontSize);
     expect(plain.color).toBe(sys.onSurfaceVariant);
     expect(styleOf('read-time').color).toBe(sys.onSurfaceVariant);
   });
