@@ -1,6 +1,7 @@
 -- B58, review-log X1-9 and X1-11: the ride reads say whether another member has a photo (has_photo), false while
 -- features.photos is off: private.person (co-riders, the other member of a request or a chat, the trip's driver for a
--- passenger) and search_trips' driver. The object's name stays on the server. Signatures and grants unchanged.
+-- passenger) and search_trips' driver. private.person says true only inside a ride context, where the link is given.
+-- The object's name stays on the server. Signatures and grants unchanged.
 -- replaces: private.person 20261128220000
 -- replaces: public.search_trips 20261225349100
 
@@ -12,7 +13,8 @@ as $$
                and (t.account_status in ('banned', 'deleting')
                  or (t.account_status = 'suspended' and t.suspended_until > now()))) then null else (
     select jsonb_build_object('id', p.id, 'first_name', p.first_name, 'last_name', p.last_name,
-      'verified', private.is_verified(p.id), 'has_photo', private.feature('photos') and p.avatar_path is not null)
+      'verified', private.is_verified(p.id), 'has_photo', private.feature('photos') and p.avatar_path is not null
+        and private.in_ride_context(p_viewer, p.id))
     from public.profiles as p where p.id = p_subject) end
 $$;
 revoke all on function private.person(uuid, uuid) from public, anon, authenticated, service_role;

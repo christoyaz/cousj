@@ -6,7 +6,7 @@ Ride reads say whether another member has a photo.
 
 ### Added
 
-- B58: co-riders, the other member of a request or a chat, and the driver in search and on a trip say whether they have a photo (`has_photo`), while `features.photos` is on.
+- B58: co-riders, the other member of a request or a chat, and the driver in search and on a trip say whether they have a photo (`has_photo`), while `features.photos` is on. Still to come: a photo link by trip alone, since a search row has no driver id.
 
 ## AI-USAGE
 
