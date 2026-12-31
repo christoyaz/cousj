@@ -66,7 +66,7 @@ Pick 1 to 5 stars, add any of **What went well?** if you like (a driver: _Punctu
 
 ## 6.6 Test wallet (switched off)
 
-> **Status.** Partly built and switched off on Mon 28 Dec 2026, so you see nothing of it. It was written from the code and its English strings; nothing was tried on a phone, and no menu or Profile row opens the Wallet yet.
+> **Status.** Partly built and switched off on Mon 28 Dec 2026, so you see nothing of it. It was written from the code and its English strings; nothing was tried on a phone, and its Wallet row on **Profile** shows only while the wallet is on and you have one.
 
 The wallet holds **pretend money** for demo accounts only. Every wallet screen says "TEST MODE: fictitious money. No real payment happens." The app asks for no card or bank detail, and CoUSJ never holds real money.
 
