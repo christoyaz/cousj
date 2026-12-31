@@ -104,11 +104,12 @@ select is((select array_agg(c.table_schema || '.' || c.table_name || '.' || c.co
 
 -- get_my_profile (05 M15, M44; 02 §5.5, §7.1; S0-124)
 select is(pg_temp.keys(pg_temp.me('U-PAST')),
-  array['email', 'faculty', 'first_name', 'home_campus_id', 'id', 'is_demo', 'last_name', 'verified'],
+  array['email', 'faculty', 'first_name', 'has_photo', 'home_campus_id', 'id', 'is_demo', 'last_name', 'verified'],
   'get_my_profile returns these fields only: no badge, role, status or verified_at');
 select is(pg_temp.me('U-PAST'),
   jsonb_build_object('id', pg_temp.uid('U-PAST'), 'first_name', 'Léa', 'last_name', 'Azar',
-    'email', 'lea.azar@net.demo.usj.test', 'verified', true, 'faculty', null, 'home_campus_id', null, 'is_demo', false),
+    'email', 'lea.azar@net.demo.usj.test', 'verified', true, 'faculty', null, 'home_campus_id', null, 'is_demo', false,
+    'has_photo', false),
   'U-PAST: its full name, its own USJ e-mail, verified, no faculty and no campus yet');
 select is(pg_temp.me('U-REQ') -> 'verified', 'false'::jsonb, 'U-REQ, with no completed trip: verified false');
 select is(pg_temp.keys(pg_temp.me('U-REQ')), pg_temp.keys(pg_temp.me('U-PAST')),
@@ -131,7 +132,7 @@ select is(pg_temp.run_as('U-BAN', 'select to_jsonb(jsonb_array_length(public.lis
 select is(pg_temp.edit('U-ACC', 'FXT', pg_temp.an_active_campus(1)) - 'id' - 'email',
   jsonb_build_object('first_name', 'Maya', 'last_name', 'Khoury', 'verified', false,
     'faculty', '{"code": "FXT", "name": "Faculty of Fixtures"}'::jsonb, 'home_campus_id', pg_temp.an_active_campus(1),
-    'is_demo', false),
+    'is_demo', false, 'has_photo', false),
   'update_my_profile sets both and returns the profile as get_my_profile reads it');
 select is((select row(p.faculty_code, p.home_campus_id)::text from public.profiles as p where p.id = pg_temp.uid('U-ACC')),
   row('FXT', pg_temp.an_active_campus(1))::text, 'the row holds them');
@@ -143,7 +144,7 @@ select is((select count(*)::integer from public.profiles where faculty_code is n
   1, 'no other member''s row changes');
 select is(pg_temp.edit('U-ACC', 'FXA', pg_temp.an_active_campus(2)) -> 'faculty',
   '{"code": "FXA", "name": "School of Fixture Arts"}'::jsonb, 'a member changes its faculty');
-select is(pg_temp.edit('U-ACC', null, null) - 'id' - 'email' - 'first_name' - 'last_name' - 'verified' - 'is_demo',
+select is(pg_temp.edit('U-ACC', null, null) - 'id' - 'email' - 'first_name' - 'last_name' - 'verified' - 'is_demo' - 'has_photo',
   '{"faculty": null, "home_campus_id": null}'::jsonb, 'null clears both: a member may save with no faculty');
 select is(pg_temp.edit('U-ACC', 'NOPE', null),
   '{"state": "PT400", "message": "invalid_input", "detail": {"field": "faculty_code", "rule": "one_of"}, "hint": "errors.invalid_input"}'::jsonb,
@@ -193,15 +194,15 @@ select is(pg_temp.prefs('U-REQ', 'en', true), '{"locale": "en", "accept_invites"
 -- get_person_card (05 M35; 02 §7.1, DM-5; 08 §6.3, §6.4): the ride context has only its "self" branch
 update public.profiles set faculty_code = 'FXT' where id = pg_temp.uid('U-DRV');
 select is(pg_temp.keys(pg_temp.card('U-DRV', pg_temp.uid('U-DRV'))),
-  array['faculty', 'first_name', 'id', 'is_demo', 'last_name', 'verified'],
+  array['faculty', 'first_name', 'has_photo', 'id', 'is_demo', 'last_name', 'verified'],
   'the card carries these fields only: no e-mail, campus, badge, role, status or verified_at');
 select is(pg_temp.card('U-DRV', pg_temp.uid('U-DRV')),
   jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', true,
-    'faculty', '{"code": "FXT", "name": "Faculty of Fixtures"}'::jsonb, 'is_demo', false),
+    'faculty', '{"code": "FXT", "name": "Faculty of Fixtures"}'::jsonb, 'is_demo', false, 'has_photo', false),
   'in the ride context: the full name, verified as a boolean and the faculty the member added');
 update public.profiles set verified_at = null, faculty_code = null where id = pg_temp.uid('U-DRV');
 select is(pg_temp.card('U-DRV', pg_temp.uid('U-DRV')) - 'id',
-  '{"first_name": "Karim", "last_name": "Haddad", "verified": false, "faculty": null, "is_demo": false}'::jsonb,
+  '{"first_name": "Karim", "last_name": "Haddad", "verified": false, "faculty": null, "is_demo": false, "has_photo": false}'::jsonb,
   'without the mark and with no faculty: false and null, with the same keys');
 -- B35: U-UNR, since C1 (branch (2)) links U-ACC and U-DRV.
 select is(pg_temp.card('U-UNR', pg_temp.uid('U-DRV')),
@@ -243,7 +244,7 @@ begin
             'verified', p.verified_at is not null,
             'faculty', (select jsonb_build_object('code', f.code, 'name', f.name)
                         from public.faculties as f where f.code = p.faculty_code),
-            'is_demo', p.is_demo)
+            'is_demo', p.is_demo, 'has_photo', false)
           from public.profiles as p where p.id = s.user_id);
       else
         v_ok := v = '{"state": "PT404", "message": "not_found", "detail": null, "hint": "errors.not_found"}'::jsonb;
@@ -270,7 +271,7 @@ $$;
 update public.profiles set verified_at = now() - interval '2 days', faculty_code = 'FXA' where id = pg_temp.uid('U-DRV');
 select is(pg_temp.card('U-ACC', pg_temp.uid('U-DRV')),
   jsonb_build_object('id', pg_temp.uid('U-DRV'), 'first_name', 'Karim', 'last_name', 'Haddad', 'verified', true,
-    'faculty', '{"code": "FXA", "name": "School of Fixture Arts"}'::jsonb, 'is_demo', false),
+    'faculty', '{"code": "FXA", "name": "School of Fixture Arts"}'::jsonb, 'is_demo', false, 'has_photo', false),
   'in a ride context with another member: that member''s name, mark and faculty, never the caller''s');
 select is(pg_temp.card('U-DRV', pg_temp.uid('U-ACC')) ->> 'message', 'not_found',
   'the context is the helper''s, one way here: U-DRV still reads nothing of U-ACC');
