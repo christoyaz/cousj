@@ -17,6 +17,9 @@ const TAGS: Record<RatingTag, { label: string; icon: AppIconName }> = {
   clean_car: { label: tk('ratings.tag.cleanCar'), icon: 'tag.cleanCar' },
 };
 
+// An average is published in groups of three (08 §13.5): a minimum between two groups is first reached at the next one.
+const shownFrom = (min: number): number => Math.max(1, Math.ceil(min / 3)) * 3;
+
 export function MyRatingsScreen({ summary }: { summary: Extract<RatingSummary, { on: true }> }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -46,7 +49,7 @@ export function MyRatingsScreen({ summary }: { summary: Extract<RatingSummary, {
       >
         {average === null ? (
           <AppText role="body" style={muted}>
-            {t('ratings.mine.pending', { min: minForAverage, count })}
+            {t('ratings.mine.pending', { min: shownFrom(minForAverage), count })}
           </AppText>
         ) : (
           <View
