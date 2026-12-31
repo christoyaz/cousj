@@ -110,7 +110,12 @@ function confirm(button: string, word?: string) {
       target: { value: word },
     });
   }
-  fireEvent.click(within(dialog).getByRole('button', { name: button }));
+  const last = within(dialog).getByRole('button', { name: button });
+  // A ban and a suspension are drawn red; a warning and a lift are not (look B, design 07).
+  const harsh =
+    button === t('console.reports.departed.ban') || dialog.textContent.includes('Suspend');
+  expect(last.className.includes('bg-destructive')).toBe(harsh);
+  fireEvent.click(last);
 }
 
 afterEach(cleanup);

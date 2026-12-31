@@ -2,7 +2,7 @@
 
 ### Changed
 
-- Console, new look: reason dialogs sit on the dialog shadow, their radios are larger, and the confirm of a ban, a closing, a removal, a deletion or a safety cancel is red (B18).
+- Console, new look: reason dialogs sit on the dialog shadow, their radios are larger, and the confirm of a ban, a suspension, a removal, a deletion, a closing, a cancellation or turning paid rides off is red (B18).
 
 ## AI-USAGE
 

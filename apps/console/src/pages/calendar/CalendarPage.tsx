@@ -304,6 +304,7 @@ export function CalendarPage() {
         title={t('console.calendar.confirm.title', { name: review?.draft.name.trim() ?? '' })}
         confirmLabel={t('console.calendar.confirm.save')}
         confirmWord={review?.cancelBooked === true ? CANCEL_WORD : undefined}
+        destructive={review?.cancelBooked === true}
         pending={save.isPending}
         blocked={unchanged}
         consequence={

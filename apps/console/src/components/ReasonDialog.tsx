@@ -38,7 +38,7 @@ export interface ReasonDialogProps {
   userMessageLabel?: string;
   /** A word the staff member types before Confirm (a ban, the kill switch, a role grant). */
   confirmWord?: string;
-  /** True for what cannot be undone, such as a ban or a closing: Confirm is red. */
+  /** True for a harsh action (a ban, a suspension, a removal, a closing, a cancellation): Confirm is red. */
   destructive?: boolean;
   /** A category the member is shown: one must be picked, and none is picked beforehand. */
   category?: { legend: string; options: readonly { value: string; label: string }[] };

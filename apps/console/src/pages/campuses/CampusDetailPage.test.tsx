@@ -414,7 +414,11 @@ describe('CampusDetailPage', () => {
     failingReread(ok({ ...record, active: false, updated_at: '2026-12-18T08:00:00+00:00' }));
     await press('Close campus');
     await confirm('Close campus');
-    expect(await screen.findByRole('button', { name: 'Open campus' })).toBeTruthy();
+    await press('Open campus');
+    const opening = await screen.findByRole('dialog');
+    expect(within(opening).getByRole('button', { name: 'Open campus' }).className).not.toContain(
+      'bg-destructive',
+    );
   });
 
   it('keeps the edits when the read after a conflict fails', async () => {

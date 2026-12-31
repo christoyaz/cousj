@@ -273,7 +273,12 @@ describe('GatesPanel', () => {
     await type('Gate name', 'North gate');
     await press('Close Main gate');
     await confirm('Close gate');
-    expect(await screen.findByRole('button', { name: 'Open Main gate' })).toBeTruthy();
+    await press('Open Main gate');
+    const opening = await screen.findByRole('dialog');
+    expect(within(opening).getByRole('button', { name: 'Open gate' }).className).not.toContain(
+      'bg-destructive',
+    );
+    fireEvent.click(within(opening).getByRole('button', { name: 'Cancel' }));
     await press('Save gate');
     await confirm('Save gate');
     await waitFor(() => expect(sent('admin_upsert_place')).toHaveLength(1));
