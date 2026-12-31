@@ -166,7 +166,7 @@ export function ProfileScreen({
           paddingHorizontal: tokens.layout.gutter,
         }}
       >
-        <Avatar name={fullName} size="lg" />
+        <Avatar name={fullName} size="xl" />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['1'] }}>
           <AppText
             role="cardTitle"
@@ -213,6 +213,7 @@ export function ProfileScreen({
               supporting={row.supporting}
               leading={row.icon === undefined ? undefined : <AppIcon name={row.icon} />}
               onPress={() => onOpen(row.destination)}
+              divider
               testID={`profile-row-${row.destination}`}
             />
           ))}
