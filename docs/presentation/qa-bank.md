@@ -148,7 +148,7 @@ Not proven: on a real phone with a weak network. Searching and booking need a co
 Against a fake push server, retried sends arrive exactly once; if the push service's reply is lost, a notification can arrive twice. Lock-screen texts are fixed sentences with no names or places; a trip line adds only the day and time.
 
 Proof: `tools/push/dispatch.int.test.ts`; `supabase/functions/_shared/push-lock-screen.test.ts`.
-The student reported on 31 Dec 2026 that a push notification was tried on a real Android phone on 30 Dec; the repository holds the send of the test push (`push-test` run 52735649668), not what the phone showed.
+The student reported on 31 Dec 2026 that a push notification was tried on a real Android phone on 30 Dec; a GitHub Actions run shows the test push was queued on staging (`push-test` run 52735649668), not that it was sent or what the phone showed.
 Not proven: by any filed record, delivery to a real phone; no iOS push.
 
 ## Scale, cost and code
@@ -175,10 +175,10 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026, and again on 31 Dec (35 of 35). A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. The student reported that sign-in to the test server and a push notification were tried on a real Android phone on 30 Dec; no record of the sign-in or of what the phone showed is filed. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
+One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026, and again on 31 Dec on Android 14 (API 34) at normal text size (35 of 35). A later run the same day on Android 11 with text at 200 % failed. A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. The student reported that sign-in to the test server and a push notification were tried on a real Android phone on 30 Dec; no record of the sign-in or of what the phone showed is filed. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
 
 Proof: `android-e2e.yml` run 52112021596 (the `core` suite, API 34) and run 53008821957 (31 Dec 2026, commit `4467581c9`: the `core` suite in two parallel jobs, 17 and 18 flows passed, API 34 emulator, local stack); `eas-android-build.yml` run 52362491817 (staging); issue 74 (the iPhone simulator runs); `docs/gates/G-Q.md`, line 1.
-Not proven: the flows on any phone; the whole set on iOS.
+Not proven: the flows on any phone; the whole set on iOS; the core flows on Android 11 with text at 200 % (run 53022163681, 31 Dec, failed: 8 passed, 23 failed, 4 not run).
 
 ### 25. Are several campuses and repeating trips supported?
 
@@ -207,7 +207,7 @@ Not built: USJ sign-in, photo screens, instant booking, live traffic, and a full
 
 The app's 6 MB size target is also missed; it stays a warning.
 
-Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `docs/notes/` (b57, b69, b70, b72, b93 to b96), which are newer than those two drafts where they differ; `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
+Proof: `docs/td/17-limitations-and-roadmap.md`, `docs/td/11-extras.md` (drafts, 2026); `docs/decisions-log.md` and `CHANGELOG.md`, which are newer than those two drafts where they differ; `security/pt-coverage.yaml`; `docs/td/10-mobile-app-and-console.md` (the student, 24 Dec 2026); `tools/checks/bundle-budget.test.ts`.
 
 ### 29. Is it in production?
 
