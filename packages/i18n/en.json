@@ -633,6 +633,7 @@
   "console.overview.needs.contestsOverdue_one": "{{count}} contest is overdue",
   "console.overview.needs.contestsOverdue_other": "{{count}} contests are overdue",
   "console.overview.needs.empty": "Nothing needs you right now.",
+  "console.overview.needs.go": "Open",
   "console.overview.needs.oldest": "Oldest report in the queue:",
   "console.overview.needs.reportsEscalated_one": "{{count}} escalated report",
   "console.overview.needs.reportsEscalated_other": "{{count}} escalated reports",
