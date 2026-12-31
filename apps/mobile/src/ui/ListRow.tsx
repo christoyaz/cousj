@@ -33,6 +33,10 @@ export interface ListRowProps {
   accessibilityHint?: string;
   disabled?: boolean;
   testID?: string;
+  /** A decorative mark at the end, where the chevron would be. */
+  trailing?: ReactNode;
+  /** The row's least height where a board draws its own (M37's 60 dp rows). */
+  minHeight?: number;
   /** Left out on a row that acts in place and opens no page. */
   chevron?: boolean;
   /** A hairline under the row, for a list drawn with dividers. */
@@ -53,6 +57,8 @@ export function ListRow({
   disabled = false,
   testID = 'list-row',
   chevron = true,
+  trailing,
+  minHeight,
   divider = false,
   tint,
 }: ListRowProps) {
@@ -70,7 +76,9 @@ export function ListRow({
       accessibilityState={{ disabled }}
       testID={testID}
       style={{
-        minHeight: lines.length === 1 ? tokens.layout.listRowOneLine : tokens.layout.listRowTwoLine,
+        minHeight:
+          minHeight ??
+          (lines.length === 1 ? tokens.layout.listRowOneLine : tokens.layout.listRowTwoLine),
         minWidth: theme.size.touchMin,
         justifyContent: 'center',
         paddingVertical: theme.space['2'],
@@ -114,6 +122,7 @@ export function ListRow({
             </AppText>
           )}
         </View>
+        {trailing === undefined ? null : <View {...hiddenFromAccessibility}>{trailing}</View>}
         {destructive || !chevron ? null : <AppIcon name="chevron.next" />}
       </View>
     </TouchableRipple>

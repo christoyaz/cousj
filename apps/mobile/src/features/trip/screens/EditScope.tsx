@@ -1,9 +1,10 @@
 // The weekly trip's scope on Edit trip (05 M30, S0-111, DS-06): "Only Mon 5 Jan" or "Every Monday". The every-week
 // choice also says what it reaches: this day and the days made later (update_trip_series leaves made days alone).
 import { View } from 'react-native';
+import { TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ToggleChip } from '../../../ui';
+import { AppIcon, AppText } from '../../../ui';
 
 export type EditScopeValue = 'occurrence' | 'series';
 
@@ -27,8 +28,60 @@ export function EditScope({
 }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const segment = (value: EditScopeValue, label: string) => {
+    const checked = scope === value;
+    const ink = disabled
+      ? theme.colors.onSurfaceDisabled
+      : checked
+        ? theme.colors.onSecondaryContainer
+        : theme.colors.onSurface;
+    return (
+      <TouchableRipple
+        onPress={() => onScope(value)}
+        disabled={disabled}
+        accessibilityRole="radio"
+        accessibilityLabel={label}
+        accessibilityState={{ checked, disabled, selected: checked }}
+        testID={`trip.edit.scope.${value}`}
+        style={{
+          flexGrow: 1,
+          minHeight: theme.size.touchMin,
+          minWidth: theme.size.touchMin,
+          justifyContent: 'center',
+          paddingHorizontal: theme.space['3'],
+          paddingVertical: theme.space['1'],
+          backgroundColor: !checked
+            ? theme.colors.surface
+            : disabled
+              ? theme.colors.surfaceDisabled
+              : theme.colors.secondaryContainer,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: theme.space['2'],
+          }}
+        >
+          {checked ? (
+            <AppIcon
+              name="accept"
+              size="sm"
+              color={disabled ? 'onSurfaceDisabled' : 'onSecondaryContainer'}
+            />
+          ) : null}
+          <AppText role="buttonText" style={{ color: ink, flexShrink: 1, textAlign: 'center' }}>
+            {label}
+          </AppText>
+        </View>
+      </TouchableRipple>
+    );
+  };
   return (
     <View style={{ gap: theme.space['2'] }}>
+      {/* One segmented control (issue 1418, day-safety-19): at a large text size a segment takes its own line. */}
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={t('trip.edit.scope')}
@@ -36,29 +89,14 @@ export function EditScope({
         style={{
           flexDirection: 'row',
           flexWrap: 'wrap',
-          columnGap: theme.space['2'],
-          // Wrapped rows keep their slops apart.
-          rowGap: theme.size.touchMin - theme.space['7'],
-          // Room around the 32 dp chips for their slop, so each target stays 48 dp.
-          paddingVertical: (theme.size.touchMin - theme.space['7']) / 2,
+          borderWidth: 1,
+          borderColor: theme.colors.outline,
+          borderRadius: theme.radius.lg,
+          overflow: 'hidden',
         }}
       >
-        <ToggleChip
-          kind="radio"
-          label={t('trip.edit.scope.one', { date })}
-          checked={scope === 'occurrence'}
-          onChange={() => onScope('occurrence')}
-          disabled={disabled}
-          testID="trip.edit.scope.occurrence"
-        />
-        <ToggleChip
-          kind="radio"
-          label={t('trip.edit.scope.series', { weekdays })}
-          checked={scope === 'series'}
-          onChange={() => onScope('series')}
-          disabled={disabled}
-          testID="trip.edit.scope.series"
-        />
+        {segment('occurrence', t('trip.edit.scope.one', { date }))}
+        {segment('series', t('trip.edit.scope.series', { weekdays }))}
       </View>
       {scope === 'series' ? (
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>

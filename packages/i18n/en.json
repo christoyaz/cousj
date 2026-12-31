@@ -2400,7 +2400,7 @@
   "tripday.code.wrong_one": "That code doesn't match. {{count}} try left.",
   "tripday.code.wrong_other": "That code doesn't match. {{count}} tries left.",
   "tripday.code.locked.driver": "The code is locked. Pick the passenger up without it, or mark them absent.",
-  "trip.edit.arriveBy": "At {{campusCode}} by",
+  "trip.edit.arriveBy": "At {{campus}} by",
   "trip.edit.end": "End",
   "trip.edit.late.body": "At the new time you would reach {{campus}} at about {{time}}, {{minutes}} min after your promise ({{promise}}). The late-arrival rules still apply.",
   "trip.edit.late.confirm": "Save anyway",

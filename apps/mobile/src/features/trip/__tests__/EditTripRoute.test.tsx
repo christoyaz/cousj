@@ -8,7 +8,8 @@
 // trip again and shows it (05 S-STALE); another refusal shows its sentence. A trip that is not the caller's to
 // edit says so. The Supabase client is a fake that answers as postgrest-js does. Queried by role and name.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
@@ -148,7 +149,7 @@ const saved = ok({ trip_ids: [TRIP], edit_seq: 5, notified: 1 });
 
 const save = () => screen.getByRole('button', { name: 'Save changes' });
 const leaveAt = () => screen.getByRole('button', { name: 'Leave at' });
-const arriveBy = () => screen.getByRole('button', { name: 'At CST by' });
+const arriveBy = () => screen.getByRole('button', { name: 'At CST Mar Roukoz by' });
 /** Opens a time field's picker and picks the instant (the phone's picker answers a timestamp). */
 async function pick(name: string, testID: string, iso: string) {
   // The iOS wheels stay open after a choice: a second pick turns them again.
@@ -159,7 +160,7 @@ async function pick(name: string, testID: string, iso: string) {
   });
 }
 const pickLeave = (iso: string) => pick('Leave at', 'trip.edit.leave-at', iso);
-const pickArrive = (iso: string) => pick('At CST by', 'trip.edit.arrive-by', iso);
+const pickArrive = (iso: string) => pick('At CST Mar Roukoz by', 'trip.edit.arrive-by', iso);
 
 const QUOTE_ID = '3f0c1c52-8a57-4d0e-9a52-0d5d3a1f7b11';
 /** trip-quote's answer in mode edit for a to_campus trip leaving at `departure` and reaching the campus at `arrival`. */
@@ -221,6 +222,19 @@ describe('EditTripRoute and the keyboard', () => {
 });
 
 describe('EditTripRoute (M30)', () => {
+  it('draws Start first, as an outlined field, and a check on Save (issue 1418, day-safety-17 and 20)', async () => {
+    const check = await glyphOf('accept');
+    await renderWithI18n(<EditTripRoute />);
+    await screen.findByRole('header', { name: 'Edit trip' });
+    const texts = visibleTexts();
+    expect(texts.indexOf('Start')).toBeGreaterThan(-1);
+    expect(texts.indexOf('Start')).toBeLessThan(texts.indexOf('Leave at'));
+    expect(
+      StyleSheet.flatten(screen.getByTestId('trip.edit.shown').props.style as object),
+    ).toMatchObject({ borderWidth: 1 });
+    expect(screen.getByText(check, { includeHiddenElements: true })).toBeTruthy();
+  });
+
   it('titles the page, shows the seats and the note, the times as fields and the start as it is', async () => {
     await renderWithI18n(<EditTripRoute />);
     expect(await screen.findByRole('header', { name: 'Edit trip' })).toBeOnTheScreen();
@@ -590,7 +604,7 @@ describe('EditTripRoute (M30)', () => {
       await fireEvent.press(save());
       await screen.findByRole('header', { name: 'Save anyway?' });
       // Screen readers cannot reach the fields under the sheet.
-      expect(screen.queryByRole('button', { name: 'At CST by' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'At CST Mar Roukoz by' })).toBeNull();
       expect(screen.queryByRole('adjustable', { name: 'Seats' })).toBeNull();
       // A change that still gets through (a tap on a hidden control) is not taken.
       await fireEvent.press(screen.getByRole('button', { name: 'One seat more', hidden: true }));

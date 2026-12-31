@@ -222,7 +222,20 @@ function TopBar({ onBack }: { onBack: () => void }) {
 function ShownRow({ name, value }: { name: string; value: string }) {
   const theme = useAppTheme();
   return (
-    <View accessible style={{ minHeight: tokens.layout.listRowTwoLine, justifyContent: 'center' }}>
+    // Drawn as the outlined fields around it, with no chevron: it is not edited here (issue 1418, day-safety-17).
+    <View
+      accessible
+      testID="trip.edit.shown"
+      style={{
+        minHeight: tokens.layout.listRowOneLine,
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: theme.colors.outline,
+        borderRadius: theme.roundness,
+        paddingHorizontal: theme.space['4'],
+        paddingVertical: theme.space['1'],
+      }}
+    >
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {name}
       </AppText>
@@ -587,6 +600,12 @@ export function EditTripRoute() {
               disabled={busy}
             />
           )}
+          {end === null ? null : (
+            <ShownRow
+              name={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
+              value={end.label}
+            />
+          )}
           <TimeField
             label={t('trip.edit.leaveAt')}
             value={shown.leaveAt}
@@ -597,7 +616,7 @@ export function EditTripRoute() {
           />
           {trip.direction === 'to_campus' && trip.latestArrivalAt !== null ? (
             <TimeField
-              label={t('trip.edit.arriveBy', { campusCode: trip.campus.code })}
+              label={t('trip.edit.arriveBy', { campus: trip.campus.shortName })}
               value={shown.arriveBy}
               pickerStart={arriveStart}
               onChange={(arriveBy) => edit({ ...shown, arriveBy })}
@@ -605,12 +624,6 @@ export function EditTripRoute() {
               testID="trip.edit.arrive-by"
             />
           ) : null}
-          {end === null ? null : (
-            <ShownRow
-              name={trip.direction === 'to_campus' ? t('trip.edit.start') : t('trip.edit.end')}
-              value={end.label}
-            />
-          )}
           <View
             style={{
               flexDirection: 'row',
@@ -659,6 +672,7 @@ export function EditTripRoute() {
         <ActionBar
           primary={{
             label: t('trip.edit.save'),
+            icon: 'accept',
             onPress: onSave,
             disabled: !changed || leaveError !== undefined || arriveError !== undefined,
             loading: busy,

@@ -45,6 +45,33 @@ export function NavigateSheet({
       ? t('tripday.navigate.google.some', { count: googleCovers })
       : t('tripday.navigate.google.all', { count: googleCovers });
   const nextOnly = t('tripday.navigate.nextOnly');
+  // Each app's row (issue 1418, day-safety-6): a generic glyph on a grey tile, never a company's logo, and the
+  // mark that says the row opens another app.
+  const side = theme.space['8'];
+  const face = (app: 'google' | 'waze' | 'other') => ({
+    chevron: false,
+    minHeight: side + theme.space['5'],
+    leading: (
+      <View
+        testID={`tripday.navigate.${app}.tile`}
+        style={{
+          width: side,
+          height: side,
+          borderRadius: theme.radius.tile,
+          backgroundColor: theme.colors.elevation.level3,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <AppIcon name={`nav.${app}`} />
+      </View>
+    ),
+    trailing: (
+      <View testID={`tripday.navigate.${app}.out`}>
+        <AppIcon name="openExternal" size="sm" color="onSurfaceVariant" />
+      </View>
+    ),
+  });
   return (
     <View
       testID="tripday.navigate"
@@ -63,7 +90,7 @@ export function NavigateSheet({
           divider
           title={t('tripday.navigate.google')}
           supporting={googleDetail}
-          leading={<AppIcon name="navigate" />}
+          {...face('google')}
           disabled={busy}
           onPress={() => {
             onChoose('google_maps');
@@ -74,7 +101,7 @@ export function NavigateSheet({
           divider
           title={t('tripday.navigate.waze')}
           supporting={nextOnly}
-          leading={<AppIcon name="navigate" />}
+          {...face('waze')}
           disabled={busy}
           onPress={() => {
             onChoose('waze');
@@ -86,7 +113,7 @@ export function NavigateSheet({
             divider
             title={t('tripday.navigate.other')}
             supporting={nextOnly}
-            leading={<AppIcon name="navigate" />}
+            {...face('other')}
             disabled={busy}
             onPress={() => {
               onChoose('other');
