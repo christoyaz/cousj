@@ -79,11 +79,72 @@ The full formula, sources and golden values are in [design 04 §7](../design/04-
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.pricing_settings` | `any_version` (`true`): members | `full_cost_usd_per_km`: nobody; `full_cost_source`: nobody; `created_by`: nobody; `reason`: nobody |
+| `public.fuel_prices` | `in_force` (`status = 'approved'`): members; `replaced` (`status = 'superseded'`): members; `waiting` (`status = 'pending'`): nobody; `refused` (`status = 'rejected'`): nobody | `decided_by`: nobody; `reason`: nobody |
+| `public.electricity_prices` | `in_force` (`status = 'approved'`): members; `replaced` (`status = 'superseded'`): members; `waiting` (`status = 'pending'`): nobody; `refused` (`status = 'rejected'`): nobody | `decided_by`: nobody; `reason`: nobody |
+| `public.fx_rates` | `in_force` (`status = 'approved'`): members; `replaced` (`status = 'superseded'`): members; `waiting` (`status = 'pending'`): nobody; `refused` (`status = 'rejected'`): nobody | `decided_by`: nobody; `reason`: nobody |
+| `public.vehicles` | `drv_car` (`id = 'a5700000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `drv_archived` (`id = 'a5700000-0000-4000-8000-000000000002'`): U-DRV; `sus_car` (`id = 'a5700000-0000-4000-8000-000000000003'`): U-SUS | `plate`: nobody; `plate_hint`: nobody; `seats_max`: nobody; `is_default`: nobody; `archived_at`: nobody; `created_at`: nobody; `updated_at`: nobody; `review_status`: nobody; `review_reasons`: nobody; `reviewed_by`: nobody; `reviewed_at`: nobody |
+| `public.vehicle_models` | `active_model` (`active`): members; `retired_model` (`not active`): nobody | — |
+| `public.impact_records` | `ir1` (`booking_id = 'a3300000-0000-4000-8000-000000000001'`): U-ACC | — |
+| `private.impact_steps` | nobody (no client grant) | — |
+| `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
+| `private.job_runs` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_trip_prices` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_trip_price_breakdown` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `preview_seat_share` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_impact_summary` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `set_commute_counterfactual` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `admin_get_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_preview_seat_share` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_publish_pricing_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_fuel_prices` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_enter_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_approve_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_reject_fuel_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_electricity_prices` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_set_electricity_price` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_fx_rates` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_set_fx_rate` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_vehicle_reviews` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_decide_vehicle_review` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_stats` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `svc.ingest_fuel_price` | svc | `42501`: anon | `42501` |
+| `svc.fuel_fetch_failed` | svc | `42501`: anon | `42501` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.pricing_settings` | `version`, `effective_from`, `driver_weight`, `min_seat_minor`, `rounding_step_minor`, `peak_factor`, `peak_windows`, `peak_region`, `rw_factor_epa`, `rw_factor_wltp`, `rw_factor_nedc`, `review_default_l_per_100km`, `full_cost_usd_per_km`, `full_cost_source`, `fuel_grade_default`, `electricity_tier_default`, `frozen_fuel_price_id`, `counterfactual_l_per_100km`, `co2_kg_per_l_petrol`, `co2_kg_per_l_diesel`, `reason`, `created_at` | R | indefinite: bookings refer to the version (02 §6.11.6) |
+| `public.pricing_settings` | `created_by` | P | indefinite; set null when the account goes |
+| `public.fuel_prices` | `id`, `grade`, `price_lbp_per_20l`, `price_lbp_per_l`, `effective_on`, `decision_no`, `source`, `source_url`, `raw_sha256`, `cross_checks`, `notes`, `status`, `decided_at`, `reason`, `fetched_at`, `created_at` | R | indefinite: bookings and receipts refer to it (02 §6.11.3) |
+| `public.fuel_prices` | `decided_by` | P | indefinite; set null when the account goes |
+| `public.electricity_prices` | `id`, `tier`, `period_month`, `price_lbp_per_kwh`, `source_url`, `status`, `reason`, `created_at` | R | indefinite: bookings and receipts refer to it (02 §6.11.4) |
+| `public.electricity_prices` | `decided_by` | P | indefinite; set null when the account goes |
+| `public.fx_rates` | `id`, `rate_lbp_per_usd`, `effective_on`, `source_url`, `status`, `reason`, `created_at` | R | indefinite: bookings and receipts refer to it (02 §6.11.5) |
+| `public.fx_rates` | `decided_by` | P | indefinite; set null when the account goes |
+| `public.vehicles` | `id`, `owner_id`, `vehicle_model_id`, `review_status`, `review_reasons`, `reviewed_by`, `reviewed_at`, `model_year`, `colour`, `plate_hint`, `seats_max`, `is_default`, `archived_at`, `created_at`, `updated_at` | M | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicles` | `plate` | P | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicle_models` | `id`, `slug`, `make`, `model`, `variant`, `model_year_from`, `model_year_to`, `alias_of`, `powertrain`, `fuel_grade`, `category`, `is_category_default`, `consumption_source`, `source_ref`, `source_cycle`, `source_value`, `real_world_factor`, `l_per_100km`, `kwh_per_100km`, `co2_g_per_km`, `dataset_version`, `licence_note`, `active` | R | reference data |
+| `public.impact_records` | `booking_id`, `trip_id`, `campus_id`, `occurred_on`, `on_board_m`, `detour_share_m`, `s_p`, `l_cf_per_100km`, `k`, `litres_avoided_ml`, `co2_avoided_g`, `money_saved_minor`, `method_version`, `created_at` | P | kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7) |
+| `public.impact_records` | `direct_m` | M | kept; no member id in the row, and the booking is pseudonymised at 12 months (02 §6.11.7) |
+| `private.impact_steps` | `semester`, `closed_through` | M | the current semester only (02 §6.11.7) |
+| `public.profile_private` | `user_id`, `account_status`, `status_changed_at`, `badge_source`, `onboarded_at`, `locale`, `accept_invites`, `deletion_requested_at`, `created_at`, `updated_at`, `commute_counterfactual` | P | account lifetime |
+| `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
+| `private.job_runs` | `id`, `job`, `started_at`, `finished_at`, `rows`, `error` | X | 90 days |
 
 ## Errors and rate limits
 

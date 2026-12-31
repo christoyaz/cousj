@@ -80,11 +80,65 @@ A cancelled or changed trip updates the offline card only when the app next read
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.saved_searches` | `sv1` (`id = 'a9100000-0000-4000-8000-000000000001'`): U-ACC | — |
+| `public.conversations` | `c1` (`id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `ccx` (`id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `cblk` (`id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `g1` (`id = 'a3500000-0000-4000-8000-000000000004'`): U-DRV, U-ACC, U-BLK | `closed_reason`: nobody; `legal_hold`: nobody |
+| `public.conversation_members` | `gdrv` (`conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `gacc` (`conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000002'`): U-DRV, U-ACC, U-BLK; `gblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000004' and member_id = '5b000000-0000-4000-8000-000000000007'`): U-ACC, U-BLK; `gone` (`conversation_id = 'a3500000-0000-4000-8000-000000000004' and left_at is not null`): nobody | — |
+| `public.messages` | `m1` (`conversation_id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `mcx` (`conversation_id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `mblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `mg1` (`conversation_id = 'a3500000-0000-4000-8000-000000000004'`): nobody | — |
+| `public.notification_preferences` | nobody (no client grant) | — |
+| `private.place_names` | nobody (no client grant) | — |
+| `private.impact_steps` | nobody (no client grant) | — |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `set_instant_booking` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN; `invalid_input`: U-DRV | `driver_attestation_required` |
+| `begin_book_quote` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN; `invalid_input`: U-DRV | `invalid_input` |
+| `svc.book_quote_context` | none on the fixtures | `42501`: anon; `not_found`: svc | `42501` |
+| `save_search` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `list_saved_searches` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `delete_saved_search` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `list_group_conversations` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-SUS, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `not_found` |
+| `list_group_messages` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `invalid_input` |
+| `send_message_to_group` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `mark_group_read` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-BAN | `invalid_input` |
+| `get_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `set_notification_preferences` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `search_places` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `admin_stats` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.saved_searches` | `id`, `campus_id`, `direction`, `weekdays`, `window_start`, `window_end`, `created_at`, `last_match_at` | R | until the member deletes it or asks for the account's deletion |
+| `public.saved_searches` | `member_id` | X | until the member deletes it or asks for the account's deletion |
+| `public.saved_searches` | `pin` | L | until the member deletes it or asks for the account's deletion |
+| `public.saved_searches` | `point_label` | M | until the member deletes it or asks for the account's deletion |
+| `public.conversations` | `kind`, `topic_key` | P | as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7) |
+| `public.conversations` | `id`, `trip_id`, `booking_id`, `driver_id`, `passenger_id`, `opened_at`, `read_only_at`, `purge_after`, `closed_reason`, `legal_hold`, `last_message_at`, `driver_read_at`, `passenger_read_at`, `created_at`, `updated_at` | P | read-only a week (168 h) after the trip window ends; deleted with its messages at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.conversation_members` | `conversation_id`, `member_id`, `joined_at`, `left_at`, `read_at` | P | as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7) |
+| `public.messages` | `id`, `conversation_id`, `sender_id`, `kind`, `body`, `quick_reply_code`, `client_msg_id`, `hidden_at`, `created_at` | P | read-only with its conversation a week (168 h) after the trip window ends; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.notification_preferences` | `member_id` | X | until account deletion |
+| `public.notification_preferences` | `requests`, `trip_changes`, `reminders`, `messages`, `saved_rides`, `updated_at` | R | until account deletion |
+| `private.place_names` | `id`, `name`, `location`, `locality`, `district` | R | while the town data is loaded |
+| `private.impact_steps` | `semester`, `closed_through` | M | the current semester only (02 §6.11.7) |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
 
 ## Errors and rate limits
 

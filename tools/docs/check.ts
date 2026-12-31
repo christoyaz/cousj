@@ -32,6 +32,8 @@ const LISTS = [
   'notifications',
   'flows',
   'rcm',
+  'tables',
+  'rpcs',
 ];
 const GROUPS = ['members-core', 'console-core', 'extras'];
 

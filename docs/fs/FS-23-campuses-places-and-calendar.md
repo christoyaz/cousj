@@ -77,11 +77,44 @@ No state machine: a campus or place is active or not, and a calendar date exists
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.campuses` | `active_campus` (`active`): members; `inactive_campus` (`not active`): members | — |
+| `public.places` | `active_place` (`active`): members; `inactive_place` (`not active`): nobody | — |
+| `public.holidays` | `all_campuses` (`campus_id is null`): members; `one_campus` (`campus_id is not null`): members | — |
+| `public.trip_series_exceptions` | `s1_exceptions` (`series_id = 'a2900000-0000-4000-8000-000000000001'`): U-DRV, U-ACC | — |
+| `private.audit_log` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `admin_list_campuses` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_upsert_campus` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_places` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_upsert_place` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_set_place_active` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_holidays` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_upsert_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_delete_holiday` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.campuses` | `id`, `code`, `name`, `short_name`, `aliases`, `address`, `location`, `geofence`, `timezone`, `active`, `sort`, `updated_at` | R | while the campus is listed |
+| `public.places` | `id`, `name`, `kind`, `location`, `locality`, `district`, `campus_id`, `active`, `created_at`, `updated_at` | R | while the place is listed |
+| `public.holidays` | `id`, `local_date`, `campus_id`, `name`, `kind`, `confirmed`, `source_url`, `note`, `created_at`, `updated_at` | R | deleted 2 years after its date (02 §6.2.3) |
+| `public.holidays` | `created_by` | X | deleted 2 years after its date (02 §6.2.3) |
+| `public.trip_series_exceptions` | `id`, `series_id`, `created_by`, `created_at` | M | deleted 12 months after its date, or with the history at 12 months (02 §6.3.2, §10) |
+| `public.trip_series_exceptions` | `local_date`, `kind` | P | deleted 12 months after its date, or with the history at 12 months (02 §6.3.2, §10) |
+| `private.audit_log` | `id`, `at`, `actor_id`, `actor_kind`, `action`, `entity`, `entity_id`, `diff`, `reason`, `request_id`, `prev_hash`, `row_hash` | X | 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash |
 
 ## Errors and rate limits
 

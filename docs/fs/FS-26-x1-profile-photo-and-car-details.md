@@ -87,11 +87,48 @@
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.vehicles` | `drv_car` (`id = 'a5700000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `drv_archived` (`id = 'a5700000-0000-4000-8000-000000000002'`): U-DRV; `sus_car` (`id = 'a5700000-0000-4000-8000-000000000003'`): U-SUS | `plate`: nobody; `plate_hint`: nobody; `seats_max`: nobody; `is_default`: nobody; `archived_at`: nobody; `created_at`: nobody; `updated_at`: nobody; `review_status`: nobody; `review_reasons`: nobody; `reviewed_by`: nobody; `reviewed_at`: nobody |
+| `public.vehicle_models` | `active_model` (`active`): members; `retired_model` (`not active`): nobody | — |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `private.storage_deletions` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `search_vehicle_models` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `list_my_vehicles` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `upsert_vehicle` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `delete_vehicle` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `get_trip_vehicle` | none on the fixtures | `42501`: anon, svc; `not_found`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `begin_photo_upload` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN | `invalid_input` |
+| `get_photo_path` | none on the fixtures | `42501`: anon, svc; `not_found`: U-SUS, U-NEW, U-BAN | `invalid_input` |
+| `remove_avatar` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, U-NEW, U-SUS, U-BAN, MOD, ADM | `42501`: anon, svc | `account_inactive` |
+| `svc.set_avatar` | none on the fixtures | `42501`: anon; `invalid_input`: svc | `42501` |
+| `svc.photo_sweep_due` | svc | `42501`: anon | `42501` |
+| `svc.photo_sweep_done` | svc | `42501`: anon | `42501` |
+| `admin_remove_content` | none on the fixtures | `invalid_state`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.vehicles` | `id`, `owner_id`, `vehicle_model_id`, `review_status`, `review_reasons`, `reviewed_by`, `reviewed_at`, `model_year`, `colour`, `plate_hint`, `seats_max`, `is_default`, `archived_at`, `created_at`, `updated_at` | M | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicles` | `plate` | P | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicle_models` | `id`, `slug`, `make`, `model`, `variant`, `model_year_from`, `model_year_to`, `alias_of`, `powertrain`, `fuel_grade`, `category`, `is_category_default`, `consumption_source`, `source_ref`, `source_cycle`, `source_value`, `real_world_factor`, `l_per_100km`, `kwh_per_100km`, `co2_g_per_km`, `dataset_version`, `licence_note`, `active` | R | reference data |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `private.storage_deletions` | `id`, `bucket`, `path`, `queued_at` | M | until the object is deleted, within minutes, or after the last report naming it is deleted |
 
 ## Errors and rate limits
 

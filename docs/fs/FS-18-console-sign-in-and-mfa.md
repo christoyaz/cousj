@@ -84,11 +84,40 @@ No state machine. The provider's outcomes after sign-in are `ready`, `not_staff`
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.user_roles` | `own_rows` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `granted_by`: nobody; `reason`: nobody |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
+| `private.session_sso` | nobody (no client grant) | — |
+| `private.audit_log` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `admin_whoami` | members | `42501`: anon, svc | `42501` |
+| `admin_session_start` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.user_roles` | `user_id`, `role`, `granted_by`, `granted_at`, `reason` | X | while granted; the history is in audit_log |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.profile_private` | `user_id`, `account_status`, `status_changed_at`, `badge_source`, `onboarded_at`, `locale`, `accept_invites`, `deletion_requested_at`, `created_at`, `updated_at`, `commute_counterfactual` | P | account lifetime |
+| `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
+| `private.session_sso` | `session_id`, `user_id`, `sso_at` | X | until the session ends (the cleanup joins auth.sessions) |
+| `private.audit_log` | `id`, `at`, `actor_id`, `actor_kind`, `action`, `entity`, `entity_id`, `diff`, `reason`, `request_id`, `prev_hash`, `row_hash` | X | 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash |
 
 ## Errors and rate limits
 

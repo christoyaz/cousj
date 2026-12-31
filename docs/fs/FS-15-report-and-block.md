@@ -103,11 +103,34 @@ The member sees status only (Received, Under review, Closed).
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.reports` | `rp1` (`id = 'a3900000-0000-4000-8000-000000000001'`): U-ACC | `target_user_id`: nobody; `trip_id`: nobody; `booking_id`: nobody; `conversation_id`: nobody; `message_id`: nobody; `note`: nobody; `evidence`: nobody; `assigned_to`: nobody; `resolution_reason`: nobody; `closed_by`: nobody; `updated_at`: nobody |
+| `public.blocks` | `own_blocks` (`blocker_id = :uid`): members; `drv_blocks_blk` (`blocker_id = '5b000000-0000-4000-8000-000000000001' and blocked_id = '5b000000-0000-4000-8000-000000000007'`): U-DRV | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `create_report` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc | `not_found` |
+| `list_my_reports` | members | `42501`: anon, svc | `not_found` |
+| `block_user` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc; `invalid_input`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `unblock_user` | members | `42501`: anon, svc | `not_found` |
+| `list_blocked_users` | members | `42501`: anon, svc | `not_found` |
+| `get_block_effects` | U-ACC, U-REQ, U-CXL, U-BLK | `42501`: anon, svc; `invalid_input`: U-DRV; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.reports` | `id`, `reporter_id`, `target_kind`, `target_user_id`, `trip_id`, `booking_id`, `conversation_id`, `message_id`, `category`, `source`, `note`, `evidence`, `status`, `assigned_to`, `resolution_reason`, `closed_by`, `created_at`, `updated_at`, `closed_at` | S | deleted 12 months after closed_at, evidence with it; open, in_review and escalated reports are never purged (02 §6.7.2, §10.1; 08 §20.7) |
+| `public.blocks` | `blocker_id`, `blocked_id`, `created_at` | S | until unblocked or account deletion |
 
 ## Errors and rate limits
 

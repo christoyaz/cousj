@@ -82,11 +82,56 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `public.trip_stops` | `t1_ends` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and kind in ('origin', 'destination')`): U-DRV, U-ACC; `t1_pickup` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup' and status <> 'removed'`): U-DRV, U-ACC; `t1_removed` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'removed'`): U-DRV; `t2_stops` (`trip_id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `owner_id`: nobody; `booking_id`: nobody; `created_at`: nobody; `updated_at`: nobody |
+| `public.ride_requests` | `rq1` (`id = 'a3100000-0000-4000-8000-000000000001'`): U-DRV, U-REQ | `latest_quote_id`: nobody; `detour_m`: nobody; `detour_s`: nobody; `pickup_eta_at`: nobody; `campus_eta_at`: nobody; `breaks_promise`: nobody; `invite_quote_id`: nobody; `price_seen_minor`: nobody |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.campuses` | `active_campus` (`active`): members; `inactive_campus` (`not active`): members | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_trip` | U-DRV, U-ACC, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `create_ride_request` | U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_input`: U-DRV; `not_found`: U-BLK | `not_found` |
+| `withdraw_ride_request` | U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_ride_request` | U-DRV, U-REQ | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `public.trip_stops` | `id`, `trip_id`, `seq`, `kind`, `owner_id`, `label`, `planned_eta_at`, `promised_at`, `leg_distance_m`, `leg_duration_s`, `status`, `created_at`, `updated_at`, `booking_id` | M | with the trip; deleted at its 12-month pseudonymisation (02 §6.3.4) |
+| `public.trip_stops` | `point` | L | nulled 30 days after the trip ends (02 §6.3.4, 08 §20.7) |
+| `public.ride_requests` | `id`, `kind`, `trip_id`, `passenger_id`, `driver_id`, `scope`, `pickup_label`, `note`, `status`, `closed_reason`, `expires_at`, `decided_at`, `created_at`, `updated_at`, `booking_id`, `latest_quote_id`, `detour_m`, `detour_s`, `pickup_eta_at`, `campus_eta_at`, `breaks_promise`, `passenger_request_id`, `invite_quote_id`, `weekly_weekday` | M | closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4) |
+| `public.ride_requests` | `pickup_point` | L | nulled 30 days after the trip ends (02 §6.4.3, §10.1) |
+| `public.ride_requests` | `price_seen_minor` | M | kept with the request (02 §6.4.3) |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.campuses` | `id`, `code`, `name`, `short_name`, `aliases`, `address`, `location`, `geofence`, `timezone`, `active`, `sort`, `updated_at` | R | while the campus is listed |
 
 ## Errors and rate limits
 

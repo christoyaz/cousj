@@ -92,11 +92,56 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+
+| Table | Who reads which rows | Columns with their own rule |
+| --- | --- | --- |
+| `public.trip_series` | `s1` (`id = 'a2900000-0000-4000-8000-000000000001'`): U-DRV, U-ACC | — |
+| `public.trip_series_exceptions` | `s1_exceptions` (`series_id = 'a2900000-0000-4000-8000-000000000001'`): U-DRV, U-ACC | — |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `private.series_trip_times` | nobody (no client grant) | — |
+| `public.holidays` | `all_campuses` (`campus_id is null`): members; `one_campus` (`campus_id is not null`): members | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `publish_trip` | U-DRV | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `driver_attestation_required` |
+| `list_my_series` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `account_inactive` |
+| `get_trip_series` | U-DRV | `42501`: anon, svc | `not_found` |
+| `update_trip_series` | U-DRV | `42501`: anon, svc; `account_inactive`: U-SUS, U-NEW, U-BAN | `driver_attestation_required` |
+| `pause_trip_series` | U-DRV | `42501`: anon, svc | `not_found` |
+| `resume_trip_series` | none on the fixtures | `invalid_state`: U-DRV; `42501`: anon, svc | `not_found` |
+| `end_trip_series` | U-DRV | `42501`: anon, svc | `not_found` |
+| `skip_series_date` | U-DRV | `42501`: anon, svc | `not_found` |
+| `restore_series_date` | none on the fixtures | `invalid_input`: U-DRV; `42501`: anon, svc | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.trip_series` | `id`, `driver_id`, `campus_id`, `direction`, `home_label`, `weekdays`, `local_departure_time`, `local_latest_arrival_time`, `seats_total`, `starts_on`, `ends_on`, `skip_holidays`, `status`, `paused_until`, `materialised_through`, `route_distance_m`, `route_duration_s`, `edit_seq`, `created_at`, `updated_at`, `ended_at` | M | deleted 30 days after ended_at; an active series keeps its pin (02 §6.3.1) |
+| `public.trip_series` | `home_pin`, `route_line` | L | deleted 30 days after ended_at; an active series keeps its pin (02 §6.3.1) |
+| `public.trip_series` | `tz` | R | deleted 30 days after ended_at; an active series keeps its pin (02 §6.3.1) |
+| `public.trip_series` | `notes` | P | deleted 30 days after ended_at; an active series keeps its pin (02 §6.3.1) |
+| `public.trip_series` | `price_mode`, `instant_booking`, `price_cap_minor` | M | deleted 30 days after ended_at with the row (02 §6.3.1) |
+| `public.trip_series` | `vehicle_id` | M | deleted 30 days after ended_at with the row, or null when the car is deleted |
+| `public.trip_series_exceptions` | `id`, `series_id`, `created_by`, `created_at` | M | deleted 12 months after its date, or with the history at 12 months (02 §6.3.2, §10) |
+| `public.trip_series_exceptions` | `local_date`, `kind` | P | deleted 12 months after its date, or with the history at 12 months (02 §6.3.2, §10) |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `private.series_trip_times` | `trip_id`, `local_departure`, `local_latest_arrival` | M | with the trip |
+| `public.holidays` | `id`, `local_date`, `campus_id`, `name`, `kind`, `confirmed`, `source_url`, `note`, `created_at`, `updated_at` | R | deleted 2 years after its date (02 §6.2.3) |
+| `public.holidays` | `created_by` | X | deleted 2 years after its date (02 §6.2.3) |
 
 ## Errors and rate limits
 
