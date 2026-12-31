@@ -165,7 +165,9 @@ describe('the first run, the app opened again before "Before you start" was fini
     const rendered = await open('/about-you');
     // A newer charter was published meanwhile (02 §5.2 clears the stamp).
     mockOnboarded = false;
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Faculty of Testing' }));
+    await fireEvent.press(await screen.findByTestId('about-you-faculty-field'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Faculty of Testing' }));
+    await fireEvent.press(screen.getByTestId('about-you-campus-field'));
     await fireEvent.press(screen.getByRole('radio', { name: 'Campus One' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await settle();

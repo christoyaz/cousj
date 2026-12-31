@@ -650,6 +650,7 @@ Paper derives radii from `theme.roundness`: buttons use 5 × roundness and cards
 | `signIn` (new Fri 2 Oct 2026: M02's "Sign in with your USJ account" button, as drawn on S1-People) | `login-variant` | `log-in` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | yes |
 | `overflow` (new Fri 2 Oct 2026: the overflow menu of the person card and the chat header: Report, Block) | `dots-vertical` | `ellipsis-vertical` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | no |
 | `chevron.next` / `chevron.expand` | `chevron-right` / `chevron-down` | `chevron-right` / `chevron-down` | next: yes |
+| `field.dropdown` (new Thu 31 Dec 2026: the drop-down field, S0-141) | `menu-down` | `chevron-down` | no |
 | `live` (Core since S0-58, X2 until then: the `LiveSharingPill`, §5.9) | `access-point` | `radio` | no |
 | `status.live` (new Thu 8 Oct 2026, S0-58: the small red live dot before "On the way · live", §3.2.6, §5.5) | none: a drawn 10 dp dot, `error` `#BA1A1A` with a 3 dp `errorContainer` halo, not a glyph | — (app only) | no |
 | `car.details` (X1) | `car-info` | `car-front` | no |

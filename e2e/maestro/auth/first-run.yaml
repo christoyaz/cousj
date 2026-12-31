@@ -54,18 +54,32 @@ tags:
       visible:
         id: 'about-you-screen'
     commands:
+      # Faculty and Campus are drop-down fields (S0-141): each opens a sheet, which a choice closes.
       - extendedWaitUntil:
           visible:
-            id: 'about-you-faculty-(?!loading|error).*'
+            id: 'about-you-faculty-field'
           timeout: 30000
       - tapOn:
-          id: 'about-you-faculty-(?!loading|error).*'
+          id: 'about-you-faculty-field'
+      - extendedWaitUntil:
+          visible:
+            id: 'about-you-faculty-(?!loading|error|field|group|sheet).*'
+          timeout: 30000
+      - tapOn:
+          id: 'about-you-faculty-(?!loading|error|field|group|sheet).*'
           index: 0
-      # The campus chips come after the 39 faculties.
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          id: 'about-you-campus-field'
+      - waitForAnimationToEnd:
+          timeout: 5000
       - scrollUntilVisible:
           element: 'CST.*|Science and Technology.*'
           direction: DOWN
       - tapOn: 'CST.*|Science and Technology.*'
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn: 'Continue'
 - extendedWaitUntil:
     visible:
