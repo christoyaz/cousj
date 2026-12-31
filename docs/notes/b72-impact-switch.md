@@ -17,6 +17,6 @@
 
 ## decisions-log
 
-| Date            | Id        | Decision                                                                                                                                                   | Recorded in full   |
-| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Thu 31 Dec 2026 | B72-SW-01 | The student: "Your impact" opens on its own switch, without seat prices. Turning it on waits for the privacy notice's savings lines and the student's yes. | docs/gates/G-X3.md |
+| Date            | Id        | Decision                                                                                                                                                                                  | Recorded in full   |
+| --------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Thu 31 Dec 2026 | B72-SW-01 | The student: "Your impact" opens on its own switch, without seat prices. Turning it on waits for published words on the savings, the money and the commute answer, and the student's yes. | docs/gates/G-X3.md |

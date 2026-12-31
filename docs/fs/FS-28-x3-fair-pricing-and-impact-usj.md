@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-**Switched off.** `features.pricing` is seeded `false`. An admin can turn it on since B71; it stays off until the conditions in G-X3 are met. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
+**Switched off.** `features.pricing` and `features.impact` (Your impact) are seeded `false`. An admin can turn each on; each stays off until the conditions in G-X3 are met. This card describes what is on `main` on Mon 28 Dec 2026; none of it has been run on a phone or on staging. The gate record is [G-X3](../gates/G-X3.md).
 
 - A trip shares its cost only when the driver names a car that was not rejected, so it also needs the car details ([FS-26](FS-26-x1-profile-photo-and-car-details.md)).
 - A seat needs an approved fuel price (or an electricity price for an electric car) and an exchange rate. Without them it is free.
@@ -50,7 +50,7 @@
 
 | Rule | Value |
 | --- | --- |
-| Flag | `features.pricing`, default `false` |
+| Flags | `features.pricing` (cost sharing) and `features.impact` (Your impact), both default `false` |
 | Who computes | the server only; a client never sends a price or a consumption |
 | Formula | energy cost of the road from home to campus, without detours, shared by the paid seats plus the driver counted as 0.5 |
 | Rush hour | the consumption is multiplied by 1.14 in the peak windows (not for an electric car) |

@@ -60,8 +60,11 @@ The last five are spoiled copies of the same read. It is one week's page: the ch
 | Campus sweep against staging                                     | OPEN  | Passed on the emulator against the local stack on a branch ([run 51788094944](https://github.com/christoyaz/cousj/actions/runs/51788094944)); not against staging. Who: a thread, or the phone session.                                                           |
 
 Your impact and the Impact USJ block have their own switch, `features.impact` (Thu 31 Dec 2026), so they can open before the
-prices. Before it goes on: the privacy notice's savings lines published and the student's yes. With prices off no new fuel
-price is read, so money comes from the last approved one: enter a current one by hand first, or accept the old one.
+prices. Before it goes on: the student's yes, and privacy words published that cover all it shows and stores. The
+savings lines approved on 28 Dec name the fuel and CO2 estimate only; the money saved and the member's commute answer
+are named in the seat price sentences approved on 31 Dec, which are published when the price goes on, so opening
+impact first needs the student's word on publishing those two earlier. With prices off no new fuel
+price is read, so money comes from the last approved one: enter a current fuel price and exchange rate by hand first, or accept the old ones.
 
 ## Already proven
 

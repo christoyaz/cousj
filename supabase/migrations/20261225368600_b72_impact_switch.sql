@@ -1,7 +1,8 @@
 -- B72: "Your impact" gets its own switch, features.impact, seeded off (the student, Thu 31 Dec 2026): the member's page
 -- and the console's Impact USJ block no longer hang on features.pricing, so they can open without seat prices. Money
--- saved is shown only when every counted ride has a figure from a fuel or electricity price. Turning it on waits for the privacy notice's
--- savings lines and the student's yes. Forward-only; each function keeps its text but for the switch it reads.
+-- saved is shown only when it could be worked out for every counted ride (energy price and exchange rate). Turning it
+-- on waits for published privacy words on the savings, the money and the commute answer, and the student's yes.
+-- Forward-only; each function keeps its text but for the switch it reads.
 -- replaces: public.get_impact_summary 20261225349600
 -- replaces: public.set_commute_counterfactual 20261225349500
 -- replaces: public.admin_stats 20261225354700
