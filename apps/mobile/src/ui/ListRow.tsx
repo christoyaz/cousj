@@ -35,10 +35,27 @@ export interface ListRowProps {
   testID?: string;
   /** Left out on a row that acts in place and opens no page. */
   chevron?: boolean;
-  /** A hairline under the row, for a list drawn with dividers. */
-  divider?: boolean;
+  /** A hairline under the row, for a list drawn with dividers; 'inset' keeps 16 dp clear at both ends (M15, M64). */
+  divider?: boolean | 'inset';
   /** The title in the primary colour: a row that is an action (M17's "Use my location"). */
   tint?: 'primary';
+}
+
+/** The hairline a board draws inside its page's padding, under a row. */
+export function InsetDivider({ testID }: { testID: string }) {
+  const theme = useAppTheme();
+  return (
+    <View
+      {...hiddenFromAccessibility}
+      testID={testID}
+      style={{
+        marginStart: theme.space['4'],
+        marginEnd: theme.space['4'],
+        height: 1,
+        backgroundColor: theme.colors.chatBubbleTheirs,
+      }}
+    />
+  );
 }
 
 export function ListRow({
@@ -59,7 +76,7 @@ export function ListRow({
   const theme = useAppTheme();
   const lines = [overline, title, supporting].filter((line) => line !== undefined);
   const spoken = [overline, spokenTitle ?? title, supporting].filter((line) => line !== undefined);
-  return (
+  const row = (
     <TouchableRipple
       onPress={onPress}
       disabled={disabled}
@@ -76,7 +93,7 @@ export function ListRow({
         paddingVertical: theme.space['2'],
         paddingStart: theme.space['4'],
         paddingEnd: theme.space['4'],
-        ...(divider
+        ...(divider === true
           ? { borderBottomWidth: 1, borderBottomColor: theme.colors.chatBubbleTheirs }
           : {}),
       }}
@@ -117,5 +134,13 @@ export function ListRow({
         {destructive || !chevron ? null : <AppIcon name="chevron.next" />}
       </View>
     </TouchableRipple>
+  );
+  if (divider !== 'inset') return row;
+  // Under the row, not in it: the ripple takes one child, and the press target keeps the full width.
+  return (
+    <>
+      {row}
+      <InsetDivider testID={`${testID}-divider`} />
+    </>
   );
 }

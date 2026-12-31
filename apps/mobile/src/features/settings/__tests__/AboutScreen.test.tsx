@@ -109,7 +109,8 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
 
   it('puts each value right after its own label (review round 1)', async () => {
     await renderWithI18n(<AboutScreen />);
-    expect(visibleTexts()).toEqual([
+    // The address is held together by word joiners, which show nothing.
+    expect(visibleTexts().map((text) => text.replaceAll('\u2060', ''))).toEqual([
       BACK_GLYPH,
       'About',
       'Version',

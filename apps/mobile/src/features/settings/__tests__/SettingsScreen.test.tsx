@@ -9,6 +9,10 @@ import { renderWithI18n } from '../../../test/render';
 import { glyphOf } from '../../../test/glyph';
 import { SettingsScreen, type SettingsScreenProps } from '../screens/SettingsScreen';
 
+jest.mock('../../../lib/buildInfo', () => ({
+  getBuildInfo: () => ({ version: '1.0.0', build: '1', commit: null, environment: null }),
+}));
+
 function props(over: Partial<SettingsScreenProps> = {}): SettingsScreenProps {
   return {
     notifications: 'on',
@@ -22,6 +26,8 @@ function props(over: Partial<SettingsScreenProps> = {}): SettingsScreenProps {
     ...over,
   };
 }
+
+const hidden = { includeHiddenElements: true } as const;
 
 describe('SettingsScreen (M64)', () => {
   it('has the title, a Back button and the two groups as headers', async () => {
@@ -125,7 +131,9 @@ describe('SettingsScreen (M64)', () => {
     await renderWithI18n(<SettingsScreen {...p} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Privacy notice' }));
     expect(p.onOpen).toHaveBeenLastCalledWith('privacyNotice');
-    await fireEvent.press(screen.getByRole('button', { name: 'About' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'About, Version 1.0.0 · licences · map credits' }),
+    );
     expect(p.onOpen).toHaveBeenLastCalledWith('about');
   });
 
@@ -170,12 +178,19 @@ describe('SettingsScreen as the M64 board draws it', () => {
     expect(style(screen.getByRole('header', { name: 'Settings' })).color).toBe(
       tokens.color.sys.primary,
     );
-    expect(style(screen.getByTestId('settings-row-location'))).toMatchObject({
-      borderBottomWidth: 1,
+    // The board's rows are inset 16 dp from both edges, and so are their lines.
+    expect(screen.getByTestId('settings-row-location-divider', hidden)).toHaveStyle({
+      marginStart: 16,
+      marginEnd: 16,
+      height: 1,
     });
     expect(style(screen.getByTestId('settings-language'))).toMatchObject({
       flexDirection: 'row',
-      borderBottomWidth: 1,
+    });
+    expect(screen.getByTestId('settings-language-divider', hidden)).toHaveStyle({
+      marginStart: 16,
+      marginEnd: 16,
+      height: 1,
     });
     expect(screen.getByText('English · More languages later')).toBeOnTheScreen();
   });

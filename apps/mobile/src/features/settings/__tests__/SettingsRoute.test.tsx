@@ -166,7 +166,9 @@ describe('SettingsRoute (M64)', () => {
     await renderWithI18n(<SettingsRoute ports={ports()} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Privacy notice' }));
     expect(mockPush).toHaveBeenLastCalledWith('/legal/privacy_notice');
-    await fireEvent.press(screen.getByRole('button', { name: 'About' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: /^About, Version .* · licences · map credits$|^About$/ }),
+    );
     expect(mockPush).toHaveBeenLastCalledWith('/settings/about');
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockBack).toHaveBeenCalledTimes(1);

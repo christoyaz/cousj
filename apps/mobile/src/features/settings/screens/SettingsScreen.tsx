@@ -24,6 +24,8 @@ import {
   SectionHeader,
   ToggleChip,
 } from '../../../ui';
+import { getBuildInfo } from '../../../lib/buildInfo';
+import { InsetDivider } from '../../../ui/ListRow';
 import type { NavApp } from '../../trip';
 import { SheetTitle } from '../../../ui/SheetTitle';
 
@@ -79,6 +81,7 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
+  const { version } = getBuildInfo();
   const { top, bottom } = useSafeAreaInsets();
   const [choosing, setChoosing] = useState(false);
 
@@ -130,7 +133,7 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.notifications.title')}
               supporting={stateLine(notifications)}
-              divider
+              divider="inset"
               leading={mark('inbox')}
               accessibilityHint={t('settings.openSettings.hint')}
               onPress={onOpenPhoneSettings}
@@ -139,7 +142,7 @@ export function SettingsScreen({
             {notificationTypes ? (
               <ListRow
                 title={t('settings.types.row')}
-                divider
+                divider="inset"
                 leading={mark('inbox')}
                 onPress={() => onOpen('notificationTypes')}
                 testID="settings-row-notificationTypes"
@@ -148,7 +151,7 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.location.title')}
               supporting={stateLine(location)}
-              divider
+              divider="inset"
               leading={mark('spot')}
               accessibilityHint={t('settings.openSettings.hint')}
               onPress={onOpenPhoneSettings}
@@ -157,7 +160,7 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.navApp.title')}
               supporting={navApp === null ? t('settings.navApp.ask') : t(APP_KEY[navApp])}
-              divider
+              divider="inset"
               leading={mark('navigate')}
               onPress={() => setChoosing(true)}
               testID="settings-row-navApp"
@@ -177,8 +180,6 @@ export function SettingsScreen({
                 minHeight: tokens.layout.listRowTwoLine,
                 paddingHorizontal: theme.space['4'],
                 paddingVertical: theme.space['2'],
-                borderBottomWidth: 1,
-                borderBottomColor: theme.colors.chatBubbleTheirs,
               }}
               testID="settings-language"
             >
@@ -189,6 +190,7 @@ export function SettingsScreen({
                   {[t('settings.language.value'), t('settings.language.later')].join(SEPARATOR)}
                 </AppText>
               </View>
+              <InsetDivider testID="settings-language-divider" />
             </View>
           </View>
           <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
@@ -196,7 +198,7 @@ export function SettingsScreen({
             {emergency ? (
               <ListRow
                 title={t('settings.emergency.title')}
-                divider
+                divider="inset"
                 leading={mark('emergency')}
                 onPress={() => onOpen('emergency')}
                 testID="settings-row-emergency"
@@ -204,14 +206,15 @@ export function SettingsScreen({
             ) : null}
             <ListRow
               title={t('settings.privacyNotice.title')}
-              divider
+              divider="inset"
               leading={mark('document')}
               onPress={() => onOpen('privacyNotice')}
               testID="settings-row-privacyNotice"
             />
             <ListRow
               title={t('settings.about.title')}
-              divider
+              supporting={version === null ? undefined : t('settings.about.subtitle', { version })}
+              divider="inset"
               leading={mark('status.info')}
               onPress={() => onOpen('about')}
               testID="settings-row-about"
