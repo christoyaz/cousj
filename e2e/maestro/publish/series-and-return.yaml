@@ -37,7 +37,7 @@ tags:
     id: "publish-campus.${typeof CAMPUS_CODE !== 'undefined' && CAMPUS_CODE || 'CST'}"
 - extendedWaitUntil:
     visible:
-      id: 'publish-leave-at'
+      id: 'publish-route'
     timeout: 30000
 # After noon in Beirut the form opens "From campus": one tap on the swap button turns it to the campus (DS-02 goes to it).
 - runFlow:
@@ -149,8 +149,12 @@ tags:
     visible:
       id: 'publish-route'
     timeout: 30000
-- assertVisible:
-    id: 'publish-leave-at'
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: 'publish-leave-at'
+    centerElement: true # so that what would follow it is on screen too
+    timeout: 60000
 # From the campus there is no "latest arrival" field: it exists only for a trip to the campus.
 - assertNotVisible:
     id: 'publish-arrive-by'

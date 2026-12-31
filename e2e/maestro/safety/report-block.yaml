@@ -26,6 +26,11 @@ tags:
     timeout: 30000
 - assertNotVisible:
     id: 'chats.empty'
+# A past chat is below the open ones, under the fold on a small screen or at large text.
+- scrollUntilVisible:
+    element:
+      text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Rami Kassab"}.*'
+    timeout: 30000
 - tapOn:
     text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Rami Kassab"}.*'
     index: 0
