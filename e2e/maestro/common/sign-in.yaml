@@ -150,10 +150,10 @@ appId: app.cousj.dev
           id: 'about-you-faculty-field'
       - extendedWaitUntil:
           visible:
-            id: 'about-you-faculty-(?!loading|error|field|group|sheet).*'
+            id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
           timeout: 30000
       - tapOn:
-          id: 'about-you-faculty-(?!loading|error|field|group|sheet).*'
+          id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
           index: 0
       - waitForAnimationToEnd:
           timeout: 5000

@@ -39,6 +39,7 @@ describe('DropdownField', () => {
     jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 360, height: 640, scale: 2, fontScale });
     await renderWithI18n(<DropdownField {...PROPS} />);
     expect(screen.getByTestId('pick-box')).toHaveStyle({ paddingTop: room });
+    expect(screen.getByTestId('pick-field')).toHaveStyle({ paddingTop: room });
     jest.restoreAllMocks();
   });
 

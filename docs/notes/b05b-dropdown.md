@@ -2,7 +2,8 @@
 
 Issue 1418 list H item 5, look only: Faculty and Campus on Edit profile (M44) and About you (M06b) are two
 drop-down fields that open a list sheet (`DropdownField`, S0-141), in place of the walls of chips. Each option
-keeps its radio role and name; the phone flows open the field before they pick. Not yet run on a device.
+keeps its radio role and name; the phone flows open the field before they pick. Once a list has loaded, "Faculty" and "Campus" are no longer headings; each is named in its field. Not yet
+run on a device.
 
 ## CHANGELOG
 
