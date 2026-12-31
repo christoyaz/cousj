@@ -24,7 +24,7 @@
 #   the Edge Functions' svc.* functions and the function bodies in the migrations. Names are those of the data
 #   inventory and of security/rpc-matrix.yaml; another name is refused. The tables are the main ones, curated
 #   by hand: no check proves a list complete. Shared plumbing (rate limits,
-#   idempotency keys, the notification and audit writes every change makes) is listed only on its own cards.
+#   idempotency keys, the notification and audit writes every change makes) is mostly left out.
 # - status: designed for all 32 cards at B01b (BUILD-STEPS.md B01).
 version: 1
 features:

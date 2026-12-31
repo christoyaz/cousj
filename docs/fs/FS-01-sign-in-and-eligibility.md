@@ -94,10 +94,12 @@ stateDiagram-v2
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
-Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
-`features.group_chat` on, a member also reads the messages of their group chats).
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
 
-| Table | Who reads which rows | Columns with their own rule |
+| Table | Who reads which rows directly | Columns with their own rule |
 | --- | --- | --- |
 | `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
 | `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
@@ -119,6 +121,8 @@ for instance because the fixtures' state or the call's arguments stop it.
 | `get_my_account_state` | members | `42501`: anon, svc | `not_found` |
 
 ## Data collected
+
+The main tables of this feature, picked by hand: the list is not proven complete.
 
 Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
 serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).

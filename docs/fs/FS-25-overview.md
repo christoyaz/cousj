@@ -68,10 +68,12 @@ No state machine.
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
-Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
-`features.group_chat` on, a member also reads the messages of their group chats).
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
 
-| Table | Who reads which rows | Columns with their own rule |
+| Table | Who reads which rows directly | Columns with their own rule |
 | --- | --- | --- |
 | `public.campuses` | `active_campus` (`active`): members; `inactive_campus` (`not active`): members | — |
 | `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
@@ -92,6 +94,8 @@ for instance because the fixtures' state or the call's arguments stop it.
 | `admin_list_search_flags` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
 
 ## Data collected
+
+The main tables of this feature, picked by hand: the list is not proven complete.
 
 Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
 serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).

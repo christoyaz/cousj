@@ -207,7 +207,10 @@ describe('renderCard: permissions and data collected (09 §9.3; B105)', () => {
     const feature = loadFeatures().find((f) => f.id === 'FS-32');
     if (feature === undefined) throw new Error('FS-32 is missing');
     const card = renderCard(feature);
-    expect(card).toContain('a switch can widen one');
+    expect(card).toContain('can widen');
+    expect(card).toContain('as shipped');
+    expect(card).toContain('shows direct reads only');
+    expect(card).toContain('not proven complete');
     expect(card).toContain('This is not an access list');
   });
 

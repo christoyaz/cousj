@@ -90,10 +90,12 @@ Booking states are those of [design 03 §3.5](../design/03-domain-logic.md); the
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
-Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
-`features.group_chat` on, a member also reads the messages of their group chats).
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
 
-| Table | Who reads which rows | Columns with their own rule |
+| Table | Who reads which rows directly | Columns with their own rule |
 | --- | --- | --- |
 | `public.ride_requests` | `rq1` (`id = 'a3100000-0000-4000-8000-000000000001'`): U-DRV, U-REQ | `latest_quote_id`: nobody; `detour_m`: nobody; `detour_s`: nobody; `pickup_eta_at`: nobody; `campus_eta_at`: nobody; `breaks_promise`: nobody; `invite_quote_id`: nobody; `price_seen_minor`: nobody |
 | `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
@@ -118,6 +120,8 @@ for instance because the fixtures' state or the call's arguments stop it.
 | `svc.store_route_quote` | svc | `42501`: anon | `42501` |
 
 ## Data collected
+
+The main tables of this feature, picked by hand: the list is not proven complete.
 
 Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
 serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
