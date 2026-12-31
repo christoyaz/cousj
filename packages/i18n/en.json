@@ -283,6 +283,7 @@
   "console.campuses.area.fallback": "Circle (no outline)",
   "console.campuses.area.outline": "Outline",
   "console.campuses.caption": "Campuses and their counts",
+  "console.campuses.back": "Back to campuses",
   "console.campuses.closeAction": "Close campus",
   "console.campuses.closeWarning": "A closed campus leaves the app's destination list and search. It can't close while trips, repeating trips or open pins use it.",
   "console.campuses.closed": "Closed",

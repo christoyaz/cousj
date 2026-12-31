@@ -24,6 +24,7 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { StatusBadge } from '../../components/StatusBadge';
 import { ReasonDialog, type ReasonResult } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
+import { BackLink, DESTRUCTIVE_OUTLINE } from '../look';
 import { CampusForm } from './CampusForm';
 import { CampusTabs } from './CampusTabs';
 import { GatesPanel } from './GatesPanel';
@@ -97,6 +98,7 @@ export function CampusDetailPage() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-3">
+        <BackLink to="/campuses" label={t('console.campuses.back')} />
         <h1 className="text-2xl font-semibold">
           {create
             ? t('console.campuses.newTitle')
@@ -335,9 +337,6 @@ function CampusEditor({
         : t('console.campuses.saveAction');
   return (
     <div className="grid gap-6">
-      {campus === null ? null : (
-        <p>{campus.active ? t('console.campuses.open') : t('console.campuses.closed')}</p>
-      )}
       {newer && dirty && !save.isPending ? (
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <span>{t('console.campuses.stale')}</span>
@@ -361,7 +360,7 @@ function CampusEditor({
               <div key={next === 'save' ? 'save' : 'active'} className="grid gap-1">
                 <Button
                   variant={variant}
-                  className="aria-disabled:opacity-50"
+                  className={`aria-disabled:opacity-50 ${next === 'close' ? DESTRUCTIVE_OUTLINE : ''}`}
                   aria-disabled={reason !== null}
                   aria-describedby={reason === null ? undefined : reasonId}
                   onClick={() => open(next)}
