@@ -120,11 +120,11 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** Apache-2.0, full source handed to USJ; open map data, routing and tiles; no paid service in the software, only the app stores' fees; test server US$0 billed.
 
-**Say:** CoUSJ is open source under Apache 2.0, and USJ gets the full code. Maps come from OpenStreetMap, with open routing and tiles, and every pull request checks the licences. The software needs no paid service, and push goes through Expo, Google and Apple. Only the app stores charge: Apple a yearly fee, which can be waived for universities, and Google a one-time fee. Our test server has cost us nothing, on a temporary free trial.
+**Say:** CoUSJ is open source under Apache 2.0, and USJ gets the full code. Maps come from OpenStreetMap, with open routing and tiles. The software needs no paid service. Only the app stores charge a fee, and Apple's can be waived for universities. Our test server runs on a temporary free trial.
 
-**Source:** `LICENSE`; `tools/checks/licences.ts`; `docs/adr/0014-push-notifications.md`; `docs/adr/0017-staging-host-and-stack.md`; `docs/td/15-dependencies-licences-costs.md`. Store fees (Apple US$99 a year or waived for eligible institutions, Google US$25 once): `docs/design/01-architecture.md` §16 and `qa-bank.md`.
+**Source:** `LICENSE`; `tools/checks/licences.ts`; `docs/adr/0014-push-notifications.md`; `docs/adr/0017-staging-host-and-stack.md`; `docs/td/15-dependencies-licences-costs.md`. Store fees (Apple US$99 a year or waived for eligible institutions, Google US$25 once): `docs/design/01-architecture.md` §17 and `qa-bank.md`.
 
-**If asked:** the trial ends, and the test server moves or stops before 28 Feb 2027 (ADR 0017). An iPhone build needs an Apple developer team, which we would ask of USJ. Production hosting cost is USJ's choice; give no figure. Travel times use no live traffic.
+**If asked:** every pull request checks the licences. Push goes through Expo, Google and Apple. Google's store fee is paid once. The test server has cost nothing so far. The trial ends, and the test server moves or stops before 28 Feb 2027 (ADR 0017). An iPhone build needs an Apple developer team, which we would ask of USJ. Production hosting cost is USJ's choice; give no figure. Travel times use no live traffic.
 
 ## 12 · Ready to hand over (8:00, 30 s)
 
@@ -140,7 +140,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** test sign-in; little proven on phones; extras switched off; no deletion web page, no WAF on a host; no full penetration or usability test.
 
-**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of our proof is automated tests. The main flows have also passed on an Android emulator, a few on an iPhone simulator, and very little has been tried on real phones. The extras are switched off. The account-deletion web page is not published, and no web application firewall, the kind USJ asks about, sits in front of our server yet. There has been no full penetration test, only small load tests, and no usability test.
+**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of our proof is automated tests. The main flows have also passed on an Android emulator, a few on an iPhone simulator, and very little has been tried on real phones. The extras are switched off. The account-deletion web page is not published, and no web application firewall sits in front of our server yet. There has been no full penetration test, only small load tests, and no usability test.
 
 **Source:** `docs/decisions-log.md` (AT-1, Thu 17 Dec 2026); slide 10 for phones; `docs/td/11-extras.md`; `docs/td/17-limitations-and-roadmap.md`; `evidence/load/`.
 
