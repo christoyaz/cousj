@@ -79,7 +79,7 @@ A searching member sees the driver's route and the departure point before accept
 - stops shown as approximate areas with no names until acceptance (the setting can be changed by an admin);
 - blocked, suspended and banned members excluded.
 
-The server lists members over the daily search-volume limit (`admin_list_search_flags`); the console page for it is not built. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
+The server lists members over the daily search-volume limit (`admin_list_search_flags`); the console shows them on its "Unusual searching" page. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
 
 ## Blocks
 

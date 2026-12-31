@@ -71,11 +71,42 @@ No state machine.
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.legal_documents` | `published` (`published_at is not null and published_at <= now()`): members; `draft` (`published_at is null`): nobody; `scheduled` (`published_at > now()`): nobody | `created_by`: nobody |
+| `public.app_settings` | `public_or_member_row` (`visibility in ('public', 'member')`): members; `staff_row` (`visibility = 'staff'`): nobody | `updated_by`: nobody; `reason`: nobody |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_public_config` | anon, members | `42501`: svc | `42501` |
+| `get_legal_document` | members | `42501`: anon, svc | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.legal_documents` | `id`, `kind`, `version`, `title`, `body_md`, `requires_reacceptance`, `published_at`, `created_at` | R | indefinite (proof of what was accepted) |
+| `public.legal_documents` | `created_by` | X | indefinite; set null when the account goes |
+| `public.app_settings` | `key`, `value_schema`, `visibility`, `editable`, `setting_group`, `phase`, `description_key`, `version`, `updated_at` | R | while the setting exists |
+| `public.app_settings` | `value` | R | the current value only; the history is in audit_log |
+| `public.app_settings` | `updated_by` | P | until the next change, or the admin's account deletion; the history is in audit_log |
+| `public.app_settings` | `reason` | R | until the next change; the history is in audit_log |
 
 ## Errors and rate limits
 

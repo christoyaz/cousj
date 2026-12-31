@@ -153,7 +153,7 @@ steps:
     notes: Token package merged (#71).
   B05b:
     status: in-progress
-    notes: 'Gallery and Inter font on main. Missing: screenshot flow (step/b05b-gallery-shots), a pass at font 2.0, UD-READY item 3.'
+    notes: 'gallery and its screenshot flow built, at font 1.0 two runs passed (360 and 320 dp); at font 2.0 both fail before the gallery opens; the lane has a w360 profile for 360 dp'
   B06:
     status: in-progress
     notes: 'Lane, iOS suites and variables on main; no Codemagic run yet (student). ios-fallback.yml waits for the B06b answer.'
@@ -335,7 +335,7 @@ steps:
     notes: 'Run waits for the freeze. Open now: WAF blocking mode, Annex J, report skeleton. No report yet.'
   B100:
     status: in-progress
-    notes: 'Runbooks and calendar exist, most never run. Open: release.md, Trivy pin, production-mode smoke, scans, walk-throughs.'
+    notes: 'Runbooks, the release one too, and calendar exist, most never run. Open: Trivy pin, production-mode smoke, scans, walk-throughs.'
   B101:
     status: in-progress
     notes: 'k6 runners and staging reads on main. Open: publish p95, staging run against targets, memory, TD report.'
@@ -365,7 +365,7 @@ steps:
     notes: 'Campuses, gates and calendar pages with their calls and browser specs on main.'
   B50:
     status: in-progress
-    notes: 'Attack script, pentest suites and MobSF on main. Open: partial rows, PT-BOPLA-04, web scan, candidate scan.'
+    notes: 'Attack script, pentest suites, MobSF and the 26 Dec run record on main; PT-BOPLA-04 proven. Open: partial rows, 16 unread Semgrep findings, web scan, candidate scan.'
   B21:
     status: in-progress
     notes: 'Nightly, compat, pseudo-locale and ADR 0033 on main; Android nightly off. Missing: 3 green nights, iOS video, minutes in the TD.'
@@ -437,10 +437,10 @@ steps:
     notes: 'Tables, settings, fuel reader, hourly job and manual entry built. Left: other admin calls, C12, jump hold, retention.'
   B79:
     status: in-progress
-    notes: 'Screen, share card and switch built. Left: interrupt link, offline share, car on the card, e5-01.'
+    notes: 'Built, switched off, with offline share; e5-01 passed on the emulator. Left: car on the card, a phone and an iOS run.'
   B57:
     status: in-progress
-    notes: 'Car tables, calls, screens and publish built, switched off. Left: model seed, share card, change car on a ride, e1-01.'
+    notes: 'Car tables, calls, screens, publish, share card, car change, model list and the console switch built, switched off. Left: e1-01.'
   B70:
     status: in-progress
     notes: 'Formula and price columns built (#1172); publish choice in #1174. Left: edit, invite, accept, renewal, settlement.'
@@ -452,16 +452,16 @@ steps:
     notes: Needs testers and a date from the student; no script or findings sheet yet.
   B61:
     status: planned
-    notes: Design is on a branch; parked until the student answers on live traffic.
+    notes: Stays on the plan (26 Dec). Design to be rewritten around our own traffic; no building before the student says yes.
   B72:
     status: in-progress
     notes: 'Records, totals and Your impact built, switched off. Left: money and rush-hour figures, console block, demo data.'
   B74:
     status: in-progress
-    notes: Design pass is on step/b74-x4-design, not on main or signed.
+    notes: Design pass is on main, not signed.
   B75:
     status: in-progress
-    notes: 'Ratings built, switched off. Left: e4-01 has never run; no Rate on past trips.'
+    notes: 'Ratings built, switched off; Rate on past trips built. e4-01 passed on the emulator. Left: a phone run.'
   B76:
     status: done
     notes: Counts, My ratings, person card, request reads and console ratings built, switched off.
@@ -470,34 +470,61 @@ steps:
     notes: Gate G-X4 drafted, not passed; needs privacy notice, staging switch, clip and the student's decision.
   B78:
     status: in-progress
-    notes: Design pass is on step/b78-x5-design, not on main or signed.
+    notes: Design pass is on main, not signed.
   B81:
     status: in-progress
-    notes: Design and boards on a branch; hallway test and signature owed; parked until Sunday.
+    notes: Design and boards on a branch; signature owed. Hallway test not done. No longer parked (26 Dec).
   B91:
     status: in-progress
-    notes: Built on unmerged step/b91 branches; nothing on main yet.
+    notes: database part merged, off; the M69 screens are next
   B93:
     status: in-progress
     notes: Built on an unmerged branch; being landed.
   B94:
     status: in-progress
-    notes: Built on unmerged step/b94 branches; waits for the saved-places work (same functions).
+    notes: database on main; the app search bar, the demo town names (skip those already in places) and a device check are left
   B95:
     status: in-progress
-    notes: Built on an unmerged branch (step/b95-admin-stats).
+    notes: the admin_stats RPC and the console Stats page; the console page and the Impact USJ block (X3) are left
   B96:
     status: in-progress
-    notes: Built on unmerged step/b96 branches; nothing on main yet.
+    notes: data, encrypted store, saving and clearing; the screen, Home entry and durable queue are left
   B98:
     status: planned
     notes: Not started. The record can be drafted now; final flags and signature come after Mon 4 Jan.
   B110:
-    status: planned
-    notes: Not started. release.yml and SBOM can be built now; builds and the student's tag come after the freeze.
+    status: in-progress
+    notes: 'release.yml written, not run yet. Owed: environment release and its secrets (the student), the version bump, the builds and the tag.'
   B111:
     status: in-progress
     notes: 'Shot list and security clip script drafted. Open: captions, extras in the shot list, recording after the freeze.'
   B114:
     status: planned
     notes: Not started. Drafts can be written now; submission is the student's.
+  B59:
+    status: in-progress
+    notes: the car block on the member page; photo removal and photos in report evidence wait for B58
+  B64:
+    notes: Stays on the plan (26 Dec). Waits for the yes to the new X2 design.
+  B66:
+    notes: Stays on the plan (26 Dec). Waits for the yes to the new X2 design.
+  B67:
+    notes: Stays on the plan (26 Dec). Waits for the yes to the new X2 design.
+  B92:
+    status: in-progress
+    notes: part 1 (database) built; part 2 (send, list, read, broadcasts, block filtering) and part 3 (M71) to do
+  B82:
+    status: in-progress
+    notes: 'Part 1, the ledger and its nightly check. Owed: holds, kill switch, the audit checkpoint of 08 §10.3, account closing at deletion (design review log X6-7), the wallet in the export and in the restore drill counts.'
+  B84:
+    status: in-progress
+    notes: 'Hold at booking and release or return by the job, switched off. Owed: the balance and Top up screens, the wording for each side, the returned accept outcome, renewals.'
+  B85:
+    status: in-progress
+    notes: 'The rules are in the release job, switched off. Owed: the wording each side reads.'
+  B83:
+    status: in-progress
+    notes: The reads of balance, held and history; top-up and the screens are left.
+  B87:
+    status: in-progress
+    notes: the kill switch call; the console pages are still to come
