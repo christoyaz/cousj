@@ -1,9 +1,12 @@
 // The weekly trip's scope on Edit trip (05 M30, S0-111, DS-06): "Only Mon 5 Jan" or "Every Monday". The every-week
 // choice also says what it reaches: this day and the days made later (update_trip_series leaves made days alone).
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText } from '../../../ui';
+
+/** How faint a pressed segment is on iOS. */
+const PRESSED = 0.6;
 
 export type EditScopeValue = 'occurrence' | 'series';
 
@@ -43,7 +46,8 @@ export function EditScope({
         accessibilityState={{ checked, disabled, selected: checked }}
         testID={`trip.edit.scope.${value}`}
         android_ripple={{ color: theme.colors.surfaceVariant }}
-        style={{
+        // iOS has no ripple: the press shows as a dimmed segment.
+        style={({ pressed }) => ({
           flexGrow: 1,
           minHeight: theme.size.touchMin,
           minWidth: theme.size.touchMin,
@@ -55,7 +59,8 @@ export function EditScope({
             : disabled
               ? theme.colors.surfaceDisabled
               : theme.colors.secondaryContainer,
-        }}
+          opacity: pressed && Platform.OS === 'ios' ? PRESSED : 1,
+        })}
       >
         <View
           style={{

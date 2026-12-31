@@ -648,6 +648,7 @@ Paper derives radii from `theme.roundness`: buttons use 5 × roundness and cards
 | `refresh` | `refresh` | `refresh-cw` | no |
 | `settings` / `help` / `logout` / `export` | `cog-outline` / `help-circle-outline` / `logout` / `download-outline` | `settings` / `circle-help` / `log-out` / `download` | logout: yes |
 | `language` / `document` (M64's Language and Privacy notice rows, issue 1418) | `translate` / `file-document-outline` | `languages` / `file-text` | no |
+| `nav.google` / `nav.waze` / `nav.other` / `openExternal` (M37's app rows, issue 1418) | `map-marker-radius-outline` / `car-outline` / `map-outline` / `open-in-new` | none | no |
 | `signIn` (new Fri 2 Oct 2026: M02's "Sign in with your USJ account" button, as drawn on S1-People) | `login-variant` | `log-in` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | yes |
 | `overflow` (new Fri 2 Oct 2026: the overflow menu of the person card and the chat header: Report, Block) | `dots-vertical` | `ellipsis-vertical` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | no |
 | `chevron.next` / `chevron.expand` | `chevron-right` / `chevron-down` | `chevron-right` / `chevron-down` | next: yes |

@@ -11,6 +11,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { Platform } from 'react-native';
 import { BootCover, BootProvider, BootRedirect, BuildProblemScreen } from '../features/boot';
 import { readBuildEnv } from '../lib/build-env';
 import { removeExportCopy } from '../lib/export-file';
@@ -39,10 +40,16 @@ export default function RootLayout() {
               <BootCover>
                 <SheetHost>
                   <Stack screenOptions={{ headerShown: false }}>
-                    {/* M37's chooser over the trip day, which stays drawn under its scrim (issue 1418). */}
+                    {/* M37's chooser over the trip day, which stays drawn under its scrim (issue 1418). Android
+                        only: on iOS a transparent modal is presented above the root view, so the sheet, drawn in
+                        SheetHost's portal, would sit under it, out of reach (as ReportRoute.tsx says). */}
                     <Stack.Screen
                       name="(app)/trip/[tripId]/navigate"
-                      options={{ presentation: 'transparentModal', animation: 'none' }}
+                      options={
+                        Platform.OS === 'android'
+                          ? { presentation: 'transparentModal', animation: 'none' }
+                          : {}
+                      }
                     />
                   </Stack>
                 </SheetHost>

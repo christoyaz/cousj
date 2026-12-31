@@ -158,13 +158,14 @@ export function NavigateRoute() {
       </View>
     );
   }
-  // A saved app is being opened (the page stays blank); the chooser only when none is saved or it failed.
+  // While a saved app is being opened nothing is drawn here; the chooser only when none is saved or it failed.
   // The sheet stays up while an app is being opened (busy): hiding it then and showing it again on a refusal let the
   // library's late report of the first close go back and swallow the sentence.
   const asking = saved === null || failed || opening;
-  // No paint of its own: the route is a transparent modal over the trip day (app/_layout.tsx).
+  // No paint of its own on Android, where the route is a transparent modal over the trip day (app/_layout.tsx);
+  // on iOS it is a plain page.
   return (
-    <View style={{ flex: 1 }} testID="tripday.navigate.page">
+    <View style={Platform.OS === 'android' ? { flex: 1 } : page} testID="tripday.navigate.page">
       <ModalSheet visible={asking} busy={opening} onDismiss={back} testID="tripday.navigate.sheet">
         <NavigateSheet
           stopsLeft={stops.length}

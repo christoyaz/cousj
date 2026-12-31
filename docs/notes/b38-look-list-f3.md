@@ -14,6 +14,7 @@
 
 ## decisions-log
 
-| Date            | Decision                                                                                                     | Why                                                             | Source |
-| --------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------ |
-| Thu 31 Dec 2026 | The Navigate chooser uses generic MDI glyphs on 40 dp tiles with the 14 dp tile radius, not the apps' logos. | A company logo needs a licence; the token radius is the tile's. |        |
+| Date            | Decision                                                                                                     | Why                                                                                    | Source |
+| --------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ------ |
+| Thu 31 Dec 2026 | The Navigate chooser uses generic MDI glyphs on 40 dp tiles with the 14 dp tile radius, not the apps' logos. | A company logo needs a licence; the token radius is the tile's.                        |        |
+| Thu 31 Dec 2026 | The trip day stays drawn behind the chooser on Android only.                                                 | On iOS a transparent modal covers the sheet host, so the chooser could not be touched. |        |

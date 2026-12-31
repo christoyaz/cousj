@@ -306,11 +306,19 @@ describe('NavigateRoute (M37)', () => {
 });
 
 describe('NavigateRoute over the trip day (issue 1418, day-safety-8)', () => {
-  it('paints no page behind the chooser, so the trip day shows under the scrim', async () => {
+  const before = Platform.OS;
+  afterEach(() => {
+    Platform.OS = before;
+  });
+
+  it.each([
+    ['android', false],
+    ['ios', true],
+  ] as const)('on %s paints a page behind the chooser: %s', async (os, painted) => {
+    Platform.OS = os;
     await renderWithI18n(<NavigateRoute />);
     await google();
-    expect(screen.getByTestId('tripday.navigate.page').props.style).not.toHaveProperty(
-      'backgroundColor',
-    );
+    const style = screen.getByTestId('tripday.navigate.page').props.style as object;
+    expect('backgroundColor' in style).toBe(painted);
   });
 });

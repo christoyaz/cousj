@@ -1,7 +1,8 @@
 // M37's chooser is drawn over the trip day (issue 1418, day-safety-8): its route is a transparent modal, so the
-// map, Back and the route stay under the scrim.
+// map, Back and the route stay under the scrim. Android only.
 import { render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { Platform } from 'react-native';
 import RootLayout from '../app/_layout';
 
 const mockScreens: { name: string; options: unknown }[] = [];
@@ -33,13 +34,19 @@ jest.mock('../ui/RibbonFrame', () => ({
 }));
 
 describe('the root layout', () => {
-  it('presents the Navigate chooser as a transparent modal over the trip day', async () => {
+  const before = Platform.OS;
+  afterEach(() => {
+    Platform.OS = before;
+    mockScreens.length = 0;
+  });
+
+  it.each([
+    ['android', { presentation: 'transparentModal', animation: 'none' }],
+    // On iOS the chooser's sheet would sit under a transparent modal, where nothing can reach it.
+    ['ios', {}],
+  ] as const)('on %s presents the Navigate chooser with %o', async (os, options) => {
+    Platform.OS = os;
     await render(<RootLayout />);
-    expect(mockScreens).toContainEqual(
-      expect.objectContaining({
-        name: '(app)/trip/[tripId]/navigate',
-        options: { presentation: 'transparentModal', animation: 'none' },
-      }),
-    );
+    expect(mockScreens.at(-1)).toEqual({ name: '(app)/trip/[tripId]/navigate', options });
   });
 });
