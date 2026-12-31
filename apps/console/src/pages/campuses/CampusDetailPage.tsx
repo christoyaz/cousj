@@ -377,6 +377,7 @@ function CampusEditor({
         title={title}
         confirmLabel={title}
         confirmWord={moving ? MOVE_WORD : undefined}
+        destructive={action === 'close'}
         pending={save.isPending}
         consequence={
           <div className="grid gap-1">

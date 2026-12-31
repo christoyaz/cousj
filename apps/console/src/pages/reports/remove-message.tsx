@@ -134,6 +134,7 @@ export function useRemoveMessage(
         }}
         title={t('console.reports.conversation.removeTitle')}
         confirmLabel={t('console.reports.conversation.remove')}
+        destructive
         pending={remove.isPending}
         consequence={
           <div className="grid gap-1">

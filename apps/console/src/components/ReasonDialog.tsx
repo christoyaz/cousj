@@ -5,6 +5,7 @@
 // repeated click replays the same request (03 §1.4). The server checks every rule again (R-3, R-15).
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CHOICE, RADIO } from '../pages/look';
 import { Button } from './ui/Button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from './ui/Dialog';
 import { Input, Textarea } from './ui/Field';
@@ -37,6 +38,8 @@ export interface ReasonDialogProps {
   userMessageLabel?: string;
   /** A word the staff member types before Confirm (a ban, the kill switch, a role grant). */
   confirmWord?: string;
+  /** True for what cannot be undone, such as a ban or a closing: Confirm is red. */
+  destructive?: boolean;
   /** A category the member is shown: one must be picked, and none is picked beforehand. */
   category?: { legend: string; options: readonly { value: string; label: string }[] };
   /** True while the mutation runs: Confirm is disabled (06 §5.5). */
@@ -76,6 +79,7 @@ function ReasonForm({
   category,
   pending = false,
   blocked = false,
+  destructive = false,
   onCloseAutoFocus,
 }: Omit<ReasonDialogProps, 'open' | 'onOpenChange'> & {
   onCloseAutoFocus: (event: Event) => void;
@@ -165,9 +169,10 @@ function ReasonForm({
           <fieldset className="grid gap-1 text-sm">
             <legend className="font-medium">{category.legend}</legend>
             {category.options.map((option) => (
-              <label key={option.value} className="flex min-h-12 items-center gap-3">
+              <label key={option.value} className={CHOICE}>
                 <input
                   type="radio"
+                  className={RADIO}
                   name={categoryName}
                   value={option.value}
                   checked={picked === option.value}
@@ -213,7 +218,11 @@ function ReasonForm({
               {t('console.reason.cancel')}
             </Button>
           </DialogClose>
-          <Button type="submit" disabled={!canConfirm}>
+          <Button
+            type="submit"
+            variant={destructive ? 'destructive' : 'default'}
+            disabled={!canConfirm}
+          >
             {confirmLabel}
           </Button>
         </div>

@@ -353,6 +353,7 @@ export function CalendarPage() {
         }}
         title={t('console.calendar.delete.title', { name: removing?.name ?? '' })}
         confirmLabel={t('console.calendar.delete.confirm')}
+        destructive
         pending={remove.isPending}
         consequence={
           <div className="grid gap-2">
