@@ -120,6 +120,12 @@ describe('CalendarPage', () => {
     expect(
       within(march).getByText('To be confirmed').closest('[data-tone]')?.getAttribute('data-tone'),
     ).toBe('warning');
+    // The board's Status column: every date says whether it is confirmed.
+    expect(within(march).getByRole('columnheader', { name: 'Status' })).toBeTruthy();
+    const jan = screen.getByRole('table', { name: 'January 2027' });
+    expect(
+      within(jan).getAllByText('Confirmed')[0]?.closest('[data-tone]')?.getAttribute('data-tone'),
+    ).toBe('neutral');
     expect(within(march).getByText('All campuses')).toBeTruthy();
     expect(within(march).getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(
       'https://www.usj.edu.lb/pdf/calendrier27.pdf',
