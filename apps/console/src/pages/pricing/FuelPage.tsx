@@ -20,6 +20,7 @@ import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { FuelEntryForm } from './FuelEntryForm';
 import { day, lbp } from './format';
+import { CARD } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 const GRADES = ['ron95', 'ron98', 'diesel'] as const;
@@ -134,7 +135,7 @@ export function FuelPage() {
       {query.isError ? <ErrorMessage code={codeOf(query.error)} reference={reference} /> : null}
       <Health page={first} />
 
-      <section aria-labelledby="fuel-in-use" className="grid gap-2">
+      <section aria-labelledby="fuel-in-use" className={`grid gap-2 ${CARD}`}>
         <h2 id="fuel-in-use" className="text-lg font-semibold">
           {t('console.fuel.inUse')}
         </h2>
@@ -160,10 +161,7 @@ export function FuelPage() {
         const table = first.held.filter((row) => row.effective_on === date);
         const id = table[0]?.id ?? 0;
         return (
-          <section
-            key={date}
-            className="grid grid-cols-1 gap-2 rounded-md border border-warning p-4"
-          >
+          <section key={date} className={`grid grid-cols-1 gap-2 border border-warning ${CARD}`}>
             <FuelTable
               caption={t('console.fuel.held.caption', { date: day(date) })}
               rows={table}
@@ -181,7 +179,7 @@ export function FuelPage() {
         );
       })}
 
-      <section className="grid grid-cols-1 gap-2">
+      <section className={`grid grid-cols-1 gap-2 ${CARD}`}>
         {rows.length === 0 ? (
           <p>{t('console.fuel.none')}</p>
         ) : (

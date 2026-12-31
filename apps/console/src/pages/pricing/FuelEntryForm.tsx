@@ -10,6 +10,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { day, lbp } from './format';
+import { CARD, SELECT } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 const GRADES = ['ron95', 'ron98', 'diesel'] as const;
@@ -91,7 +92,7 @@ export function FuelEntryForm() {
   );
 
   return (
-    <section className="grid grid-cols-1 gap-3">
+    <section className={`grid grid-cols-1 gap-3 ${CARD}`}>
       <h2 id={`${ids}-title`} className="text-lg font-semibold">
         {t('console.fuel.manual.title')}
       </h2>
@@ -99,7 +100,7 @@ export function FuelEntryForm() {
         <label className="grid gap-1">
           {t('console.fuel.col.grade')}
           <select
-            className="min-h-12 rounded-md border border-input bg-background px-3"
+            className={SELECT}
             value={grade}
             onChange={(event) => setGrade(event.target.value as FuelEntry['grade'])}
           >

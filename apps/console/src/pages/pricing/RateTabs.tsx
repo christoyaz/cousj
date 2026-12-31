@@ -23,6 +23,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { day, lbp, month } from './format';
+import { CARD, SELECT } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 /** 06 §9.12: electricity warns after 45 days without a new month. */
@@ -141,12 +142,12 @@ function RateTab<T extends Row>(props: TabProps<T>) {
       {rows === undefined ? null : (
         <>
           {props.notice?.(rows)}
-          <form onSubmit={ask} className="grid max-w-md gap-3">
+          <form onSubmit={ask} className={`grid max-w-md gap-3 ${CARD}`}>
             {props.choice ? (
               <label className="grid gap-1">
                 {props.choice.label}
                 <select
-                  className="min-h-12 rounded-md border border-input bg-background px-3"
+                  className={SELECT}
                   value={values[props.choice.key]}
                   onChange={(event) => set(props.choice?.key ?? '', event.target.value)}
                 >
@@ -185,7 +186,12 @@ function RateTab<T extends Row>(props: TabProps<T>) {
           {rows.length === 0 ? (
             <p>{t('console.pricing.empty')}</p>
           ) : (
-            <div role="region" aria-label={props.caption} tabIndex={0} className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label={props.caption}
+              tabIndex={0}
+              className={`overflow-x-auto ${CARD}`}
+            >
               <table className="w-full max-w-5xl border-collapse text-start">
                 <caption className="sr-only">{props.caption}</caption>
                 <thead>

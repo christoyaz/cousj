@@ -21,6 +21,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { day, lbp } from './format';
 import { Preview } from './Preview';
+import { CARD, SELECT } from '../look';
 
 const CALL_LIMIT_MS = 20_000;
 const MAX_WINDOWS = 6;
@@ -256,7 +257,7 @@ function Rules({ rules }: { rules: PricingRules }) {
     t('console.pricing.rules.from'),
     t('console.fuel.col.decided'),
   ];
-  const select = 'min-h-12 w-full min-w-0 rounded-md border border-input bg-background px-3';
+  const select = `${SELECT} w-full min-w-0`;
   return (
     <>
       {newer ? (
@@ -275,7 +276,7 @@ function Rules({ rules }: { rules: PricingRules }) {
           </Button>
         </p>
       ) : null}
-      <form onSubmit={ask} className="grid max-w-md grid-cols-1 gap-3">
+      <form onSubmit={ask} className={`grid max-w-md grid-cols-1 gap-3 ${CARD}`}>
         {NUMBERS.map(({ key, min, max, step }) => (
           <div key={key} className="grid gap-1">
             <label htmlFor={`${ids}-${key}`}>{labels[key]}</label>
@@ -419,7 +420,7 @@ function Rules({ rules }: { rules: PricingRules }) {
         role="region"
         aria-label={t('console.pricing.rules.versions')}
         tabIndex={0}
-        className="overflow-x-auto"
+        className={`overflow-x-auto ${CARD}`}
       >
         <table className="w-full max-w-5xl border-collapse text-start">
           <caption className="sr-only">{t('console.pricing.rules.versions')}</caption>
