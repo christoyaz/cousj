@@ -1,6 +1,6 @@
 // C12's Cost-share rules tab (design 06 §9.12): a form filled from the version in force, and every version. A publish
 // adds a version, sent with the number the form was filled from; the server checks every value and who may call. The
-// preview calculator is still owed.
+// preview calculator under the form tries it on a sample first.
 import {
   adminGetPricingSettings,
   adminListFuelPrices,
@@ -20,6 +20,7 @@ import { ReasonDialog } from '../../components/ReasonDialog';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { day, lbp } from './format';
+import { Preview } from './Preview';
 
 const CALL_LIMIT_MS = 20_000;
 const MAX_WINDOWS = 6;
@@ -95,6 +96,13 @@ const complete = (form: Form) =>
   form.source.trim() !== '' &&
   form.windows.every(wholeWindow) &&
   !overlap(form);
+
+/** Within 06 §9.12's bounds; the server checks each step too. */
+const inBounds = (form: Form) =>
+  NUMBERS.every(({ key, min, max }) => {
+    const value = Number(form.numbers[key]);
+    return value >= min && value <= max;
+  });
 
 class CallFailed extends Error {}
 
@@ -406,6 +414,7 @@ function Rules({ rules }: { rules: PricingRules }) {
       {save.isSuccess ? (
         <p role="status">{t('console.pricing.rules.published', { version: save.data })}</p>
       ) : null}
+      <Preview body={complete(form) ? bodyOf(form) : null} outside={!inBounds(form)} />
       <div
         role="region"
         aria-label={t('console.pricing.rules.versions')}

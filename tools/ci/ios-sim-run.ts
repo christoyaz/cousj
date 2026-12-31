@@ -10,9 +10,17 @@
 //          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging]
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 
 /** The Maestro CLI of ADR 0007, with the digest B04d checked against the release's published one. */
@@ -419,6 +427,98 @@ export interface Deps {
   maestro?: string;
   /** The flows' folder; e2e/maestro when not given. */
   flows?: string;
+  /** Where macOS writes the simulator apps' crash reports; none are kept when not given. */
+  crashReports?: string;
+  copy?(from: string, to: string): void;
+  /** Every file under a folder: where a failed signed-in flow's pictures are found. */
+  tree?: (dir: string) => string[];
+  sleep?(ms: number): Promise<void>;
+}
+
+/** macOS writes a crash report some seconds after the app has stopped: how long one is waited for. */
+const REPORT_WAIT = { tries: 20, ms: 1000 };
+
+/** Every simulator writes its crash reports into this one folder of the Mac. */
+const reportNames = (deps: Deps): string[] =>
+  deps.crashReports !== undefined && deps.exists(deps.crashReports)
+    ? deps.list(deps.crashReports).filter((file) => /\.(ips|crash)$/.test(file))
+    : [];
+
+/**
+ * Why a flow failed, when the app itself stopped (issue #74): the app's crash reports that were not there
+ * before it ran, waited for, into the artefacts.
+ */
+async function keepReports(
+  app: string,
+  before: ReadonlySet<string>,
+  out: string,
+  deps: Deps,
+): Promise<void> {
+  const reports = deps.crashReports;
+  if (reports === undefined) return;
+  const name = basename(app, '.app');
+  let fresh: string[] = [];
+  for (let tries = 1; fresh.length === 0 && tries <= REPORT_WAIT.tries; tries += 1) {
+    if (tries > 1) await deps.sleep?.(REPORT_WAIT.ms);
+    fresh = reportNames(deps).filter(
+      (file) => !before.has(file) && (file.startsWith(`${name}-`) || file.startsWith(`${name}_`)),
+    );
+  }
+  if (fresh.length === 0) {
+    deps.log(
+      `ios-sim-run: no new crash report for ${name}; reports there: ${reportNames(deps).join(', ') || 'none'}`,
+    );
+  }
+  for (const file of fresh) {
+    // One that cannot be copied does not cost the others.
+    try {
+      deps.copy?.(join(reports, file), join(out, file));
+    } catch (error) {
+      deps.log(`ios-sim-run: ${file} was not kept: ${(error as Error).message}`);
+    }
+  }
+}
+
+/**
+ * The simulator's lines about the app, on the signed-out About run only: a signed-in run keeps no log, as
+ * it may hold what a member saw.
+ */
+function keepLog(udid: string, app: string, log: string, deps: Deps): void {
+  const name = basename(app, '.app');
+  const shown = deps.run('xcrun', [
+    'simctl',
+    'spawn',
+    udid,
+    'log',
+    'show',
+    '--style',
+    'compact',
+    '--info',
+    '--last',
+    '10m',
+    '--predicate',
+    `process == "${name}" OR eventMessage CONTAINS "${name}" OR eventMessage CONTAINS "app.cousj.dev"`,
+  ]);
+  deps.writeFile(log, shown.status === 0 ? shown.stdout : shown.stdout + shown.stderr);
+}
+
+/** A step's picture: its folder, number and command type. What follows the type may be typed text. */
+const STEP_PICTURE = /^(.*?)(?:screenshots\/)?(step-\d+-[A-Za-z]+)[^/]*\.png$/;
+
+/**
+ * Which step a failed signed-in flow stopped at (issue #74), for the step log: Maestro prints no reason for
+ * an error that is not its own assertion, and the run keeps no log, as it may hold the typed password. Maestro
+ * pictures a step that failed, or an optional one it skipped; only the number and command type are said.
+ */
+function saySteps(folder: string, label: string, deps: Deps): void {
+  if (deps.tree === undefined || !deps.exists(folder)) return;
+  const steps = deps.tree(folder).flatMap((file) => {
+    const [, where, step] = STEP_PICTURE.exec(file) ?? [];
+    return step === undefined ? [] : [`${where ?? ''}${step}`];
+  });
+  deps.log(
+    `ios-sim-run: ${label}: failed or skipped optional steps: ${steps.sort().join(', ') || 'none saved'}`,
+  );
 }
 
 interface DeviceResult {
@@ -465,15 +565,13 @@ async function runDevice(
     try {
       const flows = deps.flows ?? join(repoRoot, 'e2e/maestro');
       // The staging runs' screenshots: Maestro 2.11 writes them in its debug folder, one per flow here.
-      const debug = (args: string[], name: string): string[] =>
-        options.variant === undefined
-          ? args
-          : [
-              ...args,
-              '--debug-output',
-              `${options.out}/debug/${slug(plan.label)}-${name}`,
-              '--flatten-debug-output',
-            ];
+      // On the About run, Maestro's log says which kind of stop it saw (issue #74).
+      const debug = (args: string[], name: string): string[] => [
+        ...args,
+        '--debug-output',
+        `${options.out}/debug/${slug(plan.label)}-${name}`,
+        '--flatten-debug-output',
+      ];
       const calls =
         plan.steps === undefined
           ? [debug(maestroArgs(udid, options.suite, files.junit, sha, flows), 'suite')]
@@ -485,9 +583,36 @@ async function runDevice(
               return debug(stepArgs(udid, flows, told, junit, sha), name);
             });
       // Every flow runs, whatever the one before it did.
-      const failed = calls.filter((args) => deps.run(deps.maestro ?? 'maestro', args).status !== 0);
+      const failed: string[][] = [];
+      for (const args of calls) {
+        const folder = args[args.indexOf('--debug-output') + 1] ?? '';
+        const before = new Set(reportNames(deps));
+        if (deps.run(deps.maestro ?? 'maestro', args).status === 0) continue;
+        failed.push(args);
+        if (options.variant !== undefined) {
+          try {
+            saySteps(folder, plan.label, deps);
+          } catch (error) {
+            deps.log(
+              `ios-sim-run: ${plan.label}: the failed steps could not be read: ${(error as Error).message}`,
+            );
+          }
+        }
+        try {
+          await keepReports(app, before, options.out, deps);
+        } catch (error) {
+          deps.log(`ios-sim-run: no crash report kept: ${(error as Error).message}`);
+        }
+      }
       result.maestro = failed.length === 0 ? 'passed' : 'failed';
       result.junit = files.junit;
+      if (failed.length > 0 && options.variant === undefined) {
+        try {
+          keepLog(udid, app, files.screenshot.replace(/png$/, 'log'), deps);
+        } catch (error) {
+          deps.log(`ios-sim-run: no simulator log kept: ${(error as Error).message}`);
+        }
+      }
       simctl(['io', udid, 'screenshot', files.screenshot]);
       result.screenshot = files.screenshot;
     } finally {
@@ -606,6 +731,8 @@ async function main(): Promise<void> {
         encoding: 'utf8',
         env,
         maxBuffer: 64 * 1024 * 1024,
+        // A `log show` that hangs would use up the build's minutes.
+        ...(args.includes('spawn') ? { timeout: 120_000 } : {}),
         // Maestro's own output goes straight to the build log.
         stdio: command === bin ? 'inherit' : 'pipe',
       });
@@ -635,8 +762,15 @@ async function main(): Promise<void> {
           }),
       };
     },
+    crashReports: join(homedir(), 'Library/Logs/DiagnosticReports'),
+    copy: copyFileSync,
+    sleep: (ms) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      }),
     exists: existsSync,
     list: (dir) => readdirSync(dir),
+    tree: (dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }),
     writeFile: (path, text) => {
       writeFileSync(path, text);
     },

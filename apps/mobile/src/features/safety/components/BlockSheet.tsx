@@ -54,7 +54,6 @@ export function BlockSheet({
       testID="block-sheet"
       style={{
         paddingHorizontal: tokens.layout.gutter,
-        paddingTop: theme.space['2'],
         paddingBottom: theme.space['3'],
         gap: theme.space['3'],
       }}

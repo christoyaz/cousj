@@ -4,6 +4,8 @@
 // after it the short name ("Maya K."), never "Verified"; the viewer's own stop says "you" with a You chip;
 // on trip day a status (Waiting, Picked up, Absent, Dropped). The departure, the campus, and the promise
 // row last. The container is a list.
+import { Dimensions } from 'react-native';
+import { tokens } from '@cousj/design-tokens';
 import { screen } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { textStyle } from './AppText';
@@ -215,5 +217,47 @@ describe('StopList (07 §5.4)', () => {
     expect(texts).toContain('07:20');
     // The only other time on the list is the promise's line.
     expect(texts.filter((text) => /\d\d:\d\d/.test(text))).toHaveLength(2);
+  });
+});
+
+// useWindowDimensions reads Dimensions.get('window'), the one shared object.
+const textSize = (fontScale: number) =>
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 640, scale: 2, fontScale });
+
+describe('StopList columns and promise (issue 1418, find-17 and find-18)', () => {
+  it('keeps a 44 dp navy time slot on every row, with or without a time', async () => {
+    const untimed: StopEntry[] = [
+      { kind: 'origin', at: at('07:20'), place: 'Jal el Dib' },
+      { kind: 'campus', campus: 'CST Mar Roukoz' },
+    ];
+    textSize(1);
+    await renderWithI18n(<StopList stops={untimed} />);
+    for (const slot of screen.getAllByTestId(/-time$/, { includeHiddenElements: true })) {
+      expect(slot).toHaveStyle({ minWidth: 44, minHeight: 24, justifyContent: 'center' });
+    }
+    expect(screen.getAllByTestId(/-time$/, { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.getByText('07:20', { includeHiddenElements: true })).toHaveStyle({
+      color: tokens.color.sys.primary,
+    });
+    jest.restoreAllMocks();
+  });
+
+  it('writes the promise as body text in the text colour', async () => {
+    await renderWithI18n(<StopList stops={PROSPECT_VIEW} promise={PROMISE} />);
+    expect(screen.getByText(/Promise/)).toHaveStyle({
+      color: tokens.color.sys.onSurface,
+      fontSize: textStyle('body', 'ios').fontSize,
+    });
+  });
+
+  it('widens the slot with the text size on rows without a time too', async () => {
+    textSize(2);
+    await renderWithI18n(<StopList stops={[{ kind: 'campus', campus: 'CST Mar Roukoz' }]} />);
+    expect(screen.getByTestId('stop-list-row-0-time', { includeHiddenElements: true })).toHaveStyle(
+      {
+        minWidth: 88,
+      },
+    );
+    jest.restoreAllMocks();
   });
 });

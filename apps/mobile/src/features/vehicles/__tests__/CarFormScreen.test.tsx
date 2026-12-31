@@ -46,6 +46,22 @@ describe('CarFormScreen (M47)', () => {
     expect(p.onSearch).toHaveBeenLastCalledWith('mou', 2020);
   });
 
+  // One scroll view holds up to 20 results and then the shorter form: kept, its scroll position would open
+  // the form past the model just picked.
+  it('gives the chosen model a scroll view of its own, so it opens at the top', async () => {
+    const scrollOf = (element: ReturnType<typeof screen.getByLabelText>) => {
+      let node = element.parent;
+      while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+      if (node === null) throw new Error('not in a scroll view');
+      return node;
+    };
+    await renderWithI18n(<CarFormScreen {...props({ results: [MODEL] })} />);
+    const list = scrollOf(screen.getByLabelText('Year'));
+    await press(/Zephyrine Moulin 1\.2 AT/u);
+    // A boolean: a failing toBe on two instances is too large for Jest to print.
+    expect(scrollOf(screen.getByLabelText('Year')) === list).toBe(false);
+  });
+
   it('saves a model of the list with its year, colour and plate', async () => {
     const p = props({ results: [MODEL] });
     await renderWithI18n(<CarFormScreen {...p} />);

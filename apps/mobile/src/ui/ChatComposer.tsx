@@ -56,6 +56,8 @@ export function ChatComposer({
         gap: theme.space['2'],
         paddingVertical: theme.space['2'],
         paddingHorizontal: theme.space['4'],
+        borderTopWidth: 1,
+        borderTopColor: theme.colors.outlineVariant,
       }}
     >
       <View style={{ flex: 1 }}>
@@ -63,6 +65,7 @@ export function ChatComposer({
           label={t('chat.composer.placeholder')}
           value={value}
           multiline
+          pill
           // The counter (and the field's own limit) shows from 800; below it the draft is cut here.
           maxLength={value.length >= COUNTER_FROM ? CHAT_MAX : undefined}
           onChangeText={(text) => onChangeText(cutDraft(text))}

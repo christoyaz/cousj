@@ -65,6 +65,14 @@ tags:
       id: 'results.list'
     timeout: 60000
 - assertVisible: '.*going to .*CSH Humanities.*'
+# With one match it opens at peek, its driver row only (05 §4.9): up one height for the card.
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - assertVisible:
     id: 'results.row.0'
 - assertNotVisible: '.*CST Mar Roukoz.*'

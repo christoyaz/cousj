@@ -2,7 +2,7 @@
 // sees it): getTrip's requester page, createRideRequest and withdrawRideRequest. Each is one call under the
 // caller's abort signal and settles as the first run's calls do. createRideRequest sends the pin, its label, the
 // note when there is one and the client's idempotency key, and nothing the server computes or a later step adds:
-// no price (X3), no scope (B37), no passenger pin (B32).
+// no price but the amount shown, when one was (X3), no scope (B37), no passenger pin (B32).
 import { describe, expect, it } from 'vitest';
 import {
   acceptRideRequest,
@@ -128,6 +128,22 @@ describe('createRideRequest', () => {
     await createRideRequest(client, { ...input, weekly: false }, signal);
     expect((sent[0] as { args: Record<string, unknown> }).args['p_scope']).toBe('weekly');
     expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty('p_scope');
+  });
+
+  it('sends the amount the rider was shown, and none when none was', async () => {
+    const answer = ok({
+      request_id: REQUEST,
+      expires_at: '2026-12-16T05:05:00+00:00',
+      price_seen_minor: 165,
+    });
+    const { client, sent } = rpcClient(answer);
+    const signal = new AbortController().signal;
+    await createRideRequest(client, { ...input, expectedPriceMinor: 0 }, signal);
+    await createRideRequest(client, input, signal);
+    expect((sent[0] as { args: Record<string, unknown> }).args['p_expected_price_minor']).toBe(0);
+    expect((sent[1] as { args: Record<string, unknown> }).args).not.toHaveProperty(
+      'p_expected_price_minor',
+    );
   });
 
   it('sends the pin, its label, the note and the key, and nothing else', async () => {

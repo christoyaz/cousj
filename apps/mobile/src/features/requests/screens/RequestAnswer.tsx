@@ -35,6 +35,8 @@ export interface RequestAnswerProps {
   declineError?: AppError;
   /** The name opens the other member's person card (M35). */
   onOpenPerson?: () => void;
+  /** Leaves the page, from the Back over the map. */
+  onBack?: () => void;
   quoter: InsertQuoter;
   /** The trip as the driver reads it, for the map; null while it is not read or cannot be (no map then). */
   trip?: DriverTrip | PassengerTrip | RequesterTrip | null;
@@ -52,6 +54,7 @@ export function RequestAnswer({
   declining = false,
   declineError,
   onOpenPerson,
+  onBack,
   quoter,
   trip = null,
   onStale,
@@ -113,6 +116,7 @@ export function RequestAnswer({
     <RequestDetailScreen
       detail={detail}
       map={mapData === null ? undefined : <RequestMap data={mapData} />}
+      onBack={onBack}
       stale={stale}
       acceptError={refused ?? declineError}
       onRetryQuote={retry}

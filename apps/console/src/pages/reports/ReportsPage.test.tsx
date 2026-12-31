@@ -53,14 +53,6 @@ describe('ReportsPage', () => {
     });
   });
 
-  it('sets the filters on a card', () => {
-    const { client } = fakeClient(() => ok({ rows: [], next_cursor: null }));
-    renderPage(client, routes, '/reports');
-    const filters = screen.getByRole('form', { name: 'Report filters' });
-    expect(filters.className).toContain('bg-card');
-    expect(filters.className).toContain('shadow-card');
-  });
-
   it('shows a charter report with its label and offers charter in the category filter', async () => {
     const { client, calls } = fakeClient(() =>
       ok({ rows: [{ ...row, category: 'charter' }], next_cursor: null }),

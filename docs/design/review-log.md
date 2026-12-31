@@ -153,6 +153,8 @@ later. Built with the console lane.
 **X7-8 · Flags.** Each comfort behind its `features.*` key (seeded in b11b, `editable = false`); each step's
 migration sets its key `editable = true`; all stay OFF until G-X7 (B97) turns them on in staging.
 *Amended Thu 24 Dec 2026 (B93; decisions log):* a step's migration leaves its key not editable; the B97 gate migration makes it editable and turns it on.
+*Amended Sun 27 Dec 2026 (B97; decisions log):* the B97 migration comes before the gate and only makes built extras
+editable; an admin turns them on from the console once the gate allows it, never a migration.
 
 ### Boards drawn by this pass
 
@@ -309,6 +311,9 @@ counted too, and the function says `not_found`. The answer is
 `{url (signed, 10 min), expires_at, cache_key}`. DTOs (`get_my_profile`, `get_person_card`, the trip's driver and
 co-riders) gain `has_photo boolean` only; `avatar_path` leaves 02's client grant list and 02's "avatar signed-URL
 handle" becomes `has_photo`.
+*Amended Sun 27 Dec 2026 (B59):* staff do not use the `avatar` kind. `get-media-url(kind 'report_photo', report_id)`
+gives a moderator or admin the photo that report kept, not the member's current one, through `admin_get_report_photo`,
+while the report is `open`, `in_review` or `escalated` (`invalid_state` after), never to a party to it, audited.
 
 **X1-10 · Removing a photo (B58a; 03 admin_remove_content, 05 M45).** `remove_avatar()` and
 `admin_remove_content('profile_photo')` clear `avatar_path` at once (no new URL is issued) and queue the object's
@@ -316,6 +321,8 @@ deletion, which a job does through the Storage API within minutes. A nightly swe
 references and older than 1 h (sparing an upload in flight): a safety net, through the Storage API, never SQL on
 `storage.objects`. An account deletion queues the photo the same way; its cars go with it (cascade). URLs already
 signed live at most 10 minutes.
+*Amended Sun 27 Dec 2026 (B59):* an object a report's `evidence.photo_path` names is not deleted until that report is
+(06 §9.3), after a removal or an account deletion included.
 
 **X1-11 · Where the car and the photo show (APP-CONCEPT: ride contexts only).**
 - The car: M26's driver row (model and colour; the plate per X1-2 for a confirmed passenger), M35 (as the board),
@@ -328,6 +335,8 @@ signed live at most 10 minutes.
 
 **X1-12 · One flag.** `features.vehicles` gates both the car and the photo; it is turned on only after B57 and B58
 both pass G-X1 (B60).
+*Amended Sun 27 Dec 2026 (B58):* the photo has its own flag, `features.photos`, so the cars can be turned on before
+the app has photo screens. Upload and links read it; removing a photo needs neither flag.
 
 **X1-13 · Boards.** M46 and M47 are built from 05's text and 07's components; their boards are drawn from the built
 screens with `X` plates before G-X1 (S0-161), not now. M45 stands; "Remove photo" shows only when there is a photo.

@@ -56,3 +56,12 @@ export function wazeUrl(next: NavStop): string {
 export function geoIntentUrl(next: NavStop): string {
   return `geo:0,0?q=${coordinate(next)}(Next%20stop)`;
 }
+
+/**
+ * Google Maps with its traffic layer, centred on the trip's campus (05 M36). Only ever a campus: a public place, so
+ * no member's stop or position goes to Google.
+ */
+export function campusTrafficUrl(campus: { lat: number; lng: number }): string {
+  const center = encodeURIComponent(`${campus.lat.toFixed(5)},${campus.lng.toFixed(5)}`);
+  return `https://www.google.com/maps/@?api=1&map_action=map&center=${center}&zoom=12&layer=traffic`;
+}

@@ -58,6 +58,16 @@ export interface ConsentClient {
   ): { abortSignal(signal: AbortSignal): Pending };
 }
 
+/** M19's choice for a seat's cost share (B71): free, or less than the server's suggestion. None: the suggestion. */
+export type PriceChoice = { mode: 'free' } | { mode: 'lowered'; capMinor: number };
+
+const priceArgs = (choice: PriceChoice | null | undefined) => {
+  if (choice == null) return {};
+  return choice.mode === 'free'
+    ? { p_price_mode: 'free' }
+    : { p_price_mode: 'lowered', p_price_cap_minor: choice.capMinor };
+};
+
 /** What M16 to M20 collected (05 M20 Writes), for one one-off trip. The caller passes valid instants. */
 export interface PublishTripInput {
   direction: TripDirectionValue;
@@ -74,6 +84,8 @@ export interface PublishTripInput {
   clientRequestId: string;
   /** B57: the driver's car; left out, or null, the trip has none. */
   vehicleId?: string | null;
+  /** B71: left out, or null, the server's suggestion. It never sends an amount above it. */
+  priceChoice?: PriceChoice | null;
 }
 
 /** The weekly repeat M16's "Every week" switch makes (03 §4.2 `p_repeat`; 05 S0-101: one weekday per series). */
@@ -113,6 +125,7 @@ export async function publishTrip(
     p_route_quote_id: input.routeQuoteId,
     p_client_request_id: input.clientRequestId,
     ...(input.vehicleId == null ? {} : { p_vehicle_id: input.vehicleId }),
+    ...priceArgs(input.priceChoice),
   };
   const answer = await client.rpc('publish_trip', args).abortSignal(signal);
   // A one-off publish creates exactly one trip and no series, at the departure sent; any other answer is a fault.
@@ -155,6 +168,7 @@ export async function publishSeries(
     p_route_quote_id: input.routeQuoteId,
     p_client_request_id: input.clientRequestId,
     ...(input.vehicleId == null ? {} : { p_vehicle_id: input.vehicleId }),
+    ...priceArgs(input.priceChoice),
   };
   const answer = await client.rpc('publish_trip', args).abortSignal(signal);
   return settle(answer, signal, (data) => {

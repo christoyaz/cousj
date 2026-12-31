@@ -1,21 +1,36 @@
 // M71, a trip's group chat (B92; 05 M71, S0-133; review-log X7-3): M42's route with `kind=group`. The same
 // hook, screen and rules as 1:1 (read-only, the quick replies on trip day, send, mark read), with the group's
 // calls (group-source.ts), "<Day>'s ride · N people" over the trip line, stacked initials, and full names over
-// the others' bubbles. The header opens the trip (M26). No ⋯ and no report of a line: create_report takes no
-// group yet. With features.group_chat off it is M68 and calls nothing of the group.
+// the others' bubbles. The header opens the trip (M26). No ⋯. A long press on another member's line, or its
+// accessibility action, opens M62's sheets for that line as in 1:1 (create_report on the message; the yes
+// shares nearby lines, others' included). "Also block" is the driver's only: the group does not say who drives,
+// and block_user refuses a co-passenger never met one to one. With features.group_chat off it is M68 and calls
+// nothing of the group.
 import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useReadOnNotification } from '../../../lib/app-active';
 import { errorText } from '../../../lib/errors';
 import { useFeatureFlag } from '../../../lib/feature-flags';
+import { ModalSheet } from '../../../ui';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { NotFoundRoute } from '../../boot';
+import { ReportSheet, useReportMember, type ReportSubmission } from '../../safety';
 import { fullName, groupTitle } from '../chat-rows';
 import { useConversation } from '../conversation-queries';
 import { groupSource } from '../group-source';
 import { quickRepliesOpen } from '../quick-replies';
 import { ConversationScreen } from './ConversationScreen';
-import { chatMessages, OVER, PENDING, ThreadFallback, useNow } from './thread-view';
+import {
+  chatMessages,
+  OVER,
+  PENDING,
+  ReportFiled,
+  ThreadFallback,
+  useNow,
+  type Filed,
+} from './thread-view';
 
 const REF = 'M71';
 
@@ -64,6 +79,20 @@ function GroupThread({ conversationId }: { conversationId: string }) {
   }, [focused, source]);
   const now = useNow();
   const [draft, setDraft] = useState('');
+  // The line the report is about and its sender. Kept after the sheet closes, so it does not change while it
+  // slides away.
+  const [reported, setReported] = useState<{ id: string; userId: string; name: string }>();
+  const [reporting, setReporting] = useState(false);
+  const report = useReportMember();
+  // With the name it was sent about: another line may be reported while the confirmation shows.
+  const [filed, setFiled] = useState<{ outcome: Filed; name: string }>();
+  const [blocked, setBlocked] = useState(false);
+  // As in 1:1: the lines held here are still the blocked member's, so leave once the confirmation has gone.
+  // Never under an open report on another member's line.
+  const leave = blocked && filed === undefined && !reporting && focused;
+  useEffect(() => {
+    if (leave) router.dismissTo('/chats');
+  }, [leave, router]);
 
   if (query.status === 'notFound') return <NotFoundRoute />;
   if (query.status !== 'ready') {
@@ -83,7 +112,19 @@ function GroupThread({ conversationId }: { conversationId: string }) {
   const open = conversation.state === 'open';
   const refusal = query.refusal === null ? undefined : errorText(query.refusal, REF);
   const openTrip = () => router.push(`/trip/${trip.id}`);
-  return (
+  const closeSheet = () => {
+    report.reset();
+    setReporting(false);
+  };
+  const sendReport = async (submission: ReportSubmission) => {
+    if (reported === undefined) return;
+    const outcome = await report.submit(reported.userId, submission, reported.id);
+    if (outcome === null || outcome === 'failed') return;
+    setReporting(false);
+    setFiled({ outcome, name: reported.name });
+    if (outcome === 'sent_blocked') setBlocked(true);
+  };
+  const screen = (
     <ConversationScreen
       other={{ name: groupTitle(conversation, t), verified: false }}
       people={conversation.members.map(fullName)}
@@ -115,11 +156,50 @@ function GroupThread({ conversationId }: { conversationId: string }) {
       onBack={onBack}
       onOpenPerson={openTrip}
       onOpenTrip={openTrip}
+      onReport={(id) => {
+        if (reporting) return;
+        const sender = query.messages.find((m) => String(m.id) === id)?.sender;
+        if (!sender) return;
+        setReported({ id, userId: sender.id, name: fullName(sender) });
+        setReporting(true);
+      }}
       focused={focused}
       refusal={refusal === undefined ? undefined : t(refusal.key, refusal.params)}
       reconnecting={query.reconnecting}
       older={query.older}
       onLoadOlder={loadOlder}
     />
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      {/* Behind the sheet the chat is out of a screen reader's reach, as in 1:1. */}
+      <View style={{ flex: 1 }} {...(reporting ? hiddenFromAccessibility : {})}>
+        {screen}
+      </View>
+      <ModalSheet
+        visible={reporting}
+        busy={report.status === 'sending'}
+        onDismiss={closeSheet}
+        testID="conversation-report-sheet"
+      >
+        {reported === undefined ? null : (
+          <ReportSheet
+            key={reported.id}
+            subjectName={reported.name}
+            status={report.status}
+            canBlock={conversation.role === 'driver'}
+            canAttachConversation
+            groupLine
+            onSubmit={(submission) => void sendReport(submission)}
+            onClose={closeSheet}
+          />
+        )}
+      </ModalSheet>
+      <ReportFiled
+        filed={filed?.outcome ?? null}
+        name={filed?.name ?? ''}
+        onDismiss={() => setFiled(undefined)}
+      />
+    </View>
   );
 }

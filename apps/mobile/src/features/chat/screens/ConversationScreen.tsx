@@ -20,7 +20,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
@@ -28,6 +27,7 @@ import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTopOffset } from '../../../ui/RibbonFrame';
+import { useBottomInset } from '../../../ui/useBottomInset';
 import { ChatHeader, type ChatTrip } from '../components/ChatHeader';
 import { MessageThread, type ChatMessage } from '../components/MessageThread';
 import { quickReplyKey, quickReplySet, type QuickReplyCode, type RideSide } from '../quick-replies';
@@ -105,7 +105,7 @@ export function ConversationScreen({
   const topOffset = useTopOffset();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { bottom } = useSafeAreaInsets();
+  const bottom = useBottomInset();
   const scroll = useRef<ScrollView>(null);
   useAnnounceIncoming(messages, other.name, focused);
   // iOS has no live region, so the connection line below is announced there
@@ -156,6 +156,7 @@ export function ConversationScreen({
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={follow.onContentSizeChange}
+        onLayout={follow.onLayout}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           follow.onScroll(event);
           if (older === 'more' && event.nativeEvent.contentOffset.y < EDGE) onLoadOlder?.();
@@ -260,6 +261,10 @@ function useFollow(messages: readonly ChatMessage[], scroll: React.RefObject<Scr
       const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
       offset.current = contentOffset.y;
       atBottom.current = contentSize.height - contentOffset.y - layoutMeasurement.height < EDGE;
+    },
+    // The keyboard makes the thread shorter: at the bottom, it stays at the bottom.
+    onLayout: () => {
+      if (atBottom.current) scroll.current?.scrollToEnd({ animated: false });
     },
     onContentSizeChange: (_width: number, next: number) => {
       const grown = next - height.current;

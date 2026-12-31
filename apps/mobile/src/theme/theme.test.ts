@@ -75,11 +75,13 @@ describe('themeFonts: the 15 font variants per platform (07 §3.3)', () => {
       const fonts = themeFonts(os);
       for (const variant of VARIANTS) {
         const { fontSize, lineHeight, fontWeight } = tokens.font.paper[os][variant];
+        const medium = os === 'android' && fontWeight === '500';
         expect({ variant, ...fonts[variant] }).toMatchObject({
           variant,
           fontSize,
           lineHeight,
-          fontWeight,
+          fontWeight: medium ? 'normal' : fontWeight,
+          ...(medium ? { fontFamily: 'sans-serif-medium' } : {}),
         });
       }
     },

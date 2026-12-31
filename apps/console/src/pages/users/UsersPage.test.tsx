@@ -66,6 +66,25 @@ describe('UsersPage', () => {
     expect(within(other as HTMLElement).getByText('Member since January 2025')).toBeTruthy();
   });
 
+  it('draws each hit as a row with initials and the account state as a badge', async () => {
+    setup();
+    search('Rita');
+    const list = await screen.findByRole('list', { name: 'Search results' });
+    const [rita, other] = within(list).getAllByRole('listitem');
+    expect(
+      within(rita as HTMLElement)
+        .getByText('RN')
+        .getAttribute('aria-hidden'),
+    ).toBe('true');
+    const badge = (row: HTMLElement | undefined, state: string) =>
+      within(row as HTMLElement)
+        .getByText(state)
+        .closest('[data-tone]')
+        ?.getAttribute('data-tone');
+    expect(badge(rita, 'Suspended')).toBe('error');
+    expect(badge(other, 'Active')).toBe('neutral');
+  });
+
   it('PT-XSS-01: a name carrying markup is shown as text, never as markup', async () => {
     const name = '<img src=x onerror=alert(1)>';
     setup(() => ok({ rows: [{ ...found.rows[0], display_name: name }], more_results: false }));

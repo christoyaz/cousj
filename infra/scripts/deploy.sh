@@ -442,6 +442,12 @@ app_env="$(env_get APP_ENV)"
 # old inode): its contents are saved in $COUSJ_ROOT/console-previous, then emptied and refilled in place, and a
 # failed copy puts the saved contents back. A deploy's config.js is the one written from the host file; a later
 # console-rollback keeps the live one over the older console's.
+#
+# A build needs memory, and most deploys change nothing the console is made of (issue 1439). So a deploy records what
+# the live console was built from and its bytes in $COUSJ_ROOT/console-record. When the next release's inputs are byte
+# for byte the same, and the live files still match the record, the build is skipped: config.js alone is written again,
+# and the live folder and console-previous (what console-rollback goes back to) are left as they are. Any doubt builds:
+# an input missing from the release, no record, a damaged one, or a live file changed, added or gone.
 CONSOLE_BUILD_MEMORY="${COUSJ_CONSOLE_BUILD_MEMORY:-2560m}"
 CONSOLE_BUILD_HEAP_MB="${COUSJ_CONSOLE_BUILD_HEAP_MB:-1536}"
 CONSOLE_BUILD_SECONDS="${COUSJ_CONSOLE_BUILD_SECONDS:-1200}"
@@ -464,14 +470,113 @@ console_run() {
   fi
 }
 
+# What the console is built from, in the release: its own folder, the map style it imports from the app, every
+# workspace package and the files that decide what is installed; console_inputs adds every file (not a .md) at the
+# root and in apps/, where a .gitignore, a PostCSS or a pnpm file is read without being named. The first list must all
+# be there.
+CONSOLE_INPUTS_NEEDED=(apps/console apps/mobile/assets/map packages package.json pnpm-lock.yaml pnpm-workspace.yaml)
+CONSOLE_INPUTS=("${CONSOLE_INPUTS_NEEDED[@]}" patches)
+console_reused=0
+console_digest=''
+
+# tree_digest ROOT PATH...: one sha256 over the names, types, permissions and bytes under each PATH of ROOT (an absent
+# PATH as absent). It fails on a link, whose target could change unseen, and on a device or a pipe. config.js at the
+# top of ROOT is left out: it is written by every deploy.
+tree_digest() {
+  python3 -I -c '
+import hashlib, os, stat, sys
+root, total = sys.argv[1], hashlib.sha256()
+def add(rel):
+    path = os.path.join(root, rel)
+    if not os.path.lexists(path):
+        item = (rel, "absent", "")
+    else:
+        mode = os.lstat(path).st_mode
+        perm = oct(stat.S_IMODE(mode))
+        if stat.S_ISDIR(mode):
+            item = (rel, "dir", perm)
+        elif stat.S_ISREG(mode):
+            with open(path, "rb") as f:
+                item = (rel, "file " + perm, hashlib.sha256(f.read()).hexdigest())
+        else:
+            sys.exit(1)
+    if rel != ".":
+        total.update("\0".join(item).encode("utf-8", "surrogateescape") + b"\n")
+    if item[1] == "dir":
+        for name in sorted(os.listdir(path)):
+            child = os.path.normpath(os.path.join(rel, name))
+            if child != "config.js":
+                add(child)
+for wanted in sys.argv[2:]:
+    add(wanted)
+print(total.hexdigest())
+' "$@"
+}
+
+# console_inputs RELEASE IMAGE: the digest of everything a build of RELEASE would read, the pinned image, the build's
+# limits and this script; empty (so: build) when an input is missing or cannot be read.
+console_inputs() {
+  local src="$1" image="$2" path files script
+  local -a top
+  for path in "${CONSOLE_INPUTS_NEEDED[@]}"; do [[ -e "$src/$path" ]] || return 0; done
+  mapfile -t top < <(cd "$src" && find . apps -maxdepth 1 ! -type d ! -name '*.md' | sed 's|^\./||' | LC_ALL=C sort)
+  files="$(tree_digest "$src" "${CONSOLE_INPUTS[@]}" "${top[@]}")" || return 0
+  script="$(sha256sum <"${BASH_SOURCE[0]}")" || return 0
+  printf '%s\n' "$files" "$image" "$CONSOLE_BUILD_MEMORY" "$CONSOLE_BUILD_HEAP_MB" "$script" | sha256sum | cut -d' ' -f1
+}
+
+# console_unchanged: true when the record names these inputs and the live console is still the build it recorded.
+console_unchanged() {
+  local record="$COUSJ_ROOT/console-record" live="$data_dir/console" built
+  [[ -n "$console_digest" && -f "$record" && -f "$live/index.html" ]] || return 1
+  built="$(tree_digest "$live" .)" || return 1
+  [[ "$(cat "$record" 2>/dev/null)" == "inputs $console_digest"$'\n'"live $built" ]]
+}
+
+# console_record: after a deploy, what the live console was built from. A failure here only means the next one builds.
+console_record() {
+  local record="$COUSJ_ROOT/console-record" built
+  rm -f "$record"
+  [[ -n "$console_digest" ]] || return 0
+  built="$(tree_digest "$data_dir/console" .)" || return 1
+  printf 'inputs %s\nlive %s\n' "$console_digest" "$built" >"$record.new" && mv -T "$record.new" "$record"
+}
+
+# console_memory_report: what a refused build prints. Names and megabytes only: nothing of a container's environment
+# or command line.
+console_memory_report() {
+  local meminfo="${COUSJ_MEMINFO:-/proc/meminfo}" stats
+  log "memory: $(awk '/^MemAvailable:/ { a = $2 } /^MemTotal:/ { t = $2 }
+    END { printf "%d MB available of %d MB", a / 1024, t / 1024 }' "$meminfo")"
+  if ! stats="$(timeout --kill-after=10 30 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}')"; then
+    log 'the memory of the containers could not be read'
+    return 0
+  fi
+  awk -F'\t' 'match($2, /^[0-9.]+/) {
+      n = substr($2, 1, RLENGTH); unit = substr($2, RLENGTH + 1); sub(/[ \/].*/, "", unit)
+      mb = unit == "GiB" || unit == "GB" ? n * 1024 : unit == "MiB" || unit == "MB" ? n : unit == "B" ? n / 1048576 : n / 1024
+      printf "%d %s\n", mb + 0.5, $1
+    }' <<<"$stats" | sort -rn | head -n 5 |
+    while read -r mb name; do log "container ${name//[^A-Za-z0-9_.-]/?}: $mb MB"; done || true
+}
+
 # build_console RELEASE: builds RELEASE's console into $COUSJ_ROOT/console-incoming, or dies with nothing changed.
 build_console() {
   local src="$1" build="$COUSJ_ROOT/console-build" store="$COUSJ_ROOT/cache/pnpm-store"
   local incoming="$COUSJ_ROOT/console-incoming" image available dist
   image="$(grep -E '^node:[^ ]+@sha256:[0-9a-f]{64}$' "$src/infra/compose/images.lock" | head -n 1)" || true
   [[ -n "$image" ]] || die 'infra/compose/images.lock pins no node image (node:<tag>@sha256:...): no console build'
+  console_digest="$(console_inputs "$src" "$image")"
+  if console_unchanged; then
+    console_reused=1
+    log 'console unchanged: its inputs are those of the live console, so it is not built again'
+    rm -rf "$incoming"
+    mkdir -m 755 "$incoming"
+    return 0
+  fi
   available="$(awk '/^MemAvailable:/ { print $2 }' "${COUSJ_MEMINFO:-/proc/meminfo}")"
   [[ "$available" =~ ^[0-9]+$ ]] || die 'the available memory could not be read: no console build'
+  ((available >= CONSOLE_BUILD_MIN_AVAILABLE_KB)) || console_memory_report
   ((available >= CONSOLE_BUILD_MIN_AVAILABLE_KB)) ||
     die "not enough memory for the console build ($((available / 1024)) MB available, $((CONSOLE_BUILD_MIN_AVAILABLE_KB / 1024)) MB needed): nothing was changed"
   rm -rf "$build" "$incoming"
@@ -789,6 +894,8 @@ on_exit() {
   log "the deploy of $sha failed"
   host_restore || log 'the previous host scripts and timers could not all be restored'
   if [[ "$console_installed" == 1 ]]; then
+    # console-previous becomes the failed console: the next deploy builds, so it is replaced by a good one.
+    rm -f "$COUSJ_ROOT/console-record"
     (console_swap "$COUSJ_ROOT/console-previous") || log 'the previous console could not be put back: run console-rollback'
   fi
   if [[ "$www_installed" == 1 ]]; then
@@ -1158,8 +1265,15 @@ SQL
 # --- 6. The smoke test, then the switch (a failure rolls back through the EXIT trap) ---
 "$release/infra/scripts/smoke.sh" || die "the smoke test failed for $sha"
 host_install
-console_swap "$COUSJ_ROOT/console-incoming" new
-console_installed=1
+if [[ "$console_reused" == 1 ]]; then
+  # Only config.js is new: it replaces the live one in one move, and console-previous stays.
+  cp "$COUSJ_ROOT/console-incoming/config.js" "$data_dir/console/.config.js.new"
+  chmod 644 "$data_dir/console/.config.js.new"
+  mv -T "$data_dir/console/.config.js.new" "$data_dir/console/config.js"
+else
+  console_swap "$COUSJ_ROOT/console-incoming" new
+  console_installed=1
+fi
 if www_stage; then
   www_swap
   www_installed=1
@@ -1168,6 +1282,8 @@ fi
 ln -sfn "$release" "$COUSJ_ROOT/current.next"
 mv -T "$COUSJ_ROOT/current.next" "$COUSJ_ROOT/current"
 trap - EXIT
+# A kept console keeps its record: it was checked against it, and is not read again as the new truth.
+[[ "$console_reused" == 1 ]] || console_record || log 'the console could not be recorded: the next deploy builds it again'
 host_prune || log 'old host script folders were not all pruned'
 # shellcheck disable=SC2012
 ls -1dt "$COUSJ_ROOT"/releases/*/ | tail -n +$((KEEP_RELEASES + 1)) |

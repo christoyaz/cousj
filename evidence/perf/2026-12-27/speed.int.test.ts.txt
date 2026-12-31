@@ -1,0 +1,132 @@
+// Speed measurements against the local stack over the demo data (fictitious). One caller at a time, not a load
+// test. Run from tools/db/ (the integration suite's include list); wipes and reseeds the local database.
+import { randomUUID } from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { demoPlan } from '../seed/seed.ts';
+import { demo, type Demo } from '../pentest/lib/demo.ts';
+import { API, KEY, signIn } from '../pentest/lib/sign-in.ts';
+
+const now = new Date(Date.now() - 5 * 60_000);
+const SEED = { todayInS: 220 };
+const t1 = demoPlan(now, undefined, SEED).trips.find((t) => t.key === 'T1');
+let layer: Demo | undefined;
+const clients: SupabaseClient[] = [];
+
+async function member(name: string): Promise<SupabaseClient> {
+  const session = await signIn(name);
+  const supabase = createClient(API, KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  await supabase.auth.setSession(session);
+  await supabase.realtime.setAuth(session.access_token);
+  clients.push(supabase);
+  return supabase;
+}
+
+const line = (name: string, ms: number[]): void => {
+  const sorted = [...ms].sort((a, b) => a - b);
+  const at = (q: number): string =>
+    (sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0).toFixed(0);
+  process.stdout.write(
+    `PERF ${name} n=${String(ms.length)} p50=${at(0.5)} p95=${at(0.95)} max=${at(1)} ms\n`,
+  );
+};
+
+async function timed(supabase: SupabaseClient, rpc: string, args: object): Promise<number> {
+  const from = performance.now();
+  const { error } = await supabase.rpc(rpc, args);
+  const ms = performance.now() - from;
+  expect(error, `${rpc}: ${error?.message ?? ''}`).toBeNull();
+  return ms;
+}
+
+beforeAll(() => {
+  layer = demo('PERF');
+  layer.seed(now, SEED);
+});
+afterAll(async () => {
+  for (const c of clients) await c.removeAllChannels();
+  layer?.restore();
+});
+
+describe('speed record', () => {
+  it('reads and a message, one caller at a time', async () => {
+    const [maya, karim] = [await member('maya.khoury'), await member('karim.haddad')];
+    const chats = (await maya.rpc('list_conversations')).data as {
+      id: string;
+      trip: { id: string };
+    }[];
+    const chat = chats.find((c) => c.trip.id === t1?.id)?.id;
+    expect(chat).toBeDefined();
+    const week = {
+      p_from: new Date(now.getTime() - 86_400_000).toISOString(),
+      p_to: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+    };
+    const reads: [string, SupabaseClient, object][] = [
+      ['get_my_profile', maya, {}],
+      ['list_my_trips', maya, week],
+      ['list_conversations', maya, {}],
+      ['list_messages', maya, { p_conversation_id: chat }],
+      ['get_trip', karim, { p_trip_id: t1?.id }],
+      ['search_passenger_requests', karim, { p_trip_id: t1?.id }],
+    ];
+    for (const [rpc, who, args] of reads) {
+      await timed(who, rpc, args);
+      const ms: number[] = [];
+      const n = rpc === 'search_passenger_requests' ? 20 : 100;
+      for (let i = 0; i < n; i += 1) ms.push(await timed(who, rpc, args));
+      line(`rpc ${rpc}`, ms);
+    }
+
+    let arrived: (() => void) | undefined;
+    const channel = karim.channel(`conversation:${chat ?? ''}`, { config: { private: true } });
+    channel.on('broadcast', { event: 'message.created' }, () => arrived?.());
+    await new Promise<void>((resolve, reject) => {
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') resolve();
+        if (status === 'CHANNEL_ERROR') reject(new Error('join refused'));
+      });
+    });
+    const send: number[] = [];
+    const trip: number[] = [];
+    for (let i = 0; i < 15; i += 1) {
+      const got = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no event in 5 s')), 5_000);
+        arrived = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      const from = performance.now();
+      send.push(
+        await timed(maya, 'send_message', {
+          p_conversation_id: chat,
+          p_body: `Speed check ${String(i)}`,
+          p_client_msg_id: randomUUID(),
+        }),
+      );
+      await got;
+      await timed(karim, 'list_messages', { p_conversation_id: chat });
+      trip.push(performance.now() - from);
+    }
+    line('rpc send_message', send);
+    line('chat send to the other side having read it', trip);
+
+    const joins: number[] = [];
+    await karim.removeChannel(channel);
+    for (let i = 0; i < 30; i += 1) {
+      const next = karim.channel(`conversation:${chat ?? ''}`, { config: { private: true } });
+      const from = performance.now();
+      await new Promise<void>((resolve, reject) => {
+        next.subscribe((status) => {
+          if (status === 'SUBSCRIBED') resolve();
+          if (status === 'CHANNEL_ERROR') reject(new Error('join refused'));
+        });
+      });
+      joins.push(performance.now() - from);
+      await karim.removeChannel(next);
+    }
+    line('realtime join of a private topic', joins);
+  }, 300_000);
+});

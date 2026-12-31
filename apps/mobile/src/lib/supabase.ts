@@ -10,6 +10,7 @@ import { limitExchange } from './exchange-limit';
 import { keepSession } from './keep-session';
 import { LargeSecureStore, dropProviderTokens } from './large-secure-store';
 import { healthProbe, startConnectionWatch, watchFetch } from './connection';
+import { SESSION_STORAGE_KEY, removeOldDefaultSession } from './stored-session';
 
 /** The auth options of 05 §7.1 (T-AUTH-UNIT-01). */
 export function authOptions(storage: SupportedStorage) {
@@ -79,11 +80,7 @@ export function withoutProviderTokens(base: typeof fetch): typeof fetch {
   };
 }
 
-/**
- * The key of the stored session, named here so Sign out can remove it itself when supabase-js could not
- * (08 §5.7; features/auth/sign-in.ts). supabase-js keeps the PKCE verifier and the user beside it.
- */
-export const SESSION_STORAGE_KEY = 'sb-cousj-auth-token';
+export { SESSION_STORAGE_KEY };
 
 export function createSupabase(
   env: Pick<Env, 'supabaseUrl' | 'supabasePublishableKey'>,
@@ -109,7 +106,10 @@ export function getSupabase(): Client {
     const extra: Record<string, unknown> = Constants.expoConfig?.extra ?? {};
     const env = getEnv(extra['appEnv'] as AppEnv);
     const base: typeof fetch = (input, init) => globalThis.fetch(input, init);
-    client = createSupabase(env, { fetch: watchFetch(base) });
+    const storage = new LargeSecureStore();
+    client = createSupabase(env, { storage, fetch: watchFetch(base) });
+    // A store that cannot be written now is tried again at the next start.
+    void removeOldDefaultSession(storage, env.supabaseUrl).catch(() => undefined);
     bindAutoRefresh(client.auth, AppState);
     startConnectionWatch({
       probe: healthProbe(env.supabaseUrl, env.supabasePublishableKey, base),

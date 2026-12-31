@@ -106,8 +106,8 @@ export function parseReportList(answer: unknown): ReportList | null {
   return parsed.success ? { rows: parsed.data.rows, nextCursor: parsed.data.next_cursor } : null;
 }
 
-// Evidence snapshot v1 (06 §9.3). Only text the console shows: stop labels (never a coordinate, R-8), no
-// photo path (X1 shows photos through get-media-url, later), no rating (X4). Unknown keys are dropped.
+// Evidence snapshot v1 (06 §9.3). Only text the console shows: stop labels (never a coordinate, R-8), of the
+// photo only whether one was kept (its link comes from get-media-url, B59), no rating (X4). Unknown keys are dropped.
 const evidence = z.object({
   schema: z.literal(1),
   captured_at: at,
@@ -131,6 +131,7 @@ const evidence = z.object({
     }),
   ),
   request_note: z.string().nullable(),
+  photo_path: z.string().nullish(),
 });
 
 export interface ReportEvidence {
@@ -145,12 +146,14 @@ export interface ReportEvidence {
   } | null;
   messages: { id: string; sender: 'target' | 'reporter' | 'other'; sentAt: string; body: string }[];
   requestNote: string | null;
+  /** Whether the report kept the member's photo. */
+  hasPhoto: boolean;
 }
 
 function readEvidence(value: unknown): ReportEvidence | null {
   const parsed = evidence.safeParse(value);
   if (!parsed.success) return null;
-  const { captured_at, target, trip, messages, request_note } = parsed.data;
+  const { captured_at, target, trip, messages, request_note, photo_path } = parsed.data;
   return {
     capturedAt: captured_at,
     target: target === null ? null : { displayName: target.display_name, faculty: target.faculty },
@@ -171,6 +174,7 @@ function readEvidence(value: unknown): ReportEvidence | null {
       body: m.body,
     })),
     requestNote: request_note,
+    hasPhoto: typeof photo_path === 'string',
   };
 }
 
@@ -368,6 +372,21 @@ export function parseRemovedMessage(answer: unknown): RemovedMessage | null {
   return parsed.success
     ? { actionId: parsed.data.action_id, messageId: String(parsed.data.message_id) }
     : null;
+}
+
+// get-media-url's answer (B59); the console keeps the link only.
+const photoLink = z.object({ url: z.url({ protocol: /^https?$/ }) });
+
+export function parsePhotoLink(answer: unknown): { url: string } | null {
+  const parsed = photoLink.safeParse(answer);
+  return parsed.success ? parsed.data : null;
+}
+
+const removedContent = z.object({ action_id: z.uuid() });
+
+export function parseRemovedContent(answer: unknown): { actionId: string } | null {
+  const parsed = removedContent.safeParse(answer);
+  return parsed.success ? { actionId: parsed.data.action_id } : null;
 }
 
 const securityCancel = z.object({

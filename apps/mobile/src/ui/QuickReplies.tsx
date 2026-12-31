@@ -63,6 +63,8 @@ export function QuickReplies({
         >
           <View
             testID={`${testID}-${reply.code}`}
+            // A view in the same way at opacity 1, so dimming never moves its text (dimmed-wrapper.test.tsx).
+            collapsable={false}
             style={{
               minHeight: height,
               minWidth: theme.size.touchMin,

@@ -2,6 +2,8 @@
 // boards): the top bar "Offer a ride" with "1 of 3", the driver's route card, the day chips, the time fields
 // of the direction, the usual drive, the field errors of draft.ts in 05's copy and Next, off until the step
 // is complete and clean. Fed by props and the form state; the campuses are fictitious.
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useReducer } from 'react';
 import type { CampusOption } from '../../../ui';
@@ -77,6 +79,22 @@ async function pick(name: string, testID: string, iso: string) {
 }
 
 describe('PublishRouteScreen (M16)', () => {
+  // With three-button navigation the system's buttons lie over the list's end (PR 1305).
+  it('ends the campus list above the system bar', async () => {
+    const metrics = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, bottom: 48 } }}>
+        <Screen initial={toCampus()} />
+      </SafeAreaProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    let node = screen.getByTestId('publish-campus-list').parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    const style = node?.props['contentContainerStyle'] as { paddingBottom?: number } | undefined;
+    expect(style?.paddingBottom).toBe(48);
+  });
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
   it('has the top bar: Back, the title "Offer a ride" and "1 of 3"', async () => {
@@ -248,6 +266,24 @@ describe('PublishRouteScreen (M16)', () => {
     expect(screen.queryByDisplayValue('07:30')).toBeNull();
     expect(screen.queryByDisplayValue('07:55')).toBeNull();
     expect(next()).toBeDisabled();
+  });
+
+  // As "Where to?" (run 52202681251): a scroll view React keeps carries the list's scroll position to the form.
+  it('gives the form a scroll view of its own after a campus is picked', async () => {
+    const scrollOf = (element: ReturnType<typeof screen.getByTestId>) => {
+      let node = element.parent;
+      while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+      if (node === null) throw new Error('not in a scroll view');
+      return node;
+    };
+    await renderWithI18n(<Screen initial={toCampus()} />);
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    const list = scrollOf(screen.getByTestId('publish-campus-list'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'CXB Old Port, Old Port, Quay 4' }));
+    // A boolean: a failing toBe on two instances is too large for Jest to print.
+    expect(scrollOf(screen.getByTestId('publish-route')) === list).toBe(false);
   });
 
   // 05 M16: with no campus yet the route card is there, its campus row empty, and it opens the list; the

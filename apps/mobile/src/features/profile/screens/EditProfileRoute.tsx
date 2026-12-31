@@ -257,7 +257,6 @@ export function EditProfileRoute() {
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={goBack}
-          color="onSurface"
           testID="profile-edit-back"
         />
         {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}

@@ -4,6 +4,8 @@ import {
   adminDismissReport,
   adminEscalateReport,
   adminGetReport,
+  adminGetReportPhoto,
+  adminRemovePhoto,
   adminGetReportConversation,
   adminLiftDepartedBan,
   adminListReports,
@@ -412,6 +414,73 @@ describe('the calls on a deleted member’s report (B40)', () => {
     expect(data).toEqual({ reportId: ID, stillBanned: false });
     expect(calls.map((c) => [c.name, c.args])).toEqual([
       ['admin_lift_departed_ban', { p_report_id: ID, p_reason: REASON }],
+    ]);
+  });
+});
+
+describe('the reported photo (B59)', () => {
+  const link = { url: 'https://api.test/p?token=a', expires_at: AT, cache_key: 'a/b.jpg' };
+  const signal = () => new AbortController().signal;
+
+  it('asks get-media-url by report id alone', async () => {
+    const calls: unknown[] = [];
+    const client = {
+      functions: {
+        invoke: (name: string, options: { body: unknown }) => {
+          calls.push([name, options.body]);
+          return Promise.resolve({ data: link, error: null });
+        },
+      },
+    };
+    const got = await adminGetReportPhoto(client, ID, signal());
+    expect(got.data).toEqual({ url: link.url });
+    expect(calls).toEqual([['get-media-url', { kind: 'report_photo', report_id: ID }]]);
+  });
+
+  it('reads the function’s refusal as its code', async () => {
+    const client = {
+      functions: {
+        invoke: () =>
+          Promise.resolve({
+            data: null,
+            error: new Error('non-2xx'),
+            response: new Response(JSON.stringify({ code: 'invalid_state' }), { status: 409 }),
+          }),
+      },
+    };
+    const got = await adminGetReportPhoto(client, ID, signal());
+    expect(got.error?.code).toBe('invalid_state');
+  });
+
+  it('removes the reported member’s photo, naming the report', async () => {
+    const calls: unknown[] = [];
+    const client = {
+      rpc: (name: string, args: unknown) => ({
+        abortSignal: () => {
+          calls.push([name, args]);
+          return Promise.resolve({ data: { action_id: ID }, error: null, status: 200 });
+        },
+      }),
+    };
+    const base = {
+      memberId: ID,
+      reportId: ID,
+      reason: 'Not a photo of them.',
+      clientRequestId: ID,
+    };
+    const got = await adminRemovePhoto(client, { ...base, userMessage: null }, signal());
+    await adminRemovePhoto(client, { ...base, userMessage: 'Use your own face.' }, signal());
+    expect(got.data).toEqual({ actionId: ID });
+    const args = {
+      p_kind: 'profile_photo',
+      p_target_id: ID,
+      p_reason: base.reason,
+      p_report_ids: [ID],
+      p_client_request_id: ID,
+    };
+    expect(calls).toEqual([
+      ['admin_remove_content', args],
+      ['admin_remove_content', { ...args, p_user_message: 'Use your own face.' }],
     ]);
   });
 });

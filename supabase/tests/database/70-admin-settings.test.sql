@@ -118,9 +118,9 @@ select is(
     -> 'detail' ->> 'rule',
   'duplicate_key', 'one key twice in a save is refused');
 select is(pg_temp.save('[{"key":"no.such_key","value":1,"expected_version":1}]') ->> 'message', 'not_found', 'an unknown key is not_found');
-select is(pg_temp.save('[{"key":"features.pricing","value":true,"expected_version":1}]') ->> 'message',
+select is(pg_temp.save('[{"key":"features.group_chat","value":true,"expected_version":1}]') ->> 'message',
   'setting_not_editable', 'a read-only key is refused (06 §9.10: a flag stays off until its step)');
-select is(pg_temp.save('[{"key":"features.pricing","value":true,"expected_version":1}]') ->> 'state', 'PT403',
+select is(pg_temp.save('[{"key":"features.group_chat","value":true,"expected_version":1}]') ->> 'state', 'PT403',
   'setting_not_editable is PT403');
 select is(pg_temp.save('[{"key":"app.maintenance","value":"yes","expected_version":1}]') -> 'detail' ->> 'rule', 'value_schema',
   'a value outside its schema is invalid_input (06 §9.9 acceptance)');

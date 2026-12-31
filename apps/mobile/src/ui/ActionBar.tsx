@@ -23,11 +23,11 @@ import {
   type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
 import { hiddenFromAccessibility } from './state';
+import { useBottomInset } from './useBottomInset';
 
 // From this text size two actions always stack: TripCard's driver row stacks from the same size (S0-65).
 const STACK_AT = 1.6;
@@ -64,7 +64,7 @@ export interface ActionBarProps {
 
 export function ActionBar({ primary, text, start, testID = 'action-bar' }: ActionBarProps) {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
+  const foot = useBottomInset();
   const { fontScale } = useWindowDimensions();
   // Whether each label's hidden copy took more than one line at its side-by-side width.
   const [wraps, setWraps] = useState({ start: false, primary: false });
@@ -119,7 +119,7 @@ export function ActionBar({ primary, text, start, testID = 'action-bar' }: Actio
         borderTopWidth: 1,
         borderTopColor: theme.colors.outlineVariant,
         paddingTop: theme.space['3'],
-        paddingBottom: theme.space['3'] + insets.bottom,
+        paddingBottom: theme.space['3'] + foot,
         paddingHorizontal: tokens.layout.gutter,
         gap: theme.space['2'],
       }}

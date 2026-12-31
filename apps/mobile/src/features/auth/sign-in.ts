@@ -8,6 +8,7 @@ import { parseAuthCallback } from '@cousj/schemas';
 import type { AppEnv } from '../../lib/env';
 import { EXCHANGE_TIMEOUT_MS, giveUpWith } from '../../lib/exchange-limit';
 import type { AppError } from '../../lib/errors';
+import { removeStoredSession } from '../../lib/stored-session';
 
 /** The scopes the app asks for: no offline_access, no Microsoft Graph permission (08 §5.2). */
 export const SIGN_IN_SCOPES = 'openid profile email';
@@ -261,41 +262,6 @@ function startBoot(rerunBoot: () => Promise<unknown>): void {
   } catch {
     // The stored session is gone already; the next boot reads none.
   }
-}
-
-// What supabase-js 2.118 stores under the session's key: the session, the user, and the PKCE verifiers of
-// its sign-in flows with their index (auth-js lib/helpers.ts). Removed here when supabase-js could not.
-const FLOW_ID = /^[A-Za-z0-9-]{1,64}$/;
-
-/**
- * Removes the stored session, its user and the PKCE verifiers. Its answer: whether a session was still
- * stored, which only this removal ended (auth-js emits SIGNED_OUT when it removed it itself, 2.118
- * `_signOut`, even when it then answers an error); a store that cannot be read counts as one.
- */
-export async function removeStoredSession(
-  store: Pick<SupportedStorage, 'getItem' | 'removeItem'>,
-  key: string,
-): Promise<boolean> {
-  let stored: boolean;
-  try {
-    stored = (await store.getItem(key)) !== null;
-  } catch {
-    stored = true;
-  }
-  const index = `${key}-flows-code-verifier`;
-  let flows: unknown;
-  try {
-    flows = JSON.parse((await store.getItem(index)) ?? '[]');
-  } catch {
-    flows = [];
-  }
-  const ids = Array.isArray(flows)
-    ? flows.filter((id): id is string => typeof id === 'string' && FLOW_ID.test(id))
-    : [];
-  const keys = [key, `${key}-user`, `${key}-code-verifier`];
-  for (const id of ids) keys.push(`${key}-flow-${id}-code-verifier`);
-  for (const name of [...keys, index]) await store.removeItem(name);
-  return stored;
 }
 
 /**

@@ -116,6 +116,28 @@ export function certDaysLeft(validTo: string, now: Date): number {
 
 /** A check name is printed only if it looks like one: a server must not inject a log line. */
 const SAFE_NAME = /^[a-z0-9_]{1,40}$/;
+/** A job's pg_cron name, held to the same rule. */
+const SAFE_JOB = /^[a-z0-9-]{1,40}$/;
+/** ops-health's OUTBOX_LAG_MAX_S (the test compares the two). */
+const OUTBOX_LAG_MAX_S = 300;
+
+const over = (value: unknown, limit: number): boolean => typeof value === 'number' && value > limit;
+
+/** The name a failed check is printed under, or nothing when it holds. Never its value. */
+function failedCheck(name: string, value: unknown): string | null {
+  const safe = SAFE_NAME.test(name) ? name : '?';
+  if (name === 'idle_margin') return null;
+  if (name === 'cron_stale' && Array.isArray(value)) {
+    const jobs = value.map((job) => (typeof job === 'string' && SAFE_JOB.test(job) ? job : '?'));
+    return jobs.length > 0 ? `${safe}: ${jobs.join(' ')}` : null;
+  }
+  const failed =
+    value === false ||
+    (isRecord(value) && value['ok'] === false) ||
+    (name === 'cron_failed_24h' && over(value, 0)) ||
+    (name === 'outbox_lag_s' && over(value, OUTBOX_LAG_MAX_S));
+  return failed ? safe : null;
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -125,11 +147,8 @@ export function evaluateOpsHealth(body: unknown, requireIdleMargin: boolean): st
   if (!isRecord(body) || body['ok'] !== true) {
     const checks = isRecord(body) && isRecord(body['checks']) ? body['checks'] : {};
     const failed = Object.entries(checks)
-      .filter(
-        ([name, value]) =>
-          name !== 'idle_margin' && (value === false || (isRecord(value) && value['ok'] === false)),
-      )
-      .map(([name]) => (SAFE_NAME.test(name) ? name : '?'));
+      .map(([name, value]) => failedCheck(name, value))
+      .filter((name) => name !== null);
     return [`ops-health ok is false${failed.length > 0 ? ` (${failed.join(', ')})` : ''}`];
   }
   const idle = isRecord(body['checks']) ? body['checks']['idle_margin'] : undefined;
@@ -151,8 +170,21 @@ async function check(monitor: Monitor, config: Config, deps: Deps): Promise<stri
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (response.status !== 200) {
-    await response.body?.cancel();
-    return `status ${String(response.status)}`;
+    const status = `status ${String(response.status)}`;
+    // ops-health answers 503 with its checks when one does not hold: name them.
+    if (monitor.name !== 'ops-health' || response.status !== 503) {
+      await response.body?.cancel();
+      return status;
+    }
+    const body = await response
+      .text()
+      .then(
+        (text): unknown => JSON.parse(text),
+        () => null,
+      )
+      .catch(() => null);
+    if (!isRecord(body) || !isRecord(body['checks'])) return status;
+    return [status, ...evaluateOpsHealth(body, false)].join(', ');
   }
   if (monitor.name !== 'ops-health') {
     await response.body?.cancel();

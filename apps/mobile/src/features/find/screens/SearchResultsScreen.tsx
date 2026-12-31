@@ -1,6 +1,6 @@
 // M23, the search results (05 M23, S0-58, S0-63 … S0-66, S0-94; the S6-Results board): the three-height results
-// sheet (§4.9), without the map, which the route draws behind it. Peek: the heading and the best match's row (M28's
-// way); the rows after it are the half and full content, a virtualised list under the pinned bar; with several rows
+// sheet (§4.9), without the map, which the route draws behind it. Peek: the heading and the best match's driver row;
+// the cards are the half and full content, a virtualised list under the pinned bar; with several rows
 // it opens at half so the ranked list is seen on arrival, otherwise at peek. With results: the heading "3 drivers going to CST Mar Roukoz" (or
 // "leaving"), then each result as the TripCard in its outlined box, in the order the server ranked them
 // (detour, then time fit): never re-sorted here, and no ranking line (H2). A card opens the trip (M26) with
@@ -13,7 +13,7 @@
 // Not built here, waiting (decisions log, Sat 28 Nov 2026): the "Might be tight for the driver's promise" chip (a TripCard slot); the bar's icon; X7's "Alert me about new matches" (off). The empty tile holds
 // the find glyph: the board's car-off glyph has no icon name.
 import { tokens } from '@cousj/design-tokens';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -166,7 +166,7 @@ export function SearchResultsScreen({
 
   const results = state.status === 'ready' ? state.results : [];
   const [best] = results;
-  const card = (result: SearchResult, index: number) => (
+  const card = (result: SearchResult, rank: number, rowOnly = false) => (
     <TripCard
       campus={campus}
       driver={result.driver}
@@ -175,13 +175,14 @@ export function SearchResultsScreen({
       {...result.times}
       onPress={() => onOpenTrip(result.tripId)}
       onDriverPress={() => onOpenDriver(result.tripId)}
-      testID={`results.row.${index}`}
+      rowOnly={rowOnly}
+      testID={rowOnly ? 'results.peek' : `results.row.${rank}`}
     />
   );
   const edge = tokens.layout.gutter;
   const heading = (
     <AppText
-      role="sectionTitle"
+      role="cardTitle"
       accessibilityRole="header"
       accessibilityLiveRegion="polite"
       style={{ color: theme.colors.onSurface }}
@@ -191,7 +192,12 @@ export function SearchResultsScreen({
         : t('find.results.title.from', { count: results.length, campus: campus.shortName })}
     </AppText>
   );
-  // The peek: the heading and the best match, or the one state the search is in.
+  // The height it opens at; the sheet says when it moves. At peek the best match is its driver row only, and
+  // its card leaves the list, so no driver is read twice.
+  const opensAt = results.length > 1 ? 1 : 0;
+  const [sheetAt, setSheetAt] = useState<number>(opensAt);
+  const atPeek = sheetAt === 0;
+  // The peek: the heading and the best match's driver row, or the one state the search is in.
   const peek = (
     <View
       testID={best === undefined ? undefined : 'results.list'}
@@ -206,7 +212,6 @@ export function SearchResultsScreen({
               {t('find.results.detourEstimated')}
             </AppText>
           ) : null}
-          {card(best, 0)}
         </>
       ) : (
         body
@@ -219,17 +224,29 @@ export function SearchResultsScreen({
       key={results.length > 1 ? 'half' : 'peek'}
       name={t('sheet.name.results.a11y')}
       testID="results.sheet"
-      initialIndex={results.length > 1 ? 1 : 0}
+      initialIndex={opensAt}
       scrolls={false}
-      onIndexChange={(_index, height) => onSheetHeight?.(height)}
+      onIndexChange={(index, height) => {
+        setSheetAt(index);
+        onSheetHeight?.(height);
+      }}
       peek={peek}
+      peekOnly={
+        best === undefined
+          ? undefined
+          : { node: card(best, 0, true), height: theme.size.touchMin + 2 * theme.space['2'] }
+      }
       bar={
         onPostRequest === undefined ? (
           // No action yet: the sheet still clears the bottom inset, as over a bar.
           <View testID="results.sheet-bar-inset" style={{ height: bottom + theme.space['4'] }} />
         ) : (
           <ActionBar
-            primary={{ label: t('find.results.postRequest'), onPress: onPostRequest }}
+            primary={{
+              label: t('find.results.postRequest'),
+              onPress: onPostRequest,
+              icon: 'post',
+            }}
             text={
               onAlertMe === undefined
                 ? undefined
@@ -240,12 +257,12 @@ export function SearchResultsScreen({
         )
       }
     >
-      {/* 05 §16: a virtualised list keyed by the trip id, the rows after the best match. */}
+      {/* 05 §16: a virtualised list keyed by the trip id; at peek the best match is the driver row above it. */}
       <SheetFlatList
-        data={results.slice(1)}
+        data={results.slice(atPeek ? 1 : 0)}
         keyExtractor={(result) => result.tripId}
         contentContainerStyle={{ paddingHorizontal: edge, gap: theme.space['3'] }}
-        renderItem={({ item, index }) => card(item, index + 1)}
+        renderItem={({ item, index }) => card(item, index + (atPeek ? 1 : 0))}
         testID="results.more"
       />
     </AppBottomSheet>

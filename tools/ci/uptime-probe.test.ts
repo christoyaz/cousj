@@ -26,6 +26,13 @@ const FAR = '2027-03-01T00:00:00Z';
 const base = { STAGING_PUBLIC_DOMAIN: DOMAIN };
 const all = { ...base, STAGING_PROBES: 'console, tiles ,www,ops-health', OPS_HEALTH_TOKEN: TOKEN };
 
+/** ops-health's own limit, read from its source: the probe holds a copy to name the check. */
+const OUTBOX_LAG_MAX_S = Number(
+  /OUTBOX_LAG_MAX_S = (\d+)/.exec(
+    readFileSync(new URL('../../supabase/functions/ops-health/health.ts', import.meta.url), 'utf8'),
+  )?.[1],
+);
+
 describe('parseConfig', () => {
   it('reads the domain; no optional probe is on by default', () => {
     expect(parseConfig(base)).toEqual({ domain: DOMAIN, probes: [], opsToken: '' });
@@ -281,6 +288,54 @@ describe('probe', () => {
     });
     expect(failed).toBe(true);
     expect(lines).toContain(`FAIL ops-health: ${text}`);
+  });
+
+  it('names the failed checks of a 503, the stale jobs with them, and never a value', async () => {
+    const checks = {
+      db: true,
+      outbox_lag_s: OUTBOX_LAG_MAX_S + 1,
+      outbox_failed_24h: 0,
+      cron_failed_24h: 2,
+      cron_stale: ['saved-search-match', 'Not A Job\n::error::x'],
+      backup_age_h: 30,
+      backup_fresh: false,
+      disk_used_pct: null,
+      disk_ok: null,
+      osrm: false,
+    };
+    const { failed, lines } = await run(all, {
+      fetch: (url) =>
+        Promise.resolve(
+          url.includes('ops-health')
+            ? new Response(JSON.stringify({ ok: false, checks }), { status: 503 })
+            : new Response('{}'),
+        ),
+    });
+    expect(failed).toBe(true);
+    expect(lines).toContain(
+      'FAIL ops-health: status 503, ops-health ok is false ' +
+        '(outbox_lag_s, cron_failed_24h, cron_stale: saved-search-match ?, backup_fresh, osrm)',
+    );
+  });
+
+  it('does not name a queue wait at the limit', () => {
+    const checks = { db: true, outbox_lag_s: OUTBOX_LAG_MAX_S, osrm: false };
+    expect(evaluateOpsHealth({ ok: false, checks }, false)).toEqual([
+      'ops-health ok is false (osrm)',
+    ]);
+  });
+
+  it.each([
+    ['no JSON', '<html>'],
+    ['not configured', '{"error":"not_configured"}'],
+  ])('a 503 with %s is just the status', async (_name, body) => {
+    const { lines } = await run(all, {
+      fetch: (url) =>
+        Promise.resolve(
+          url.includes('ops-health') ? new Response(body, { status: 503 }) : new Response('{}'),
+        ),
+    });
+    expect(lines).toContain('FAIL ops-health: status 503');
   });
 
   it('reads idle_margin on the first run of the day (00:00 and 01:00 UTC) and on a manual run only', async () => {

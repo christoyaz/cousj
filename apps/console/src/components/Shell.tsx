@@ -9,19 +9,21 @@ import { tk } from '@cousj/i18n';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Ban,
-  Building2,
   CalendarDays,
   CarFront,
+  Car,
   ChartColumn,
   Flag,
   Fuel,
+  History,
   LayoutDashboard,
   Scale,
-  ScrollText,
+  School,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +32,6 @@ import { useConsoleClient } from '../api/client-context';
 import { ReadFailure, unwrap } from '../api/read-failure';
 import { useStaff } from '../auth/useStaff';
 import type { AppEnv, Config } from '../config';
-import { EnvBadge } from './EnvBadge';
 import { SignOut } from './SignOut';
 
 const POLL_MS = 60_000;
@@ -40,15 +41,17 @@ const SECTIONS = [
   { to: '/', label: tk('console.overview.title'), icon: LayoutDashboard },
   { to: '/reports', label: tk('console.reports.title'), icon: Flag, queue: 'reports' },
   { to: '/contests', label: tk('console.contests.title'), icon: Scale, queue: 'contests' },
+  { to: '/car-reviews', label: tk('console.carReviews.title'), icon: Car, flag: 'vehicles' },
   { to: '/users', label: tk('console.shell.nav.users'), icon: Users },
   { to: '/sanctions', label: tk('console.sanctions.title'), icon: Ban },
-  { to: '/campuses', label: tk('console.campuses.title'), icon: Building2 },
+  { to: '/campuses', label: tk('console.campuses.title'), icon: School },
   { to: '/calendar', label: tk('console.calendar.title'), icon: CalendarDays },
   { to: '/staff', label: tk('console.staff.title'), icon: ShieldCheck, admin: true },
   { to: '/pricing', label: tk('console.pricing.sections'), icon: Fuel, admin: true },
+  { to: '/wallet', label: tk('console.wallet.title'), icon: Wallet, admin: true },
   { to: '/stats', label: tk('console.stats.title'), icon: ChartColumn, flag: 'admin_stats' },
   { to: '/rules', label: tk('console.rules.title'), icon: SlidersHorizontal },
-  { to: '/audit', label: tk('console.auditLog.title'), icon: ScrollText, admin: true },
+  { to: '/audit', label: tk('console.auditLog.title'), icon: History, admin: true },
   { to: '/settings', label: tk('console.settings.title'), icon: Settings, admin: true },
 ] as const;
 
@@ -102,7 +105,7 @@ function Sections() {
             <NavLink
               to={section.to}
               end={section.to === '/'}
-              className="flex min-h-12 items-center gap-3 rounded-md px-3 hover:underline scroll-my-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-primary"
+              className="flex min-h-12 items-center gap-3 rounded-md px-3 font-medium hover:underline scroll-my-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card aria-[current=page]:bg-card aria-[current=page]:text-primary"
             >
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span className="flex-1">{t(section.label)}</span>
@@ -194,7 +197,6 @@ export function Shell({
             <CarFront aria-hidden="true" className="size-5" />
           </span>
           <span className="text-lg font-semibold text-primary-foreground">{product}</span>
-          <EnvBadge appEnv={appEnv} />
         </div>
         <nav
           id={navId}
@@ -203,7 +205,7 @@ export function Shell({
         >
           <Sections />
         </nav>
-        <SignOut idpEndSessionUrls={idpEndSessionUrls} />
+        <SignOut idpEndSessionUrls={idpEndSessionUrls} appEnv={appEnv} />
       </header>
       <div className="min-w-0 flex-1">
         <OfflineNotice />

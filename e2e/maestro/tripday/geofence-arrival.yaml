@@ -1,4 +1,4 @@
-# Not tagged core: it must tap Start trip within 220 s of the reset and runs ~27 min (the lane stops a flow after 10).
+# Not tagged core: it must tap Start trip within 220 s of the reset and runs ~27 min (the runner gives it 35).
 # day-04 (05 §19.2; PLAN F33; 04 §6): the driver shares on the seed's TODAY trip, the phone's mock position goes from
 # the pickup to the CST campus point with a slow last segment and stays there, and the arrival is recorded without the
 # driver tapping Arrived: the wrap-up opens.
@@ -15,7 +15,8 @@
 # 60 s dwell is the first thing a run has to show. Android only.
 appId: app.cousj.dev
 tags:
-  # Not in a suite of maestro-run: see the header. Run it by hand.
+  # Not in core: the suite `manual` runs it, set up by maestro-run (see the header). Its film stops after 12 minutes,
+  # before the arrival: the screenshot day-04-arrived is the picture of it.
   - manual
 ---
 - runFlow: ../common/start-dev-client.yaml

@@ -34,6 +34,14 @@ tags:
     visible:
       id: 'results.sheet-handle'
     timeout: 30000
+# With one match it opens at peek, where the card is not drawn yet: up one height first.
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - assertVisible:
     id: 'results.row.0'
 - assertVisible:
@@ -52,12 +60,12 @@ tags:
 - assertVisible:
     id: 'map-attribution'
 - takeScreenshot: map-01-m23-full
-# Full to peek: the best match stays in the peek.
+# Full to peek: the best match's driver row stays in the peek; its card comes back from half up.
 - tapOn:
     id: 'results.sheet-handle'
 - assertVisible: 'Show more'
 - assertVisible:
-    id: 'results.row.0'
+    id: 'results.peek'
 - assertVisible:
     id: 'results.action'
 - takeScreenshot: map-01-m23-peek

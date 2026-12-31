@@ -3,13 +3,13 @@
 // end-session URL for the provider the public config names (VITE_IDP_END_SESSION_URLS), so the IdP's own session ends
 // too; with no URL configured it goes to /login. A server that never answers must not hold the member here: the
 // tab leaves once STAFF_CALL_TIMEOUT_MS has passed, having already forgotten the session.
+import { LogOut } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { STAFF_CALL_TIMEOUT_MS, useAuth } from '../auth/AuthProvider';
 import { usePublicConfig } from '../boot/PublicConfigGate';
-import type { Config } from '../config';
-import { Button } from './ui/Button';
+import type { AppEnv, Config } from '../config';
 
 /** The Keycloak client the console signs in through (GoTrue's: design 06 §4.4, infra/keycloak/realm-usj-dev.json). */
 const KEYCLOAK_CLIENT_ID = 'cousj-supabase';
@@ -30,7 +30,20 @@ export function endSessionUrl(
   return url.toString();
 }
 
-export function SignOut({ idpEndSessionUrls }: { idpEndSessionUrls: Config['idpEndSessionUrls'] }) {
+/** "Lina Fares" is "LF": the first letter of the first and the last word. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const last = words.length > 1 ? words[words.length - 1] : undefined;
+  return `${words[0]?.charAt(0) ?? ''}${last?.charAt(0) ?? ''}`.toUpperCase();
+}
+
+export function SignOut({
+  idpEndSessionUrls,
+  appEnv,
+}: {
+  idpEndSessionUrls: Config['idpEndSessionUrls'];
+  appEnv: AppEnv;
+}) {
   const { t } = useTranslation();
   const { staff, endLocal } = useAuth();
   const { provider } = usePublicConfig();
@@ -54,18 +67,48 @@ export function SignOut({ idpEndSessionUrls }: { idpEndSessionUrls: Config['idpE
     }
   }
 
+  const name = staff?.displayName ?? null;
+  // The strongest role the member holds; nothing until it is known.
+  const role = staff === null ? null : staff.roles.includes('admin') ? 'admin' : 'moderator';
+  const env =
+    appEnv === 'production'
+      ? null
+      : appEnv === 'staging'
+        ? t('console.shell.env.staging')
+        : t('console.shell.env.local');
+
   return (
-    <div className="ms-auto flex items-center gap-3 text-primary-foreground lg:ms-0 lg:flex-wrap lg:justify-between lg:border-t lg:border-secondary/33 lg:p-3">
-      {staff?.displayName == null ? null : <span className="text-sm">{staff.displayName}</span>}
-      <Button
-        variant="outline"
-        className="focus-visible:outline-card"
+    <div className="ms-auto flex items-center gap-3 text-primary-foreground lg:ms-0 lg:border-t lg:border-secondary/33 lg:p-3">
+      {name === null ? null : (
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground"
+        >
+          {initials(name)}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        {name === null ? null : <span className="block text-sm font-semibold">{name}</span>}
+        <span className="block text-sm text-accent">
+          {role === null ? null : <span>{t(`console.staff.role.${role}`)}</span>}
+          {env === null ? null : (
+            // The dot is decoration between the two words, so it is drawn by the style sheet.
+            <span className={role === null ? undefined : "before:mx-1 before:content-['·']"}>
+              {env}
+            </span>
+          )}
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={t('common.signOut')}
+        className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-card"
         onClick={() => {
           void signOut();
         }}
       >
-        {t('common.signOut')}
-      </Button>
+        <LogOut aria-hidden="true" className="size-5" />
+      </button>
     </div>
   );
 }

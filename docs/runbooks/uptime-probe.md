@@ -43,7 +43,8 @@
 
 ## What a run says
 
-One line per monitor: `PASS <name>` or `FAIL <name>: <status or error class>`; then one `cert <host>` line per
+One line per monitor: `PASS <name>` or `FAIL <name>: <status or error class>` (a 503 from `ops-health` also names
+the failed checks and stale jobs, for example `cron_stale: saved-search-match`); then one `cert <host>` line per
 probed host (`FAIL ... days left, under 14` below two weeks). It prints no address, no header and no message of
 an error. A monitor that fails is tried a second time after 10 seconds. The `idle-margin` check of 01 §5.4.6 is
 read only by the first run of the day (00:00 and 01:00 UTC) and by a manual run; if GitHub drops or delays the

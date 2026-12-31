@@ -144,7 +144,6 @@ export function InboxRoute() {
             else if (router.canGoBack()) router.back();
             else router.replace('/');
           }}
-          color="onSurface"
           testID="inbox.back"
         />
         {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}

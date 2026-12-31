@@ -94,6 +94,8 @@ export interface CousjMapProps {
   onLocationGranted?: () => void;
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
+  /** Where the location explainer starts, for a screen with its own button at the top (M17's Back). */
+  explainerTop?: number;
   children?: ReactNode;
   /** Drawn over the map and under the location explainer (the pin picker's "Map unavailable"). */
   cover?: ReactNode;
@@ -126,6 +128,7 @@ export function CousjMap({
   onLoadState,
   onLocationGranted,
   attributionBottom,
+  explainerTop,
   children,
   cover,
   locationPorts = platformLocationPorts,
@@ -283,16 +286,19 @@ export function CousjMap({
             position: 'absolute',
             start: edge * 2,
             end: edge * 2,
-            top: edge * 2,
-            padding: edge * 2,
-            gap: edge * 2,
+            top: explainerTop ?? edge * 2,
+            // Tight, with the buttons side by side, so that the card ends above a half-open sheet.
+            padding: edge,
+            gap: edge,
             borderRadius: theme.radius.md,
             backgroundColor: theme.colors.surface,
           }}
         >
           <AppText role="body">{t('pin.location_explainer')}</AppText>
-          <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
-          <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
+            <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
+            <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
+          </View>
         </View>
       )}
     </View>
