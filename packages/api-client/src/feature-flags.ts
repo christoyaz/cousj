@@ -6,6 +6,7 @@ import { settle, type RpcResult } from './first-run-reads.ts';
 
 export type FeatureName =
   | 'group_chat'
+  | 'impact'
   | 'live_traffic'
   | 'notification_preferences'
   | 'offline_card'

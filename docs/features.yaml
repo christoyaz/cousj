@@ -582,6 +582,7 @@ features:
     console: [C02, C12, C13, C14]
     settings:
       [
+        features.impact,
         features.pricing,
         limits.price_reads_per_10min,
         limits.price_breakdowns_per_10min,
