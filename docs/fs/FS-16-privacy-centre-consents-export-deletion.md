@@ -102,6 +102,8 @@ Deletion: an account is *scheduled* once a request is made (`profile_private.del
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -111,8 +113,17 @@ writes to any of them.
 | `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
 | `private.storage_deletions` | nobody (no client grant) | — |
 | `private.audit_log` | nobody (no client grant) | — |
+| `private.identity_links` | nobody (no client grant) | — |
+| `private.banned_subjects` | nobody (no client grant) | — |
+| `private.home_points` | nobody (no client grant) | — |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `public.ride_requests` | `rq1` (`id = 'a3100000-0000-4000-8000-000000000001'`): U-DRV, U-REQ | `latest_quote_id`: nobody; `detour_m`: nobody; `detour_s`: nobody; `pickup_eta_at`: nobody; `campus_eta_at`: nobody; `breaks_promise`: nobody; `invite_quote_id`: nobody; `price_seen_minor`: nobody |
+| `public.reports` | `rp1` (`id = 'a3900000-0000-4000-8000-000000000001'`): U-ACC | `target_user_id`: nobody; `trip_id`: nobody; `booking_id`: nobody; `conversation_id`: nobody; `message_id`: nobody; `note`: nobody; `evidence`: nobody; `assigned_to`: nobody; `resolution_reason`: nobody; `closed_by`: nobody; `updated_at`: nobody |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |
@@ -146,6 +157,30 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 | `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
 | `private.storage_deletions` | `id`, `bucket`, `path`, `queued_at` | M | until the object is deleted, within minutes, or after the last report naming it is deleted |
 | `private.audit_log` | `id`, `at`, `actor_id`, `actor_kind`, `action`, `entity`, `entity_id`, `diff`, `reason`, `request_id`, `prev_hash`, `row_hash` | X | 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash |
+| `private.identity_links` | `user_id`, `provider`, `issuer`, `tid`, `oid`, `email`, `email_domain`, `first_seen_at`, `last_sso_at` | P | account lifetime |
+| `private.banned_subjects` | `subject_hash`, `action_id`, `banned_at` | S | deleted when the ban is lifted; otherwise kept while the ban stands (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `until` | S | a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `report_ids` | S | each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `decided_report_ids` | S | kept with the ban's code, deleted with it when the ban is lifted (B43 part 5d); a ban's code has no end (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `underlying_action_id` | S | kept with the ban's code, until the decision is lifted or the ordinary ban is lifted and then the decision (B43 part 5d) |
+| `private.banned_subjects` | `kind` | S | a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11 |
+| `private.home_points` | `user_id`, `location` | L | until the member removes it or asks to delete the account |
+| `private.home_points` | `updated_at` | M | until the member removes it or asks to delete the account |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `public.ride_requests` | `id`, `kind`, `trip_id`, `passenger_id`, `driver_id`, `scope`, `pickup_label`, `note`, `status`, `closed_reason`, `expires_at`, `decided_at`, `created_at`, `updated_at`, `booking_id`, `latest_quote_id`, `detour_m`, `detour_s`, `pickup_eta_at`, `campus_eta_at`, `breaks_promise`, `passenger_request_id`, `invite_quote_id`, `weekly_weekday` | M | closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4) |
+| `public.ride_requests` | `pickup_point` | L | nulled 30 days after the trip ends (02 §6.4.3, §10.1) |
+| `public.ride_requests` | `price_seen_minor` | M | kept with the request (02 §6.4.3) |
+| `public.reports` | `id`, `reporter_id`, `target_kind`, `target_user_id`, `trip_id`, `booking_id`, `conversation_id`, `message_id`, `category`, `source`, `note`, `evidence`, `status`, `assigned_to`, `resolution_reason`, `closed_by`, `created_at`, `updated_at`, `closed_at` | S | deleted 12 months after closed_at, evidence with it; open, in_review and escalated reports are never purged (02 §6.7.2, §10.1; 08 §20.7) |
 
 ## Errors and rate limits
 

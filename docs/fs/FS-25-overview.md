@@ -68,6 +68,8 @@ No state machine.
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -76,8 +78,13 @@ writes to any of them.
 | `public.passenger_requests` | `r1` (`id = 'a3200000-0000-4000-8000-000000000001'`): U-INV; `r2` (`id = 'a3200000-0000-4000-8000-000000000002'`): U-PIN; `r3` (`id = 'a3200000-0000-4000-8000-000000000003'`): U-BLK | `pin`: nobody; `pin_label`: nobody |
 | `public.reports` | `rp1` (`id = 'a3900000-0000-4000-8000-000000000001'`): U-ACC | `target_user_id`: nobody; `trip_id`: nobody; `booking_id`: nobody; `conversation_id`: nobody; `message_id`: nobody; `note`: nobody; `evidence`: nobody; `assigned_to`: nobody; `resolution_reason`: nobody; `closed_by`: nobody; `updated_at`: nobody |
 | `public.disputes` | `dp1` (`id = 'a3800000-0000-4000-8000-0000000000d1'`): U-DRV, U-ACC | `resolved_by`: nobody; `resolution_reason`: nobody |
+| `private.rate_limit_counters` | nobody (no client grant) | — |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.app_settings` | `public_or_member_row` (`visibility in ('public', 'member')`): members; `staff_row` (`visibility = 'staff'`): nobody | `updated_by`: nobody; `reason`: nobody |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |
@@ -103,6 +110,15 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 | `public.passenger_requests` | `pin`, `pin_label` | L | 7 days after the needed time (02 §6.4.1, 08 §20.4) |
 | `public.reports` | `id`, `reporter_id`, `target_kind`, `target_user_id`, `trip_id`, `booking_id`, `conversation_id`, `message_id`, `category`, `source`, `note`, `evidence`, `status`, `assigned_to`, `resolution_reason`, `closed_by`, `created_at`, `updated_at`, `closed_at` | S | deleted 12 months after closed_at, evidence with it; open, in_review and escalated reports are never purged (02 §6.7.2, §10.1; 08 §20.7) |
 | `public.disputes` | `id`, `subject`, `trip_id`, `booking_id`, `reliability_event_id`, `opened_by`, `opened_role`, `against_user_id`, `reason_code`, `note`, `window_ends_at`, `status`, `decision`, `decision_detail`, `resolved_by`, `resolved_at`, `resolution_reason`, `opened_at`, `updated_at` | S | 12 months after resolved_at (08 §20.4) |
+| `private.rate_limit_counters` | `action`, `subject`, `window_start`, `hits` | X | 48 h after the window ends (02 §6.13.2) |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.app_settings` | `key`, `value_schema`, `visibility`, `editable`, `setting_group`, `phase`, `description_key`, `version`, `updated_at` | R | while the setting exists |
+| `public.app_settings` | `value` | R | the current value only; the history is in audit_log |
+| `public.app_settings` | `updated_by` | P | until the next change, or the admin's account deletion; the history is in audit_log |
+| `public.app_settings` | `reason` | R | until the next change; the history is in audit_log |
 
 ## Errors and rate limits
 

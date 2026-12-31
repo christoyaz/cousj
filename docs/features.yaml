@@ -22,7 +22,8 @@
 #   card: its evidence is the FS cards themselves (BUILD-STEPS.md §10.2).
 # - tables, rpcs: what the code on main reads or writes and calls for the feature (B105): the api-client calls,
 #   the Edge Functions' svc.* functions and the function bodies in the migrations. Names are those of the data
-#   inventory and of security/rpc-matrix.yaml; another name is refused. Shared plumbing (rate limits,
+#   inventory and of security/rpc-matrix.yaml; another name is refused. The tables are the main ones, curated
+#   by hand: no check proves a list complete. Shared plumbing (rate limits,
 #   idempotency keys, the notification and audit writes every change makes) is listed only on its own cards.
 # - status: designed for all 32 cards at B01b (BUILD-STEPS.md B01).
 version: 1
@@ -153,6 +154,10 @@ features:
         private.route_quotes,
         private.route_cache,
         private.home_points,
+        public.vehicles,
+        public.vehicle_models,
+        public.bookings,
+        private.place_names,
       ]
     rpcs:
       [
@@ -240,6 +245,7 @@ features:
         public.places,
         public.profiles,
         private.home_points,
+        private.place_names,
       ]
     rpcs:
       [
@@ -281,6 +287,7 @@ features:
         public.bookings,
         public.profiles,
         public.campuses,
+        private.pickup_codes,
       ]
     rpcs: [get_trip, get_person_card, create_ride_request, withdraw_ride_request, get_ride_request]
     status: designed
@@ -464,6 +471,7 @@ features:
         public.series_bookings,
         public.trip_series,
         public.reliability_events,
+        private.pickup_codes,
       ]
     rpcs:
       [
@@ -611,7 +619,17 @@ features:
     notifications: [report.received]
     flows: [safe-01]
     rcm: [O-06, ADD-DOC-FEAT]
-    tables: [public.reports, public.blocks]
+    tables:
+      [
+        public.reports,
+        public.blocks,
+        public.messages,
+        public.conversations,
+        public.profiles,
+        public.trips,
+        public.bookings,
+        public.ride_requests,
+      ]
     rpcs:
       [
         create_report,
@@ -643,6 +661,13 @@ features:
         public.profile_private,
         private.storage_deletions,
         private.audit_log,
+        private.identity_links,
+        private.banned_subjects,
+        private.home_points,
+        public.trips,
+        public.bookings,
+        public.ride_requests,
+        public.reports,
       ]
     rpcs:
       [
@@ -925,7 +950,16 @@ features:
     flows: [] # TODO(docs): 06 §13.3 names no Playwright spec for C02, which B46 checks with Playwright.
     rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the overview.
     tables:
-      [public.campuses, public.trips, public.passenger_requests, public.reports, public.disputes]
+      [
+        public.campuses,
+        public.trips,
+        public.passenger_requests,
+        public.reports,
+        public.disputes,
+        private.rate_limit_counters,
+        public.profiles,
+        public.app_settings,
+      ]
     rpcs: [admin_overview, admin_list_search_flags]
     status: designed
 

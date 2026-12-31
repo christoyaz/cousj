@@ -82,6 +82,8 @@ A cancelled or changed trip updates the offline card only when the app next read
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -95,6 +97,8 @@ writes to any of them.
 | `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |

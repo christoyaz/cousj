@@ -97,6 +97,8 @@ Data, all in the inventory:
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -106,6 +108,8 @@ writes to any of them.
 | `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |

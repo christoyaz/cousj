@@ -81,6 +81,8 @@ stateDiagram-v2
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -88,6 +90,8 @@ writes to any of them.
 | `public.messages` | `m1` (`conversation_id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `mcx` (`conversation_id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `mblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `mg1` (`conversation_id = 'a3500000-0000-4000-8000-000000000004'`): nobody | — |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |

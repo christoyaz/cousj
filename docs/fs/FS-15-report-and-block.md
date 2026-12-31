@@ -105,13 +105,23 @@ The member sees status only (Received, Under review, Closed).
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
 | `public.reports` | `rp1` (`id = 'a3900000-0000-4000-8000-000000000001'`): U-ACC | `target_user_id`: nobody; `trip_id`: nobody; `booking_id`: nobody; `conversation_id`: nobody; `message_id`: nobody; `note`: nobody; `evidence`: nobody; `assigned_to`: nobody; `resolution_reason`: nobody; `closed_by`: nobody; `updated_at`: nobody |
 | `public.blocks` | `own_blocks` (`blocker_id = :uid`): members; `drv_blocks_blk` (`blocker_id = '5b000000-0000-4000-8000-000000000001' and blocked_id = '5b000000-0000-4000-8000-000000000007'`): U-DRV | — |
+| `public.messages` | `m1` (`conversation_id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `mcx` (`conversation_id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `mblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `mg1` (`conversation_id = 'a3500000-0000-4000-8000-000000000004'`): nobody | — |
+| `public.conversations` | `c1` (`id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `ccx` (`id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `cblk` (`id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `g1` (`id = 'a3500000-0000-4000-8000-000000000004'`): U-DRV, U-ACC, U-BLK | `closed_reason`: nobody; `legal_hold`: nobody |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `public.ride_requests` | `rq1` (`id = 'a3100000-0000-4000-8000-000000000001'`): U-DRV, U-REQ | `latest_quote_id`: nobody; `detour_m`: nobody; `detour_s`: nobody; `pickup_eta_at`: nobody; `campus_eta_at`: nobody; `breaks_promise`: nobody; `invite_quote_id`: nobody; `price_seen_minor`: nobody |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |
@@ -131,6 +141,27 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 | --- | --- | --- | --- |
 | `public.reports` | `id`, `reporter_id`, `target_kind`, `target_user_id`, `trip_id`, `booking_id`, `conversation_id`, `message_id`, `category`, `source`, `note`, `evidence`, `status`, `assigned_to`, `resolution_reason`, `closed_by`, `created_at`, `updated_at`, `closed_at` | S | deleted 12 months after closed_at, evidence with it; open, in_review and escalated reports are never purged (02 §6.7.2, §10.1; 08 §20.7) |
 | `public.blocks` | `blocker_id`, `blocked_id`, `created_at` | S | until unblocked or account deletion |
+| `public.messages` | `id`, `conversation_id`, `sender_id`, `kind`, `body`, `quick_reply_code`, `client_msg_id`, `hidden_at`, `created_at` | P | read-only with its conversation a week (168 h) after the trip window ends; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.conversations` | `kind`, `topic_key` | P | as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7) |
+| `public.conversations` | `id`, `trip_id`, `booking_id`, `driver_id`, `passenger_id`, `opened_at`, `read_only_at`, `purge_after`, `closed_reason`, `legal_hold`, `last_message_at`, `driver_read_at`, `passenger_read_at`, `created_at`, `updated_at` | P | read-only a week (168 h) after the trip window ends; deleted with its messages at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `public.ride_requests` | `id`, `kind`, `trip_id`, `passenger_id`, `driver_id`, `scope`, `pickup_label`, `note`, `status`, `closed_reason`, `expires_at`, `decided_at`, `created_at`, `updated_at`, `booking_id`, `latest_quote_id`, `detour_m`, `detour_s`, `pickup_eta_at`, `campus_eta_at`, `breaks_promise`, `passenger_request_id`, `invite_quote_id`, `weekly_weekday` | M | closed rows deleted 30 days after closing; an accepted one follows its booking (02 §6.4.3, 08 §20.4) |
+| `public.ride_requests` | `pickup_point` | L | nulled 30 days after the trip ends (02 §6.4.3, §10.1) |
+| `public.ride_requests` | `price_seen_minor` | M | kept with the request (02 §6.4.3) |
 
 ## Errors and rate limits
 

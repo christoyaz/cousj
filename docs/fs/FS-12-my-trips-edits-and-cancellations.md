@@ -71,6 +71,8 @@ Trip states are in FS-04 and booking states in FS-09. Cancelling ends them as `c
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -82,8 +84,11 @@ writes to any of them.
 | `public.series_bookings` | `sb1` (`id = 'a3700000-0000-4000-8000-000000000001'`): U-DRV, U-ACC | — |
 | `public.trip_series` | `s1` (`id = 'a2900000-0000-4000-8000-000000000001'`): U-DRV, U-ACC | — |
 | `public.reliability_events` | `re1` (`kind = 'late_cancel' and booking_id = 'a3300000-0000-4000-8000-000000000002'`): U-CXL | `resolved_by`: nobody |
+| `private.pickup_codes` | nobody (no client grant) | — |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |
@@ -138,6 +143,7 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 | `public.trip_series` | `price_mode`, `instant_booking`, `price_cap_minor` | M | deleted 30 days after ended_at with the row (02 §6.3.1) |
 | `public.trip_series` | `vehicle_id` | M | deleted 30 days after ended_at with the row, or null when the car is deleted |
 | `public.reliability_events` | `id`, `user_id`, `role`, `kind`, `trip_id`, `booking_id`, `lead_s`, `minutes_late`, `reason_text`, `status`, `contest_until`, `resolved_at`, `resolved_by`, `created_at` | M | 12 months (08 §20.7) |
+| `private.pickup_codes` | `booking_id`, `code`, `wrong_tries`, `last_client_event_id`, `created_at` | M | kept with its booking, deleted with it (02 §6.4.6); it holds no member id and no coordinate |
 
 ## Errors and rate limits
 

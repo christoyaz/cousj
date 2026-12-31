@@ -97,6 +97,8 @@ Trip states are those of [design 03 §3.1](../design/03-domain-logic.md); the bo
 
 Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
 writes to any of them.
+Each cell holds with the test fixtures, where every feature switch is off; a switch can widen one (with
+`features.group_chat` on, a member also reads the messages of their group chats).
 
 | Table | Who reads which rows | Columns with their own rule |
 | --- | --- | --- |
@@ -108,8 +110,14 @@ writes to any of them.
 | `private.route_quotes` | nobody (no client grant) | — |
 | `private.route_cache` | nobody (no client grant) | — |
 | `private.home_points` | nobody (no client grant) | — |
+| `public.vehicles` | `drv_car` (`id = 'a5700000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `drv_archived` (`id = 'a5700000-0000-4000-8000-000000000002'`): U-DRV; `sus_car` (`id = 'a5700000-0000-4000-8000-000000000003'`): U-SUS | `plate`: nobody; `plate_hint`: nobody; `seats_max`: nobody; `is_default`: nobody; `archived_at`: nobody; `created_at`: nobody; `updated_at`: nobody; `review_status`: nobody; `review_reasons`: nobody; `reviewed_by`: nobody; `reviewed_at`: nobody |
+| `public.vehicle_models` | `active_model` (`active`): members; `retired_model` (`not active`): nobody | — |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `private.place_names` | nobody (no client grant) | — |
 
 Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
 
 | Function | Succeeds in the matrix call | Gets instead | Everyone else |
 | --- | --- | --- | --- |
@@ -156,6 +164,14 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 | `private.route_cache` | `route_line`, `distance_m`, `duration_s`, `legs` | L | unpinned rows unused for 30 days are deleted; pinned rows stay (02 §6.2.4) |
 | `private.home_points` | `user_id`, `location` | L | until the member removes it or asks to delete the account |
 | `private.home_points` | `updated_at` | M | until the member removes it or asks to delete the account |
+| `public.vehicles` | `id`, `owner_id`, `vehicle_model_id`, `review_status`, `review_reasons`, `reviewed_by`, `reviewed_at`, `model_year`, `colour`, `plate_hint`, `seats_max`, `is_default`, `archived_at`, `created_at`, `updated_at` | M | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicles` | `plate` | P | while the car is listed, then 12 months after archived_at (02 §10.1) |
+| `public.vehicle_models` | `id`, `slug`, `make`, `model`, `variant`, `model_year_from`, `model_year_to`, `alias_of`, `powertrain`, `fuel_grade`, `category`, `is_category_default`, `consumption_source`, `source_ref`, `source_cycle`, `source_value`, `real_world_factor`, `l_per_100km`, `kwh_per_100km`, `co2_g_per_km`, `dataset_version`, `licence_note`, `active` | R | reference data |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `private.place_names` | `id`, `name`, `location`, `locality`, `district` | R | while the town data is loaded |
 
 ## Errors and rate limits
 

@@ -203,6 +203,14 @@ describe('renderCard: permissions and data collected (09 §9.3; B105)', () => {
     expect(card).toContain('| `publish_trip` | U-DRV | `42501`: anon | `forbidden` |');
   });
 
+  it('says what a cell does not prove: a switch can widen a read, and the calls are not an access list', () => {
+    const feature = loadFeatures().find((f) => f.id === 'FS-32');
+    if (feature === undefined) throw new Error('FS-32 is missing');
+    const card = renderCard(feature);
+    expect(card).toContain('a switch can widen one');
+    expect(card).toContain('This is not an access list');
+  });
+
   it('lists the columns of the listed tables only, grouped by class and retention', () => {
     expect(card).toContain('| `public.trips` | `id`, `status` | R | 1 year |');
     expect(card).toContain('| `public.trips` | `driver_id` | P | 1 year |');
