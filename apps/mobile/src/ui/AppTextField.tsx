@@ -192,10 +192,7 @@ export function AppTextField({
         outlineStyle={{
           borderRadius: pill ? theme.space['6'] : theme.radius.md,
         }}
-        style={{
-          backgroundColor: theme.colors.surface,
-          ...(minHeight === undefined ? {} : { minHeight }),
-        }}
+        style={{ backgroundColor: theme.colors.surface }}
         // Without a label Paper leaves no room above and below the words, and its box is 56 dp: the pill
         // is drawn dense, at 48 dp, with its own padding (M42).
         dense={pill}
@@ -206,7 +203,7 @@ export function AppTextField({
                 paddingTop: theme.space['3'],
                 paddingBottom: theme.space['3'],
               }
-            : { minHeight: theme.size.touchMin }
+            : { minHeight: minHeight ?? theme.size.touchMin }
         }
         testID={`${testID}-input`}
       />

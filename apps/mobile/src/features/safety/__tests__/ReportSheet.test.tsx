@@ -6,10 +6,10 @@
 import { tokens } from '@cousj/design-tokens';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
-import { expectTouchTarget } from '../../../test/touch-target';
+import { expectTouchTarget, touchTarget } from '../../../test/touch-target';
 import { ReportSheet, type ReportCategory, type ReportSheetProps } from '../index';
 
 const NAME = 'Karim Haddad';
@@ -40,7 +40,7 @@ describe('ReportSheet, as the board draws step 2 (issue 1418, day-safety-26 and 
     await renderWithI18n(<ReportSheet {...props({ canAttachConversation: true })} />);
     await openStep2('Other');
     for (const box of screen.getAllByRole('checkbox')) {
-      expect(StyleSheet.flatten(box.props.style as object)).toMatchObject({ minHeight: 56 });
+      expect(touchTarget(box).height).toBeGreaterThanOrEqual(tokens.layout.listRowOneLine);
     }
     expect(StyleSheet.flatten(noteField().props.style as object)).toMatchObject({ minHeight: 88 });
     expect(
@@ -48,7 +48,9 @@ describe('ReportSheet, as the board draws step 2 (issue 1418, day-safety-26 and 
         within(screen.getByRole('header', { name: 'Other' })).getByText('Other').props
           .style as object,
       ),
-    ).toMatchObject({ fontSize: tokens.font.role.cardTitle.android.fontSize });
+    ).toMatchObject({
+      fontSize: tokens.font.role.cardTitle[Platform.OS === 'ios' ? 'ios' : 'android'].fontSize,
+    });
   });
 });
 

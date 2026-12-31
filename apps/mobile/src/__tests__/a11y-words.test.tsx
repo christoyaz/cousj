@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, Text } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 import { LiveConsentSheet } from '../features/live/components/LiveConsentSheet';
 import { InboxScreen } from '../features/notifications/screens/InboxScreen';
@@ -17,6 +17,7 @@ import { RequestDetailScreen, type RequestDetail } from '../features/requests';
 import { RequestsScreen } from '../features/requests/screens/RequestsScreen';
 import { BlockSheet } from '../features/safety/components/BlockSheet';
 import { ReportSheet } from '../features/safety/components/ReportSheet';
+import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 
 function MockModal({ ref, children }: { ref?: Ref<unknown>; children?: ReactNode }) {
@@ -241,15 +242,9 @@ describe('controls and names', () => {
       />,
     );
     await fireEvent.press(screen.getByTestId('report-category-harassment'));
-    const [bottom = 0, top = 0] = screen
-      .getAllByRole('checkbox')
-      .map(
-        (box, index) =>
-          (box.props['hitSlop'] as { top: number; bottom: number })[index === 0 ? 'bottom' : 'top'],
-      );
-    const group = screen.getByTestId('report-options').props['style'] as object;
-    const { gap } = StyleSheet.flatten(group) as { gap: number };
-    // Siblings: where the two slops overlap, the later one takes the touch.
-    expect(gap).toBeGreaterThanOrEqual(bottom + top);
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes).toHaveLength(2);
+    // Full-width rows of their own height: 48 dp each, with no hitSlop to overlap.
+    for (const box of boxes) expectTouchTarget(box);
   });
 });
