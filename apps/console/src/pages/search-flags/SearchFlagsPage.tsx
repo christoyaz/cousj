@@ -10,6 +10,7 @@ import { useConsoleClient } from '../../api/client-context';
 import { ReadFailure, unwrap } from '../../api/read-failure';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { UserChip } from '../../components/UserChip';
+import { formatDay } from '../users/dates';
 import { CELL, HEAD_ROW, SELECT, TABLE_CARD } from '../look';
 
 const DAYS = [
@@ -67,7 +68,12 @@ export function SearchFlagsPage() {
       {query.isPending ? <p role="status">{t('console.searchFlags.loading')}</p> : null}
       {data === undefined ? null : (
         <>
-          <p>{t('console.searchFlags.intro', { threshold: data.threshold })}</p>
+          <p>
+            {t('console.searchFlags.intro', {
+              threshold: data.threshold,
+              day: formatDay(data.day),
+            })}
+          </p>
           {data.rows.length === 0 ? (
             <p>{t('console.searchFlags.none', { threshold: data.threshold })}</p>
           ) : (

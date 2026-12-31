@@ -326,7 +326,7 @@ rows:
     proof:
       - tools/pentest/rate/pt-rate.int.test.ts
       - supabase/tests/database/83-search-flags.test.sql
-    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). Still owed (08 §14.2): a console page that shows that list (none on main on 28 Dec 2026); and the test does not take one member over the threshold by scanning.'
+    note: 'A grid of pins stops at the same cap, the scan counts towards the day, and staff read the members above limits.search_flag_per_day (admin_list_search_flags). The console shows that list on /search-flags (31 Dec 2026). Still owed (08 §14.2): the test does not take one member over the threshold by scanning.'
   - id: PT-RATE-03
     area: Limits
     status: proven

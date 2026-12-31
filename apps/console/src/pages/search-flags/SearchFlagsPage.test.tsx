@@ -46,9 +46,20 @@ describe('SearchFlagsPage', () => {
     const link = within(table).getByRole('link', { name: 'Maya Khoury' });
     expect(link.getAttribute('href')).toBe(`/users/${ID}`);
     expect(within(table).getByRole('cell', { name: '412' })).toBeTruthy();
-    expect(screen.getByText(/more than 150 searches/)).toBeTruthy();
+    // The day read is said, so a list left open past midnight is not taken for today's.
+    expect(screen.getByText(/more than 150 searches on 31 Dec 2026/)).toBeTruthy();
     expect(screen.getByText(/recorded/)).toBeTruthy();
     expect(reads(calls)).toEqual([{ name: 'admin_list_search_flags', args: {} }]);
+  });
+
+  it('does not read again when the window is focused or the network returns', async () => {
+    const { calls } = setup();
+    await screen.findByRole('table');
+    fireEvent(window, new Event('visibilitychange'));
+    fireEvent(window, new Event('focus'));
+    fireEvent(window, new Event('offline'));
+    fireEvent(window, new Event('online'));
+    expect(reads(calls)).toHaveLength(1);
   });
 
   it('reads an earlier Beirut day when it is chosen', async () => {

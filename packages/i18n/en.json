@@ -1030,7 +1030,7 @@
   "console.searchFlags.col.searches": "Searches",
   "console.searchFlags.day": "Day",
   "console.searchFlags.first": "Showing the first {{shown}} of {{total}} members.",
-  "console.searchFlags.intro": "Members with more than {{threshold}} searches in one day. Each time you read this list, it is recorded.",
+  "console.searchFlags.intro": "Members with more than {{threshold}} searches on {{day}}. Each time you read this list, it is recorded.",
   "console.searchFlags.loading": "Loading the list",
   "console.searchFlags.none": "No member passed {{threshold}} searches on this day.",
   "console.searchFlags.title": "Unusual searching",
