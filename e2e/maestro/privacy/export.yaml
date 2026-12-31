@@ -27,10 +27,11 @@ tags:
     timeout: 30000
 - tapOn:
     id: 'privacy-row-export'
-- extendedWaitUntil:
-    visible:
+# Below the fold at large text.
+- scrollUntilVisible:
+    element:
       id: 'privacy-export-request'
-    timeout: 30000
+    timeout: 60000
 - assertNotVisible: 'Your file is ready'
 - takeScreenshot: priv-02-before
 - tapOn:

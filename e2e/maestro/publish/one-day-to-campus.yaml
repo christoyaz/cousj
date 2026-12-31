@@ -51,8 +51,14 @@ tags:
 - tapOn: 'From · your start|To · where you.re heading|Where do you start\? Choose the point|Where are you heading\? Choose the point|From .*\. Change the point|To .*\. Change the point'
 - extendedWaitUntil:
     visible:
-      id: 'pin.action'
+      id: 'pin.action|map-location-explainer'
     timeout: 30000
+# At large text the question is a dialog that hides the rest of the screen, and may come a moment later.
+- extendedWaitUntil:
+    visible:
+      id: 'map-location-explainer'
+    timeout: 8000
+    optional: true
 - runFlow:
     when:
       visible:
