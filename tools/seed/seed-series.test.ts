@@ -51,13 +51,13 @@ describe('the series follow the trips they repeat', () => {
 });
 
 describe('Karim’s series (demo script §8.1 (1))', () => {
-  it('S1 runs Tuesday to Friday at 07:25 and promises CST by 08:05; his return runs Monday to Friday at 17:30', () => {
+  it('S1 runs Tuesday to Friday at 07:20 and promises CST by 08:05; his return runs Monday to Friday at 17:30', () => {
     const s1 = series.find((s) => s.key === 'S1');
     expect(s1?.driver).toBe('karim.haddad');
     expect(s1?.campus).toBe('CST');
     expect(s1?.direction).toBe('to_campus');
     expect(s1?.weekdays).toEqual([2, 3, 4, 5]);
-    expect(s1?.time).toBe('07:25');
+    expect(s1?.time).toBe('07:20');
     expect(s1?.latest).toBe('08:05');
     const r1 = series.find((s) => s.key === 'R1');
     expect(r1?.direction).toBe('from_campus');

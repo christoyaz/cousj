@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { read } from '../checks/lib/repo.ts';
 import { extrasSql } from './seed-extras.ts';
+import { impactSql } from './seed-impact.ts';
 import { ridesSql } from './seed-rides.ts';
 import { safetySql } from './seed-safety.ts';
 import { marksSql } from './seed-marks.ts';
@@ -15,7 +16,7 @@ import { seriesSql } from './seed-series.ts';
 
 type Group = 'student' | 'teacher' | 'psg';
 type State = 'active' | 'suspended' | 'banned' | 'not_onboarded';
-type Point = [number, number];
+export type Point = [number, number];
 
 interface Persona {
   username: string;
@@ -285,6 +286,62 @@ where id = ${lit(p.id)}::uuid and extensions.st_dwithin(location, ${pointSql(ref
 export function seededPoint(place: DemoPlace): Point {
   if (reference.kept.includes(place.name)) return place.point;
   return reference.corrected[place.name] ?? place.point;
+}
+
+export interface Locality {
+  id: string;
+  name: string;
+  district: string;
+  /** The wider area: the district, or for 'Other' the district's own name. */
+  area: string;
+  point: Point;
+}
+
+/** The town and village names of the place-name search (B94; supabase/seed/localities.json, public map names). */
+export function localities(): Locality[] {
+  const file = JSON.parse(read('supabase/seed/localities.json')) as {
+    localities: [string, string, string, number, number][];
+  };
+  return file.localities.map(([name, district, area, lon, lat]) => {
+    const hex = createHash('md5')
+      .update(`cousj-locality:${name}:${String(lon)}:${String(lat)}`)
+      .digest('hex');
+    const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+    return { id, name, district, area, point: [lon, lat] };
+  });
+}
+
+/** One spelling of a name: case, hyphens, "el"/"al" and doubled letters do not make another place. */
+const spellingSql = (column: string): string =>
+  `regexp_replace(regexp_replace(private.place_key(${column}, ''), '\\m(el|al) ', '', 'g'), '(.)\\1+', '\\1', 'g')`;
+
+/**
+ * The town names as SQL, for the search's own table. A town that a place within 3 km already names, under either
+ * spelling, is left to the place, so the search offers it once. A reload replaces every row with the file's.
+ */
+export function localitiesSql(): string {
+  const all = localities();
+  const values = rows(
+    all.map((l) => [
+      `${lit(l.id)}::uuid`,
+      lit(l.name),
+      `${pointSql(l.point)}::geography`,
+      lit(l.area),
+      lit(l.district),
+    ]),
+  );
+  return `-- Town and village names, read by the place-name search only (B94).
+delete from private.place_names;
+insert into private.place_names (id, name, location, locality, district)
+select v.id, v.name, v.location, v.locality, v.district
+from (values
+${values}
+) as v (id, name, location, locality, district)
+-- "El Hamra" stays beside the Hamra spot: the search matches the typed words as they are.
+where v.name = 'El Hamra' or not exists (select 1 from public.places p
+  where p.active and p.kind <> 'campus_gate' and extensions.st_dwithin(p.location, v.location, 3000)
+    and ${spellingSql('p.name')} = ${spellingSql('v.name')});
+`;
 }
 
 /** A demo point by name (a public spot or road waypoint, never a home). */
@@ -624,12 +681,14 @@ where t.id = any (array[${plan.trips.map((t) => lit(t.id)).join(', ')}]::uuid[])
 `);
   out.push(placesSql());
   out.push(keptPlacesSql());
+  out.push(localitiesSql());
   out.push(ridesSql(plan, now));
   out.push(seriesSql(plan, now));
   out.push(safetySql(plan, now));
   out.push(marksSql(plan, now));
   out.push(ratingsSql(plan, now));
   out.push(extrasSql(plan, now));
+  out.push(impactSql(plan, now));
   return out.join('\n');
 }
 

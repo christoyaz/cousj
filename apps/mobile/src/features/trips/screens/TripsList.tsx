@@ -210,15 +210,18 @@ export function TripsList({
       ListHeaderComponent={
         <View>
           {/* One radio group, each chip a radio, selected when chosen (B28's DateChips). */}
-          <DateChips
-            options={FILTERS.map((chip) => ({ value: chip.filter, label: t(chip.key) }))}
-            value={filter}
-            onChange={(value) => {
-              const chosen = FILTERS.find((chip) => chip.filter === value);
-              if (chosen !== undefined && chosen.filter !== filter) onFilterChange(chosen.filter);
-            }}
-            testID="trips.filter"
-          />
+          {/* The strip takes no height for its touch slop, and here nothing is above or below to lend it. */}
+          <View style={{ paddingVertical: theme.space['2'] }} testID="trips.filter-room">
+            <DateChips
+              options={FILTERS.map((chip) => ({ value: chip.filter, label: t(chip.key) }))}
+              value={filter}
+              onChange={(value) => {
+                const chosen = FILTERS.find((chip) => chip.filter === value);
+                if (chosen !== undefined && chosen.filter !== filter) onFilterChange(chosen.filter);
+              }}
+              testID="trips.filter"
+            />
+          </View>
           {loading ? (
             // The M12 loading boards: "Upcoming" over the placeholder rows.
             <View style={{ paddingTop: theme.space['4'], gap: theme.space['3'] }}>

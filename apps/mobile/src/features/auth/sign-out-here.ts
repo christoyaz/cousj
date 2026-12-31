@@ -17,11 +17,11 @@ import { LargeSecureStore } from '../../lib/large-secure-store';
 import { unregisterPush } from '../../lib/push-native';
 import { clearWaitingSends } from '../chat/waiting-sends';
 import { clearOfflineCards } from '../offline-card';
+import { removeStoredSession } from '../../lib/stored-session';
 import { SESSION_STORAGE_KEY, getSupabase } from '../../lib/supabase';
 import { endLiveSharing, liveSharingTripId } from '../live/live-start';
 import { stopLiveSharing } from '../live/live-task';
 import { prepareProviderSignOut } from './provider-sign-out';
-import { removeStoredSession } from './sign-in';
 
 /** What each step may take before the sign-out goes on without it. */
 const STEP_WAIT_MS = 3_000;

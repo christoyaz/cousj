@@ -22,6 +22,7 @@ import {
   type DecisionValue,
 } from './decide';
 import { contestLabel } from './labels';
+import { CARD, CHOICE, RADIO } from '../look';
 
 // Long enough for a slow link, short enough that a stuck call frees the dialog; the request id makes a retry safe.
 const CALL_LIMIT_MS = 20_000;
@@ -45,8 +46,15 @@ function Choice({
   onSelect: () => void;
 }) {
   return (
-    <label className="flex min-h-12 items-center gap-3">
-      <input type="radio" name={name} value={value} checked={checked} onChange={onSelect} />
+    <label className={CHOICE}>
+      <input
+        className={RADIO}
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onSelect}
+      />
       {label}
     </label>
   );
@@ -242,10 +250,7 @@ export function DecidePanel({
     );
   }
   return (
-    <section
-      aria-labelledby="decide-title"
-      className="grid gap-4 rounded-md border border-border p-4"
-    >
+    <section aria-labelledby="decide-title" className={`grid gap-4 ${CARD}`}>
       <h2 id="decide-title" className="text-lg font-semibold">
         {title}
       </h2>

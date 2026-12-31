@@ -1,23 +1,27 @@
 # Performance baseline (B49)
 
-Sizes measured Thu 24 December 2026 on commit `c2d5d9a`, from a clean build (the output folders removed first), in a
+Console sizes measured Thu 24 December 2026 (the app's on 27 December, below), first on commit `c2d5d9a`, from a clean build (the output folders removed first), in a
 Linux cloud machine with 4 CPU cores and Node 24. The sizes are in bytes and in [bundle-baseline.json](bundle-baseline.json).
 
 ## Sizes (checked on every pull request)
 
 | What                                                       | Measured    | Budget (05 §16)    |
 | ---------------------------------------------------------- | ----------- | ------------------ |
-| App JavaScript, Android Hermes bytecode (`staging` export) | 7,479,338 B | ≤ 6 MB: **over**   |
+| App JavaScript, Android Hermes bytecode (`staging` export) | 8,221,117 B | ≤ 6 MB: **over**   |
 | Console, first load (files `index.html` names, gzip)       | 267,901 B   | none in the design |
 | Console, all JavaScript and CSS (gzip)                     | 804,987 B   | none in the design |
 
+**New app baseline (the student, Sun 27 December 2026):** the app's JavaScript is 8,221,117 B on `main` at
+`7c00d59d5`, so the check now fails above about 9.04 MB (the same 10 %). It grew from 7,479,338 B with the features
+landed since 24 December. The console figures keep their 24 December measurements.
+
 The console's total was measured again on 24 December 2026 with the campus map preview (ADR 0025): the map library
-is a chunk read only on a campus page. The other sizes are those of `c2d5d9a`.
+is a chunk read only on a campus page. The console's first load is that of `c2d5d9a`.
 
 `pnpm mobile:bundle` and `pnpm console:build` run `tools/checks/bundle-budget.ts`. It **fails** when a size is more
 than 10 % over the table above: accept the growth by changing `bundle-baseline.json`, with its date and commit, in the
 same pull request (the recorded exception of 05 §16). It only **warns** when the app's JavaScript is over 6 MB. **The
-app is over that budget now**, by about 1.5 MB (25 %), so every app bundle warns until it shrinks or the budget changes.
+app is over that budget now**, by about 2.2 MB (37 %), so every app bundle warns until it shrinks or the budget changes.
 
 "First load" counts what `index.html` names. The sign-in page then fetches its own page file and the font, which are not
 in that number (its page file is in the total).

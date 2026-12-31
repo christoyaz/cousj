@@ -1,9 +1,8 @@
 // ConversationRow (05 M14, S0-119 "two lines like a messaging app"; the S10-Chats board R2): one row of the
-// Chats tab. The initials avatar (07's size.avatar.md, 40 dp: 05 asks 48 dp, which 07 has no size for, so
-// 07 wins and the gap is on the board-differences list), the other member's full name with the Verified
+// Chats tab. The initials avatar (48 dp, as 05 asks and the board draws; grey on a read-only row), the
+// other member's full name with the Verified
 // check only when earned, kept after a cut name, and the time of the last message at the end of line 1;
-// the last message on line 2, "You: " before mine, in the stronger weight (cardTitle over body, as
-// NotificationRow's title) with the red CountBadge while unread; a read-only row greyed, starting
+// the last message on line 2, "You: " before mine, at the secondary size, semibold with the red CountBadge while unread; a read-only row greyed, starting
 // "Read-only · " (still unread, it keeps the weight and the count, its texts grey). A 1 dp line
 // under it. The whole row is one button read as one ("Karim Haddad, Verified, 1 unread, I'll be at
 // the bus stop at 07:40, 07:12"). It takes preformatted strings: the Chats screen (M14) formats the
@@ -92,14 +91,14 @@ export function ConversationRow({
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.space['3'],
-          paddingVertical: theme.space['3'],
+          paddingVertical: theme.space['5'], // about 90 dp a row (M14)
           borderBottomWidth: 1,
           // The board's line is #ECECF2, which is no token: outlineVariant, as NotificationRow's.
           borderBottomColor: theme.colors.outlineVariant,
         }}
       >
         {people === undefined ? (
-          <Avatar name={name} size="md" testID={`${testID}-avatar`} />
+          <Avatar name={name} size="row" muted={readOnly} testID={`${testID}-avatar`} />
         ) : (
           <StackedAvatars names={people} />
         )}
@@ -148,7 +147,10 @@ export function ConversationRow({
             style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
           >
             <AppText
-              role={unread ? 'cardTitle' : 'body'}
+              // The secondary size, so the message never reads bigger than the name (M14).
+              role={unread ? 'sectionTitle' : 'secondary'}
+              // A message, not a heading: the role is borrowed for its weight only.
+              accessibilityRole="text"
               numberOfLines={1}
               testID={`${testID}-message`}
               style={{ flex: 1, color: unread && !readOnly ? ink : muted }}

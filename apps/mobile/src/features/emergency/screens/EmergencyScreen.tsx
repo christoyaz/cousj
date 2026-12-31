@@ -53,12 +53,7 @@ export function EmergencyScreen({
           gap: theme.space['1'],
         }}
       >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back')}
-          onPress={onBack}
-          color="onSurface"
-        />
+        <AppIconButton icon="back" accessibilityLabel={t('common.back')} onPress={onBack} />
         <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
           {t('emergency.title')}
         </AppText>
@@ -75,6 +70,8 @@ export function EmergencyScreen({
           const label = known === undefined ? served : t(known);
           return (
             <Card
+              // The page is white, so the call card needs its edge.
+              outlined
               key={number}
               onPress={() => onCall(number)}
               accessibilityLabel={t('emergency.call.a11y', { label, number })}

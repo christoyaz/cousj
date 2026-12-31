@@ -42,10 +42,8 @@ describe('PublishReviewScreen (M20)', () => {
 
   it('shows a trip to the campus: the start, the campus, the day, the times and the seats', async () => {
     await renderWithI18n(<PublishReviewScreen form={toCampus} campus={campus} {...handlers} />);
-    expect(screen.getByText('From · your start')).toBeOnTheScreen();
     expect(screen.getByText('Kaslik exit')).toBeOnTheScreen();
-    expect(screen.getByText('To · campus')).toBeOnTheScreen();
-    expect(screen.getByText('CST Mar Roukoz')).toBeOnTheScreen();
+    expect(screen.getByText('To CST Mar Roukoz')).toBeOnTheScreen();
     expect(screen.getByText('Tue 15 Dec')).toBeOnTheScreen();
     expect(screen.getByText('Leave 07:25 · at CST by 08:05')).toBeOnTheScreen();
     expect(screen.getByText('3 seats')).toBeOnTheScreen();
@@ -61,8 +59,10 @@ describe('PublishReviewScreen (M20)', () => {
 
   it('shows a trip from the campus with its departure and no promise', async () => {
     await renderWithI18n(<PublishReviewScreen form={fromCampus} campus={campus} {...handlers} />);
-    expect(screen.getByText('From · campus')).toBeOnTheScreen();
-    expect(screen.getByText("To · where you're heading")).toBeOnTheScreen();
+    expect(screen.getByTestId('publish-fact-place')).toHaveTextContent(
+      'From CST Mar RoukozKaslik exit',
+      { exact: false },
+    );
     expect(screen.getByText('Leave CST at 17:30')).toBeOnTheScreen();
     expect(screen.getByText('1 seat')).toBeOnTheScreen();
     expect(screen.queryByText(/ by /)).toBeNull();

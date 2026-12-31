@@ -45,8 +45,20 @@ describe('DateChips (07 §5.2)', () => {
   // and below needs room inside the scrolled content, (touchMin - the 32 dp chip) / 2 on each side.
   it('leaves room in the row for the chips’ slop, so their 48 dp target is not clipped', async () => {
     await renderWithI18n(<DateChips options={OPTIONS} value="2026-10-12" onChange={jest.fn()} />);
-    expect(screen.getByTestId('date-chips')).toHaveProp('contentContainerStyle', {
+    expect(screen.getByTestId('date-chips').props.contentContainerStyle).toMatchObject({
       paddingVertical: (tokens.size.touchMin - tokens.space['7']) / 2,
+    });
+  });
+
+  it('takes no height for its touch slop and runs to the screen edge (publish-pin-16, 17)', async () => {
+    await renderWithI18n(
+      <DateChips options={[{ value: 'a', label: 'Today' }]} value="a" onChange={jest.fn()} />,
+    );
+    const strip = screen.getByTestId('date-chips');
+    expect(strip).toHaveStyle({ marginVertical: -8, marginEnd: -tokens.layout.gutter });
+    expect(strip.props.contentContainerStyle).toMatchObject({
+      paddingVertical: 8,
+      paddingEnd: tokens.layout.gutter,
     });
   });
 });

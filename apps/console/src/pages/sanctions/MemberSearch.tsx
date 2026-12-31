@@ -10,7 +10,10 @@ import { ReadFailure, unwrap } from '../../api/read-failure';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
-import { statusLabel } from './labels';
+import { accountTone, statusLabel } from './labels';
+import { StatusBadge } from '../../components/StatusBadge';
+import { HIT_LIST, Initials } from '../hits';
+import { CARD, SELECT } from '../look';
 
 type Mode = 'name' | 'email';
 
@@ -48,11 +51,11 @@ export function MemberSearch({
 
   return (
     <section aria-label={t('console.sanctions.search.title')} className="grid gap-4">
-      <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
+      <form className={`flex flex-wrap items-end gap-3 ${CARD}`} onSubmit={submit}>
         <label className="grid gap-1 text-sm font-medium">
           {t('console.sanctions.search.mode')}
           <select
-            className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className={SELECT}
             value={mode}
             onChange={(event) => setMode(event.target.value === 'email' ? 'email' : 'name')}
           >
@@ -89,9 +92,10 @@ export function MemberSearch({
       </p>
       {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>
-          <ul aria-label={t('console.sanctions.search.results')} className="grid gap-2">
+          <ul aria-label={t('console.sanctions.search.results')} className={HIT_LIST}>
             {found.data.rows.map((hit) => (
-              <li key={hit.user_id} className="flex flex-wrap items-center gap-3">
+              <li key={hit.user_id} className="flex flex-wrap items-center gap-3 px-4 py-2">
+                <Initials name={hit.display_name} />
                 <Button
                   variant="outline"
                   onClick={() => onChoose(hit.user_id, hit.display_name)}
@@ -99,7 +103,10 @@ export function MemberSearch({
                 >
                   {hit.display_name}
                 </Button>
-                <span className="text-muted-foreground">{statusLabel(t, hit.account_status)}</span>
+                <StatusBadge
+                  tone={accountTone(hit.account_status)}
+                  label={statusLabel(t, hit.account_status)}
+                />
               </li>
             ))}
           </ul>

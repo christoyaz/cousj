@@ -16,8 +16,8 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 
 const POLL_MS = 60_000;
-const TILE =
-  'flex h-full min-h-16 items-center gap-3 rounded-lg p-4 font-semibold shadow-card underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+const LINK =
+  'inline-flex min-h-12 items-center gap-3 rounded-md px-2 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 interface NeedsRow {
   key: string;
@@ -125,16 +125,16 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
         {rows.length === 0 ? (
           <p>{t('console.overview.needs.empty')}</p>
         ) : (
-          <ul aria-labelledby="overview-needs" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul aria-labelledby="overview-needs" className="grid gap-1">
             {rows.map((row) => (
               <li key={row.key}>
                 <Link
                   to={row.to}
-                  className={`${TILE} ${row.overdue ? 'border border-destructive bg-card text-destructive' : 'bg-card text-primary'}`}
+                  className={`${LINK} ${row.overdue ? 'text-destructive font-semibold' : 'text-primary'}`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`size-3 shrink-0 rounded-full ${row.overdue ? 'bg-destructive' : 'bg-muted'}`}
+                    className={`size-3 rounded-full ${row.overdue ? 'bg-destructive' : 'bg-muted'}`}
                   />
                   {t(`console.overview.needs.${row.key}`, { count: row.count })}
                 </Link>
@@ -158,12 +158,12 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
             role="region"
             aria-label={t('console.overview.campuses.title')}
             tabIndex={0}
-            className="max-w-3xl overflow-x-auto rounded-lg bg-card shadow-card focus-visible:outline-2 focus-visible:outline-ring"
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <table className="w-full border-collapse text-start">
+            <table className="w-full max-w-3xl border-collapse text-start">
               <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
               <thead>
-                <tr className="border-b border-border bg-page text-xs text-muted-foreground">
+                <tr className="border-b border-border">
                   <th scope="col" className="p-2 text-start">
                     {t('console.overview.campuses.col.campus')}
                   </th>

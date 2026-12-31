@@ -3,7 +3,7 @@
 // privacy line and no expiry line, and "Post my request" with its busy and error states. Typed props, no server.
 import { fireEvent, screen } from '@testing-library/react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
-import { renderWithI18n } from '../../../test/render';
+import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { PostRequestSheet, type PostRequestSheetProps } from '../screens/PostRequestSheet';
 
 const SAT = new Date('2026-12-26T09:00:00Z'); // Sat 26 Dec, 11:00 in Beirut
@@ -19,6 +19,9 @@ const sheet = (over: Partial<PostRequestSheetProps> = {}) => (
     {...over}
   />
 );
+/** The summary card's texts, in the order a screen reader meets them. */
+const expectEnds = (wanted: string[]) =>
+  expect(visibleTexts().filter((text) => wanted.includes(text))).toEqual(wanted);
 const submit = () => screen.getByRole('button', { name: 'Post my request' });
 
 describe('PostRequestSheet (05 M24)', () => {
@@ -29,26 +32,26 @@ describe('PostRequestSheet (05 M24)', () => {
       'testID',
       'sheet-title',
     );
-    expect(screen.getByText('Jal el Dib, main road to CST Mar Roukoz')).toBeOnTheScreen();
-    expect(screen.getByText('Mon 28 Dec, arrive by 07:55')).toBeOnTheScreen();
+    expectEnds(['From · pickup point', 'Jal el Dib, main road', 'To · campus', 'CST Mar Roukoz']);
+    expect(screen.getByText('Mon 28 Dec · arrive by 07:55')).toBeOnTheScreen();
   });
 
   it('reads the day in full for the screen reader, and says Today and Tomorrow by the Beirut calendar', async () => {
     await renderWithI18n(sheet());
-    expect(screen.getByText('Mon 28 Dec, arrive by 07:55')).toHaveProp(
+    expect(screen.getByText('Mon 28 Dec · arrive by 07:55')).toHaveProp(
       'accessibilityLabel',
       'Monday 28 December, arrive by 07:55',
     );
     await renderWithI18n(sheet({ at: new Date('2026-12-26T14:00:00Z') }));
-    expect(screen.getByText('Today, arrive by 16:00')).toBeOnTheScreen();
+    expect(screen.getByText('Today · arrive by 16:00')).toBeOnTheScreen();
     await renderWithI18n(sheet({ at: new Date('2026-12-27T14:00:00Z') }));
-    expect(screen.getByText('Tomorrow, arrive by 16:00')).toBeOnTheScreen();
+    expect(screen.getByText('Tomorrow · arrive by 16:00')).toBeOnTheScreen();
   });
 
   it('from a campus the trip reads from the campus to the point, leave at', async () => {
     await renderWithI18n(sheet({ direction: 'from_campus' }));
-    expect(screen.getByText('CST Mar Roukoz to Jal el Dib, main road')).toBeOnTheScreen();
-    expect(screen.getByText('Mon 28 Dec, leave at 07:55')).toBeOnTheScreen();
+    expectEnds(['From · campus', 'CST Mar Roukoz', 'To · drop-off point', 'Jal el Dib, main road']);
+    expect(screen.getByText('Mon 28 Dec · leave at 07:55')).toBeOnTheScreen();
   });
 
   it('shows no privacy line and no "shown until" line (the student: keep it short)', async () => {

@@ -66,7 +66,6 @@ export function LegalDocumentScreen({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
           testID="legal-document-back"
         />
         {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}

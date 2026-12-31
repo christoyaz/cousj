@@ -17,8 +17,11 @@ minimumReleaseAge: 10080
 # Security fixes taken before their 7 days (ADR 0005): cross-spawn 7.1.2 fixes GHSA-ghv9-86vm-4v8m
 # (critical), GHSA-w3gc-668g-rf8f (high) and GHSA-m6qr-m48x-3xhh, command injections on Windows, and 7.1.0's
 # regression that broke npm and npx (published 29 Nov 2026, the same maintainer; files match tag v7.1.2).
+# node-forge 1.5.0 fixes GHSA-4f24-j528-49r3 and the other advisories of 27 Dec 2026 (published that day, the
+# same maintainer; its sources match tag v1.5.0).
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
+  - node-forge@1.5.0
 
 # Unreviewed dependency build scripts fail the install; each entry is reviewed in the PR that adds it.
 strictDepBuilds: true
@@ -65,9 +68,10 @@ overrides:
   # not fail), and both go.
   'query-string>decode-uri-component': 0.5.1
   # Expo's CLI and its code-signing package take node-forge ^1.3; 1.4.3 fixes the 1.4.0 and 1.4.1 advisories,
-  # GHSA-86w9-cpqp-85rv among them (Nov 2026); 1.4.4 fixes GHSA-w73w-hhm4-q25p (Dec 2026). Development and CI
+  # GHSA-86w9-cpqp-85rv among them (Nov 2026); 1.4.4 fixes GHSA-w73w-hhm4-q25p (Dec 2026); 1.5.0 fixes
+  # GHSA-4f24-j528-49r3 and the others of 27 Dec 2026 (see minimumReleaseAgeExclude above). Development and CI
   # only, never in the app.
-  'node-forge': 1.4.4
+  'node-forge': 1.5.0
   # Expo 57.0.32 moves Expo's own tooling to glob 14 and minimatch 11, past GHSA-3g3m-2fjr-6pw4 and
   # GHSA-g3hv-75wg-m249 (Nov 2026, evidence/deps/osv-december.md). Two users are left behind:
   # @expo/fingerprint 0.20.15 still asks for glob 13 (0.20.16 drops glob), and ESLint, typescript-eslint

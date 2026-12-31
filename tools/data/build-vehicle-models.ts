@@ -63,6 +63,7 @@ const GEARBOX: Record<string, string> = {
   'VARIATION CONTINUE': 'CVT',
 };
 const FIRST_YEAR = 2005;
+const HYBRID_NAME: Partial<Record<Powertrain, string>> = { hev: 'hybrid', phev: 'plug-in hybrid' };
 
 export function parseCsv(text: string, delimiter: string): Record<string, string>[] {
   const lines: string[][] = [];
@@ -153,7 +154,8 @@ function seedRow(f: Figure): SeedRow {
     slug: slugify(f.source, f.make, f.model, f.powertrain, f.variant, f.year),
     make: f.make,
     model: f.model,
-    variant: f.variant,
+    // The picker shows no powertrain, so a hybrid says so: several share their engine and gearbox with a petrol car.
+    variant: `${f.variant} ${HYBRID_NAME[f.powertrain] ?? ''}`.trim(),
     model_year_from: f.year,
     model_year_to: f.year,
     alias_of: '',

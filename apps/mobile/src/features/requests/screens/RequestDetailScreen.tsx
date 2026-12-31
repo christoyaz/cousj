@@ -33,6 +33,7 @@ import { RIPPLE } from '../../../ui/state';
 import { MemberName } from '../components/parts';
 import type { InviteToQuote, RequestDetail, RequestToQuote } from '../types';
 import { useConnection } from '../../../lib/connection';
+import { FloatingBack } from '../../trip/components/FloatingBack';
 import { OfflineNotice, OfflineNoticeAtTop, OfflineReason } from '../../connection';
 
 /** A request on my trip before its insert quote is in, or after it was refused. */
@@ -47,6 +48,10 @@ export interface RequestDetailScreenProps {
   detail: RequestDetail | AwaitingQuote;
   /** The map band above the answer (05 M29, S0-108): the current route, the new one dashed, the request point. */
   map?: ReactNode;
+  /** Leaves the page: the round Back over the map (M29). */
+  onBack?: () => void;
+  /** An invite's cost share, under what it offers (05 M29). */
+  cost?: ReactNode;
   /** Asks for the insert quote again, after its error. */
   onRetryQuote?: () => void;
   /** The trip changed while the driver looked (S-STALE): the numbers shown are new. */
@@ -102,6 +107,8 @@ function Line(props: {
 export function RequestDetailScreen({
   detail,
   map,
+  onBack,
+  cost,
   onRetryQuote,
   stale = false,
   acceptError,
@@ -215,138 +222,178 @@ export function RequestDetailScreen({
     else setConfirming(true);
   };
 
+  const mapped = map !== undefined && map !== null;
+  // Over a map the answer is a sheet as high as its content; it scrolls when large text leaves it less room.
+  // The handle is drawn only, as on the board: nothing is under the fold to drag up.
+  const sheet = mapped
+    ? ({
+        flexShrink: 1,
+        marginTop: -theme.radius.xl,
+        borderTopStartRadius: theme.radius.xl,
+        borderTopEndRadius: theme.radius.xl,
+        backgroundColor: theme.colors.surface,
+        overflow: 'hidden',
+      } as const)
+    : ({ flex: 1 } as const);
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View style={{ flex: 1 }} {...(confirming ? HIDDEN : {})}>
         {map}
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: tokens.layout.gutter,
-            paddingVertical: theme.space['4'],
-            gap: theme.space['3'],
-          }}
-        >
-          {/* With no map above it, the strip is the first thing under the status bar. */}
-          {map === undefined || map === null ? <OfflineNoticeAtTop /> : <OfflineNotice />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
-            <Avatar name={otherMember.name} />
-            <View style={{ flex: 1, gap: theme.space['1'] }}>
-              <Pressable
-                accessible
-                accessibilityRole={onOpenPerson === undefined ? 'header' : 'button'}
-                accessibilityLabel={heading}
-                accessibilityHint={
-                  onOpenPerson === undefined ? undefined : t('person.open.a11yHint')
-                }
-                onPress={onOpenPerson}
-                android_ripple={
-                  onOpenPerson === undefined
-                    ? undefined
-                    : { color: withAlpha(theme.colors.onSurface, RIPPLE) }
-                }
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  columnGap: theme.space['1'],
-                  minHeight: theme.size.touchMin,
-                  alignItems: 'center',
-                }}
-              >
-                <MemberName member={otherMember} />
-                <AppText role="body" style={{ color: theme.colors.onSurface }}>
-                  {asked}
-                </AppText>
-              </Pressable>
-              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                {toCampus ? t('trip.line.short.to', day) : t('trip.line.short.from', day)}
-              </AppText>
-            </View>
-          </View>
-          <ReliabilityCounts reliability={otherMember.reliability} />
-          {/* The quote's state changes while the driver looks: a reader hears it (review round 1). */}
-          <View accessibilityLiveRegion="polite" testID="request-detail-stale">
-            {stale ? <Line icon="status.info" text={t('request.detail.stale')} /> : null}
-          </View>
-          {lines.map((line) => (
-            <Line
-              key={line.icon}
-              {...line}
-              testID={line.late === true ? 'request-detail-late-icon' : undefined}
+        <View testID={mapped ? 'request-sheet' : undefined} style={sheet}>
+          {mapped ? (
+            <View
+              testID="request-sheet-handle"
+              {...HIDDEN}
+              style={{
+                alignSelf: 'center',
+                marginTop: theme.space['3'],
+                width: theme.space['7'],
+                height: theme.space['1'],
+                borderRadius: theme.radius.full,
+                backgroundColor: theme.colors.onSurfaceVariant,
+              }}
             />
-          ))}
-          <View
-            accessibilityLiveRegion="polite"
-            testID="request-detail-quote-state"
-            style={{ gap: theme.space['3'] }}
+          ) : null}
+          <ScrollView
+            style={{ flexGrow: mapped ? 0 : 1 }}
+            contentContainerStyle={{
+              paddingHorizontal: tokens.layout.gutter,
+              paddingVertical: theme.space['4'],
+              gap: theme.space['3'],
+            }}
           >
-            {pending?.status === 'loading' ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
-                <AppProgress />
+            {/* With no map above it, the strip is the first thing under the status bar. */}
+            {map === undefined || map === null ? <OfflineNoticeAtTop /> : <OfflineNotice />}
+            {/* The name keeps its 48 dp, its words at the foot, so the date sits right under them (M29). */}
+            <View
+              testID="request-detail-header"
+              style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.space['3'] }}
+            >
+              <Avatar name={otherMember.name} />
+              <View style={{ flex: 1 }}>
+                <Pressable
+                  accessible
+                  accessibilityRole={onOpenPerson === undefined ? 'header' : 'button'}
+                  accessibilityLabel={heading}
+                  accessibilityHint={
+                    onOpenPerson === undefined ? undefined : t('person.open.a11yHint')
+                  }
+                  onPress={onOpenPerson}
+                  android_ripple={
+                    onOpenPerson === undefined
+                      ? undefined
+                      : { color: withAlpha(theme.colors.onSurface, RIPPLE) }
+                  }
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    columnGap: theme.space['1'],
+                    minHeight: theme.size.touchMin,
+                    alignItems: 'center',
+                    alignContent: 'flex-end',
+                  }}
+                >
+                  <MemberName member={otherMember} />
+                  <AppText role="body" style={{ color: theme.colors.onSurface }}>
+                    {asked}
+                  </AppText>
+                </Pressable>
                 <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {detail.kind === 'invite'
-                    ? t('request.detail.quoting.invite')
-                    : t('request.detail.quoting')}
+                  {toCampus ? t('trip.line.short.to', day) : t('trip.line.short.from', day)}
                 </AppText>
               </View>
-            ) : null}
-            {pending?.status === 'error'
-              ? (() => {
-                  const { key, params } = errorText(pending.error, QUOTE_REF);
-                  return (
-                    <View style={{ alignItems: 'flex-start', gap: theme.space['1'] }}>
-                      <Line icon="status.error" late alert text={t(key, params)} />
-                      {onRetryQuote === undefined ? null : (
-                        <AppButton
-                          variant="text"
-                          label={t('common.tryAgain')}
-                          onPress={onRetryQuote}
-                        />
-                      )}
-                    </View>
-                  );
-                })()
-              : null}
-            {acceptError === undefined
-              ? null
-              : (() => {
-                  const { key, params } = errorText(acceptError, ACCEPT_REF);
-                  return <Line icon="status.error" late alert text={t(key, params)} />;
-                })()}
-          </View>
-          {detail.note === undefined ? null : (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: theme.space['3'],
-                padding: theme.space['3'],
-                borderRadius: theme.radius.md,
-                backgroundColor: theme.colors.elevation.level2,
-              }}
-            >
-              <AppIcon name="note" size="sm" color="onSurfaceVariant" />
-              <AppText role="secondary" style={{ color: theme.colors.onSurface, flexShrink: 1 }}>
-                {t('request.detail.note', { note: detail.note })}
-              </AppText>
             </View>
-          )}
-        </ScrollView>
-        <OfflineReason />
-        <ActionBar
-          start={{
-            label: t('request.actions.decline'),
-            onPress: onDecline,
-            loading: busy === 'decline',
-            disabled: busy === 'accept' || offline,
-          }}
-          primary={{
-            label: t('request.actions.accept'),
-            icon: 'accept',
-            onPress: accept,
-            loading: busy === 'accept',
-            disabled: busy === 'decline' || pending !== undefined || offline,
-          }}
-        />
+            <ReliabilityCounts reliability={otherMember.reliability} />
+            {/* The quote's state changes while the driver looks: a reader hears it (review round 1). */}
+            <View accessibilityLiveRegion="polite" testID="request-detail-stale">
+              {stale ? <Line icon="status.info" text={t('request.detail.stale')} /> : null}
+            </View>
+            {lines.map((line) => (
+              <Line
+                key={line.icon}
+                {...line}
+                testID={line.late === true ? 'request-detail-late-icon' : undefined}
+              />
+            ))}
+            <View
+              accessibilityLiveRegion="polite"
+              testID="request-detail-quote-state"
+              style={{ gap: theme.space['3'] }}
+            >
+              {pending?.status === 'loading' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+                  <AppProgress />
+                  <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {detail.kind === 'invite'
+                      ? t('request.detail.quoting.invite')
+                      : t('request.detail.quoting')}
+                  </AppText>
+                </View>
+              ) : null}
+              {pending?.status === 'error'
+                ? (() => {
+                    const { key, params } = errorText(pending.error, QUOTE_REF);
+                    return (
+                      <View style={{ alignItems: 'flex-start', gap: theme.space['1'] }}>
+                        <Line icon="status.error" late alert text={t(key, params)} />
+                        {onRetryQuote === undefined ? null : (
+                          <AppButton
+                            variant="text"
+                            label={t('common.tryAgain')}
+                            onPress={onRetryQuote}
+                          />
+                        )}
+                      </View>
+                    );
+                  })()
+                : null}
+              {acceptError === undefined
+                ? null
+                : (() => {
+                    const { key, params } = errorText(acceptError, ACCEPT_REF);
+                    return <Line icon="status.error" late alert text={t(key, params)} />;
+                  })()}
+            </View>
+            {cost}
+            {detail.note === undefined ? null : (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: theme.space['3'],
+                  padding: theme.space['3'],
+                  borderRadius: theme.radius.md,
+                  backgroundColor: theme.colors.elevation.level2,
+                }}
+              >
+                <AppIcon name="note" size="sm" color="onSurfaceVariant" />
+                <AppText role="secondary" style={{ color: theme.colors.onSurface, flexShrink: 1 }}>
+                  {t('request.detail.note', { note: detail.note })}
+                </AppText>
+              </View>
+            )}
+          </ScrollView>
+          <OfflineReason />
+          <ActionBar
+            start={{
+              label: t('request.actions.decline'),
+              onPress: onDecline,
+              loading: busy === 'decline',
+              disabled: busy === 'accept' || offline,
+            }}
+            primary={{
+              label: t('request.actions.accept'),
+              icon: 'accept',
+              onPress: accept,
+              loading: busy === 'accept',
+              disabled: busy === 'decline' || pending !== undefined || offline,
+            }}
+          />
+        </View>
+        {mapped && onBack !== undefined ? (
+          <FloatingBack onBack={onBack} testID="request.back" />
+        ) : null}
       </View>
       <ConfirmSheet
         visible={confirming}

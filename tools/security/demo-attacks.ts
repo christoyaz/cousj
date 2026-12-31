@@ -37,6 +37,8 @@ interface World {
   outsider: Who;
   tripId: string;
   sessionId: string;
+  /** A completed ride of the passenger with the driver, rated by the passenger only. */
+  rideId: string;
 }
 interface Result {
   refused: boolean;
@@ -204,6 +206,94 @@ export const ATTACKS: Attack[] = [
       };
     },
   },
+  {
+    id: 'rating-row',
+    title: 'Read a single rating about yourself',
+    run: async ({ ports, driver, rideId }) => {
+      const attempt = await ports.rest(
+        'GET',
+        `ratings?select=stars&booking_id=eq.${rideId}`,
+        driver.jwt,
+      );
+      const totals = await ports.rest('POST', 'rpc/get_my_rating_summary', driver.jwt, {});
+      return {
+        refused: attempt.status === 403 && attempt.code === '42501',
+        proven: totals.status === 200,
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'rating-stranger',
+    title: 'Rate a ride one was not on',
+    run: async ({ ports, driver, outsider, rideId }) => {
+      const send = (who: Who, tags: string[]) =>
+        ports.rest('POST', 'rpc/submit_rating', who.jwt, {
+          p_booking_id: rideId,
+          p_stars: 1,
+          p_tags: tags,
+          p_client_request_id: randomUUID(),
+        });
+      const attempt = await send(outsider, []);
+      // A party to the ride gets past the check on who was on it, and is stopped by a tag a passenger cannot have:
+      // nothing is written.
+      const control = await send(driver, ['safe_driving']);
+      return {
+        refused: attempt.status === 404 && attempt.hint === 'errors.not_found',
+        proven: control.hint === 'errors.invalid_input' && control.details.includes('"tags"'),
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'stats',
+    title: 'Read the admin statistics as a member',
+    run: async ({ ports, outsider }) => {
+      const attempt = await ports.rest('POST', 'rpc/admin_stats', outsider.jwt, {
+        p_from: '2026-12-01',
+        p_to: '2026-12-31',
+      });
+      // The app's own refusal shows the function was found and its staff check answered.
+      return {
+        refused: attempt.status === 403 && attempt.hint === 'errors.forbidden',
+        proven: attempt.status === 200 || attempt.hint.startsWith('errors.'),
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'places',
+    title: 'Search places without signing in',
+    run: async ({ ports, outsider }) => {
+      const send = (bearer: string | null) =>
+        ports.rest('POST', 'rpc/search_places', bearer, { p_query: 'kaslik' });
+      const attempt = await send(null);
+      const control = await send(outsider.jwt);
+      return {
+        refused: denied(attempt),
+        // A member is answered: with places, or with the switch's own refusal while it is off.
+        proven: control.status === 200 || control.hint === 'errors.invalid_input',
+        seen: said(attempt),
+      };
+    },
+  },
+  {
+    id: 'switches',
+    title: "Read another member's notification switches",
+    run: async ({ ports, driver, outsider }) => {
+      const attempt = await ports.rest(
+        'GET',
+        `notification_preferences?select=member_id&member_id=eq.${driver.uid}`,
+        outsider.jwt,
+      );
+      const own = await ports.rest('POST', 'rpc/get_notification_preferences', driver.jwt, {});
+      return {
+        refused: denied(attempt),
+        proven: own.status === 200 || own.hint === 'errors.invalid_input',
+        seen: said(attempt),
+      };
+    },
+  },
 ];
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -211,6 +301,8 @@ const UUID = /^[0-9a-f-]{36}$/;
 const TRIP = '00000000-0000-4000-8000-00000000a771';
 const BOOKING = '00000000-0000-4000-8000-00000000a772';
 const SESSION = '00000000-0000-4000-8000-00000000a773';
+const PAST_TRIP = '00000000-0000-4000-8000-00000000a774';
+const RIDE = '00000000-0000-4000-8000-00000000a775';
 
 /**
  * Removes the planted rows. An attempt that got through may have left rows that refuse deletion (arrival events are
@@ -223,18 +315,28 @@ const CLEAR = `begin;
   delete from public.disputes where trip_id = '${TRIP}';
   set local session_replication_role = origin;
   delete from public.live_sessions where id = '${SESSION}';
-  delete from public.bookings where id = '${BOOKING}';
-  delete from public.trips where id = '${TRIP}';
+  delete from public.ratings where booking_id = '${RIDE}';
+  delete from public.bookings where id in ('${BOOKING}', '${RIDE}');
+  delete from public.trips where id in ('${TRIP}', '${PAST_TRIP}');
   commit;`;
 
-/** A trip of the driver that is under way, the passenger's seat on it and its live session; returns the undo. */
+/** A trip of the driver that is under way with the passenger's seat and live session, and a past ride the passenger has
+ * rated; returns the undo. */
 function plant(world: World): () => void {
   const { ports, driver, passenger, outsider } = world;
   const ids = [driver, passenger, outsider].map((who) => `'${who.uid}'`).join(', ');
+  // Planted rows still there mean a run was killed before its undo, so the ratings switch it turned on is still on.
+  const killed = ports.sql(`select count(*) from public.trips where id = '${PAST_TRIP}';`) === '1';
+  // Off first: the planted rows are the sign of the killed run, and CLEAR removes them.
+  if (killed)
+    ports.sql(
+      `update public.app_settings set value = 'false'::jsonb where key = 'features.ratings';`,
+    );
   ports.sql(CLEAR);
-  const flag = ports.sql(
-    `select value from public.app_settings where key = 'features.live_location';`,
-  );
+  const flags = ['features.live_location', 'features.ratings'].map((key) => ({
+    key,
+    value: ports.sql(`select value from public.app_settings where key = '${key}';`),
+  }));
   const staff = ports.sql(
     `select count(*) from public.user_roles where user_id in ('${outsider.uid}', '${passenger.uid}');`,
   );
@@ -244,9 +346,11 @@ function plant(world: World): () => void {
     ports.sql(
       [
         CLEAR,
-        flag === ''
-          ? ''
-          : `update public.app_settings set value = '${flag}'::jsonb where key = 'features.live_location';`,
+        ...flags.map(({ key, value }) =>
+          value === ''
+            ? ''
+            : `update public.app_settings set value = '${value}'::jsonb where key = '${key}';`,
+        ),
         reset === ''
           ? ''
           : `update public.profile_private set onboarded_at = null where user_id in (${reset});`,
@@ -284,7 +388,23 @@ function plant(world: World): () => void {
          where id = '${TRIP}';
        update public.app_settings set value = 'true'::jsonb where key = 'features.live_location';
        insert into public.live_sessions (id, trip_id, driver_id, consent_version, started_at, expires_at)
-       values ('${SESSION}', '${TRIP}', '${driver.uid}', 'live_location@v2', now(), now() + interval '2 hours');`,
+       values ('${SESSION}', '${TRIP}', '${driver.uid}', 'live_location@v2', now(), now() + interval '2 hours');
+       update public.app_settings set value = 'true'::jsonb where key = 'features.ratings';
+       insert into public.trips (id, occurrence_date, driver_id, campus_id, direction, home_pin, home_label,
+         departure_at, latest_arrival_at, window_end_at, seats_total, status, completed_at)
+       select '${PAST_TRIP}', d.day, '${driver.uid}', c.id, 'to_campus', 'SRID=4326;POINT(35.6267 33.9817)', 'Kaslik',
+         (d.day + time '06:00') at time zone 'Asia/Beirut', (d.day + time '06:40') at time zone 'Asia/Beirut',
+         (d.day + time '07:10') at time zone 'Asia/Beirut', 3, 'completed',
+         (d.day + time '06:40') at time zone 'Asia/Beirut'
+       from public.campuses as c, (select (now() at time zone 'Asia/Beirut')::date - 1 as day) as d
+       where c.code = 'CST';
+       insert into public.bookings (id, trip_id, passenger_id, driver_id, status, pickup_label, window_start_at,
+         window_end_at, edit_seq_seen, completed_at)
+       select '${RIDE}', t.id, '${passenger.uid}', t.driver_id, 'completed', 'Kaslik', t.departure_at,
+         t.window_end_at, 1, t.completed_at
+       from public.trips as t where t.id = '${PAST_TRIP}';
+       insert into public.ratings (booking_id, trip_id, rater_id, ratee_id, ratee_role, stars, window_closes_at)
+       values ('${RIDE}', '${PAST_TRIP}', '${passenger.uid}', '${driver.uid}', 'driver', 2, now() + interval '6 days');`,
     );
   } catch (error) {
     undo();
@@ -318,6 +438,7 @@ export async function attackRun(
     outsider: await ports.signIn('rami.kassab'),
     tripId: TRIP,
     sessionId: SESSION,
+    rideId: RIDE,
   };
   const undo = plant(world);
   planted(undo);

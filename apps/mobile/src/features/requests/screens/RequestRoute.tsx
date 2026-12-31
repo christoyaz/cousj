@@ -27,6 +27,7 @@ import { useRideRequest } from '../request-query';
 import { useAnswerRequest } from '../request-mutations';
 import type { InviteToQuote, RequestToQuote } from '../types';
 import type { InviteQuoter } from '../insert-quote';
+import { LockedShare } from '../../cost-share';
 import { InviteAnswer } from './InviteAnswer';
 import { RequestAnswer, type AcceptWithQuote } from './RequestAnswer';
 
@@ -132,6 +133,11 @@ export function RequestRoute() {
   const focused = useIsFocused();
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
+  // A page opened by a notification has nothing under it.
+  const back = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else toRequests();
+  }, [router, toRequests]);
   const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
     answered.current = true;
     setOutcome(next);
@@ -299,6 +305,7 @@ export function RequestRoute() {
         declineError={declineError}
         quoter={inviteQuoter}
         onOpenPerson={onOpenPerson}
+        cost={<LockedShare tripId={query.request.trip.id} />}
       />
     );
   }
@@ -308,6 +315,7 @@ export function RequestRoute() {
     <RequestAnswer
       request={request}
       accept={accept}
+      onBack={back}
       onDecline={onDecline}
       declining={declining}
       declineError={declineError}

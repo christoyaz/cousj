@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   adminDecideFuelPrice,
+  adminEnterFuelPrice,
   adminListFuelPrices,
   type DecideFuelClient,
+  type EnterFuelClient,
   type ListFuelClient,
 } from '../index.ts';
 
@@ -23,7 +25,10 @@ function client(data: unknown, error: unknown = null) {
       return Promise.resolve({ data, error, status: error === null ? 200 : 409 });
     },
   });
-  return { calls, client: { rpc } as unknown as ListFuelClient & DecideFuelClient };
+  return {
+    calls,
+    client: { rpc } as unknown as ListFuelClient & DecideFuelClient & EnterFuelClient,
+  };
 }
 
 describe('adminListFuelPrices', () => {
@@ -64,5 +69,36 @@ describe('adminDecideFuelPrice', () => {
       signal,
     );
     expect(result.error?.code).toBe('stale_price');
+  });
+});
+
+describe('adminEnterFuelPrice', () => {
+  it("records one grade's fuel price, with the decision number left empty when unknown", async () => {
+    const fake = client({ id: 12 });
+    const entry = {
+      grade: 'diesel',
+      priceLbpPer20l: 1850000,
+      effectiveOn: '2027-03-16',
+      sourceUrl: 'https://prices.example.test/b',
+      decisionNo: '',
+      reason: 'The hourly read is down',
+    } as const;
+    expect(await adminEnterFuelPrice(fake.client, entry, signal)).toEqual({
+      data: { id: 12 },
+      error: null,
+    });
+    expect(fake.calls).toEqual([
+      [
+        'admin_enter_fuel_price',
+        {
+          p_grade: 'diesel',
+          p_price_lbp_per_20l: 1850000,
+          p_effective_on: '2027-03-16',
+          p_source_url: 'https://prices.example.test/b',
+          p_decision_no: '',
+          p_reason: 'The hourly read is down',
+        },
+      ],
+    ]);
   });
 });

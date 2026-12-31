@@ -358,6 +358,7 @@ export function inboxText(
     case 'moderation.warned':
     case 'moderation.suspended':
     case 'moderation.banned':
+    case 'content.removed':
       // 06 §9.3 and §5 p_user_message: the moderator's words to the member.
       return { ...plain, message: text(ctx, 'user_message') };
     case 'contest.resolved': {

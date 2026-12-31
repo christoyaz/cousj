@@ -45,7 +45,7 @@ The default is the dedicated PostgreSQL shipped in the compose stack. An externa
 
 ## Schema
 
-The generated [entity-relationship diagram](../generated/erd.md) lists every column: 54 tables (40 in `public`, 14 in `private`) and 103 foreign keys at this commit. The `wallet` schema of the design does not exist (extra 6, not built). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
+The generated [entity-relationship diagram](../generated/erd.md) lists every column: 65 tables (43 in `public`, 18 in `private`, 4 in `wallet`) and 117 foreign keys on Mon 28 Dec 2026. The `wallet` schema holds extra 6's accounts, journals, ledger lines and holds of test money, and the API does not expose it ([SD 11](../sd/11-money.md)). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
 
 | Group                         | Tables (`public` unless noted)                                                                                                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +59,7 @@ The generated [entity-relationship diagram](../generated/erd.md) lists every col
 | Operations                    | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`                                                                |
 | Extras (cars, prices, Impact) | `vehicle_models`, `vehicles`, `fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`, `impact_records`; `private.impact_steps`                                       |
 
-Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create two private storage buckets: `exports` (ZIP, at most 20 MB) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
+Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create three private storage buckets: `exports` (ZIP, at most 20 MB), `avatars` (profile photos, extra X1) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
 
 ## Enum types
 

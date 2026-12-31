@@ -77,8 +77,10 @@ seconds)`; write N in the password manager's note for this entry (the restore ti
 - `sudo cat /opt/cousj/backups/backup_ok` shows last night's time. The file is written last: only after restic
   saved the snapshot, applied the retention and, on Sundays, checked a sample. A stale time therefore means a failed
   step. `ops-health` reads a copy of it (and the disk use) from `/opt/cousj/data/status/`
-  (`backup_ok` and `disk`, world-readable, mounted read-only into the functions container): a backup older than 26 hours or a disk
-  above 80 % turns the watchdog red, and so does a host that has never made a backup, until the first one.
+  (`backup_ok` and `disk`) and, since the function cannot read a mounted file on this runtime, from the database
+  (`private.host_status`, which the same job writes): a backup older than 26 hours or a disk
+  above 80 % turns the watchdog red, and so does a host that has never made a backup, until the first one (`host_status` when
+  nothing was reported at all).
   `journalctl -u cousj-backup --since yesterday` shows a failed run's reason, with no secret in it.
 - Monthly: step 7 again (the deploy also installs a monthly drill timer once the scripts are on the host). Sundays, the job itself runs `restic check` on a 5 % sample.
 - Retention is 7 daily and 4 weekly snapshots (about 28 days, inside the 30 days of design 01 §13.1); the job prunes them.

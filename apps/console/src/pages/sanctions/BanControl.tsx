@@ -28,6 +28,7 @@ import {
   type DecideMember,
 } from './decide-shared';
 import { categoryChoice } from './labels';
+import { DESTRUCTIVE_OUTLINE } from '../look';
 
 /** The word the staff member types before Confirm (06 §8.2). */
 const BAN_WORD = 'BAN';
@@ -112,6 +113,7 @@ export function BanControl({
       <div>
         <Button
           variant="outline"
+          className={DESTRUCTIVE_OUTLINE}
           onClick={() => {
             apply.reset();
             setOpen(true);

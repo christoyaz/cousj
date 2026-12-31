@@ -579,3 +579,203 @@ describe('the ios-evidence suite exists', () => {
     expect(tagged.some((text) => text.includes('${COMMIT}'))).toBe(true);
   });
 });
+
+// The first real run (issue #74) lost the reason the app stopped: nothing kept the crash report or the log.
+describe('what a failed simulator keeps to say why (issue #74)', () => {
+  const REPORTS = '/Users/builder/Library/Logs/DiagnosticReports';
+  const run = { ...RUN, devices: ['iPhone 17'] };
+  // The reports appear when a flow has run, as they do on the Mac: none are there before.
+  const withReports = (maestroStatus: number, names: string[]) => {
+    const fake = fakeDeps({ maestroStatus });
+    const copies: string[] = [];
+    let ran = 0;
+    const inner = fake.deps.run.bind(fake.deps);
+    fake.deps.run = (command, args) => {
+      if (command === 'maestro') ran += 1;
+      const result = inner(command, args);
+      return args.includes('spawn') ? { status: 0, stdout: 'the app log\n', stderr: '' } : result;
+    };
+    fake.deps.crashReports = REPORTS;
+    fake.deps.list = (dir) => (dir === REPORTS ? (ran > 0 ? names : []) : ['CoUSJE2E.app']);
+    fake.deps.copy = (from, to) => copies.push(`${from} > ${to}`);
+    return { ...fake, copies, ran: () => ran };
+  };
+
+  it('copies the crash reports of the app, and no other process, into the artefacts', async () => {
+    const { deps, copies } = withReports(1, [
+      'CoUSJE2E-2026-12-27-105500.ips',
+      'maestro-driver-2026-12-27-105501.ips',
+      'CoUSJE2E_2026-12-27-105502_host.crash',
+      'CoUSJE2E-notes.txt',
+    ]);
+    expect(await runLane(run, 'abc1234', deps)).toBe(1);
+    expect(copies).toEqual([
+      `${REPORTS}/CoUSJE2E-2026-12-27-105500.ips > out/ios/CoUSJE2E-2026-12-27-105500.ips`,
+      `${REPORTS}/CoUSJE2E_2026-12-27-105502_host.crash > out/ios/CoUSJE2E_2026-12-27-105502_host.crash`,
+    ]);
+  });
+
+  it('keeps the simulator log of the app, read before the simulator is shut down', async () => {
+    const { deps, calls, files } = withReports(1, []);
+    await runLane(run, 'abc1234', deps);
+    expect(files.get('out/ios/abc1234-iphone-17.log')).toBe('the app log\n');
+    const at = calls.findIndex((call) => call.args.includes('spawn'));
+    expect(calls[at]?.args.slice(3)).toEqual([
+      'log',
+      'show',
+      '--style',
+      'compact',
+      '--info',
+      '--last',
+      '10m',
+      '--predicate',
+      // Other processes (SpringBoard, launchd) are where a kill from outside would be explained.
+      'process == "CoUSJE2E" OR eventMessage CONTAINS "CoUSJE2E" OR eventMessage CONTAINS "app.cousj.dev"',
+    ]);
+    expect(at).toBeLessThan(calls.findIndex((call) => call.args[1] === 'shutdown'));
+  });
+
+  it('keeps no log of a signed-in run, which may hold what a member saw', async () => {
+    const { deps, calls, copies } = withReports(1, ['CoUSJE2E-2026-12-27-105500.ips']);
+    await runLane({ ...run, variant: 'staging' }, 'abc1234', deps);
+    expect(calls.some((call) => call.args.includes('spawn'))).toBe(false);
+    expect(copies).toHaveLength(1);
+  });
+
+  it('reads nothing after a suite that passed', async () => {
+    const { deps, calls, copies } = withReports(0, ['CoUSJE2E-2026-12-27-105500.ips']);
+    expect(await runLane(run, 'abc1234', deps)).toBe(0);
+    expect(calls.some((call) => call.args.includes('spawn'))).toBe(false);
+    expect(copies).toEqual([]);
+  });
+
+  it('says so, and still reports the suite as failed, when the evidence cannot be read', async () => {
+    const { deps, logs, files } = withReports(1, ['CoUSJE2E-2026-12-27-105500.ips']);
+    deps.copy = () => {
+      throw new Error('disk full');
+    };
+    expect(await runLane(run, 'abc1234', deps)).toBe(1);
+    expect(logs).toContain('ios-sim-run: CoUSJE2E-2026-12-27-105500.ips was not kept: disk full');
+    expect(files.get('out/ios/abc1234-summary.json')).toContain('"maestro": "failed"');
+  });
+
+  // macOS writes the report some seconds after the app stops (M1 of the review).
+  it('waits for a report that is written late', async () => {
+    const { deps, copies, ran } = withReports(1, []);
+    let looks = 0;
+    deps.list = (dir) => {
+      if (dir !== REPORTS) return ['CoUSJE2E.app'];
+      if (ran() > 0) looks += 1;
+      return looks > 3 ? ['CoUSJE2E-late.ips'] : [];
+    };
+    await runLane(run, 'abc1234', deps);
+    expect(copies).toContain(`${REPORTS}/CoUSJE2E-late.ips > out/ios/CoUSJE2E-late.ips`);
+  });
+
+  // Every simulator writes into the one folder of the Mac (round 2 of the review).
+  it("waits for the second simulator's own report, not satisfied by the first's", async () => {
+    const { deps, copies, ran } = withReports(1, []);
+    let looks = 0;
+    deps.list = (dir) => {
+      if (dir !== REPORTS) return ['CoUSJE2E.app'];
+      if (ran() < 2) return ran() === 1 ? ['CoUSJE2E-first.ips'] : [];
+      looks += 1;
+      return ['CoUSJE2E-first.ips', ...(looks > 4 ? ['CoUSJE2E-second.ips'] : [])];
+    };
+    await runLane(RUN, 'abc1234', deps);
+    expect(copies).toEqual([
+      `${REPORTS}/CoUSJE2E-first.ips > out/ios/CoUSJE2E-first.ips`,
+      `${REPORTS}/CoUSJE2E-second.ips > out/ios/CoUSJE2E-second.ips`,
+    ]);
+  });
+
+  it('says that there is no report, and which others there are, so a miss is not silent', async () => {
+    const { deps, logs } = withReports(1, ['SpringBoard-1.ips']);
+    await runLane(run, 'abc1234', deps);
+    expect(logs).toContain(
+      'ios-sim-run: no new crash report for CoUSJE2E; reports there: SpringBoard-1.ips',
+    );
+  });
+
+  it('keeps what log show printed even when it did not end cleanly', async () => {
+    const { deps, files } = withReports(1, []);
+    const inner = deps.run.bind(deps);
+    deps.run = (command, args) =>
+      args.includes('spawn')
+        ? { status: null, stdout: 'half a log\n', stderr: 'too long' }
+        : inner(command, args);
+    await runLane(run, 'abc1234', deps);
+    expect(files.get('out/ios/abc1234-iphone-17.log')).toBe('half a log\ntoo long');
+  });
+
+  it("keeps Maestro's own log of the About run, which says what kind of stop it saw", async () => {
+    const { deps, calls } = withReports(1, []);
+    await runLane(run, 'abc1234', deps);
+    const maestro = calls.find((call) => call.command === 'maestro')?.args ?? [];
+    expect(maestro[maestro.indexOf('--debug-output') + 1]).toBe('out/ios/debug/iphone-17-suite');
+    const lanes = (
+      parse(readFileSync(new URL('../../codemagic.yaml', import.meta.url), 'utf8')) as {
+        workflows: Record<string, { artifacts: string[] }>;
+      }
+    ).workflows;
+    expect(lanes['ios-sim-lane']?.artifacts).toContain('out/ios/debug/**/maestro.log');
+  });
+
+  it('both Codemagic workflows upload the crash reports, and only the About one the log', () => {
+    const lanes = (
+      parse(readFileSync(new URL('../../codemagic.yaml', import.meta.url), 'utf8')) as {
+        workflows: Record<string, { artifacts: string[] }>;
+      }
+    ).workflows;
+    const about = lanes['ios-sim-lane']?.artifacts ?? [];
+    const signedIn = lanes['ios-sim-signed-in']?.artifacts ?? [];
+    for (const kept of [about, signedIn]) {
+      expect(kept).toContain('out/ios/*.ips');
+      expect(kept).toContain('out/ios/*.crash');
+    }
+    expect(about).toContain('out/ios/*.log');
+    expect(signedIn.filter((path) => path.endsWith('.log'))).toEqual([]);
+  });
+});
+
+// Maestro prints no reason when the error is not one of its assertions, and a signed-in run keeps no log (the
+// log may hold the typed password). The step log gets which step it was, never its text.
+describe('which step a failed signed-in flow stopped at (issue #74)', () => {
+  const SIGNED = { ...RUN, variant: 'staging' as const };
+  const failing = (maestroStatus: number) => {
+    const fake = fakeDeps({ maestroStatus });
+    // Maestro's names: the step's number, its command's type and, after a hyphen, what it was given.
+    fake.deps.tree = () => [
+      'maestro.log',
+      'sign-in/screenshots/step-012-inputText-hunter2-not-real.png',
+      'sign-in/screenshots/step-003-launchApp-app.cousj.staging.png',
+      'sign-in/commands.json',
+    ];
+    return fake;
+  };
+
+  it('names the pictured steps in order, by number and command type only', async () => {
+    const { deps, logs } = failing(1);
+    await runLane(SIGNED, 'abc1234', deps);
+    expect(logs).toContain(
+      'ios-sim-run: iPhone 17: failed or skipped optional steps: ' +
+        'sign-in/step-003-launchApp, sign-in/step-012-inputText',
+    );
+    expect(logs.join('\n')).not.toContain('hunter2');
+  });
+
+  it('says nothing of the kind after a pass', async () => {
+    const { deps, logs } = failing(0);
+    await runLane(SIGNED, 'abc1234', deps);
+    expect(logs.join('\n')).not.toContain('optional steps');
+  });
+
+  it('keeps the suite failed, and says so, when the folder cannot be read', async () => {
+    const { deps, logs } = failing(1);
+    deps.tree = () => {
+      throw new Error('gone');
+    };
+    expect(await runLane(SIGNED, 'abc1234', deps)).toBe(1);
+    expect(logs).toContain('ios-sim-run: iPhone 17: the failed steps could not be read: gone');
+  });
+});

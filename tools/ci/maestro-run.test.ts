@@ -14,6 +14,7 @@ import {
   flowEnv,
   flowTimeoutMs,
   flowSql,
+  switchSql,
   sceneVideos,
   parseArgs,
   parseQuarantine,
@@ -56,6 +57,29 @@ function run(
 }
 
 describe('the arguments', () => {
+  // A gate runs a whole suite with an extra switched on (G-X5: core with features.urgence).
+  it('takes switches to turn on after the suite name', () => {
+    expect(parseArgs(['--suite', 'core+urgence+group_chat', '--reset'])).toMatchObject({
+      suite: 'core',
+      on: ['urgence', 'group_chat'],
+    });
+    expect(parseArgs(['--suite', 'core']).on).toBeUndefined();
+    for (const suite of ['core+', '+urgence', "core+x'y", 'core+Urgence', 'core urgence'])
+      expect(() => parseArgs(['--suite', suite, '--reset'])).toThrow(/unknown argument or value/);
+    expect(() => parseArgs(['--suite', 'core+urgence'])).toThrow(/--reset/);
+  });
+
+  // An unknown name must not pass as a run with the switch on: the statement fails instead.
+  it('switches each one on, and fails on a switch that does not exist', () => {
+    expect(switchSql(undefined)).toBe('');
+    expect(switchSql(['urgence', 'ratings'])).toBe(
+      "update public.app_settings set value = 'true' where key = 'features.urgence';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.urgence';\n" +
+        "update public.app_settings set value = 'true' where key = 'features.ratings';\n" +
+        "select 1 / count(*) from public.app_settings where key = 'features.ratings';\n",
+    );
+  });
+
   it('names the suite, at most one retry, recording and the output folder', () => {
     expect(parseArgs(['--suite', 'core', '--retry', '1', '--record', '--out', 'out'])).toEqual({
       suite: 'core',
@@ -193,6 +217,7 @@ describe('what a flow is given', () => {
 
   // Extras ship switched off; their flows turn the flag on in the local database, which the next reset undoes.
   it.each([
+    ['e1/photo-and-car.yaml', 'features.vehicles'],
     ['e4/double-blind.yaml', 'features.ratings'],
     ['e5/emergency.yaml', 'features.urgence'],
   ])('%s runs with %s switched on, after the reset', (flow, key) => {
@@ -201,9 +226,26 @@ describe('what a flow is given', () => {
     );
   });
 
+  // e3-01 needs both price switches and a driver with a car; the demo seed gives Karim none yet.
+  it('switches prices and cars on for the price flow, and gives the driver a car', () => {
+    const sql = flowSql('e3/price-lower-free.yaml') ?? '';
+    for (const part of [
+      "where key in ('features.vehicles', 'features.pricing')",
+      'insert into public.vehicles',
+      "where u.email = 'karim.haddad@net.demo.usj.test'",
+      "m.slug = 'ademe-kia-picanto-ice-1.2-at-2026'",
+      'raise exception',
+    ])
+      expect(sql).toContain(part);
+  });
+
   it('gives the two-persona rating flow a cleared browser and the longer limit', () => {
     expect(flowEnv('e4/double-blind.yaml', now)).toEqual({ CLEAR_CHROME: 'yes' });
     expect(flowTimeoutMs('e4/double-blind.yaml')).toBe(900_000);
+  });
+
+  it('gives the three-sign-in car flow the longer limit', () => {
+    expect(flowTimeoutMs('e1/photo-and-car.yaml')).toBe(900_000);
   });
 
   // find-02 and find-03 need a pin no seed holds: Rana posts it through the app's own RPC, on T1 for the driver who
@@ -570,6 +612,28 @@ describe('the reset before each flow', () => {
   // plus 5 min), and Arrived needs its departure to have passed.
   it("dates today's trip 600 s ahead for the chained demo run", () => {
     expect(resetArgs('demo/core-scenes.yaml')).toEqual([...RESET_ARGS.slice(0, -1), '600']);
+  });
+});
+
+// The two flows run by hand (tagged manual) need a setup the usual reset and limit do not give (their headers).
+describe('the flows that wait on the clock', () => {
+  it('dates the late-arrival demo back, so its trip has left and its promise has passed', () => {
+    expect(resetArgs('tripday/late-arrival.yaml')).toEqual([
+      ...RESET_ARGS.slice(0, -2),
+      '--ago',
+      '67',
+    ]);
+  });
+
+  // Dated back, the trip is already past the auto-close's moment: a tick before Arrived would close it, with no mark.
+  it('stops the auto-close for it, until a later reset', () => {
+    expect(flowSql('tripday/late-arrival.yaml')).toBe("select cron.unschedule('auto-close');\n");
+    expect(flowSql('tripday/geofence-arrival.yaml')).toBeUndefined();
+  });
+
+  // About 27 minutes: the server takes no geofence arrival before half the leg, and the flow waits up to 28.
+  it('gives the geofence arrival the time its header says it takes', () => {
+    expect(flowTimeoutMs('tripday/geofence-arrival.yaml')).toBe(2_100_000);
   });
 });
 

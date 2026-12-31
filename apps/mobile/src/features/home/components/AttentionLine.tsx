@@ -59,7 +59,7 @@ export function AttentionLine({ attention, toRate = 0, onOpen }: AttentionLinePr
     <View>
       <StatusStrip
         kind="info"
-        icon="inbox"
+        icon="attention"
         line={false}
         text={kinds.map((k) => k.text).join(' · ')}
         onPress={() => (kinds.length === 1 ? onOpen(first.kind) : setListing(true))}

@@ -41,6 +41,24 @@ test('text 200 %: the member page decide column does not lie over the member', a
   expect(await sideways(page), 'page scrolls sideways').toBeLessThanOrEqual(0);
 });
 
+test('text 200 %: a member search row keeps every part inside its own space', async ({ page }) => {
+  await fakePeopleApi(page, ['admin']);
+  await openSignedIn(page, '/users');
+  await page.getByRole('textbox', { name: en('console.users.search.query') }).fill('Maya');
+  await page.getByRole('button', { name: en('console.users.search.submit') }).click();
+  const row = page.getByRole('list', { name: en('console.users.search.results') }).locator('li');
+  await row.first().waitFor();
+  await bigText(page);
+  const spilled = await row
+    .first()
+    .evaluate((li) =>
+      [...li.children]
+        .filter((part) => part.scrollWidth > part.clientWidth + 1)
+        .map((part) => part.textContent),
+    );
+  expect(spilled).toEqual([]);
+});
+
 test('text 200 %: Staff and roles does not scroll the page sideways', async ({ page }) => {
   await fakePeopleApi(page, ['admin']);
   await openSignedIn(page, '/staff');

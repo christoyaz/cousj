@@ -139,7 +139,7 @@ describe('the routes (05 §3.2)', () => {
     // promise with expo-router's helpers (getPathname) attached to it, so keep it and await it.
     const rendered = renderRouter(ROUTES, { initialUrl: '/' });
     await Promise.resolve(rendered);
-    expect(await screen.findByTestId('home')).toBeOnTheScreen();
+    expect(await screen.findByTestId('home-page')).toBeOnTheScreen();
     expect(rendered.getPathname()).toBe('/');
     expect(screen.getAllByRole('tab')).toHaveLength(5);
     for (const name of ['Trips', 'Requests', 'Chats', 'Profile']) {
@@ -322,7 +322,7 @@ describe('the root layout at boot (M01; getEnv at boot, B08b)', () => {
     mockBuildEnv = { ok: false };
     await Promise.resolve(renderRouter(ROUTES, { initialUrl: '/' }));
     expect(await screen.findByText("We can't reach CoUSJ right now.")).toBeOnTheScreen();
-    expect(screen.queryByTestId('home')).toBeNull();
+    expect(screen.queryByTestId('home-page')).toBeNull();
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/EXPO_PUBLIC|sb_publishable|https?:/);
