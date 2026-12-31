@@ -502,6 +502,7 @@ features:
       - map.sprite_url
       - support.contact_email
       - eta.tod_factors
+      - features.impact
       - features.live_location
       - features.vehicles
       - features.pricing
