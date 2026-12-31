@@ -180,6 +180,7 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
           borderTopStartRadius: theme.radius.xl,
           borderTopEndRadius: theme.radius.xl,
           marginTop: map === null ? 0 : -theme.radius.xl,
+          overflow: 'hidden',
         }}
         onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
       >

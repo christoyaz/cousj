@@ -454,6 +454,45 @@ describe('DriverTripSheet (M26, the driver)', () => {
       expect(visibleTexts().join(' | ')).not.toMatch(/Pickup/);
     });
 
+    it('numbers each passenger as the map numbers their stop, none without one', async () => {
+      const second = 'b0000000-0000-4000-8000-000000000004';
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            // The first rider's stop was removed (a no-show), so the map's first stop is the second rider's.
+            seats: [rider({ pickupSeq: 1 }), rider({ bookingId: second, pickupSeq: 2 })],
+            stops: [stopAt(2, 'Stop two', '2026-12-15T05:41:00Z')],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(
+        screen.getByTestId(`trip.driver.rider.${second}-number`, {
+          includeHiddenElements: true,
+        }),
+      ).toHaveTextContent('1');
+      expect(
+        screen.queryByTestId(`trip.driver.rider.${rider().bookingId}-number`, {
+          includeHiddenElements: true,
+        }),
+      ).toBeNull();
+    });
+
+    it('takes nothing of the rider row away with the pickup line under it', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [rider({ pickupSeq: 1 })],
+            stops: [stopAt(1, 'Stop one', '2026-12-15T05:41:00Z')],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(screen.getByText('Pickup 07:41 · Stop one')).not.toHaveStyle({ marginTop: -8 });
+    });
+
     it('scrolls: a full car with a request waiting does not outgrow a phone in landscape (05 §1.2)', async () => {
       const seat = (n: number) =>
         rider({

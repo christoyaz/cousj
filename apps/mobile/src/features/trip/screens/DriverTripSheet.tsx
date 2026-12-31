@@ -156,7 +156,7 @@ export function DriverTripSheet({
         }
         testID="trip.driver.passengers"
       />
-      {trip.seats.map((seat, index) => {
+      {trip.seats.map((seat) => {
         // Every seat the read model gives (it holds no cancelled booking) with the rider it names.
         if (seat.rider === null || seat.rider === undefined) return null;
         const rider = seat.rider;
@@ -164,6 +164,12 @@ export function DriverTripSheet({
         // The rider's stop and its planned time: the pickup, or from a campus the drop-off (everyone boards at the campus, so the
         // server stores a seat's stop on its drop-off there); a removed stop, or none yet, says nothing.
         const stop = trip.stops.find((s) => s.seq === seat.pickupSeq);
+        // The number the map draws on that stop (driverTripMap): a removed stop takes none and shifts none.
+        const number =
+          stop === undefined
+            ? null
+            : trip.stops.filter((s) => s.kind === 'pickup' || s.kind === 'dropoff').indexOf(stop) +
+              1;
         const when =
           stop === undefined || stop.etaAt === null ? null : formatTime(new Date(stop.etaAt));
         let pickup: string | null = null;
@@ -183,23 +189,25 @@ export function DriverTripSheet({
           >
             <PersonRow
               leading={
-                // The passenger's number on the route, as the board's ring draws it.
-                <View
-                  testID={`trip.driver.rider.${seat.bookingId}-number`}
-                  style={{
-                    minWidth: theme.space['6'],
-                    minHeight: theme.space['6'],
-                    borderRadius: theme.radius.full,
-                    borderWidth: 2,
-                    borderColor: theme.colors.primary,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <AppText role="secondary" style={{ color: theme.colors.primary }}>
-                    {String(index + 1)}
-                  </AppText>
-                </View>
+                number === null ? undefined : (
+                  // The passenger's number on the route, as the board's ring draws it.
+                  <View
+                    testID={`trip.driver.rider.${seat.bookingId}-number`}
+                    style={{
+                      minWidth: theme.space['6'],
+                      minHeight: theme.space['6'],
+                      borderRadius: theme.radius.full,
+                      borderWidth: 2,
+                      borderColor: theme.colors.primary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppText role="secondary" style={{ color: theme.colors.primary }}>
+                      {String(number)}
+                    </AppText>
+                  </View>
+                )
               }
               name={name}
               verified={rider.verified}
@@ -214,7 +222,6 @@ export function DriverTripSheet({
                   // Under the name, not under the number.
                   paddingStart: theme.space['4'] + theme.space['6'] + theme.space['3'],
                   paddingEnd: tokens.layout.gutter,
-                  marginTop: -theme.space['2'],
                   paddingBottom: theme.space['2'],
                 }}
               >
