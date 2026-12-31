@@ -2,7 +2,7 @@
 // before (Q8b); with location refused it still shows the map and a tap still places the pin by hand.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { createRef, type Ref } from 'react';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { Dimensions, StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../test/render';
 import { CousjMap, type CousjMapHandle } from '../CousjMap';
 import type { LocateOutcome, MapLocationPorts } from '../map-location';
@@ -280,6 +280,26 @@ describe('CousjMap', () => {
       await settle();
       expect(mockRpc).not.toHaveBeenCalled();
     });
+  });
+});
+
+// Run 53022163681, text at 200 %: the card over the map ran under the sheet and off the screen, "Not now" with it.
+describe('CousjMap explainer at large text', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('asks in a dialog that scrolls, above whatever the screen draws over the map', async () => {
+    jest
+      .spyOn(Dimensions, 'get')
+      .mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 2 });
+    await renderWithI18n(
+      <CousjMap center={CENTER} urls={URLS} locationPorts={fakePorts(true).ports} askLocation />,
+    );
+    await settle();
+    expect(screen.getByTestId('map-location-explainer-dialog', HIDDEN)).toBeOnTheScreen();
+    expect(screen.getByTestId('map-location-explainer-scroll', HIDDEN)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: NOT_NOW }));
+    await settle();
+    expect(screen.queryByText(EXPLAINER)).toBeNull();
   });
 });
 
