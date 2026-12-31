@@ -1,6 +1,6 @@
-// The demo driver's car (02 §14.3; demo script §8.2 (4)): Karim's grey Kia Picanto 1.2 AT 2021, his default, with a
-// sentinel plate. The car list holds the Picanto from 2026 only, and the script's year is kept: the figures are the
-// 2026 entry's (6.9 L/100 km, the script's own). The car shows only while features.vehicles is on. Fictitious data.
+// The demo driver's car (02 §14.3; demo script §8.2 (4)): Karim's grey Kia Picanto 1.2 AT 2026, his default, with a
+// sentinel plate (6.9 L/100 km). The year is the car list's: the app refuses to save a year outside the model's, and
+// DS-X1-1 saves this car. The app's screens show it only while features.vehicles is on. Fictitious data.
 import { lit, type DemoPlan } from './seed.ts';
 
 const CAR = 'd0000000-0000-4000-8000-000000000c01';
@@ -13,7 +13,7 @@ export function carsSql(plan: DemoPlan): string {
 do $car$
 begin
   insert into public.vehicles (id, owner_id, vehicle_model_id, model_year, colour, plate, is_default)
-  select ${lit(CAR)}, ${lit(karim.sub)}, m.id, 2021, 'grey', 'X123', true
+  select ${lit(CAR)}, ${lit(karim.sub)}, m.id, 2026, 'grey', 'X123', true
   from public.vehicle_models as m where m.slug = ${lit(MODEL)};
   if not found then
     raise exception 'demo seed: the car list has no model for the demo driver';

@@ -886,7 +886,7 @@ language plpgsql stable security definer set search_path = '' as $$ ... $$;   --
 
 **Anti-gaming** (research 11 §2.7): no free-text consumption ever; a driver may declare a **lower** figure, never a higher one; review queue when L/100 > 12, when the category is `large_suv` or `pickup`, or when the category contradicts the model typed; until approved the price uses `least(model value, 7.7)`; everything is computed server-side.
 
-**Picker** (with the car details, extra 1, PLAN D89): make (type-ahead) → model → year → engine only where it changes the figure → confirmation card "Kia Picanto 1.2 AT (2021): 6.9 L/100 km real-world estimate · source ADEME (WLTP × 1.20) · 162 g CO₂/km"; "I can't find my model" → a category and the review queue. `public.search_vehicle_models(p_q text, p_year int)` uses `pg_trgm`.
+**Picker** (with the car details, extra 1, PLAN D89): make (type-ahead) → model → year → engine only where it changes the figure → confirmation card "Kia Picanto 1.2 AT (2026): 6.9 L/100 km real-world estimate · source ADEME (WLTP × 1.20) · 162 g CO₂/km"; "I can't find my model" → a category and the review queue. `public.search_vehicle_models(p_q text, p_year int)` uses `pg_trgm`.
 
 ### 7.7 Data pipelines
 

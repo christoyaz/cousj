@@ -367,7 +367,7 @@ reads be subtracted to one rider's figures, which is what the stored steps preve
 | Board | Finding |
 | --- | --- |
 | M19 sheet, M19 rows | wording overrides already recorded (screen-map); the car row waits for B57 |
-| M57 | "Official price" reads "Official fuel price" (recorded); "Kia Picanto 2019" is 2021 in the seed (demo script §10 #5) |
+| M57 | "Official price" reads "Official fuel price" (recorded); "Kia Picanto 2019" is 2026 in the seed (demo script §10 #5) |
 | M15b | the board shows "fuel shared" as money; as built, "Fuel shared" is litres and "Money saved" is its own figure, shown only when every ride is priced. Kept |
 | C12 | sample prices are invented; the "MODE TEST" banner belongs to X6 |
 | C14 | no board: §5.1 |
@@ -378,7 +378,7 @@ The B68 card's "signed" is the student's (`docs/design/review-log.md`); it is no
 
 ### 7.1 What the reset must seed
 
-- Karim's car (the 2021 Picanto) and a pin whose base route is the script's 20.3 km to CST.
+- Karim's car (the 2026 Picanto) and a pin whose base route is the script's 20.3 km to CST.
 - A fuel row of 25 Sep 2026 (2,845,000 LBP per 20 L for 95, the figure cited in 04 §7.7.1) as an admin entry with
   IPT's URL, only if no real table was read (§2.3). M57 then says "Entered by CoUSJ", not "Official fuel price": the
   script's line holds only with a real read, or with the seed saying `source = 'ipt'` over a page it never had, which
