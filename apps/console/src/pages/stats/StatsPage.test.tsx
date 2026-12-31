@@ -326,6 +326,17 @@ describe('StatsPage', () => {
     );
   });
 
+  it('sets every table and the impact figures on cards (look B)', async () => {
+    const totals = { rides: 1, on_board_m: 1000, co2_g: 100, litres_ml: 100, money_minor: 100 };
+    setup(() => ok(stats({ impact: { since: '2026-09-01', through: '2026-12-27', totals } })));
+    await screen.findByRole('table', { name: 'Members' });
+    for (const table of screen.getAllByRole('table')) {
+      expect(table.closest('.shadow-card')).not.toBeNull();
+    }
+    const impact = await screen.findByRole('heading', { name: /Impact USJ/ });
+    expect(impact.closest('.shadow-card')).not.toBeNull();
+  });
+
   it('asks for the last 7 Beirut days and shows the numbers in tables', async () => {
     const { calls } = setup();
     const members = await screen.findByRole('table', { name: 'Members' });
