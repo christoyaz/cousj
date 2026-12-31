@@ -139,7 +139,7 @@ describe('ProfileScreen (M15)', () => {
 });
 
 describe('ProfileScreen: "Your impact" under Your rides (S0-130, X3)', () => {
-  it('is not there, nor its group, with features.pricing off', async () => {
+  it('is not there, nor its group, with features.impact off', async () => {
     await renderWithI18n(<ProfileScreen {...MAYA} />);
     expect(screen.queryByText('Your rides')).toBeNull();
     expect(screen.queryByText('Your impact')).toBeNull();

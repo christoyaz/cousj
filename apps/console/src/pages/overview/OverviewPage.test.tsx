@@ -75,6 +75,31 @@ describe('OverviewPage: Needs you', () => {
     ]);
   });
 
+  it('draws the rows as one card, each with an icon and "Open", the overdue ones in red', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Needs you' });
+    expect(list.parentElement?.className).toContain('shadow-card');
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(6);
+    for (const item of rows) {
+      expect(item.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(within(item).getByText('Open').getAttribute('aria-hidden')).toBe('true');
+    }
+    const link = (name: string) => within(list).getByRole('link', { name }).className;
+    expect(link('1 report is overdue')).toContain('text-destructive');
+    expect(link('4 open contests')).not.toContain('text-destructive');
+    const region = screen.getByRole('region', { name: 'Campuses this week' });
+    expect(region.className).toContain('shadow-card');
+  });
+
+  it('puts the campus filter on the title’s line', async () => {
+    setup();
+    const title = await screen.findByRole('heading', { level: 1 });
+    expect(title.parentElement?.contains(screen.getByRole('combobox', { name: 'Campus' }))).toBe(
+      true,
+    );
+  });
+
   it('links each row to its list with the matching filter', async () => {
     setup();
     const link = async (name: string) =>
