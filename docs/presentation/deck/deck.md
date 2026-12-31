@@ -6,7 +6,7 @@ These notes are what to say. The picture slides are made separately; **Slide** s
 
 "Built" means code and automated tests in this repository. It does not mean a run on a phone. The Android runs named below used an emulator, and the iPhone runs used a simulator.
 
-Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md).
+Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked on 27 Dec; where they differ from these notes (phone, iPhone and push results), these notes are newer.
 
 **Re-check before presenting** (these can change): slide 6 (accessibility and usability), slide 9 (security scans and server tests), slide 10 (phone, iPhone and load results), slide 12 (documents), slide 13 (limits), slide 15 (demo runs).
 
@@ -14,7 +14,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** CoUSJ. Carpooling, for the USJ community only. A competition prototype.
 
-**Say:** CoUSJ lets members of the USJ community share the trips they already drive to and from campus. Every person and every piece of data you will see is fictitious.
+**Say:** CoUSJ lets members of the USJ community share the trips they already drive to and from campus. Every person, trip and message you will see is invented.
 
 **Source:** `docs/concept/APP-CONCEPT.md` §1; the fictitious-data line of `docs/concept/00-brief-verbatim.md`. Use USJ's logo only with USJ's written agreement (design 07 §2).
 
@@ -59,7 +59,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Say:** Here is one ride from start to end. You sign in. Karim publishes his Monday drive to campus. Maya searches, finds it and asks for a seat. Karim accepts, and they can chat without sharing a phone number. On the day, there is a pickup code, the driver's live position, the arrival, and marks for lateness or no-show. Plans change, so a trip or a seat can be cancelled, and the driver can edit the time, the seats and the note. One thing is missing: a driver cannot yet move the pin of a published trip in the app.
 
-**Source:** `supabase/tests/database/19-publish-trip`, `21-search-trips`, `24-request-rpcs`, `28-accept`, `36-send-message`, `38-trip-day-start`, `41-pickup-code`, `40-arrival`, `39-no-shows`, `36-cancel`, `38-trip-edits`, `16-inbox`. Pin: `docs/td/17-limitations-and-roadmap.md`. On an Android 16 emulator every flow tagged as core has passed, across two runs rather than one (27 Dec 2026: runs 52155623892 and 52173662581).
+**Source:** `supabase/tests/database/19-publish-trip`, `21-search-trips`, `24-request-rpcs`, `28-accept`, `36-send-message`, `38-trip-day-start`, `41-pickup-code`, `40-arrival`, `39-no-shows`, `36-cancel`, `38-trip-edits`, `16-inbox`. Pin: `docs/td/17-limitations-and-roadmap.md`. On an Android 16 emulator every flow tagged as core has passed, across two runs on two commits, two of them on a second try (27 Dec 2026: runs 52155623892 and 52173662581).
 
 ## 6 · Easy to use (3:30, 40 s)
 
@@ -105,7 +105,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** app and console → secure edge → backend → database; one code base; campuses are configuration.
 
-**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase on PostgreSQL, which USJ's instructions recommend, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December, sign-in to the test server and a push notification were tried on a real Android phone.
+**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase, built on PostgreSQL, the database USJ recommends, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December, sign-in to the test server and a push notification were tried on a real Android phone.
 
 **Source:**
 
@@ -114,15 +114,15 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 - iPhone 17 simulator, against the test server, 28 Dec 2026: issue #74; `docs/notes/b06-ios-run-record.md`, or `docs/AI-USAGE.md` once folded.
 - Real Android phone, 30 Dec 2026: **reported by the student** on 31 Dec 2026. The repository holds the send of the test push (`push-test` run 52735649668), not what the phone showed, and no record of the sign-in.
 
-**If asked about capacity:** not proven. With 20 invented members searching at once on the test server, all 20 searches succeeded, median 1.4 s including the network (`evidence/load/2026-12-26-staging-stepped-search.md`). Our 300 ms target was missed on 24 Dec (`evidence/load/2026-12-24-staging-reads.md`). Production would use USJ's Microsoft sign-in; that switch has never been tried.
+**If asked about capacity:** not proven. With 20 invented members searching at once on the test server, all 20 searches succeeded, median 1.4 s including the network (half of them had searched shortly before) (`evidence/load/2026-12-26-staging-stepped-search.md`). Our 300 ms target was missed on 24 Dec (`evidence/load/2026-12-24-staging-reads.md`). Production would use USJ's Microsoft sign-in; that switch has never been tried.
 
 ## 11 · Open source and low cost (7:30, 30 s)
 
-**Slide:** Apache-2.0, full source handed to USJ; open map data, routing and tiles; no paid service in the product; test server US$0 billed.
+**Slide:** Apache-2.0, full source handed to USJ; open map data, routing and tiles; no paid service in the software, only the app stores' fees; test server US$0 billed.
 
-**Say:** CoUSJ is open source under Apache 2.0, and USJ gets the full code. Maps come from OpenStreetMap, with open routing and tiles, and every pull request checks the licences. The product needs no paid service. Push goes through Expo, Google and Apple. Our test server has cost us nothing, on a temporary free trial.
+**Say:** CoUSJ is open source under Apache 2.0, and USJ gets the full code. Maps come from OpenStreetMap, with open routing and tiles, and every pull request checks the licences. The software needs no paid service, and push goes through Expo, Google and Apple. Only the app stores charge: Apple a yearly fee, which can be waived for universities, and Google a one-time fee. Our test server has cost us nothing, on a temporary free trial.
 
-**Source:** `LICENSE`; `tools/checks/licences.ts`; `docs/adr/0014-push-notifications.md`; `docs/adr/0017-staging-host-and-stack.md`; `docs/td/15-dependencies-licences-costs.md`.
+**Source:** `LICENSE`; `tools/checks/licences.ts`; `docs/adr/0014-push-notifications.md`; `docs/adr/0017-staging-host-and-stack.md`; `docs/td/15-dependencies-licences-costs.md`. Store fees (Apple US$99 a year or waived for eligible institutions, Google US$25 once): `docs/design/01-architecture.md` §16 and `qa-bank.md`.
 
 **If asked:** the trial ends, and the test server moves or stops before 28 Feb 2027 (ADR 0017). An iPhone build needs an Apple developer team, which we would ask of USJ. Production hosting cost is USJ's choice; give no figure. Travel times use no live traffic.
 
@@ -140,7 +140,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** test sign-in; little proven on phones; extras switched off; no deletion web page, no WAF on a host; no full penetration or usability test.
 
-**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of the app has been proven on emulators and simulators, with very little on real phones. The extras are switched off. The account-deletion web page is not published, and no firewall sits in front of a server. There has been no full penetration test, only small load tests, and no usability test.
+**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of our proof is automated tests. The main flows have also passed on an Android emulator, a few on an iPhone simulator, and very little has been tried on real phones. The extras are switched off. The account-deletion web page is not published, and no web application firewall, the kind USJ asks about, sits in front of our server yet. There has been no full penetration test, only small load tests, and no usability test.
 
 **Source:** `docs/decisions-log.md` (AT-1, Thu 17 Dec 2026); slide 10 for phones; `docs/td/11-extras.md`; `docs/td/17-limitations-and-roadmap.md`; `evidence/load/`.
 

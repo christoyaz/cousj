@@ -17,7 +17,7 @@ record under each, and stale claims corrected. The slide order and timings are u
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                       | Source          |
-| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Thu 31 Dec 2026 | B112 | Decided by the student: `deck.md` holds the speaker notes, not the Marp slide source; the picture slides are made separately. This replaces OQ-5 of design 09 for the deck's source.           | project session |
-| Thu 31 Dec 2026 | B112 | Decided by Claude: the real-phone sign-in and push of 30 Dec are stated as reported by the student, and the notes say the repository holds only the test push's send, until a record is filed. | this row        |
+| Date            | Id   | Decision                                                                                                                                                                                                                                                         | Source          |
+| --------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Thu 31 Dec 2026 | B112 | Decided by the student (passed on by the PC manager): `deck.md` holds the speaker notes, not the Marp slide source; the picture slides are made separately. This replaces OQ-5 of design 09 for the deck's source; design 09 itself still says Marp (follow-up). | project session |
+| Thu 31 Dec 2026 | B112 | Decided by Claude: the real-phone sign-in and push of 30 Dec are stated as reported by the student, and the notes say the repository holds only the test push's send, until a record is filed.                                                                   | this row        |
