@@ -38,6 +38,8 @@ begin
     (select p.commute_counterfactual from public.profile_private as p where p.user_id = v_uid));
 end;
 $$;
+revoke all on function public.get_impact_summary() from public, anon, service_role;
+grant execute on function public.get_impact_summary() to authenticated;
 comment on function public.get_impact_summary() is
   'B72, 05 M15b: the caller''s own impact figures and USJ''s totals this semester; null where there is none.';
 
@@ -59,6 +61,8 @@ begin
   return pg_catalog.jsonb_build_object('counterfactual', p_answer);
 end;
 $$;
+revoke all on function public.set_commute_counterfactual(text) from public, anon, service_role;
+grant execute on function public.set_commute_counterfactual(text) to authenticated;
 comment on function public.set_commute_counterfactual(text) is
   'B72, 04 §8.1: the caller''s answer to how it would usually make its trip; asked once, editable.';
 
@@ -203,5 +207,7 @@ begin
     || jsonb_build_object('by_campus', v_campuses, 'impact', v_impact);
 end;
 $$;
+revoke all on function public.admin_stats(date, date, uuid) from public, anon, service_role;
+grant execute on function public.admin_stats(date, date, uuid) to authenticated;
 comment on function public.admin_stats(date, date, uuid) is
   'The console Stats numbers for a period (06 §9.14): moderator or admin with MFA; aggregates only, no id, name, e-mail or coordinate; counts from 1 to 4 show <5 in breakdowns and for one campus; reports the caller is a party to are not counted; while features.impact is on, also USJ''s published Impact totals of this semester; not audited.';
