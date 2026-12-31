@@ -289,6 +289,14 @@ describe('the api site (01 §7.2)', () => {
     expect(api).toContain('log_append request_id {http.request.uuid}');
   });
 
+  it("lets a browser read the API from the console's origin only (ASVS 3.4.2; the web scan of 31 Dec)", () => {
+    expect(api).toContain(
+      '\n\t@foreign_origin {\n\t\theader Origin *\n\t\tnot header Origin https://console.{$PUBLIC_BASE_DOMAIN}\n\t}\n',
+    );
+    expect(api).toContain('\n\theader @foreign_origin -Access-Control-Allow-Origin\n');
+    expect(api).toContain('\n\theader @foreign_origin -Access-Control-Allow-Credentials\n');
+  });
+
   it('limits auth, realtime and every API call per full client address', () => {
     expect(api).toContain('events {$EDGE_RATE_AUTH_PER_MIN}');
     expect(api).toContain('events {$EDGE_RATE_REALTIME_PER_MIN}');
