@@ -1218,7 +1218,7 @@ Our overlay colours on style D (variant D's `overlay`, equal to the `color.map.*
 | 2.3.1 Three flashes | A | Pulse at 1600 ms; nothing flashes | Review |
 | 2.4.3 / 2.4.7 Focus order and visible | A / AA | Order follows the visual order; focus ring 2 dp `primary` | Keyboard pass |
 | 2.4.11 Focus not obscured | AA | Sticky bars and sheets never cover the focused element (`KeyboardAvoidingView`, scroll-into-view) | Keyboard pass on forms |
-| 2.5.1 Pointer gestures | A | Pinch zoom has +/−; no swipe-only actions (swipe-to-cancel is not used) | DR-9 |
+| 2.5.1 Pointer gestures | A | Pinch zoom has +/− (Home's map excepted since Thu 31 Dec 2026, issue 1418 H1: "Where to?" lists the same campuses); no swipe-only actions (swipe-to-cancel is not used) | DR-9 |
 | 2.5.2 Pointer cancellation | A | Actions fire on release (`Pressable` `onPress`) | — |
 | 2.5.3 Label in name | A | The visible label starts the accessible name | RNTL |
 | 2.5.7 Dragging movements | AA | Pin by tap / location / named place; sheets have buttons; no slider without buttons | DR-9 |

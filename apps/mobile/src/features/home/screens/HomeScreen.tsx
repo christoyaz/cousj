@@ -19,7 +19,6 @@ import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap } from '../../../map';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { useConnection } from '../../../lib/connection';
 import { ErrorState, MandatorySheet, MapUnavailable, WhereToCard } from '../../../ui';
@@ -60,11 +59,11 @@ export interface HomeScreenProps {
 
 export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const theme = useAppTheme();
-  const { top } = useSafeAreaInsets();
-  // Under the bell (8 dp from the top, 48 dp high, at the same 16 dp edge), so it never covers the compass.
-  // MapLibre's ornament position is physical, as the camera's padding above is.
+  // Under the bell (8 dp from the top, 48 dp high, at the same 16 dp edge), so it never covers the compass. No
+  // status-bar inset here: the Android map adds it itself when it reaches the screen's top (under the environment
+  // ribbon it does not, and the page has none). MapLibre's ornament position is physical, as the camera's padding is.
   // eslint-disable-next-line no-restricted-syntax
-  const compassPosition = { top: top + theme.space['2'] * 2 + theme.size.touchMin, right: 16 };
+  const compassPosition = { top: theme.space['2'] * 2 + theme.size.touchMin, right: 16 };
   const { t } = useTranslation();
   const router = useRouter();
   useAboutYouRequired();

@@ -1,6 +1,7 @@
 // M11 Home (05 M11, S0-84 to S0-87; B30): the Where to? card opens M22 ('/find') and Offer a ride the publish flow
 // ('/publish', which sends a member who has not attested to M08 itself). On top of the field, from get_home: the
 // attention line when something waits, then the next ride. The reads are faked; the map is a stub (CampusesMap has its own test).
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { CampusPoint, Home } from '@cousj/api-client';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -299,6 +300,19 @@ describe('HomeScreen (M11)', () => {
     // eslint-disable-next-line no-restricted-syntax -- MapLibre's ornament position is physical
     expect(mockCompass).toEqual({ top: 64, right: 16 });
   });
+
+  /* eslint-disable no-restricted-syntax -- physical insets and ornament positions */
+  it('adds no status-bar inset to the compass: the Android map adds it itself when it reaches the top', async () => {
+    mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
+    await renderWithI18n(
+      <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
+        <HomeScreen now={NOW} />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await measureCard();
+    expect(mockCompass).toEqual({ top: 64, right: 16 });
+  });
+  /* eslint-enable no-restricted-syntax */
 
   it('says "Map unavailable" where the points cannot be read or there is no campus, with the card working', async () => {
     await render();
