@@ -6,7 +6,8 @@
 // (B14b) come with their steps. Fed by props: the trip as @cousj/schemas parsed it, and the clock.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { DriverTripSheet } from '../screens/DriverTripSheet';
 
@@ -222,6 +223,51 @@ describe('DriverTripSheet (M26, the driver)', () => {
         expect(screen.queryByRole('button', { name: 'Cancel trip' })).toBeNull();
       },
     );
+  });
+
+  describe('as the M26 driver board draws it (issue 1418, list H 2)', () => {
+    const inScroll = (testID: string) => {
+      for (let at = screen.getByTestId(testID).parent; at !== null; at = at.parent)
+        if (/ScrollView/.test(String(at.type))) return true;
+      return false;
+    };
+
+    it('keeps Find passengers as a button under the sheet, always in reach', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip()}
+          now={NOW}
+          onRequests={jest.fn()}
+          onFindPassengers={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Find passengers' })).toBeOnTheScreen();
+      expect(inScroll('trip.driver.find')).toBe(false);
+      expect(inScroll('trip.driver.cancel')).toBe(true);
+    });
+
+    it('leads Edit trip and Cancel trip with their round icons, a divider under each', async () => {
+      const marks = [
+        ['trip.driver.edit', await glyphOf('edit')],
+        ['trip.driver.cancel', await glyphOf('cancel')],
+      ] as const;
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip()}
+          now={NOW}
+          onRequests={jest.fn()}
+          onEdit={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+      for (const [row, mark] of marks) {
+        expect(
+          within(screen.getByTestId(row)).getByText(mark, { includeHiddenElements: true }),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId(row)).toHaveStyle({ borderBottomWidth: 1 });
+      }
+    });
   });
 
   describe('Remove passenger (B36)', () => {

@@ -4,7 +4,7 @@
 // with the seats left ("Passengers · 1 seat left", "Passengers · Full"), and the requests waiting as a row
 // that opens the Requests tab (05 M26: the driver's Requests). Fed by props; calls no server. The passengers'
 // rows come with B33's bookings; the map, the three heights and the stop list with B14b. Find passengers (→ M28,
-// B32) is the first row under the header while the trip is scheduled and has a seat left (M28 sends any other
+// B32) is the button under the sheet, as the board draws it, while the trip is scheduled and has a seat left (M28 sends any other
 // trip back here; the matching-pin count of 05 M26 is not shown: the search is rate-limited, 08 §14.2). At the foot (S0-110, T1; B36 part 4c): Edit trip (→ M30) while the trip is scheduled, and Cancel
 // trip (red, last; → M31) while it is scheduled or boarding, as get_cancel_terms allows; each only when the
 // screen gives its action. Under the header, each confirmed passenger has a red "Remove {{name}}" row while the trip is
@@ -18,11 +18,19 @@
 import type { ReactNode } from 'react';
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ListRow, PersonRow, SectionHeader, StatusStrip } from '../../../ui';
+import {
+  AppButton,
+  AppIcon,
+  AppText,
+  ListRow,
+  PersonRow,
+  SectionHeader,
+  StatusStrip,
+} from '../../../ui';
 import { tripDay } from '../trip-day';
 
 export interface DriverTripSheetProps {
@@ -96,10 +104,29 @@ export function DriverTripSheet({
       : trip.status === 'completed'
         ? t('trip.state.completed')
         : null;
-  return (
+  // M26's driver board: each foot row is led by its icon on a round tint and closed by a hairline.
+  const mark = (icon: 'edit' | 'cancel' | 'navigate' | 'inbox', danger = false) => (
+    <View
+      style={{
+        width: theme.space['8'],
+        height: theme.space['8'],
+        borderRadius: theme.radius.full,
+        backgroundColor: danger ? theme.colors.errorContainer : theme.colors.surfaceVariant,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <AppIcon name={icon} color={danger ? 'error' : 'onSurface'} />
+    </View>
+  );
+  const find =
+    onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0
+      ? onFindPassengers
+      : undefined;
+  const sheet = (
     <ScrollView
       testID="trip.driver.sheet"
-      style={{ backgroundColor: theme.colors.surface, flexGrow: 0 }}
+      style={{ backgroundColor: theme.colors.surface, flexGrow: 0, flexShrink: 1 }}
     >
       <View
         style={{
@@ -129,7 +156,7 @@ export function DriverTripSheet({
         }
         testID="trip.driver.passengers"
       />
-      {trip.seats.map((seat) => {
+      {trip.seats.map((seat, index) => {
         // Every seat the read model gives (it holds no cancelled booking) with the rider it names.
         if (seat.rider === null || seat.rider === undefined) return null;
         const rider = seat.rider;
@@ -147,8 +174,33 @@ export function DriverTripSheet({
               : t('trip.driver.rider.pickup', { time: when, stop: stop.label });
         }
         return (
-          <View key={seat.bookingId}>
+          <View
+            key={seat.bookingId}
+            style={{
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: theme.colors.outlineVariant,
+            }}
+          >
             <PersonRow
+              leading={
+                // The passenger's number on the route, as the board's ring draws it.
+                <View
+                  testID={`trip.driver.rider.${seat.bookingId}-number`}
+                  style={{
+                    minWidth: theme.space['6'],
+                    minHeight: theme.space['6'],
+                    borderRadius: theme.radius.full,
+                    borderWidth: 2,
+                    borderColor: theme.colors.primary,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppText role="secondary" style={{ color: theme.colors.primary }}>
+                    {String(index + 1)}
+                  </AppText>
+                </View>
+              }
               name={name}
               verified={rider.verified}
               onPress={onOpenRider === undefined ? undefined : () => onOpenRider(rider.id)}
@@ -159,7 +211,11 @@ export function DriverTripSheet({
                 role="secondary"
                 style={{
                   color: theme.colors.onSurfaceVariant,
-                  paddingHorizontal: tokens.layout.gutter,
+                  // Under the name, not under the number.
+                  paddingStart: theme.space['4'] + theme.space['6'] + theme.space['3'],
+                  paddingEnd: tokens.layout.gutter,
+                  marginTop: -theme.space['2'],
+                  paddingBottom: theme.space['2'],
                 }}
               >
                 {pickup}
@@ -178,34 +234,67 @@ export function DriverTripSheet({
           </View>
         );
       })}
-      {onFindPassengers !== undefined && trip.status === 'scheduled' && trip.seatsLeft > 0 ? (
-        <ListRow
-          title={t('trip.driver.findPassengers')}
-          onPress={onFindPassengers}
-          testID="trip.driver.find"
-        />
-      ) : null}
       {trip.pendingRequestsCount > 0 ? (
         <ListRow
           title={t('trip.driver.requests', { count: trip.pendingRequestsCount })}
           onPress={onRequests}
+          leading={mark('inbox')}
+          divider
           testID="trip.driver.requests"
         />
       ) : null}
       {onTripDay === undefined ? null : (
-        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.driver.day" />
+        <ListRow
+          title={t('trip.actions.tripDay')}
+          onPress={onTripDay}
+          leading={mark('navigate')}
+          divider
+          testID="trip.driver.day"
+        />
       )}
       {onEdit !== undefined && EDITABLE.has(trip.status) ? (
-        <ListRow title={t('trip.driver.edit')} onPress={onEdit} testID="trip.driver.edit" />
+        <ListRow
+          title={t('trip.driver.edit')}
+          onPress={onEdit}
+          leading={mark('edit')}
+          divider
+          testID="trip.driver.edit"
+        />
       ) : null}
       {onCancel !== undefined && CANCELLABLE.has(trip.status) ? (
         <ListRow
           title={t('trip.driver.cancel')}
           destructive
           onPress={onCancel}
+          leading={mark('cancel', true)}
+          divider
           testID="trip.driver.cancel"
         />
       ) : null}
     </ScrollView>
+  );
+  if (find === undefined) return sheet;
+  return (
+    <View style={{ flexShrink: 1 }}>
+      {sheet}
+      {/* The board's bottom button: it stays under the sheet while the rows scroll. */}
+      <View
+        style={{
+          paddingHorizontal: tokens.layout.gutter,
+          paddingVertical: theme.space['3'],
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.colors.outlineVariant,
+          backgroundColor: theme.colors.surface,
+        }}
+      >
+        <AppButton
+          size="lg"
+          icon="action.findPassengers"
+          label={t('trip.driver.findPassengers')}
+          onPress={find}
+          testID="trip.driver.find"
+        />
+      </View>
+    </View>
   );
 }

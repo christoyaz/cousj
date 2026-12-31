@@ -175,6 +175,11 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
           maxHeight,
           paddingBottom: bottom,
           backgroundColor: theme.colors.surface,
+          // The board's sheet over the map: rounded top corners (07 §5.1). Drawn only, one height.
+          paddingTop: theme.space['2'],
+          borderTopStartRadius: theme.radius.xl,
+          borderTopEndRadius: theme.radius.xl,
+          marginTop: map === null ? 0 : -theme.radius.xl,
         }}
         onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
       >
