@@ -59,6 +59,8 @@ describe('SearchFlagsPage', () => {
     fireEvent(window, new Event('focus'));
     fireEvent(window, new Event('offline'));
     fireEvent(window, new Event('online'));
+    // A read that did start reaches the client only after a moment; checking at once would pass either way.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(reads(calls)).toHaveLength(1);
   });
 

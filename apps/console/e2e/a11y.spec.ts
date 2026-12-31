@@ -204,6 +204,25 @@ const table =
   (heading: string, name: string): Ready =>
   (page) => [en(heading), page.getByRole('table', { name: en(name) })];
 
+/** The search flag list, as a moderator reads it (08 V-10). */
+const searches = (page: Page) =>
+  serveRpc(page, (name) => {
+    const boot = bootAnswer(name, {
+      user_id: '5e6f7a8b-9c0d-4e1f-a2b3-4c5d6e7f8a9b',
+      display_name: 'Joseph Chahine',
+      roles: ['moderator'],
+    });
+    if (boot !== undefined) return boot;
+    if (name !== 'admin_list_search_flags') return refuse('not_found', 404);
+    const row = { user_id: '00000000-0000-4000-8000-0000000000a1', searches: 412 };
+    return ok({
+      day: '2026-12-31',
+      threshold: 150,
+      total: 1,
+      rows: [{ ...row, display_name: 'Maya Khoury' }],
+    });
+  });
+
 const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
   ['Overview', '/', contests, table('console.overview.title', 'console.overview.campuses.caption')],
   ['Contests', '/contests', contests, table('console.contests.title', 'console.contests.caption')],
@@ -214,6 +233,12 @@ const PAGES: [string, string, (page: Page) => Promise<unknown>, Ready][] = [
     `/reports/${SEED_REPORT}`,
     reports,
     (page) => ['', page.getByText('Asked me for cash on the way.')],
+  ],
+  [
+    'Unusual searching',
+    '/search-flags',
+    searches,
+    table('console.searchFlags.title', 'console.searchFlags.caption'),
   ],
   ['Audit log', '/audit', registry, table('console.auditLog.title', 'console.auditLog.title')],
   [
