@@ -74,6 +74,13 @@ describe('ReportsPage', () => {
     }
   });
 
+  it('names the default status shortly enough for its box in the one row', () => {
+    const { client } = fakeClient(() => ok({ rows: [], next_cursor: null }));
+    renderPage(client, routes, '/reports');
+    const status = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Status' });
+    expect(status.options[status.selectedIndex]?.text).toBe('All open');
+  });
+
   it('sets the count of open reports on a member to the right, header and number', async () => {
     const { client } = fakeClient(() => ok({ rows: [row], next_cursor: null }));
     renderPage(client, routes, '/reports');
