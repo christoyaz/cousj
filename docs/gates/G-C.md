@@ -57,7 +57,7 @@ local stack, fictitious data and, in the full runs, a tiny test map.
 These cannot be closed from code and tests alone. "Android" means the student's phone or an emulator (an Actions
 emulator run counts for a flow); "iOS" means a simulator video with the commit.
 
-**28 Dec:** the "(never)" and "never run" marks below are as of 24 to 26 Dec. Emulator runs have since passed every flow named here except `chat/read-only` and `a11y/landscape` (no pass found in a run on `main` since 26 Dec) and `find/weekly-request` (not yet run); line 5a has the runs.
+**28 Dec:** the "(never)" and "never run" marks below are as of 24 to 26 Dec. Emulator runs have since passed every flow named here except `chat/read-only` and `a11y/landscape` (no pass found in a run on `main` since 26 Dec) and `find/weekly-request` (not yet run); line 5a has the runs. **31 Dec:** `a11y/landscape` has since been found passed on `main` (line 5a).
 
 - 1a: iOS `auth/sign-in`; Android `auth/sign-in`, `auth/refused`, `auth/sign-out-switch` again on the gate's commit.
 - 1b: `publish/one-day-to-campus` (also iOS), `publish/series-and-return`, `trips/edit-notifies-free-cancel`, `trips/late-passenger-cancel`, `trips/driver-late-cancel-reason` (never run), `find/weekly-request` (never).
