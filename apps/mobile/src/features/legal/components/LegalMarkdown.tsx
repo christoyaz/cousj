@@ -18,6 +18,7 @@ import {
 } from '../../../lib/markdown-lite';
 import { useAppTheme } from '../../../theme/theme';
 import { AppText, type TextRole } from '../../../ui';
+import { textStyle } from '../../../ui/AppText';
 
 const HEADING_ROLE: Record<1 | 2 | 3, TextRole> = {
   1: 'screenTitle',
@@ -26,8 +27,6 @@ const HEADING_ROLE: Record<1 | 2 | 3, TextRole> = {
 };
 
 const OS = Platform.OS === 'ios' ? 'ios' : 'android';
-/** The platform's emphasized weight: Medium on Android, Semibold on iOS (07 §3.3). */
-const BOLD = tokens.font.role.cardTitle[OS].fontWeight;
 /** The body's line: the dot sits in the middle of a bullet's first line. */
 const BODY_LINE = tokens.font.role.body[OS].lineHeight;
 
@@ -47,6 +46,11 @@ export function LegalMarkdown({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const ink = { color: theme.colors.onSurface };
+  // The platform's emphasized weight: Medium on Android, Semibold on iOS (07 §3.3).
+  const { fontWeight, fontFamily } = textStyle(
+    'cardTitle',
+    Platform.OS === 'ios' ? 'ios' : 'android',
+  );
 
   const confirmOpen = (url: string, host: string): void => {
     Alert.alert(t('legal.link.title'), t('legal.link.message', { host }), [
@@ -63,7 +67,7 @@ export function LegalMarkdown({
     if (part.kind === 'text') return part.text;
     if (part.kind === 'bold') {
       return (
-        <Text key={key} style={{ fontWeight: BOLD }}>
+        <Text key={key} style={{ fontWeight, ...(fontFamily && { fontFamily }) }}>
           {part.text}
         </Text>
       );

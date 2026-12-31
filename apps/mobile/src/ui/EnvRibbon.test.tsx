@@ -10,6 +10,7 @@ import { Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-nati
 import type { AppEnv } from '../lib/env';
 import { renderWithI18n, visibleTexts } from '../test/render';
 import { EnvRibbon } from './EnvRibbon';
+import { androidFace } from '../test/android-face';
 
 const { ext, sys } = tokens.color;
 const ID = 'envRibbon';
@@ -107,7 +108,7 @@ describe('EnvRibbon (05 §4.7; 07 §5.9)', () => {
     expect(screen.getByText(STAGING)).toHaveStyle({
       fontSize,
       lineHeight,
-      fontWeight,
+      ...androidFace(fontWeight),
       letterSpacing,
     });
   });

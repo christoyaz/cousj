@@ -13,6 +13,7 @@ import { DateTime } from '../../components/DateTime';
 import { StatusBadge, type StatusTone } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
 import { contestLabel } from './labels';
+import { SELECT } from '../look';
 
 const SUBJECTS = [
   'passenger_no_show',
@@ -24,8 +25,6 @@ const SUBJECTS = [
 const STATUSES = ['open', 'decided', 'withdrawn'] as const;
 const DECISIONS = ['void', 'uphold', 'passenger_absent', 'driver_absent', 'both_void'] as const;
 
-const SELECT =
-  'min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
 const TONES: Record<string, StatusTone> = {
   open: 'info',
   decided: 'success',
@@ -145,32 +144,34 @@ export function ContestsPage() {
 
   return (
     <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{t('console.contests.title')}</h1>
-      <div className="flex flex-wrap gap-4">
-        <Filter
-          label={t('console.contests.filter.subject')}
-          value={subject}
-          onChange={setSubject}
-          anyLabel={t('console.contests.subject.any')}
-          options={SUBJECTS}
-          optionLabel={(value) => contestLabel(t, 'subject', value)}
-        />
-        <Filter
-          label={t('console.contests.filter.status')}
-          value={status}
-          onChange={setStatus}
-          anyLabel={t('console.contests.status.all')}
-          options={STATUSES}
-          optionLabel={(value) => contestLabel(t, 'status', value)}
-        />
-        <Filter
-          label={t('console.contests.filter.decision')}
-          value={decision}
-          onChange={setDecision}
-          anyLabel={t('console.contests.decision.any')}
-          options={DECISIONS}
-          optionLabel={(value) => contestLabel(t, 'decision', value)}
-        />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl font-semibold">{t('console.contests.title')}</h1>
+        <div className="flex flex-wrap gap-4">
+          <Filter
+            label={t('console.contests.filter.subject')}
+            value={subject}
+            onChange={setSubject}
+            anyLabel={t('console.contests.subject.any')}
+            options={SUBJECTS}
+            optionLabel={(value) => contestLabel(t, 'subject', value)}
+          />
+          <Filter
+            label={t('console.contests.filter.status')}
+            value={status}
+            onChange={setStatus}
+            anyLabel={t('console.contests.status.all')}
+            options={STATUSES}
+            optionLabel={(value) => contestLabel(t, 'status', value)}
+          />
+          <Filter
+            label={t('console.contests.filter.decision')}
+            value={decision}
+            onChange={setDecision}
+            anyLabel={t('console.contests.decision.any')}
+            options={DECISIONS}
+            optionLabel={(value) => contestLabel(t, 'decision', value)}
+          />
+        </div>
       </div>
       <DataTable
         refetchInterval={60_000}

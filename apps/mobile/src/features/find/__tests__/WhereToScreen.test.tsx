@@ -3,6 +3,8 @@
 // route card, the day chips (today and the 7 days after it), the time of the direction ("Arrive at
 // {{campus}} by" or "Leave {{campus}} at") and Search, off until campus, point, day and time are set. Fed by
 // props and the form state; the campuses, the point and the clock are fictitious.
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { useReducer } from 'react';
 import type { CampusOption } from '../../../ui';
@@ -61,7 +63,28 @@ async function pick(name: string, iso: string) {
   });
 }
 
+/** The scroll view an element sits in. */
+function scrollOf(element: ReturnType<typeof screen.getByTestId>) {
+  let node = element.parent;
+  while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+  if (node === null) throw new Error('not in a scroll view');
+  return node;
+}
+
 describe('WhereToScreen (M22)', () => {
+  // With three-button navigation the system's buttons lie over the list's end (PR 1305).
+  it('ends the campus list above the system bar', async () => {
+    const metrics = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, bottom: 48 } }}>
+        <Screen initial={initialFindForm(NOW)} />
+      </SafeAreaProvider>,
+    );
+    let node = screen.getByTestId('find.campus.CXA').parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    const style = node?.props['contentContainerStyle'] as { paddingBottom?: number } | undefined;
+    expect(style?.paddingBottom).toBe(48);
+  });
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
   it('opens on the campus step with no campus: the search, Recent and All campuses, no Search', async () => {
@@ -83,6 +106,16 @@ describe('WhereToScreen (M22)', () => {
     expect(
       screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
     ).toBeOnTheScreen();
+  });
+
+  // React keeps a native scroll view that stays at one place in the tree, with where it was scrolled to: the
+  // list, scrolled to reach a campus, would open the form with its route card above the top (run 52202681251).
+  it('gives the trip step a scroll view of its own, so it opens at the top', async () => {
+    await renderWithI18n(<Screen initial={initialFindForm(NOW, null, PLACE)} />);
+    const list = scrollOf(screen.getByTestId('find.campus.CXA'));
+    await fireEvent.press(screen.getByTestId('find.campus.CXA'));
+    // A boolean: a failing toBe on two instances is too large for Jest to print.
+    expect(scrollOf(screen.getByTestId('find.route')) === list).toBe(false);
   });
 
   it('shows the campus step for a campus no longer in the active rows', async () => {

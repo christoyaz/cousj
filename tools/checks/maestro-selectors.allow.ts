@@ -61,6 +61,12 @@ export const ALLOW: Allow[] = [
     'publish-campus.CST',
   ),
   ...because(
+    'a car model of the vehicle_models table, as the pages name it (e1/photo-and-car.yaml)',
+    'Kia Picanto',
+    'White Kia Picanto',
+    '· White',
+  ),
+  ...because(
     "a faculty row's testID, from the faculties table",
     'about-you-faculty-(?!loading|error).*',
   ),

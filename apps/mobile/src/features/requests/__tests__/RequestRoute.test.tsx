@@ -274,11 +274,21 @@ describe('RequestRoute (M29)', () => {
     expect(last).toMatchObject({
       routeParts: [expect.any(Array)],
       requestPin: { lat: 33.9, lng: 35.58 },
+      attributionBottom: 36, // above the sheet's 28 dp over the map
       campus: { code: 'CST' },
     });
     expect(last?.previewRoute).toHaveLength(3);
     expect((last?.routeParts as unknown[][])[0]).toHaveLength(2);
     expect(last?.stops).toEqual([]);
+  });
+
+  it('has a Back over the map that leaves to the requests when nothing is under the page', async () => {
+    mockRespond = (call) => ok(call.name === 'get_trip' ? DRIVER_TRIP : DETAIL);
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await screen.findByTestId('request.map');
+    await fireEvent.press(screen.getByTestId('request.back'));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/requests'));
   });
 
   it('reads the trip again after route_changed, so the solid route is the new one (S-STALE)', async () => {
@@ -524,6 +534,38 @@ describe('RequestRoute (M29)', () => {
       await waitFor(() => expect(rendered.getPathname()).toBe(`/person/${MAYA.id}`));
     });
 
+    it('says the most the seat would cost, from the server (x3 §4.2)', async () => {
+      const answers = reads(INVITE);
+      mockRespond = (call) =>
+        call.name === 'get_trip_prices'
+          ? ok([
+              {
+                trip_id: TRIP_ID,
+                state: 'priced',
+                per_seat_minor: 165,
+                per_seat_lbp: null,
+                my_locked_minor: 145,
+                my_final_minor: null,
+              },
+            ])
+          : answers(call);
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      expect(await screen.findByText('at most US$1.45')).toBeOnTheScreen();
+      expect(screen.getByText('Indicative amount: no payment in the app yet')).toBeOnTheScreen();
+      expect(answered('get_trip_prices')[0]?.args).toEqual({ p_trip_ids: [TRIP_ID] });
+    });
+
+    it('shows no cost share line when the server has none (cost sharing off)', async () => {
+      const answers = reads(INVITE);
+      mockRespond = (call) => (call.name === 'get_trip_prices' ? ok([]) : answers(call));
+      const rendered = renderRequest();
+      await Promise.resolve(rendered);
+      await screen.findByRole('button', { name: 'Maya Khoury invites you' });
+      await waitFor(() => expect(answered('get_trip_prices')).toHaveLength(1));
+      expect(screen.queryByTestId('request.cost_share')).toBeNull();
+    });
+
     it("asks the passenger's invite quote, accepts with its id and never the late-risk answer, then opens the trip", async () => {
       mockRespond = reads(INVITE, () => ok({ outcome: 'accepted', booking_id: BOOKING_ID }));
       const rendered = renderRequest();
@@ -632,5 +674,24 @@ describe('RequestRoute (M29): what a screen reader hears after an answer (05 §1
     await answer(DETAIL, () => raised('invalid_state'));
     await screen.findByText('This request is no longer open.');
     expect(said).toContain('This request is no longer open.');
+  });
+});
+
+// B77 (G-X4): the counts the read carries reach the screen, for a request and for an invite.
+describe('RequestRoute: reliability counts', () => {
+  const counted = {
+    ...MAYA,
+    verified: true,
+    reliability: { late_cancellations: 0, no_shows: 2, late_arrivals: 1 },
+  };
+
+  it.each([
+    ['request', DETAIL],
+    ['invite', INVITE],
+  ])('passes them from the read to the screen (%s)', async (_kind, detail) => {
+    mockRespond = reads({ ...detail, other_member: counted }, () => ok({}));
+    await Promise.resolve(renderRequest());
+    expect(await screen.findByText('2 no-shows')).toBeOnTheScreen();
+    expect(screen.getByText('1 late arrival')).toBeOnTheScreen();
   });
 });

@@ -739,7 +739,7 @@ No extra starts before B55 answers yes.
 
 ## 7. Phase 4: the extras, strictly one at a time (B56–B97)
 
-Every extra: **design pass**, a re-check of the extra's F2 boards against the built core (every extra is at F2 since B00, S0-26; 07 §12.1: the DR checks; a 3-person mini hallway test for X6 (X2's was dropped on Thu 8 Oct 2026, S0-58: its live states are core boards); X6 also re-checked against the payment partner's hosted flow once it is known) → build steps → **mini-gate** (checks, core suite green, its `features.*` flag ON in staging (X2 has none since S0-58: `traffic.provider` set in staging as S-TRF-1 allows), UG/TD/SD sections, a clip, the remaining-work note of §1 rule 3, informational, and the student's next-extra-or-Phase-5 choice of rule 4).
+Every extra: **design pass**, a re-check of the extra's F2 boards against the built core (every extra is at F2 since B00, S0-26; 07 §12.1: the DR checks; a 3-person mini hallway test for X6 (X2's was dropped on Thu 8 Oct 2026, S0-58: its live states are core boards); X6 also re-checked against the payment partner's hosted flow once it is known) → build steps → **mini-gate** (checks, core suite green, its `features.*` flag ON in staging (X2's provider has none since S0-58; its `features.live_traffic` is only the See live traffic button, B64: `traffic.provider` set in staging as S-TRF-1 allows), UG/TD/SD sections, a clip, the remaining-work note of §1 rule 3, informational, and the student's next-extra-or-Phase-5 choice of rule 4).
 
 ### X1 · Profile photo and car details
 #### B56 · X1 design pass
@@ -763,7 +763,7 @@ Every extra: **design pass**, a re-check of the extra's F2 boards against the bu
 - **Done when:** Playwright + axe; removals audited (`content.remove`).
 
 #### B60 · X1 mini-gate (G-X1)
-- **Checks:** photo and car appear only in ride contexts; core suite green; `features.vehicles` ON in staging; docs; clip; remaining-work note + next-extra-or-Phase-5 choice. Tag `v0.4.0`.
+- **Checks:** photo and car appear only in ride contexts; core suite green; `features.vehicles` and `features.photos` ON in staging; docs; clip; remaining-work note + next-extra-or-Phase-5 choice. Tag `v0.4.0`.
 
 ### X2 · Traffic provider (amended Thu 8 Oct 2026, S0-58: live location, live ETAs, arrival detection and late-arrival marks are core, B38a–B38c)
 #### B61 · X2 design pass

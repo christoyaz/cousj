@@ -52,6 +52,7 @@ describe('the semantic icon map (packages/design-tokens/icons.ts)', () => {
       .sort();
     expect(mirrored).toEqual(
       [
+        'action.next',
         'back',
         'chevron.next',
         'direction.fromCampus',

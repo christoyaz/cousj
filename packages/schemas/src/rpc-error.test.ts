@@ -206,6 +206,7 @@ describe('RPC_ERROR_CODES', () => {
       'not_found',
       'past_date',
       'pin_out_of_area',
+      'price_changed',
       'promise_impossible',
       'quote_expired',
       'rate_limited',

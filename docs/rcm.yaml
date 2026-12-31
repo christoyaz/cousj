@@ -520,12 +520,15 @@ rows:
     text: '« …et limitation de la collecte aux informations strictement nécessaires. » — collect only what is strictly necessary'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: a dated review that each inventoried field is strictly necessary (B106); the inventory check proves every column is declared, not that it is needed
+    # 27 Dec: the second field-by-field check (783 entries) found two stored fields that are not needed
+    # open: drop private.identity_links.email_domain and first_seen_at (built on step/b55-identity-columns; two tests of main stop checking them, so it waits for a yes), or a decision that keeps them
     steps: [B11] # index §8 S4: the inventory check, from B11 onwards
     evidence:
       - security/inventory-check.ts
       - tools/security/inventory-check.test.ts
       - docs/data-inventory.yaml
+      - evidence/security/field-necessity-2026-12-24.md
+      - evidence/security/field-necessity-2026-12-27.md
   - id: S-07
     source: brief
     text: '« Les informations sensibles (adresses, …) doivent être protégées contre tout accès non autorisé. » — addresses protected from unauthorised access'
@@ -543,7 +546,7 @@ rows:
     text: '« …identifiants… » — identifiers protected'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: PT-BOPLA-03 responses not yet swept (B50)
+    # open: refusal bodies are not scanned for identifiers, apart from two (PT-BOPLA-03 partial; the success answers about others are swept, save get-media-url's signed photo link)
     steps: [B09, B26] # 08 BR-05.2: identity_links and in_ride_context (B09), get_person_card (B26)
     evidence:
       - tools/pentest/bopla/pt-bopla.int.test.ts
@@ -582,9 +585,10 @@ rows:
   - id: S-11
     source: brief
     text: "« Les numéros de téléphone personnels ne doivent pas être exposés directement lorsqu'une alternative sécurisée est possible. » — no direct exposure of personal phone numbers"
-    status: in-progress
-    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: PT-PHONE-01 (no phone pattern in any response) is not run; the sweep that exists (PT-BOPLA-03) is partial (B50)
+    status: done
+    # CI: nightly 52047631502 (2026-12-27, main bf234f1c): static, unit, db and integration jobs green
+    # The nightly ran the sweep as it was; the wider phone check of this change was run on the local stack on 27 Dec
+    # No phone column (32-profile), no phone number in the swept answers (PT-PHONE-01, partial: refusal bodies not read), in-app chat as the alternative
     steps: [B26, B35] # index §8 S6
     evidence:
       - apps/mobile/src/features/chat/__tests__/phone-tip.test.ts
@@ -593,6 +597,7 @@ rows:
       - tools/keycloak/gotrue.int.test.ts
       - supabase/tests/database/49-get-trip-seat-riders.test.sql
       - supabase/tests/database/36-send-message.test.sql
+      - security/pt-coverage.yaml
   - id: S-12
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
@@ -647,13 +652,14 @@ rows:
     text: '« Respect des bonnes pratiques de développement sécurisé (OWASP Top 10). » — follow OWASP Top 10 secure-development practice'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: ASVS/MASVS check (B99), scanner report (B50)
+    # open: ASVS/MASVS check (B99); the security run of 26 Dec is recorded (B50), with 16 non-blocking Semgrep findings not yet read; ZAP and testssl on staging, MobSF on the release candidate
     steps: [B02, B50, B99] # index §8 S9
     evidence:
       - tools/ci/semgrep.ts
       - tools/ci/osv.ts
       - .github/workflows/nightly.yml
       - docs/sd/02-standards-and-levels.md
+      - evidence/security/b50-2026-12-26.md
   - id: S-17
     source: brief
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
@@ -696,23 +702,26 @@ rows:
     text: '« …exposition de données sensibles, … » — protect against sensitive-data exposure'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: log and device-storage inspection (B50, B99; phone session)
+    # open: PT-LOG-01 partial (route server, proxy and staging logs, a phone golden path); device-storage inspection (B99; phone session)
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/err/pt-err.int.test.ts
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - security/gitleaks.toml
+      - tools/pentest/log/pt-log-01.int.test.ts
+      - evidence/security/b50-2026-12-26.md
   - id: S-21
     source: brief
     text: '« …etc.). » — other common vulnerabilities'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: scanner report (B50) and self-pentest (B99)
+    # open: ZAP and testssl on staging, MobSF on the release candidate (B50); the self-pentest (B99)
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/rate/pt-rate.int.test.ts
       - tools/pentest/sess/pt-sess.int.test.ts
       - security/pt-coverage.yaml
+      - evidence/security/b50-2026-12-26.md
   - id: S-22
     source: brief
     text: "« Fourniture d'une description des mesures de sécurité mises en œuvre dans la documentation du projet. » — describe the security measures in the project documentation"
@@ -1081,17 +1090,20 @@ rows:
     text: 'The client-IP chain (08 §2.1)'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: PT-RATE-05/06 behind Caddy and S-EDGE-1 on staging (B99, B100)
+    # staging: PT-RATE-05 passed on Sat 26 Dec on its second run, from a one-address machine (the first failed because the test machine had three) (30 allowed, then 429; no claimed address used)
+    # open: PT-RATE-06 behind Caddy, the address in the sign-in audit row, and S-EDGE-1 on staging (B99, B100)
     steps: [B16, B100]
     # At G-SUBMIT: PT-RATE-05/06, S-EDGE-1.
     evidence:
       - tools/checks/caddyfile.test.ts
       - security/pt-coverage.yaml
+      - evidence/pentest/2026-12-26/pt-rate-05.md
   - id: ADD-SEC-WAF
     source: addendum
     text: 'WAF compatibility (08 §16.6)'
     status: in-progress
-    # open: a recorded WAF run, evidence/waf/<date>/, PT-WAF-01..06 (B50a); USJ's own WAF (STI)
+    # recorded local run of 24 Dec (test WAF, stand-in API): PT-WAF-02 (request shapes only), 03 and 06 among 26 tests
+    # open: PT-WAF-01, 04, 05 and the full 02; runs in detection mode after the exclusions added since (B50a, B99); USJ's own WAF (STI)
     steps: [B12, B50a, B58, B99, B108]
     # At G-SUBMIT: PT-WAF-01..06, evidence/waf/<date>/, DG 14, SD Annex I.
     evidence:
@@ -1100,6 +1112,8 @@ rows:
       - tools/waf/lane.int.test.ts
       - docs/sd/annex-i-waf-integration-summary.md
       - docs/dg/waf-integration.md
+      - evidence/waf/2026-12-24/README.md
+      - evidence/security/b50a-waf-triage-2026-12-26.md
   - id: ADD-SEC-DP
     source: addendum
     text: "USJ's data-protection policies (08 §20.14)"

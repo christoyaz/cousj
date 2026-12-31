@@ -83,6 +83,19 @@ export function dropProviderTokens(value: string): string {
   return JSON.stringify(rest);
 }
 
+// A write is two steps (the key, then the ciphertext), so calls for one name run one after another: a read
+// between the steps would pair a new key with old bytes and answer "signed out" (#818). Shared by every store,
+// since the app's client and the sign-out can each hold their own.
+const queues = new Map<string, Promise<unknown>>();
+
+function inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const next = (queues.get(key) ?? Promise.resolve()).then(run, run);
+  // The queue keeps only when the call ended, never its answer (a read's answer is the session).
+  const ended = () => undefined;
+  queues.set(key, next.then(ended, ended));
+  return next;
+}
+
 export class LargeSecureStore {
   private readonly keys: KeyStore;
   private readonly blobs: BlobStore;
@@ -94,7 +107,19 @@ export class LargeSecureStore {
     this.cipher = parts.cipher ?? aesGcm;
   }
 
-  async getItem(key: string): Promise<string | null> {
+  getItem(key: string): Promise<string | null> {
+    return inTurn(key, () => this.read(key));
+  }
+
+  setItem(key: string, value: string): Promise<void> {
+    return inTurn(key, () => this.write(key, value));
+  }
+
+  removeItem(key: string): Promise<void> {
+    return inTurn(key, () => this.remove(key));
+  }
+
+  private async read(key: string): Promise<string | null> {
     const sealed = await this.blobs.getItem(key);
     if (sealed === null) return null;
     const aesKey = await this.keys.getItemAsync(keyName(key), KEYCHAIN);
@@ -107,14 +132,14 @@ export class LargeSecureStore {
     }
   }
 
-  async setItem(key: string, value: string): Promise<void> {
+  private async write(key: string, value: string): Promise<void> {
     const aesKey = await this.cipher.newKey();
     const sealed = await this.cipher.seal(aesKey, dropProviderTokens(value));
     await this.keys.setItemAsync(keyName(key), aesKey, KEYCHAIN);
     await this.blobs.setItem(key, sealed);
   }
 
-  async removeItem(key: string): Promise<void> {
+  private async remove(key: string): Promise<void> {
     await this.blobs.removeItem(key);
     await this.keys.deleteItemAsync(keyName(key), KEYCHAIN);
   }

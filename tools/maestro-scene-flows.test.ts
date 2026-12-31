@@ -24,11 +24,11 @@ describe.each([
       "assertNotVisible: '.*CST Mar Roukoz.*'",
     ],
   ],
-  ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
+  ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home-page'"]],
   [
     'trips/edit-time',
     'DS-09',
-    ["FIELD: 'trip.edit.leave-at'", '.*was 07:30, now 07:40.*', "id: 'trip.changes.keep'"],
+    ["FIELD: 'trip.edit.leave-at'", '.*was 07:05, now 07:15.*', "id: 'trip.changes.keep'"],
   ],
   [
     'privacy/pages-and-area',

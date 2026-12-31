@@ -1,3 +1,4 @@
+import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
@@ -18,6 +19,10 @@ describe('EmergencyScreen (05 M50)', () => {
     await renderWithI18n(<EmergencyScreen {...p} />);
     for (const name of ['Call Police, 112', 'Call Red Cross, 140', 'Call Civil Defence, 125']) {
       expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+    }
+    // The page is white, so each call card keeps an outline.
+    for (const card of screen.getAllByTestId('card-container')) {
+      expect(card).toHaveStyle({ borderColor: tokens.color.sys.outlineVariant });
     }
     expect(
       screen.getByText('CoUSJ does not monitor trips. In danger, call 112.'),

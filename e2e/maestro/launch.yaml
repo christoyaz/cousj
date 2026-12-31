@@ -34,7 +34,7 @@ tags:
 # The Home screen by its test ID (05 §4.8), which only the app sets.
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 - openLink: 'cousj-dev://settings/about'
 - extendedWaitUntil:
