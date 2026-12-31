@@ -94,6 +94,8 @@ export interface CousjMapProps {
   onLocationGranted?: () => void;
   /** The credit's distance from the bottom, so a screen keeps it 8 dp above its sheet (07 §5.3). */
   attributionBottom?: number;
+  /** Where the compass sits (shown when the map is turned), for a screen with its own button at the top. */
+  compassPosition?: { top: number; right: number };
   /** Where the location explainer starts, for a screen with its own button at the top (M17's Back). */
   explainerTop?: number;
   children?: ReactNode;
@@ -128,6 +130,7 @@ export function CousjMap({
   onLoadState,
   onLocationGranted,
   attributionBottom,
+  compassPosition,
   explainerTop,
   children,
   cover,
@@ -250,6 +253,7 @@ export function CousjMap({
           attribution={false}
           logo={false}
           tintColor={theme.colors.primary}
+          {...(compassPosition === undefined ? {} : { compassPosition })}
           onPress={(event: NativeSyntheticEvent<PressEvent>) => {
             const [lng, lat] = event.nativeEvent.lngLat;
             onPress?.({ lat, lng });
