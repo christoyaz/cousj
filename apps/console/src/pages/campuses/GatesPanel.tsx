@@ -285,7 +285,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
           {t('console.campuses.gates.add')}
         </Button>
       ) : (
-        <div className="grid max-w-2xl gap-4 rounded-lg bg-card p-4 shadow-card sm:grid-cols-2">
+        <div className="grid max-w-2xl gap-4 rounded-lg bg-card p-4 shadow-card sm:grid-cols-2 sm:items-start">
           <GateFields
             idPrefix={ids}
             draft={editing.draft}
