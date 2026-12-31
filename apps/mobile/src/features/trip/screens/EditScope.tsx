@@ -1,7 +1,6 @@
 // The weekly trip's scope on Edit trip (05 M30, S0-111, DS-06): "Only Mon 5 Jan" or "Every Monday". The every-week
 // choice also says what it reaches: this day and the days made later (update_trip_series leaves made days alone).
-import { View } from 'react-native';
-import { TouchableRipple } from 'react-native-paper';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIcon, AppText } from '../../../ui';
@@ -36,13 +35,14 @@ export function EditScope({
         ? theme.colors.onSecondaryContainer
         : theme.colors.onSurface;
     return (
-      <TouchableRipple
+      <Pressable
         onPress={() => onScope(value)}
         disabled={disabled}
         accessibilityRole="radio"
         accessibilityLabel={label}
         accessibilityState={{ checked, disabled, selected: checked }}
         testID={`trip.edit.scope.${value}`}
+        android_ripple={{ color: theme.colors.surfaceVariant }}
         style={{
           flexGrow: 1,
           minHeight: theme.size.touchMin,
@@ -76,7 +76,7 @@ export function EditScope({
             {label}
           </AppText>
         </View>
-      </TouchableRipple>
+      </Pressable>
     );
   };
   return (

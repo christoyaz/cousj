@@ -38,7 +38,13 @@ export default function RootLayout() {
               <WaitingSends />
               <BootCover>
                 <SheetHost>
-                  <Stack screenOptions={{ headerShown: false }} />
+                  <Stack screenOptions={{ headerShown: false }}>
+                    {/* M37's chooser over the trip day, which stays drawn under its scrim (issue 1418). */}
+                    <Stack.Screen
+                      name="(app)/trip/[tripId]/navigate"
+                      options={{ presentation: 'transparentModal', animation: 'none' }}
+                    />
+                  </Stack>
                 </SheetHost>
               </BootCover>
             </BootProvider>

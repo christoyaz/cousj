@@ -304,3 +304,13 @@ describe('NavigateRoute (M37)', () => {
     expect(mockCalls).toHaveLength(0);
   });
 });
+
+describe('NavigateRoute over the trip day (issue 1418, day-safety-8)', () => {
+  it('paints no page behind the chooser, so the trip day shows under the scrim', async () => {
+    await renderWithI18n(<NavigateRoute />);
+    await google();
+    expect(screen.getByTestId('tripday.navigate.page').props.style).not.toHaveProperty(
+      'backgroundColor',
+    );
+  });
+});

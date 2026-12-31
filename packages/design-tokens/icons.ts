@@ -76,7 +76,7 @@ export const icons = {
   'nav.google': { mdi: 'map-marker-radius-outline', lucide: null, mirrorInRtl: false },
   'nav.waze': { mdi: 'car-outline', lucide: null, mirrorInRtl: false },
   'nav.other': { mdi: 'map-outline', lucide: null, mirrorInRtl: false },
-  openExternal: { mdi: 'open-in-new', lucide: null, mirrorInRtl: true },
+  openExternal: { mdi: 'open-in-new', lucide: null, mirrorInRtl: false },
   navigate: { mdi: 'navigation-variant-outline', lucide: 'navigation', mirrorInRtl: false },
   time: { mdi: 'clock-outline', lucide: 'clock', mirrorInRtl: false },
   attention: { mdi: 'bell-ring-outline', lucide: 'bell-ring', mirrorInRtl: false },

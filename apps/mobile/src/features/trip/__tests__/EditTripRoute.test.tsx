@@ -10,6 +10,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { glyphOf } from '../../../test/glyph';
+import { expectTouchTarget } from '../../../test/touch-target';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { TopOffset } from '../../../ui/RibbonFrame';
 import { EditTripRoute } from '../screens/EditTripRoute';
@@ -1376,7 +1377,11 @@ describe('EditTripRoute on a weekly trip (S0-111, DS-06)', () => {
   it('keeps the two choices 48 dp apart when they wrap', async () => {
     await renderWithI18n(<EditTripRoute />);
     await every();
-    expect(screen.getByTestId('trip.edit.scopes')).toHaveStyle({ rowGap: 16 });
+    // Full 48 dp segments with no hitSlop: wrapped onto two lines, neither can take the other's touch.
+    for (const radio of screen.getAllByRole('radio')) {
+      expectTouchTarget(radio);
+      expect(radio.props['hitSlop']).toBeUndefined();
+    }
   });
 
   it('every week: a lost answer for this day does not say it was not saved', async () => {

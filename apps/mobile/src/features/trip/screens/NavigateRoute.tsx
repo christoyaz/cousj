@@ -162,8 +162,9 @@ export function NavigateRoute() {
   // The sheet stays up while an app is being opened (busy): hiding it then and showing it again on a refusal let the
   // library's late report of the first close go back and swallow the sentence.
   const asking = saved === null || failed || opening;
+  // No paint of its own: the route is a transparent modal over the trip day (app/_layout.tsx).
   return (
-    <View style={page}>
+    <View style={{ flex: 1 }} testID="tripday.navigate.page">
       <ModalSheet visible={asking} busy={opening} onDismiss={back} testID="tripday.navigate.sheet">
         <NavigateSheet
           stopsLeft={stops.length}
