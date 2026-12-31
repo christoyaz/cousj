@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useAuth, type StaffOutcome } from '../../auth/AuthProvider';
+import { Screen } from '../../components/Screen';
 
 const CALLBACK_FAILED = tk('console.auth.callback_failed');
 const VERIFIER_MISSING = tk('console.auth.verifier_missing');
@@ -56,26 +57,24 @@ export function AuthCallbackPage() {
 
   if (state === 'working') {
     return (
-      <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+      <Screen className="text-center">
         <title>{t('console.shell.productName')}</title>
         <p role="status">{t('console.auth.callback.working')}</p>
-      </main>
+      </Screen>
     );
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+    <Screen className="text-center">
       <title>{t('console.shell.productName')}</title>
-      <div className="grid max-w-md gap-4 text-center">
-        <p role="alert" className="rounded-md border border-destructive px-4 py-3 text-sm">
-          {t(state === 'failed' ? CALLBACK_FAILED : VERIFIER_MISSING)}
-        </p>
-        <Link
-          to="/login"
-          className="inline-flex min-h-12 items-center justify-center rounded-md px-4 text-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {t('console.auth.back_to_login')}
-        </Link>
-      </div>
-    </main>
+      <p role="alert" className="rounded-md border border-destructive px-4 py-3 text-sm">
+        {t(state === 'failed' ? CALLBACK_FAILED : VERIFIER_MISSING)}
+      </p>
+      <Link
+        to="/login"
+        className="inline-flex min-h-12 items-center justify-center rounded-md px-4 text-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {t('console.auth.back_to_login')}
+      </Link>
+    </Screen>
   );
 }

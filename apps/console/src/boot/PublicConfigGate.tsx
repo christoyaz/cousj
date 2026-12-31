@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/Button';
+import { Screen } from '../components/Screen';
 
 /** The app's boot limit too (packages/api-client/src/public-config.ts). */
 // Its query key, ['public-config'], is public data: the sign-out paths of B19 clear the query cache, which
@@ -69,15 +70,13 @@ export function PublicConfigGate({ load, children }: PublicConfigGateProps) {
     );
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+    <Screen role="alert" className="text-center">
       <title>{t('console.shell.productName')}</title>
-      <div role="alert" className="grid max-w-md gap-4 text-center">
-        <h1 className="text-xl font-semibold">{t('console.boot.unavailable.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('console.boot.unavailable.body')}</p>
-        <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
-          {t('console.boot.retry')}
-        </Button>
-      </div>
-    </main>
+      <h1 className="text-xl font-semibold">{t('console.boot.unavailable.title')}</h1>
+      <p className="text-sm text-muted-foreground">{t('console.boot.unavailable.body')}</p>
+      <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
+        {t('console.boot.retry')}
+      </Button>
+    </Screen>
   );
 }

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { STAFF_CALL_TIMEOUT_MS, useAuth } from '../../auth/AuthProvider';
 import { Button } from '../../components/ui/Button';
+import { Screen } from '../../components/Screen';
 
 const NOT_STAFF = tk('console.noAccess.not_staff');
 const RESTRICTED = tk('console.noAccess.restricted');
@@ -28,19 +29,17 @@ export function NoAccessPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+    <Screen className="text-center">
       <title>{t('console.shell.productName')}</title>
-      <div className="grid max-w-md gap-4 text-center">
-        <h1 className="text-2xl font-semibold">{t('console.noAccess.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t(sentence)}</p>
-        <Button
-          onClick={() => {
-            void signOut();
-          }}
-        >
-          {t('common.signOut')}
-        </Button>
-      </div>
-    </main>
+      <h1 className="text-2xl font-semibold">{t('console.noAccess.title')}</h1>
+      <p className="text-sm text-muted-foreground">{t(sentence)}</p>
+      <Button
+        onClick={() => {
+          void signOut();
+        }}
+      >
+        {t('common.signOut')}
+      </Button>
+    </Screen>
   );
 }

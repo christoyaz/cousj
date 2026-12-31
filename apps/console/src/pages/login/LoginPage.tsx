@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { usePublicConfig } from '../../boot/PublicConfigGate';
 import { Button } from '../../components/ui/Button';
+import { Screen } from '../../components/Screen';
 
 const REASONS = {
   idle: tk('console.login.reason.idle'),
@@ -43,27 +44,25 @@ export function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+    <Screen className="text-center">
       <title>{t('console.shell.productName')}</title>
-      <div className="grid w-full max-w-md gap-4 text-center">
-        <h1 className="text-2xl font-semibold">{t('console.login.title')}</h1>
-        <p className="text-sm text-muted-foreground">{t('console.login.body')}</p>
-        {reason !== null && !starting ? <p role="status">{t(reason)}</p> : null}
-        {starting ? <p role="status">{t('console.login.starting')}</p> : null}
-        {failed ? (
-          <p role="alert" className="rounded-md border border-destructive px-4 py-3 text-sm">
-            {t('console.login.failed')}
-          </p>
-        ) : null}
-        <Button
-          disabled={starting}
-          onClick={() => {
-            void start();
-          }}
-        >
-          {t('console.login.button')}
-        </Button>
-      </div>
-    </main>
+      <h1 className="text-2xl font-semibold">{t('console.login.title')}</h1>
+      <p className="text-sm text-muted-foreground">{t('console.login.body')}</p>
+      {reason !== null && !starting ? <p role="status">{t(reason)}</p> : null}
+      {starting ? <p role="status">{t('console.login.starting')}</p> : null}
+      {failed ? (
+        <p role="alert" className="rounded-md border border-destructive px-4 py-3 text-sm">
+          {t('console.login.failed')}
+        </p>
+      ) : null}
+      <Button
+        disabled={starting}
+        onClick={() => {
+          void start();
+        }}
+      >
+        {t('console.login.button')}
+      </Button>
+    </Screen>
   );
 }

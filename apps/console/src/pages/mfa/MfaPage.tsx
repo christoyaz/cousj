@@ -11,6 +11,7 @@ import { useAuth, type MfaStart } from '../../auth/AuthProvider';
 import { SessionTimers } from '../../auth/SessionTimers';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
+import { Screen } from '../../components/Screen';
 
 type Begun = Exclude<MfaStart, { kind: 'failed' }>;
 type Problem = 'rejected' | 'failed';
@@ -85,13 +86,13 @@ export function MfaPage() {
   }
 
   const shell = (children: React.ReactNode) => (
-    <main className="grid min-h-screen place-items-center bg-background p-6 font-sans text-foreground">
+    <Screen>
       <title>{t('console.shell.productName')}</title>
       {/* A running session sent here by an mfa_required read keeps its idle and 8-hour limits; for a sign-in that has
           not started a session there is nothing to time (the component draws nothing). */}
       <SessionTimers />
-      <div className="grid w-full max-w-md gap-4">{children}</div>
-    </main>
+      {children}
+    </Screen>
   );
 
   if (begun === 'loading') {
