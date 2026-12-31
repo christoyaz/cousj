@@ -4,7 +4,7 @@ import type { Campus } from '@cousj/api-client';
 import type { Ref } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { AccessibilityInfo, Dimensions, Linking } from 'react-native';
 import { notePinConsent } from '../../../lib/pin-consent';
 import { takePinResult } from '../../../lib/pin-result';
 import { platformLocationPorts } from '../../../map/map-location-ports';
@@ -282,6 +282,12 @@ afterEach(() => {
   mockOpenSettings.mockClear();
 });
 
+/** The text size of most phones: the question is a card over the map. */
+const normalText = () =>
+  jest
+    .spyOn(Dimensions, 'get')
+    .mockReturnValue({ width: 360, height: 800, scale: 2, fontScale: 1 });
+
 describe('the point check', () => {
   it('asks trip-quote in mode pin, and nothing but the point, 400 ms after the map rests', async () => {
     await open();
@@ -447,6 +453,7 @@ describe('Use my location (05 §10.1; 08 L-2)', () => {
   });
 
   it('asks the map for the position when it opens (the one explainer), and records the consent once on the first grant', async () => {
+    normalText(); // Jest's own default is 200 %, where the question is a dialog
     Object.assign(mockLoc, { asked: false, granted: false });
     await open();
     await settle();
@@ -932,6 +939,7 @@ describe('the consent while the picker is open', () => {
   });
 
   it('a press before the first read answers keeps the explainer of a member who never withdrew', async () => {
+    normalText(); // Jest's own default is 200 %, where the question is a dialog
     Object.assign(mockLoc, { asked: false, granted: false });
     const position = spyPosition();
     mockGate.on = true;
