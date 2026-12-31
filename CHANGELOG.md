@@ -1775,6 +1775,134 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B30: the search timing record (`docs/perf/matching.md`) and the local script that makes it again
   (`load/data/search-p95.sql`): `search_trips` p95 about 5 ms spread over the campuses and about 25 ms on one campus, with 2,016
   scheduled trips; and dated corrections: most searches of the two staging bursts through the function (14 of 17, and 55 of 55) matched no trip.
+- B38b: the trip day says whether an arrival time includes traffic.
+- B79: share the trip details with no network (switched off with the rest of X5).
+- B59: a member's page in the console shows their cars (make, model, year, colour and masked plate) once cars are switched on.
+- A kept seat price follows the driver's own changes downwards, never upwards (switched off).
+- B21: the phone flow `privacy/delete-settle-first` (priv-03): a deletion with an open disagreement is scheduled.
+- B15: the public places (the pin picker's common spots) are reference data, loaded by a migration.
+- B40: on a report about a member who deleted their account, the console can record a warning, a suspension or a ban, and an admin can lift that ban.
+- When a trip ends, each seat's final price is kept, never above the amount locked for it (switched off).
+- B75: Rate on past trips (switched off with the rest of X4).
+- B93: the server stores a member's five notification switches and skips the push, never the inbox row, for a type that is off (behind a flag, off).
+- A driver can lower what riders share on a trip already published, never raise it (switched off).
+- B45: a pgTAP file showing that changed settings (request TTL, horizon, lead, cancel window, contest window,
+  lateness, ratings window, note length, « Absent » delay, chat read-only time) change what the database does.
+- B69: a fuel table that moves a grade by more than 20 % is held until an admin approves or rejects it.
+- B53: the run sheet for the bug bash ([bug-bash-b53.md](../design/bug-bash-b53.md)).
+- B15: a publish quote uses a saved route when there is one, so it needs no route server for it.
+- A passenger is told when a weekly seat's cost share goes up, and can cancel it free (switched off).
+- B43: audit log rows are removed after 12 months (money actions stay), with a checkpoint of the hash chain.
+- B69: the console has a Fuel price page for admins, where a held fuel table is approved or rejected.
+- B93: the app's client for the notification switches (no screen yet; the flag stays off).
+- B95: the numbers behind the console's Stats page (`admin_stats`), aggregates only, switched off.
+- B43: the text of the delete-account web page (not published yet) and the runbook for a request without the app.
+- B93: a Notifications page with a switch per type of push (behind a flag, off).
+- B105: a PDF for each written deliverable (TD, IG, DG, UG, the French quick start, SD, FS, AG, handover plan), each with its « Synthèse » first; the French « Synthèse » of the functional specification.
+- B95: a Stats page in the console (members, trips, seats, requests, reports, by campus), aggregates only, switched off.
+- B96: the offline trip card's data, saved encrypted and cleared on sign-out (behind a flag, off).
+- B100: the release runbook, `docs/runbooks/release.md`, with where the repository differs from the design.
+- B91: the server keeps up to five saved rides per member and tells them when a new trip their search would show serves one, at most once a day per saved ride (behind a flag, off).
+- B72: the console's Stats page shows USJ's published Impact totals of this semester while pricing is on.
+- B57: the car model seed builder and a first seed of 125 rows from ADEME Car Labelling (Licence Ouverte 2.0), not
+  loaded yet.
+- B50: the security run of 26 Dec 2026 and its dispositions (`evidence/security/b50-2026-12-26.md`); PT-BOPLA-04 (the
+  car plate) recorded as proven by its existing tests.
+- B96: the offline trip card screen and its Home entry (behind a flag, off).
+- B37: the phone flow `find/weekly-next-week`: a passenger with a weekly seat finds next week's ride under Trips.
+- The server can keep a member's profile photo and delete it when it is replaced, removed or the account is
+  deleted (B58, behind `features.vehicles`, off).
+- B69: saved fuel price pages over 13 months old are removed from storage after each fetch run.
+- B15: the staging demo reset saves the routes from every public place to every campus and back, so those quotes do not wait for the route server.
+- B38a: the log test also searches the database tables and the audit log for coordinates.
+- B94: the server search for a place by its name (behind a flag, off).
+- B91: the Saved rides screen lists the member's saved rides and deletes them (behind a flag, off).
+- B21: the phone flow `demo/core-scenes`, the live demo scenes in one run (suite `demo-chain`, run by hand).
+- B91: the search results offer "Alert me about new matches", and a saved ride's alert opens its search (behind a flag, off).
+- The app can read what a seat costs a rider and how it was worked out (switched off).
+- B94: search for a place by name on the pin screen (behind a flag, off).
+- B91: "Where to?" lists the saved rides; a row opens its results (behind a flag, off).
+- B92: the database of the trip group chat (the roster and its access), behind `features.group_chat`, off.
+- B05b: a by-hand Maestro flow that screenshots the three pages of the developer gallery, and a 360 dp screen
+  profile (`w360`) on the Android lane.
+- B110: `release.yml`: a `v*` tag from the student ends in a draft GitHub release with the signed staging APK, the PDFs, the SBOM, the licence report and the security report. It has not run yet.
+- B82: the test wallet's ledger (double entry, append-only, hash-chained, no overdraft) with a nightly check. Not used yet.
+- B100: a deploy's smoke test fails when staff MFA is switched off (production: a warning).
+- B100: a pinned Trivy scan of the container images.
+- B92: sending, listing and reading in the trip group chat (database), behind `features.group_chat`, off.
+- B92: group line and join times are read under the group's lock, and the data export keeps a group notice's `group_id`.
+- A five-minute job deletes the profile photos nobody holds any more: replaced, removed, left by a deleted account,
+  or uploaded and never kept for over an hour (B58, behind `features.vehicles`, off).
+- B69: an admin can enter and list electricity prices and exchange rates, with a reason, audited.
+- B82: the test wallet can set a seat's price aside, settle it once, give everything back when switched off, and close a deleted member's wallet. Not used yet.
+- B43: an operator can record an account deletion on the server for a member who cannot sign in.
+- App client: schemas and calls for the trip group chat (send, list, read, the roster change), behind `features.group_chat`, off.
+- Switched off: a driver can mark a trip or a weekly trip for instant booking.
+- The client calls and answer checks for the console's electricity and exchange rate entry (B69). No page uses them yet.
+- B100: the weekly compose smoke test also installs the stack in production mode.
+- B84: with the test wallet switched on, booking a seat holds its price, a completed ride pays the driver and a cancelled one returns it. Switched off.
+- B69: the console records electricity prices and exchange rates, on two tabs beside Fuel.
+- A photo upload that checks the member first and stores only the picture itself, with no location or camera
+  details (B58, behind `features.vehicles`, off).
+- B92: the trip group chat in the app (its row in Chats, its screen, its notification tap), behind
+  `features.group_chat`, off.
+- B85: with the test wallet switched on, a late cancel pays the driver half, an absent passenger pays in full, and a late driver is paid half or nothing. Switched off.
+- B69: the server calls that read the cost-share rules and publish a new version of them. No page uses them yet.
+- A short-lived link to a member's photo, given only to the member, to someone in a ride with them, or to someone
+  who could find their offered ride in search (B58, behind `features.vehicles`, off).
+- B69: the client calls and answer checks for the console's cost-share rules. No page uses them yet.
+- Switched off: the database side of the quote a passenger asks for before booking an instant trip.
+- B69: the console's Cost-share rules tab: the rules in force in a form, publishing a new version with a reason, and every version. The preview calculator is not built yet.
+- The console's theme has the colours, corner and shadows its new look needs. Nothing on screen changes yet (the public pages' style sheet lists the new variables too).
+- B80: `android-e2e` takes a suite such as `core+urgence`: the suite runs with `features.urgence` on in the local database before each flow.
+- A moderator can remove a member's profile photo, with a reason; the member is told (B59, server side).
+- B83: the server side of the test wallet's balance, held seats and history, shown to demo members once `features.wallet` is on. No screen yet.
+- B92: a line of a trip group can be reported (database), behind `features.group_chat`, off. Staff see the frozen
+  snapshot and never the group.
+- B97: an admin can turn notification choices, place search, the statistics page and the offline trip card on or off from the console; all are off.
+- B06: when a flow fails on a simulator, the iOS lane now keeps the app's crash report, and on the signed-out run its simulator log.
+- The attack script tries two ratings attacks: reading a hidden rating and rating a ride one was not on.
+- B83: the app's typed client can read the test wallet. Nothing shows yet.
+- A database call that prices a sample trip with cost-share rules before they are published, for admins (B69, extra X3; off with pricing).
+- Console: a preview calculator under the cost-share rules prices a sample trip with the values as typed, before publishing (B69, extra X3; off with pricing).
+- A car saved as a category default waits for a moderator, who approves it, lowers its category or rejects it; the driver is told (B59, server side; the price reads the decision in a later change).
+- B87: `admin_set_wallet_enabled`, the admin call that turns paid rides (the test wallet) on or off. Paid rides
+  stay off.
+- The console's fuel price page has a form to record one grade's price by hand, with its source and a reason (B69).
+- Impact figures now record the money a ride saved and use the trip's rush-hour factor, from the price, rate and rules in force on arrival (B72, extra X3).
+- B83: the app shows a demo member their test balance and held seats, marked TEST MODE, while `features.wallet` is on.
+- The console has a Car review page: a moderator approves, lowers or rejects a car saved as a category (B59).
+- A driver can lower a seat's cost share or make the ride free before publishing (switched off with cost sharing).
+- B92: another member's line in a trip's group chat can be reported, as in a one-to-one chat, behind `features.group_chat`, off.
+- B83: the test wallet's History screen, every movement a page at a time (behind `features.wallet`, off).
+- If a seat's cost share went up before your request was sent, you see the new amount and send again (switched off
+  with cost sharing).
+- "How is this calculated?" under a seat's cost share (switched off with cost sharing).
+- An invite to ride shows the most the seat would cost (switched off with cost sharing).
+- A report names the reported member's photo as it was, and that photo is kept while the report is (B59, photos switched off). Before photos are switched on, the deletion screen's wording must say a reported photo is kept (a legal text, the student's).
+- The demo data has Impact records for its past rides, money included, and a first step of USJ's totals.
+- B06: when a signed-in flow fails on a simulator, the lane's step log names the failed step's number and command type, without any of its text.
+- Your data export now lists your own cost share figures.
+- A moderator can get a 10-minute link to the photo a report kept (B59, server side; photos switched off).
+- The console's report page shows the photo a report kept and can remove the member's photo (B59; photos switched off).
+- B92: a live test that a cancelled passenger loses the trip group at once.
+- B94: the town and village names the place search finds, in the demo data.
+- B71: live attack tests for prices (PT-PRICE-01 to 03, the amounts of PT-BOPLA-05).
+- The car models of the model picker, and the credit for their consumption figures on About (B57; cars still off).
+- B64: a See live traffic button on the trip day opens Google Maps' traffic layer on the trip's campus. It is behind
+  `features.live_traffic`, off as shipped.
+- B71: console browser tests with axe for car reviews, pricing and stats (design 06 §13.3).
+- B71: `features.pricing` can be turned on from the console's settings page. It stays off.
+- An admin can switch cars on from the console; they stay off until then (B57). Photos keep their own switch.
+- B83: Profile's Wallet row, the way into the test wallet (behind `features.wallet`, off).
+- B84: a passenger is told in the app when their share of a seat is set aside by the driver's
+  accept (behind `wallet.enabled`, off).
+- B71: the `e3-01` Maestro flow (suggestion, no raise, breakdown, lower, "Your impact"), run with `--suite pricing`;
+  it turns both switches on and gives the driver a car in the local database. Never run.
+- B91: saved rides can be switched on and off from the console; they stay off.
+- B87: the console's Wallet page shows whether paid rides are on and lets an admin turn them off
+  (reason and typed words; test money).
+- B47: the `look` picture suite for comparing built screens with their boards.
 
 ### Changed
 
@@ -2006,6 +2134,58 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B57/B72: a completed seat's impact figures use the passenger's default car and the driver's trip car.
 - B57: `update_trip` and `update_trip_series` take the driver's own car (behind `features.vehicles`, off), and
   the change sheet says "The driver changed the car."
+- the app size check counts growth from today's size (8,221,117 B).
+- B51: the technical documentation and the security dossier now match `main`: account deletion screen, routing on staging, scans and test-WAF jobs, partly built extras, table and function counts.
+- B57: Edit trip offers the driver's cars (behind `features.vehicles`, off), for one day or every week; a
+  passenger's trip page reads the car again after an edit.
+- B57/B79: the trip details shared from the emergency screen name the car and its plate (behind
+  `features.vehicles`, off).
+- B52: the guides match `main`: account deletion, extras built but switched off, sign-ins seen on the CI emulator, legal texts published from the console.
+- B74: design pass for ratings and reliability (X4): what differs from the design, what is missing, and the build
+  parts.
+- B78: design pass for the Emergency screen (X5): what differs from the design, what is missing, and the build parts.
+- B60: FS-26 and TD 11 describe the car details as built (behind `features.vehicles`, off; the profile photo is not
+  built), with a draft gate record G-X1.
+- B51: the documents say that account deletion screens, ratings and the audit log purge are built.
+- B43: the demo privacy notice (version 4, staging and local) now says what is removed automatically today.
+- B105: `pnpm docs:pdf` draws each Mermaid diagram as a picture instead of printing its source.
+- B48: patch updates of the direct dependencies listed in the record before the Core gate (`evidence/deps/g-c.md`).
+- B112: the deck, the jury answers and the shot list match `main` of 27 Dec 2026 and mark what is still missing.
+- B21: the demo chain flow counts as coverage of scenes DS-02 to DS-08; the large-text flow lets Home settle before its first tap.
+- B77, B80: the feature cards, security dossier, technical and user documentation now describe ratings and the Emergency screen as built, both switched off.
+- B21: the Android runner sets up the late-arrival and geofence-arrival flows as they need.
+- B21: the offline chat flow can run in the Android lane.
+- Profile photos have their own switch, `features.photos`, off; turning cars on no longer opens photo upload or
+  photo links (B58).
+- the list of security requirements now says, row by row, what is proven and what is still missing.
+- B71: a rejected car's seats cost nothing, including ones already accepted; a car waiting for review is capped.
+- B15: in the demo data, Karim's Monday and weekly trip leave at 07:20, his trip T1 at 07:05 and the other Monday driver at 07:15, with those promises unchanged; the demo-day trip now promises 55 minutes after it leaves, so all of them hold on the real routes.
+- The "How is this calculated?" lines in the app and the console now mention your own car, rush hour, electric cars and the price and rate used for each ride (B72, extra X3).
+- B77: a member reads only their own rating totals, never a single rating (behind a flag, off).
+- The feature card, user guide and technical text of the comforts now describe what is built, all switched off.
+- B80: the emergency gate page lists what is left and who does it.
+- B96: a ride that a trip's page shows as off leaves the offline trip card at once.
+- The feature cards, user guide, technical, security and deployment texts of the car details and the cost share describe what is built, all switched off.
+- The money chapter, the wallet feature card, the user guide and the other pages that said there is no wallet now say what is built: a test wallet with pretend money, switched off.
+- The user guide says that the app now publishes a ride as free when the driver's car was rejected; the seat price gate page says the publish sheet's link to "How is this calculated?" is built.
+- The core quality gate page (G-Q) was checked again against `main` and the runs since 26 Dec. Four of the brief's lines are now proven on the Android emulator; the gate is still not passed. G-C line 5a now says which Core flows have passed, and the gate pages say no gate tag is made.
+- The security dossier now has the permission matrix of the database tables and live topics as a generated page (`docs/generated/rls-matrix.md`), made from the file the permission tests are made from. It shows what is expected, not a run's results.
+- The technical documentation links a generated notification catalogue (`docs/generated/notifications.md`): each event type the database accepts, with its inbox title, push title, lock-screen line and priority. Its chapter 8 table now lists two more events the database emits (a dearer weekly seat, a failed cost-share settlement).
+- The technical documentation links a generated settings reference (`docs/generated/settings.md`): every setting with its default, allowed values and meaning. A full `pnpm db:test` now also fails when that page no longer matches the database.
+- The console's sidebar is navy, with an icon beside each section and the staff member and Sign out at its foot.
+- The console's status badges are tinted and carry an icon, its paged tables and audit trail sit on white cards, and the sidebar's foot shows the staff member's initials, role and environment beside an icon Sign out.
+- Home, Welcome, the driver facts and the inbox rows look as the approved boards draw them.
+- The console's member, report, contest and sanction pages follow look B: white cards, a back arrow beside the title, badges for states, initials in member search results, chat bubbles for reported messages.
+- The publish review, the published page, the pin picker and the list of matching passengers look as the approved boards draw them.
+- The campus list leads each row with its mark, and the search results use the whole screen with a
+  floating Back, keep the map when no driver matches, and draw the approved heading and button icon.
+- Trip detail sits closer to the sheet's top and says how many riders are booked and seats are left; the
+  Post my request sheet shows the trip in an outlined card.
+- The request page's header, the request cards, the chat list, the thread above the keyboard and your pickup on a
+  seat request, the chat bar, composer and bubbles and the initials circles look as the approved boards draw them.
+- The search results' peek shows the best match's driver row only, as the board does; the cards, the best
+  match first, show from half height up.
+- B16a: a deploy whose console inputs are unchanged keeps the live console instead of building it, and a refusal for lack of memory lists the five largest containers.
 
 ### Fixed
 
@@ -2475,6 +2655,78 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
 - B04: every build profile of `eas.json` pins Node 24.24.0 and pnpm 11.28.5, and `pnpm install` no longer fails in a
   copy of the project that has no `.git`.
 - B69: the fuel price reader reads the real page's layout: its date filter and its five-cell price rows.
+- B101: the stepped search run makes one search first and starts no step without a listed trip, prints how many searches returned a trip, and stops when a step returned none, so an
+  empty search is no longer reported as a good measure.
+- B21: `notifications/inbox-routes` can now run on the Android lane: the lane makes the trip change the flow opens.
+- B03a: CI keeps the pinned `splinter.sql` between runs and waits longer between download tries, so an outage of its host no longer fails a run that has the file.
+- B21: `map/sheet-heights-results` and `privacy/location-denied-works` can now run on the Android lane, and are in `core`.
+- B32: `find/post-pin-invited` and `find/two-campuses` can now run on the Android lane: the lane posts the pin they
+  need, and find-02 has both halves (the driver invites, the passenger accepts).
+- B28: the publish flow also runs for the second core campus (`publish/one-day-to-second-campus`, CSH).
+- B47: the spoofed-header rate check names a second outgoing address as a possible cause when nothing is refused, and
+  prints the count of answers per status.
+- B102: VoiceOver is told of a failed save on Your impact, and of Rate's closed message and report offer.
+- B38: `tripday/absent` can now run on the Android lane: one run marks the passenger absent as the driver, then reads
+  the notice as the passenger.
+- B15: Jdeideh, Mansourieh and Beit Mery were 1.1 to 1.7 km from the places they name on a host seeded before; a migration moves them.
+- B43: account deletion also removes the saved route of finished trips the member rode on.
+- B43: `privacy/delete-settle-first` no longer taps the keyboard in place of the delete button.
+- B43: on builds with the environment ribbon, the keyboard no longer covers part of "Delete my account".
+- B15: after loading the demo data, a pin at the demo's Zouk Mosbeh point is named Zouk Mosbeh again, not after the next town.
+- B47: the campus sweep picks only a trip whose arrival time a search accepts, so it no longer fails just before midnight.
+- B37: a passenger with a weekly seat now sees "Every `<day>`" on that ride under Trips.
+- B43: the audit purge keeps a deletion record while consent records still depend on it.
+- B43: completing one account deletion no longer deadlocks with a block on a shared trip or a staff call on a report the member filed; it takes the audit chain's lock last.
+- B23: the demo reset waits for the Keycloak admin after the restart, tries a failed password step once more, and its own log lines name the step that failed and why.
+- The keyboard is closed when a text field in a bottom sheet goes away, such as the pickup code once it is used.
+- B13: the push test waits for a dead token to be pruned before it reads the tokens.
+- Phone flows close Expo's developer-menu notice at large text.
+- B43: the deletion job is never the victim of a deadlock with a call that holds a row the next member needs: it waits at most 300 ms for a lock and tries the member again in ten minutes. Accepting the charter or the privacy notice locks the member's private row first (and no user lock), so it no longer deadlocks with a sanction on the same member.
+- B50a: the test WAF no longer refuses the driver's arrival times call or flags a fuel price's source link.
+- B33: the race tests pause the database's scheduled jobs for their own length, so none can act in the middle of a case.
+- B92: the test WAF no longer refuses an ordinary group chat line.
+- B31: a pending request or invite past its expiry no longer lets the driver and the passenger read each other's profile, or the passenger the trip row, while the tick has not closed it (#220).
+- B08b: reading the stored session while it is being written no longer answers "signed out" (#818).
+- B08b: a session a development phone kept under the old default storage key is removed when the app starts (#217).
+- B16a: a staging deploy no longer recreates Keycloak when its image, settings and realm file are unchanged.
+- B33: `pnpm db:test` stops the local database's scheduled jobs from launching for the length of the run, so none can
+  take a lock in the middle of a test. The jobs stay scheduled and active, and the tests that check them are unchanged.
+- Switched off: the data export no longer gives an average of ratings received below the number at which an average
+  may be shown, and the rating screen no longer suggests that a one-sided rating is shown after 7 days.
+- B21: the Android phone run tries its build again when a download is refused.
+- B32: after an invite expires, the driver who sent it can no longer read the passenger's pin request while the tick has not closed it.
+- B21: the Android phone run restores the device's way back to the test server before each flow.
+- B21: the Android phone run's build asks Google's mirror of Maven Central before the Gradle plugin portal.
+- A waiting seat request no longer shows a cost share above the one it was sent with (switched off with prices).
+- Console: a year of five or six digits on the exchange rate tab no longer replaces the page with an error (B69).
+- B06: the iPhone app closed at start-up when the tab bar's selected image loaded before the plain one; the bar now gets its images only once all of them are ready.
+- B21: the Android phone run closes the emulator's own "System UI isn't responding" dialog before each flow.
+- A seat request is no longer kept at a higher cost share than the one shown (switched off with cost sharing).
+- B91: opening a saved ride's alert without a connection offers Try again (behind a flag, off).
+- B91: one run of the saved rides job makes a bounded number of searches.
+- A moderator can no longer decide, or see waiting, another staff member's category default car; an admin decides it (B59, X1 flag off).
+- B91: the health check no longer fails while saved rides are off; the watchdog says which check failed.
+- B06: the signed-in iPhone flows no longer fail at the app's launch; the location starts denied with the word each phone knows.
+- B71: a driver whose car was rejected can publish with prices on (as a free ride); the price sheet opens "How is this calculated?".
+- B06: on iPhone the sign-in flow no longer types the password into the username field under the keyboard, and stops before the password if the field did not change.
+- A plate of one digit was shown whole where it should be masked (B59; cars still switched off).
+- B16a: the health check reads the last backup and the disk use again on the self-hosted stack.
+- B50: the web scan no longer fails on a connection that closed while a scanner ran.
+- B50a: the test WAF no longer flags the source link of an electricity price or an exchange rate.
+- B21: the trip form opens at the top after a campus is picked, on "Where to?" and on Offer a ride.
+- B24: the welcome page no longer draws the sign-in button under the phone's navigation bar.
+- The app no longer crashes on Android after Save on the car form: a row that greys out keeps its place (B57; not yet run on an emulator).
+- B28: "Done" after publishing and "Cancel trip" on the driver's trip page are no longer under the phone's buttons.
+- B05b: on Android, medium-weight text (tab labels, buttons, names, headers, chips) is drawn medium, not regular.
+- B21: the phone flows no longer mistake Android's own Home button for the app's Home page.
+- B26: the car form opens at the top after a model is picked.
+- The console's help text for eight settings is corrected (they said a setting was not used or not checked): the longest detour, the two wallet shares, the two payment hold times, the full-refund level, the minimum number of ratings and the wallet switch.
+- B21: on Android the system's buttons are visible on light pages, and list ends are no longer under them.
+- B05b: tab headers, cards, back arrows and the selected tab label follow the approved boards.
+- B05b: "Search a campus" starts after the magnifier instead of on top of it.
+- B05b: sheets, the stop list and the map credit follow the approved boards.
+- Welcome at large text: the headline no longer breaks inside a word, and no room is kept above the logo once the
+  page does not fit.
 
 ### Security
 
@@ -2529,6 +2781,10 @@ signal)`, settled as the other writes: the parsed answer, the server's error (in
   graph build fails if the real server's log holds one after its checks and load.
 - Staging, production and test builds no longer register the development client's `exp+cousj` link scheme.
 - A MobSF static scan of the Android app, with a disposition for each finding (not yet the release candidate).
+- B43: the deletion attack test (PT-PRIV-02) now drives rides, cancel reasons, contest and invite notes, seat pickup names, the trip edit history, the export file's removal and the retention runs up to 14 months.
+- B97: attack cases for the admin statistics, the place search and the notification switches.
+- The build check now refuses a library that opens a component to other apps or turns Android backup back on.
+- deps: node-forge 1.5.0 in both lockfiles, for GHSA-4f24-j528-49r3 and the other advisories of 27 Dec 2026 (development and CI tools only, never the app).
 
 ### Removed
 

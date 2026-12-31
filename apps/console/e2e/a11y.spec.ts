@@ -422,6 +422,31 @@ for (const [tab, caption, rows] of [
   });
 }
 
+// A select cuts a long choice without scrolling anything, so no other check sees it (design 07 §5: no lost words).
+test('no report filter cuts one of its choices at 1280 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await reports(page);
+  await openSignedIn(page, '/reports');
+  await expect(page.getByRole('table', { name: en('console.reports.title') })).toBeVisible();
+  const cut = await page.getByRole('combobox').evaluateAll((boxes) =>
+    boxes.flatMap((box) => {
+      const select = box as HTMLSelectElement;
+      // Only the filters have the drawn chevron; "Rows per page" is the browser's own.
+      if (select.closest('form') === null) return [];
+      const style = getComputedStyle(select);
+      const pen = document.createElement('canvas').getContext('2d');
+      if (pen === null) return ['no canvas'];
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room =
+        select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return [...select.options]
+        .filter((option) => pen.measureText(option.text).width > room)
+        .map((option) => `${option.text} (${String(room)} px)`);
+    }),
+  );
+  expect(cut).toEqual([]);
+});
+
 test('the sign-in and "No access" pages are accessible with a keyboard, also at 320 px', async ({
   page,
 }) => {
