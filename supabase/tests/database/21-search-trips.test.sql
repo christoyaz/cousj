@@ -8,7 +8,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(154);
+select plan(156);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -721,6 +721,16 @@ select cmp_ok((select st_distance(pg_temp.parts(pg_temp.r46()), c46.centre) from
 select cmp_ok((select st_distance(st_startpoint(st_linefromencodedpolyline(pg_temp.r46() #>> '{route_parts,0}', 5))::geography,
     c.location) from public.campuses as c where c.code = 'CST'), '<', 50::float8,
   'a stale trip home: its straight line starts at the campus');
+
+-- B58, review-log X1-9: the row says whether the driver has a photo, only while features.photos is on.
+update public.profiles set avatar_path = id::text || '/0a000000-0000-4000-8000-000000000001.jpg'
+where id = pg_temp.uid('U-DRV');
+select ok(not exists (select 1 from jsonb_array_elements(pg_temp.s(pg_temp.q('CST', 1, '08:00'))) as r (x)
+  where (r.x #>> '{driver,has_photo}')::boolean is distinct from false), 'photos off: no driver has one');
+update public.app_settings set value = 'true' where key = 'features.photos';
+select ok(exists (select 1 from jsonb_array_elements(pg_temp.s(pg_temp.q('CST', 1, '08:00'))) as r (x)
+  where r.x #>> '{driver,first_name}' = 'Karim' and (r.x #>> '{driver,has_photo}')::boolean),
+  'photos on: the driver''s row says so');
 
 select * from finish();
 rollback;
