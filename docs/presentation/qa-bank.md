@@ -1,6 +1,6 @@
 # Jury questions and answers
 
-> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day, and again Sun 27 Dec 2026 against `main` at `7718e5c9e`.
+> Sources: `docs/concept/00-brief-verbatim.md`, `docs/concept/00-brief-addendum-2026-10-07.md`, 09 §9.2 (at least 20 prepared answers). Written at: B112. Drafted Thu 24 Dec 2026, updated the same day, again Sun 27 Dec 2026 against `main` at `7718e5c9e`, and answers 6, 8, 20 and 24 again Thu 31 Dec 2026 from the runs they name.
 
 How to read a **Proof** line: it names a test file or a dated record that asserts the answer. A test proves the code in this repository on a developer or CI machine. It does not prove behaviour on a phone, on iOS, on the staging host or with USJ's sign-in. Documents named without a date were read on 24 or 27 Dec 2026. Re-check every answer before the presentation: the project is still moving.
 
@@ -43,10 +43,10 @@ Proof: `supabase/tests/rls/00-structure.test.sql` (RLS on every table); `supabas
 
 ### 6. Did you test it against attacks?
 
-Partly, on our own local stack: injection, malformed input, leaked fields, sessions and rate limits. The register says which tests are complete, partial or not built.
+Partly. Mostly on our own local stack: injection, malformed input, leaked fields, sessions and rate limits. The register says which tests are complete, partial or not built. On 31 Dec 2026 a web scan of staging found no high, medium or low alert on the signed-out console (3 informational): it only listens, it sends no attacks.
 
-Proof: `tools/pentest/inj/pt-inj.int.test.ts`, `tools/pentest/err/pt-err.int.test.ts`, `tools/pentest/sess/pt-sess.int.test.ts`, `tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml`; `evidence/security/b50-2026-12-26.md` (local run); `evidence/pentest/2026-12-26/pt-rate-05.md` (one rate check on staging).
-Not proven: no external penetration test, no web or TLS scan of staging, no scan of a release build of the app (`evidence/security/mobsf-android-2026-12-25.md` scans a debug-signed build).
+Proof: `tools/pentest/inj/pt-inj.int.test.ts`, `tools/pentest/err/pt-err.int.test.ts`, `tools/pentest/sess/pt-sess.int.test.ts`, `tools/pentest/rate/pt-rate.int.test.ts`; `security/pt-coverage.yaml`; `evidence/security/b50-2026-12-26.md` (local run); `evidence/pentest/2026-12-26/pt-rate-05.md` (one rate check on staging); `web-scan.yml` run 53035910133 (31 Dec 2026, ZAP baseline of the staging console).
+Not proven: no external penetration test, no signed-in web scan of staging, no scan of a release build of the app (`evidence/security/mobsf-android-2026-12-25.md` scans a debug-signed build).
 
 ### 7. Does it follow the OWASP Top 10?
 
@@ -57,10 +57,10 @@ Not proven: no external assessment or certification.
 
 ### 8. Are communications encrypted?
 
-The staging service answers over HTTPS, and the staging and production app configurations allow no clear-text traffic.
+The staging service answers over HTTPS, and the staging and production app configurations allow no clear-text traffic. On 31 Dec 2026 a TLS scan graded the staging console, API, sign-in and tiles hosts A+, with no finding rated high or critical (lower ratings are not counted).
 
-Proof: `tools/checks/cleartext-guard.test.ts`; `uptime-probe.yml` run 51488011341 (24 Dec 2026), which requests `https://`.
-Not proven: a TLS grade scan; no production exists.
+Proof: `tools/checks/cleartext-guard.test.ts`; `uptime-probe.yml` run 51488011341 (24 Dec 2026), which requests `https://`; `web-scan.yml` run 53035910133 (31 Dec 2026, testssl).
+Not proven: anything about production, which does not exist.
 
 ### 9. Is it compatible with USJ's WAF?
 
@@ -148,7 +148,8 @@ Not proven: on a real phone with a weak network. Searching and booking need a co
 Against a fake push server, retried sends arrive exactly once; if the push service's reply is lost, a notification can arrive twice. Lock-screen texts are fixed sentences with no names or places; a trip line adds only the day and time.
 
 Proof: `tools/push/dispatch.int.test.ts`; `supabase/functions/_shared/push-lock-screen.test.ts`.
-Not proven: delivery to a real phone; no iOS push.
+The student reported on 31 Dec 2026 that a push notification was tried on a real Android phone on 30 Dec; the repository holds the send of the test push (`push-test` run 52735649668), not what the phone showed.
+Not proven: by any filed record, delivery to a real phone; no iOS push.
 
 ## Scale, cost and code
 
@@ -174,9 +175,9 @@ Proof: `LICENSE`; `tools/checks/licences.test.ts`; `docs/concept/00-brief-addend
 
 ### 24. Does it work on Android and iOS?
 
-One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026. A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
+One codebase targets both. On an Android emulator, against the local stack, every flow tagged core passed in one run on 27 Dec 2026, and again on 31 Dec (35 of 35). A staging build for phones was sent to the build service on 28 Dec (its result is not recorded here); no run of the flows on a phone is recorded. The student reported that sign-in to the test server and a push notification were tried on a real Android phone on 30 Dec; no record of the sign-in or of what the phone showed is filed. On an iPhone simulator against staging each of the four signed-in flows has passed, not all in one run; there is no iOS video and no run on a real iPhone.
 
-Proof: `android-e2e.yml` run 52112021596 (the `core` suite, API 34); `eas-android-build.yml` run 52362491817 (staging); issue 74 (the iPhone simulator runs); `docs/gates/G-Q.md`, line 1.
+Proof: `android-e2e.yml` run 52112021596 (the `core` suite, API 34) and run 53008821957 (31 Dec 2026, commit `4467581c9`: the `core` suite in two parallel jobs, 17 and 18 flows passed, API 34 emulator, local stack); `eas-android-build.yml` run 52362491817 (staging); issue 74 (the iPhone simulator runs); `docs/gates/G-Q.md`, line 1.
 Not proven: the flows on any phone; the whole set on iOS.
 
 ### 25. Are several campuses and repeating trips supported?

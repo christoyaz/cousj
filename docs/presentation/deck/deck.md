@@ -6,7 +6,7 @@ These notes are what to say. The picture slides are made separately; **Slide** s
 
 "Built" means code and automated tests in this repository. It does not mean a run on a phone. The Android runs named below used an emulator, and the iPhone runs used a simulator.
 
-Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked on 27 Dec; where they differ from these notes (phone, iPhone and push results), these notes are newer.
+Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked in full on 27 Dec, with some rows and answers updated on 31 Dec (web and TLS scans, Android runs, push); where they differ from these notes, check the record named.
 
 **Re-check before presenting** (these can change): slide 6 (accessibility and usability), slide 9 (security scans and server tests), slide 10 (phone, iPhone and load results), slide 12 (documents), slide 13 (limits), slide 15 (demo runs).
 
