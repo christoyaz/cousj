@@ -2,7 +2,7 @@
 
 ### Changed
 
-- Console, new look: the sign-in, second factor, no access and sign-in return screens sit on a white card over the page colour (B18).
+- Console, new look: the sign-in, second factor, no access, sign-in return and start-up failure screens sit on a white card over the page colour (B18).
 
 ## AI-USAGE
 

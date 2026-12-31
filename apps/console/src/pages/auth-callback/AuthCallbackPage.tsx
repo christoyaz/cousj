@@ -59,14 +59,20 @@ export function AuthCallbackPage() {
     return (
       <Screen className="text-center">
         <title>{t('console.shell.productName')}</title>
-        <p role="status">{t('console.auth.callback.working')}</p>
+        <p key="working" role="status">
+          {t('console.auth.callback.working')}
+        </p>
       </Screen>
     );
   }
   return (
     <Screen className="text-center">
       <title>{t('console.shell.productName')}</title>
-      <p role="alert" className="rounded-md border border-destructive px-4 py-3 text-sm">
+      <p
+        key="problem"
+        role="alert"
+        className="rounded-md border border-destructive px-4 py-3 text-sm"
+      >
         {t(state === 'failed' ? CALLBACK_FAILED : VERIFIER_MISSING)}
       </p>
       <Link

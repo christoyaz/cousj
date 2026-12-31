@@ -214,6 +214,25 @@ describe('the callback with a good code', () => {
 });
 
 describe('where each outcome lands (06 §4.2 step 5)', () => {
+  it('puts a failure in a new alert, not in the status line re-labelled', async () => {
+    await startFlow();
+    stubServer();
+    let fail: (error: Error) => void = () => undefined;
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise<Response>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    await renderCallback('/auth/callback?code=code-placeholder');
+    const status = screen.getByRole('status');
+    await act(async () => {
+      fail(new TypeError('offline'));
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('alert')).not.toBe(status);
+  });
+
   it('a member with no role goes to /no-access?cause=not_staff and is signed out of this tab', async () => {
     await startFlow();
     const server = stubServer({ whoami: whoami({ roles: [] }) });
