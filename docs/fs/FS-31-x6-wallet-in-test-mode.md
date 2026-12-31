@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-**Partly built and switched off.** What follows is what is on `main` on Mon 28 Dec 2026, with pretend money only; it has not been run on a phone. Top up, withdrawal, a wallet provider and the console pages are not built. The settings and screens listed above are the design's, so some have nothing behind them yet. The chapter with the detail is [SD 11](../sd/11-money.md); the gate record is [G-X6](../gates/G-X6.md).
+**Partly built and switched off.** What follows is what is on `main` on Mon 28 Dec 2026, with pretend money only; it has not been run on a phone. Top up, withdrawal, a wallet provider, the ledger explorer and the blocked releases are not built; the console's Wallet page only shows whether paid rides are on and turns them off. The settings and screens listed above are the design's, so some have nothing behind them yet. The chapter with the detail is [SD 11](../sd/11-money.md); the gate record is [G-X6](../gates/G-X6.md).
 
 - `features.wallet` on, for a member to see anything; `features.pricing` and `features.wallet` on before an admin can turn `wallet.enabled` on.
 - The member is a demo member. Nobody else has a wallet.
@@ -32,7 +32,7 @@
 
 1. A seat is booked from a request. If `wallet.enabled` is on, the seat has a price and both members are demo members, the price is set aside from the passenger's test balance. Each demo member starts with US$20.00.
 2. The job `release-due`, every minute, pays the driver or returns the money once the seat has ended.
-3. The member reads the balance, the held amounts and the history (M51, M54, M55). No menu or Profile row opens the Wallet yet, only a wallet notification or a link; Held amounts and History open from it.
+3. The member reads the balance, the held amounts and the history (M51, M54, M55). A Wallet row on Profile opens it, shown only while the wallet is on and the member has one; Held amounts and History open from it.
 
 Alternative flows: a short balance refuses the booking; a cancel, an absence or a late arrival changes who gets the money (below); an admin turning paid rides off returns every open hold; deleting the account settles the holds and closes the wallet. A weekly renewal holds nothing.
 
