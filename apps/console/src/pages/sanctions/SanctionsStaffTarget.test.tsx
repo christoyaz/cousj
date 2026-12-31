@@ -115,5 +115,9 @@ describe('warn and suspend on a staff member, sanctions page', () => {
     expect(warnRadio()).toBeNull();
     expect(note()).toBeNull();
     expect(calls.filter((c) => c.name === 'admin_preview_sanction')).toHaveLength(0);
+    // With nothing to decide, the white card around the controls is not drawn as an empty box.
+    expect(
+      document.querySelector('div.shadow-card > div:empty')?.parentElement?.className,
+    ).toContain('has-[>:empty]:hidden');
   });
 });

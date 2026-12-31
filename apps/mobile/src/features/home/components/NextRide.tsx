@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useConnection } from '../../../lib/connection';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, Card, StatusStrip, TripCard, useAnnounce } from '../../../ui';
+import { AppButton, AppIcon, AppText, Card, TripCard, useAnnounce } from '../../../ui';
 import { tripDay } from '../../trip';
 import { opensTripDay, rideStatusLine } from '../trip-day-entry';
 
@@ -50,14 +50,21 @@ export function NextRide({
   const status = offline ? 'none' : rideStatusLine(next, clock);
   // Said only when the card with that line is drawn.
   const drawn = next.side !== 'riding' || next.driver !== null;
-  useAnnounce(drawn && status === 'live' ? t('tripday.live') : null);
+  const said = status === 'live' ? t('tripday.live') : t('tripday.pending');
+  useAnnounce(drawn && status !== 'none' ? said : null);
   if (next.side === 'riding' && next.driver === null) return null;
   const departs = new Date(next.departsAt);
   const campus = next.campus.shortName;
-  const titleOf = (date: string) =>
-    next.direction === 'to_campus'
-      ? t('trip.title.to', { date, campus })
-      : t('trip.title.from', { date, campus });
+  // A trip the member drives says so (the M11 driving board).
+  const to = next.direction === 'to_campus';
+  const titleOf = (date: string) => {
+    if (next.side === 'riding') {
+      return to ? t('trip.title.to', { date, campus }) : t('trip.title.from', { date, campus });
+    }
+    return to
+      ? t('home.nextRide.driving.to', { date, campus })
+      : t('home.nextRide.driving.from', { date, campus });
+  };
   const title = titleOf(tripDay(t, departs, now));
   const titleSpoken = titleOf(tripDay(t, departs, now, true));
   const box = {
@@ -114,6 +121,7 @@ export function NextRide({
           seatsLeft={null}
           onPress={onOpen}
           onDriverPress={onDriver}
+          embedded
           testID="home.nextRide.card"
         />
         {status === 'none' && openDay === null ? null : (
@@ -121,13 +129,17 @@ export function NextRide({
             style={{ padding: tokens.layout.cardPadding, paddingTop: 0, gap: theme.space['2'] }}
           >
             {status === 'pending' ? (
-              <StatusStrip
-                kind="neutral"
-                icon="time"
-                line={false}
-                text={t('tripday.pending')}
+              <View
+                accessible
+                accessibilityLiveRegion="polite"
                 testID="home.nextRide.status"
-              />
+                style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}
+              >
+                <AppIcon name="time" size="sm" color="onSurfaceVariant" />
+                <AppText role="secondary" style={[grey, { flexShrink: 1 }]}>
+                  {t('tripday.pending')}
+                </AppText>
+              </View>
             ) : status === 'live' ? (
               <View
                 accessible
@@ -199,9 +211,29 @@ export function NextRide({
             </View>
           )}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['2'] }}>
-          <AppText role="secondary" style={[grey, { flex: 1 }]}>
-            {occupancy}
+        <View
+          testID="home.nextRide.divider"
+          style={{ height: 1, backgroundColor: theme.colors.outlineVariant }}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+          <View
+            testID="home.nextRide.group-mark"
+            style={{
+              width: theme.size.avatarMd,
+              height: theme.size.avatarMd,
+              borderRadius: theme.radius.full,
+              backgroundColor: theme.colors.secondaryContainer,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppIcon name="passengers" size="sm" color="onSecondaryContainer" />
+          </View>
+          <AppText role="secondary" style={{ flex: 1, color: theme.colors.onSurface }}>
+            {t('home.nextRide.occupancy', {
+              passengers: next.passengers ?? 0,
+              seats: next.seatsLeft ?? 0,
+            })}
           </AppText>
           <AppIcon name="chevron.next" />
         </View>

@@ -56,6 +56,8 @@ export interface AppButtonProps {
   /** For a button that opens and closes something: whether it is open. */
   expanded?: boolean;
   testID?: string;
+  /** A text button that closes a page takes the large label (M21's Done). */
+  largeLabel?: boolean;
 }
 
 export function AppButton({
@@ -70,6 +72,7 @@ export function AppButton({
   accessibilityHint,
   expanded,
   testID = 'app-button',
+  largeLabel = false,
 }: AppButtonProps) {
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -78,7 +81,13 @@ export function AppButton({
   const ink = inactive ? theme.colors.onSurfaceDisabled : theme.colors[look.ink];
   const textual = variant === 'text' || variant === 'destructiveText';
   const outlined = variant === 'tertiary' || variant === 'destructiveOutlined';
-  const role: TextRole = textual ? 'buttonText' : size === 'lg' ? 'buttonLarge' : 'button';
+  const role: TextRole = largeLabel
+    ? 'buttonLarge'
+    : textual
+      ? 'buttonText'
+      : size === 'lg'
+        ? 'buttonLarge'
+        : 'button';
   const fill =
     look.fill === 'transparent'
       ? 'transparent'
@@ -94,6 +103,8 @@ export function AppButton({
   };
   const content: ViewStyle = {
     minHeight: size === 'lg' ? theme.size.buttonLg : theme.size.buttonMd,
+    // The outlined button's edges lie over its height, so it stands as tall as the filled one.
+    marginVertical: -(surface.borderWidth ?? 0),
     minWidth: theme.size.touchMin,
     flexDirection: 'row',
     alignItems: 'center',

@@ -75,7 +75,7 @@ export function SettingsScreen({
 }: SettingsScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const [choosing, setChoosing] = useState(false);
 
   const stateLine = (state: PhoneState | null) =>
@@ -110,14 +110,13 @@ export function SettingsScreen({
             icon="back"
             accessibilityLabel={t('common.back')}
             onPress={onBack}
-            color="onSurface"
             testID="settings-back"
           />
           <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
             {t('settings.title')}
           </AppText>
         </View>
-        <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] + bottom }}>
           <View style={{ paddingTop: theme.space['2'] }}>
             <SectionHeader title={t('settings.group.phone')} />
             <ListRow

@@ -5,9 +5,9 @@
 // (05 M12: a dead link is not allowed): Find passengers now has none for a series with no trip yet. The
 // one-day line is the trip title's (`trip.title.*`); the weekly line ("…, then every Monday · To CST") is a repeating trip's (B29).
 // The first-publish notifications sheet (S0-78) belongs to the push lane (B25) and is drawn over this page by
-// the route. The disc is the 64 dp avatar size: the tokens have no 72 dp size (notes as built).
+// the route. The disc is 72 dp (S0-103), its check 44, and the block sits high, as the board draws it.
 import { tokens } from '@cousj/design-tokens';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { TripDirection } from '../../../ui';
@@ -61,37 +61,48 @@ export function PublishedScreen({
   } else {
     line = to ? t('trip.title.to', { date, campus }) : t('trip.title.from', { date, campus });
   }
-  const disc = theme.size.avatarLg;
+  const disc = theme.size.avatarMd + theme.space['7']; // 72 dp
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <View
-        style={{
-          flex: 1,
+      {/* Scrolls, so that large text is never cut off under the buttons (05 §1.4.4). */}
+      <ScrollView
+        testID="published-body"
+        contentContainerStyle={{
+          flexGrow: 1,
           alignItems: 'center',
-          justifyContent: 'center',
           paddingHorizontal: tokens.layout.gutter,
           gap: theme.space['3'],
         }}
       >
+        {/* Twice as much room under the block as over it: the disc sits high (M21). */}
+        <View style={{ flex: 1 }} />
         <View
+          testID="published-mark"
           style={{
             width: disc,
             height: disc,
             borderRadius: theme.radius.full,
-            backgroundColor: theme.colors.successContainer,
+            backgroundColor: theme.colors.tealWash,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <AppIcon name="accept" size="lg" color="success" />
+          <AppIcon name="published" size="mark" color="success" />
         </View>
-        <AppText role="screenTitle" style={{ color: theme.colors.primary, textAlign: 'center' }}>
+        <AppText
+          role="screenTitleLarge"
+          style={{ color: theme.colors.primary, textAlign: 'center' }}
+        >
           {t('publish.done.title')}
         </AppText>
-        <AppText role="body" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
+        <AppText
+          role="secondary"
+          style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}
+        >
           {line}
         </AppText>
-      </View>
+        <View style={{ flex: 2 }} />
+      </ScrollView>
       {/* The system's buttons lie over the page's foot: a tap there is theirs, not Done's. */}
       <View
         testID="published-actions"
@@ -105,6 +116,7 @@ export function PublishedScreen({
           <AppButton
             size="lg"
             label={t('publish.done.findPassengers')}
+            icon="action.findPassengers"
             onPress={onFindPassengers}
             testID="published-find"
           />
@@ -121,6 +133,7 @@ export function PublishedScreen({
         <AppButton
           size="lg"
           variant="text"
+          largeLabel
           label={t('common.done')}
           onPress={onDone}
           testID="published-done"

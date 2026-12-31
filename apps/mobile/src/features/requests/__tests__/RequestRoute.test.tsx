@@ -274,11 +274,21 @@ describe('RequestRoute (M29)', () => {
     expect(last).toMatchObject({
       routeParts: [expect.any(Array)],
       requestPin: { lat: 33.9, lng: 35.58 },
+      attributionBottom: 36, // above the sheet's 28 dp over the map
       campus: { code: 'CST' },
     });
     expect(last?.previewRoute).toHaveLength(3);
     expect((last?.routeParts as unknown[][])[0]).toHaveLength(2);
     expect(last?.stops).toEqual([]);
+  });
+
+  it('has a Back over the map that leaves to the requests when nothing is under the page', async () => {
+    mockRespond = (call) => ok(call.name === 'get_trip' ? DRIVER_TRIP : DETAIL);
+    const rendered = renderRequest();
+    await Promise.resolve(rendered);
+    await screen.findByTestId('request.map');
+    await fireEvent.press(screen.getByTestId('request.back'));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/requests'));
   });
 
   it('reads the trip again after route_changed, so the solid route is the new one (S-STALE)', async () => {

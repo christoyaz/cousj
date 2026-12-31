@@ -133,6 +133,11 @@ export function RequestRoute() {
   const focused = useIsFocused();
 
   const toRequests = useCallback(() => router.replace('/requests'), [router]);
+  // A page opened by a notification has nothing under it.
+  const back = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else toRequests();
+  }, [router, toRequests]);
   const finish = useCallback((next: 'left' | 'closed' | 'stale', to?: () => void) => {
     answered.current = true;
     setOutcome(next);
@@ -310,6 +315,7 @@ export function RequestRoute() {
     <RequestAnswer
       request={request}
       accept={accept}
+      onBack={back}
       onDecline={onDecline}
       declining={declining}
       declineError={declineError}

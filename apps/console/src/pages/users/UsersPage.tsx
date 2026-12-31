@@ -14,7 +14,10 @@ import { ErrorMessage } from '../../components/ErrorMessage';
 import { UserChip } from '../../components/UserChip';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
-import { statusLabel } from '../sanctions/labels';
+import { accountTone, statusLabel } from '../sanctions/labels';
+import { StatusBadge } from '../../components/StatusBadge';
+import { HIT_LIST, HIT_ROW, Initials } from '../hits';
+import { SELECT } from '../look';
 import { roleLabel } from '../staff/labels';
 import { formatMonth } from './dates';
 
@@ -67,7 +70,7 @@ export function UsersPage() {
         <label className="grid gap-1 text-sm font-medium">
           {t('console.users.search.mode')}
           <select
-            className="min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className={SELECT}
             value={mode}
             onChange={(event) => setMode(event.target.value === 'email' ? 'email' : 'name')}
           >
@@ -108,22 +111,30 @@ export function UsersPage() {
       </p>
       {found.data === undefined || found.data.rows.length === 0 ? null : (
         <>
-          <ul aria-label={t('console.users.search.results')} className="grid gap-3">
-            {found.data.rows.map((hit) => (
-              <li key={hit.user_id} className="grid gap-1">
-                <UserChip member={{ id: hit.user_id, displayName: hit.display_name }} canOpen />
-                <span className="text-muted-foreground">{statusLabel(t, hit.account_status)}</span>
-                {hit.staff_roles.length === 0 ? null : (
+          <div className="@container">
+            <ul aria-label={t('console.users.search.results')} className={HIT_LIST}>
+              {found.data.rows.map((hit) => (
+                <li key={hit.user_id} className={HIT_ROW}>
+                  <Initials name={hit.display_name} />
+                  <span className="min-w-0">
+                    <UserChip member={{ id: hit.user_id, displayName: hit.display_name }} canOpen />
+                  </span>
+                  <span>
+                    <StatusBadge
+                      tone={accountTone(hit.account_status)}
+                      label={statusLabel(t, hit.account_status)}
+                    />
+                  </span>
                   <span className="text-muted-foreground">
                     {hit.staff_roles.map((role) => roleLabel(t, role)).join(', ')}
                   </span>
-                )}
-                <span className="text-muted-foreground">
-                  {t('console.users.hit.since', { month: formatMonth(hit.member_since) })}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  <span className="text-muted-foreground">
+                    {t('console.users.hit.since', { month: formatMonth(hit.member_since) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
           {found.data.more_results ? <p>{t('console.users.search.more')}</p> : null}
         </>
       )}

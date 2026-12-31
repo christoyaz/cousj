@@ -33,6 +33,12 @@ export interface ListRowProps {
   accessibilityHint?: string;
   disabled?: boolean;
   testID?: string;
+  /** Left out on a row that acts in place and opens no page. */
+  chevron?: boolean;
+  /** A hairline under the row, for a list drawn with dividers. */
+  divider?: boolean;
+  /** The title in the primary colour: a row that is an action (M17's "Use my location"). */
+  tint?: 'primary';
 }
 
 export function ListRow({
@@ -46,6 +52,9 @@ export function ListRow({
   accessibilityHint,
   disabled = false,
   testID = 'list-row',
+  chevron = true,
+  divider = false,
+  tint,
 }: ListRowProps) {
   const theme = useAppTheme();
   const lines = [overline, title, supporting].filter((line) => line !== undefined);
@@ -67,6 +76,9 @@ export function ListRow({
         paddingVertical: theme.space['2'],
         paddingStart: theme.space['4'],
         paddingEnd: theme.space['4'],
+        ...(divider
+          ? { borderBottomWidth: 1, borderBottomColor: theme.colors.chatBubbleTheirs }
+          : {}),
       }}
     >
       {/* A view even at opacity 1, so dimming never moves its text (dimmed-wrapper.test.tsx). */}
@@ -90,7 +102,9 @@ export function ListRow({
           <AppText
             role="body"
             numberOfLines={2}
-            style={{ color: destructive ? theme.colors.error : theme.colors.onSurface }}
+            style={{
+              color: destructive ? theme.colors.error : theme.colors[tint ?? 'onSurface'],
+            }}
           >
             {title}
           </AppText>
@@ -100,7 +114,7 @@ export function ListRow({
             </AppText>
           )}
         </View>
-        {destructive ? null : <AppIcon name="chevron.next" />}
+        {destructive || !chevron ? null : <AppIcon name="chevron.next" />}
       </View>
     </TouchableRipple>
   );

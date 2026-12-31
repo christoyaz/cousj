@@ -70,12 +70,12 @@ describe('Avatar (07 §5.13)', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it.each([
-      ['sm', tokens.size.avatarSm],
-      ['md', tokens.size.avatarMd],
-      ['lg', tokens.size.avatarLg],
+      ['sm', tokens.size.avatarSm, tokens.font.role.caption.android.fontSize],
+      ['md', tokens.size.avatarMd, tokens.font.role.secondary.android.fontSize],
+      ['lg', tokens.size.avatarLg, tokens.font.role.screenTitle.android.fontSize],
     ] as const)(
-      'size %s: the initials keep their size and fill the %d dp circle',
-      async (size, dp) => {
+      'size %s: the initials keep their size on the line of the %d dp circle',
+      async (size, dp, fontSize) => {
         jest
           .spyOn(Dimensions, 'get')
           .mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
@@ -83,7 +83,7 @@ describe('Avatar (07 §5.13)', () => {
         const label = screen.getByText('KH', { includeHiddenElements: true });
         expect(label.props.maxFontSizeMultiplier).toBe(1);
         const style = StyleSheet.flatten(label.props.style as StyleProp<TextStyle>);
-        expect(style.fontSize).toBe(dp / 2);
+        expect(style.fontSize).toBe(fontSize);
         expect(style.lineHeight).toBe(dp);
       },
     );

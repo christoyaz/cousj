@@ -188,3 +188,9 @@ describe('RequestSeatSheet on a weekly trip (05 M27, S0-90; B37)', () => {
     expect(everyMonday()).toBeDisabled();
   });
 });
+
+it('marks your pickup with a teal dot, hidden from the screen reader (M27)', async () => {
+  await renderWithI18n(sheet());
+  const dot = screen.getByTestId('trip.request.pickup-dot', { includeHiddenElements: true });
+  expect(dot.props['accessibilityElementsHidden']).toBe(true);
+});

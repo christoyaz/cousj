@@ -459,7 +459,7 @@ Counters use the same mechanism as the app's limits (03 `limits.*`).
 - **Top bar:** environment badge (LOCAL grey, STAGING amber, nothing in production), « MODE TEST — fictitious money » banner when `wallet_provider = 'mock'` (R-14), a red "Wallet invariants failing" banner when X6 invariants are red (links to `/wallet`), the staff member's name and roles, "Sign out".
 - **Content:** page title, optional filters row, main area. Layout works from 768 px width; below that, tables scroll horizontally inside their container (the page itself never scrolls sideways).
 
-*As built Sun 27 Dec 2026 (look B):* from 1024 px up there is no top bar: the product name, the environment badge, the sections (each with an icon) and, at the foot, the staff member and Sign out are one navy sidebar. Under 1024 px they are a navy top bar with Menu. The environment badge is one lilac tint in every environment.
+*As built Sun 27 Dec 2026 (look B):* from 1024 px up there is no top bar: the product name, the sections (each with an icon) and, at the foot, the staff member and Sign out are one navy sidebar. Under 1024 px they are a navy top bar with Menu. The sidebar's foot shows the staff member's initials, name, role and environment (nothing for it in production) and Sign out as an icon button, so there is no badge by the product name.
 
 ### 8.2 Shared components (built once in CON-1/CON-3, reused by every page)
 | Component | Behaviour |
@@ -537,6 +537,7 @@ actioned | dismissed ──reopen (admin, reason)──▶ in_review
 
 **Detail (`/reports/:id`):** `admin_get_report(id)` (audit `report.view`).
 - **Amended (S0-136, Fri 16 Oct 2026)** the detail page has two columns: the blocks Header, Report, Evidence snapshot (messages drawn as chat bubbles), Related and Audit trail on the left; on the right a sticky **Decide** panel holding the Actions as a plain radio list (no helper lines; S0-136b: "all these small grey text remove them"; Target history moves to the left column under Related), the reason field (10–500), the optional message to the member, and one confirm button named after the choice; the `ReasonDialog` opens only for the typed confirmation (ban). C04 contest detail uses the same layout.
+- *As built Mon 28 Dec 2026 (look B):* the title line is the back arrow, the category, "· about" with the member's name, the status badge, and Take or Release at the end; the Report block has no separate status row. Member search hits are rows on one card with the member's initials.
 | Block | Content |
 |---|---|
 | Header | category, source, status, age, assignee, "Take" / "Release" buttons |

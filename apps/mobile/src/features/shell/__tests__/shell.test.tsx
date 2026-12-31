@@ -57,6 +57,17 @@ describe('TabStack: the native stack of a titled tab (05 §3.3)', () => {
       titleColor: sys.primary,
     });
   });
+
+  it('on Android: a 24 sp regular title on a flat bar (issue 1418, system-2 and system-3)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderShell('background');
+    expect(nativeHeader(TITLE)).toMatchObject({ hideShadow: true });
+    // Our own title text, 24 sp regular: the toolbar's own came out medium on the emulator.
+    expect(screen.getByRole('header', { name: TITLE })).toHaveStyle({
+      fontSize: 24,
+      fontWeight: '400',
+    });
+  });
 });
 
 describe('TabShell: a tab screen with its empty line (07 §5.11)', () => {

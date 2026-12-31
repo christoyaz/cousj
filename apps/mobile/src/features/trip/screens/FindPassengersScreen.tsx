@@ -140,10 +140,17 @@ export function FindPassengersScreen({
         <>
           <AppText role="cardTitle">{t('trip.passengers.summary', { count: pins.length })}</AppText>
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t(trip.direction === 'to_campus' ? 'trip.line.short.to' : 'trip.line.short.from', {
-              date: day,
-              campusCode: trip.campus.code,
-            })}
+            {trip.direction === 'to_campus'
+              ? t('trip.passengers.line.to', {
+                  date: day,
+                  campus: trip.campus.shortName,
+                  time: formatTime(new Date(trip.departureAt)),
+                })
+              : t('trip.passengers.line.from', {
+                  date: day,
+                  campus: trip.campus.shortName,
+                  time: formatTime(new Date(trip.departureAt)),
+                })}
           </AppText>
           {row(0)}
         </>
@@ -174,7 +181,6 @@ export function FindPassengersScreen({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
           outlined
         />
       </View>
@@ -202,8 +208,9 @@ export function FindPassengersScreen({
               testID="find-passengers.action"
               primary={
                 chosenPin === undefined
-                  ? { label: t('trip.passengers.back'), onPress: onBack }
+                  ? { label: t('trip.passengers.back'), onPress: onBack, icon: 'back' }
                   : {
+                      icon: 'action.invite',
                       label: t('trip.passengers.invite', {
                         name: `${chosenPin.passenger.firstName} ${chosenPin.passenger.lastName}`,
                       }),
