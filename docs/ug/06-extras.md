@@ -31,7 +31,7 @@ Not switched on, and not tried on a phone. Written on Mon 28 Dec 2026.
 
 - **What you pay.** An amount per seat, worked out by CoUSJ from the distance and the fuel price. A passenger sees "at most" that amount; it is locked when you are accepted and, for that ride, can only go down. A weekly seat is priced again each week, and you are told if it went up. **How is this calculated?** shows the figures. No payment is made in the app.
 - **Drivers.** You can lower the amount or make the ride free, never raise it. You need a car on your Profile to share the cost. With a car that a moderator rejected, the ride can only be published as free, and the app publishes it that way.
-- **Your impact.** An estimate of the distance, fuel, CO₂ and money saved by the rides you took as a passenger. It has its own switch, so it can open before cost sharing does; money appears only for rides where a fuel price was known.
+- **Your impact.** An estimate of the distance, fuel, CO₂ and money saved by the rides you took as a passenger. It has its own switch, so it can open before cost sharing does; money appears only when a fuel price was known for every ride counted.
 
 ## 6.4 Ratings and reliability
 

@@ -9,7 +9,7 @@ schema, and a function may check more. "Meaning" is the console’s help sentenc
 key yet although functions of a switched-off extra already read it (for example `ratings.min_for_average`,
 `release.t1_window` and `wallet.enabled`).
 
-Keys: 133.
+Keys: 134.
 
 | Key | Default | Allowed | Read by | Editable | Phase | Meaning |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -36,6 +36,7 @@ Keys: 133.
 | `eta.tod_factors` | `{"windows":[{"end":"06:30","days":[1,2,3,4,5],"start":"05:00","factor":1.1},{"end":"07:00","days":[1,2,3,4,5],"start":"06:30","factor":1.4},{"end":"08:30","days":[1,2,3,4,5],"start":"07:00","factor":1.8},{"end":"09:30","days":[1,2,3,4,5],"start":"08:30","factor":1.5},{"end":"15:00","days":[1,2,3,4,5],"start":"09:30","factor":1.25},{"end":"16:00","days":[1,2,3,4,5],"start":"15:00","factor":1.4},{"end":"18:30","days":[1,2,3,4,5],"start":"16:00","factor":1.7},{"end":"20:00","days":[1,2,3,4,5],"start":"18:30","factor":1.35},{"end":"23:00","days":[1,2,3,4,5],"start":"20:00","factor":1.1},{"end":"20:00","days":[6],"start":"10:00","factor":1.2}],"otherwise":1.05}` | object | staff | yes | Core | The traffic factors by day and hour that stretch the travel time of a route. |
 | `features.admin_stats` | `false` | boolean | member | yes | X7 | Shows or hides the Stats page to staff. Keep it off until the extras are signed off. |
 | `features.group_chat` | `false` | boolean | member | no | X7 | Will turn on the group chat of a trip. Not available yet, and it cannot be changed here. |
+| `features.impact` | `false` | boolean | member | yes | X3 | Shows or hides Your impact in the app and the USJ totals on the Stats page. It works without cost sharing. Keep it off until the privacy notice names the savings records. |
 | `features.instant_booking` | `false` | boolean | member | no | X7 | Will turn on booking without the driver's approval. Not available yet, and it cannot be changed here. |
 | `features.live_location` | `true` | boolean | member | yes | Core | Turns live location sharing on or off. Turning it off ends every sharing session at once and stops new ones. |
 | `features.live_traffic` | `false` | boolean | member | yes | X2 | Shows or hides the See live traffic button on the trip day, which opens Google Maps on the campus. Keep it off until the privacy notice says so. |

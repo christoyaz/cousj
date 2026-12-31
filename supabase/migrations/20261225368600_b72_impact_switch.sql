@@ -1,6 +1,6 @@
 -- B72: "Your impact" gets its own switch, features.impact, seeded off (the student, Thu 31 Dec 2026): the member's page
 -- and the console's Impact USJ block no longer hang on features.pricing, so they can open without seat prices. Money
--- saved is still shown only where a fuel or electricity price gave one. Turning it on waits for the privacy notice's
+-- saved is shown only when every counted ride has a figure from a fuel or electricity price. Turning it on waits for the privacy notice's
 -- savings lines and the student's yes. Forward-only; each function keeps its text but for the switch it reads.
 -- replaces: public.get_impact_summary 20261225349600
 -- replaces: public.set_commute_counterfactual 20261225349500
@@ -48,7 +48,7 @@ declare
 begin
   perform private.assert_active_member(v_uid);
   if not private.feature('impact') then
-    perform private.invalid_input('pricing', 'not_available');
+    perform private.invalid_input('impact', 'not_available');
   end if;
   if p_answer is null or not p_answer = any (pg_catalog.enum_range(null::public.commute_counterfactual)::text[]) then
     perform private.invalid_input('answer', 'one_of');

@@ -59,6 +59,10 @@ The last five are spoiled copies of the same read. It is one week's page: the ch
 | Zero quarantined flows                                           | GREEN | `e2e/maestro/quarantine.yaml` is `quarantine: []`. This says nothing is set aside, not that the flows pass.                                                                                                                                                       |
 | Campus sweep against staging                                     | OPEN  | Passed on the emulator against the local stack on a branch ([run 51788094944](https://github.com/christoyaz/cousj/actions/runs/51788094944)); not against staging. Who: a thread, or the phone session.                                                           |
 
+Your impact and the Impact USJ block have their own switch, `features.impact` (Thu 31 Dec 2026), so they can open before the
+prices. Before it goes on: the privacy notice's savings lines published and the student's yes. With prices off no new fuel
+price is read, so money comes from the last approved one: enter a current one by hand first, or accept the old one.
+
 ## Already proven
 
 pgTAP, Deno and component tests run in CI on the pull request that landed each piece. None of this was seen on a phone, a simulator or staging.

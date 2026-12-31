@@ -36,7 +36,7 @@ update public.app_settings set value = 'true' where key = 'features.pricing';
 select is(pg_temp.run_as('U-ACC', 'select public.get_impact_summary()::text')::jsonb,
   '{"mine": null, "community": null, "counterfactual": null}'::jsonb, 'prices on, impact off: no figures');
 select matches(pg_temp.run_as('U-ACC', $q$select public.set_commute_counterfactual('drive_alone')::text$q$),
-  '^PT', 'prices on, impact off: no commute answer is taken');
+  '^PT400:invalid_input', 'prices on, impact off: no commute answer is taken');
 update public.app_settings set value = 'false' where key = 'features.pricing';
 
 select is(
