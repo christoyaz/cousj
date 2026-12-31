@@ -2,7 +2,7 @@
 // full) and the ActionBar pinned below it at every height. The handle is the button that steps the height (no
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Keyboard, Platform, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
@@ -180,6 +180,16 @@ describe('AppBottomSheet', () => {
     );
     expect(lastSheet(draw).index).toBe(2);
     expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  // Run 52359028862, text at 200 % on 360 x 640: a tall summary (the trip card) stood outside the scroll view,
+  // so what was under it, Cancel my seat among them, could not be reached.
+  it('scrolls the peek with the rest, so a tall one does not shut out what is under it', async () => {
+    await renderSheet();
+    const scroll = within(screen.getByTestId('app-bottom-sheet-scroll'));
+    expect(scroll.getByText(PEEK)).toBeOnTheScreen();
+    expect(scroll.getByText(LIST)).toBeOnTheScreen();
+    expect(scroll.queryByText(BAR)).toBeNull();
   });
 
   it('lets a screen bring its own virtualised list (05 §16), padded so its last row clears the bar', async () => {
