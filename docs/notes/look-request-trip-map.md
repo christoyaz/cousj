@@ -4,7 +4,8 @@ Look only. The driver's trip sheet has rounded top corners over the map, a round
 a numbered ring for each passenger, and Find passengers as the button under the sheet. No grabber is drawn: this
 sheet has one height. On the request map the detour lies under the kept route, and the requester is the taupe
 request teardrop instead of a dot. Profile has the 80 dp avatar, the
-bell in its header and a divider under each row. Not done from item 10: M27's expiry line, which S0-109 dropped, and
+bell in its header and a divider under each row. The request page has the board's two icons and less room above the name.
+Not done from item 10: M27's expiry line, which S0-109 dropped, and
 the address break in Help. Not seen on a device.
 
 ## CHANGELOG

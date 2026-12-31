@@ -617,6 +617,7 @@ Paper derives radii from `theme.roundness`: buttons use 5 × roundness and cards
 | `seats` | `seat-passenger` | `armchair` | no |
 | `repeat` | `repeat` | `repeat` | no |
 | `detour` | `map-marker-distance` | `milestone` | no |
+| `request.stop` / `request.adds` (M29's two lines, issue 1418) | `map-marker-account-outline` / `car-clock` | none | no |
 | `note` | `note-text-outline` | `notepad-text` | no |
 | `quickReply` | `message-reply-text-outline` | `reply` | yes |
 | `send` (the chat composer's send button, §5.8) | `send` | `send-horizontal` [U: to check in `lucide-static` at B05; at B18 with `lucide-react`, amended Wed 11 Nov 2026] | yes |
