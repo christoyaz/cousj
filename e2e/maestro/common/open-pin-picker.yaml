@@ -44,4 +44,6 @@ appId: app.cousj.dev
       visible:
         id: 'map-location-explainer'
     commands:
+      - scrollUntilVisible:
+          element: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"
       - tapOn: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"

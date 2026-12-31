@@ -297,7 +297,8 @@ describe('CousjMap explainer at large text', () => {
     await settle();
     expect(screen.getByTestId('map-location-explainer-dialog', HIDDEN)).toBeOnTheScreen();
     expect(screen.getByTestId('map-location-explainer-scroll', HIDDEN)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: NOT_NOW }));
+    // Android's Back on the dialog answers "Not now".
+    await fireEvent(screen.getByTestId('map-location-explainer-dialog', HIDDEN), 'requestClose');
     await settle();
     expect(screen.queryByText(EXPLAINER)).toBeNull();
   });

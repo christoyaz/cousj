@@ -1096,6 +1096,7 @@ describe('M17, when the sheet opens at full (05 M17 States and Accept)', () => {
   });
 
   it('a map that fails while the location explainer is up does not paint over its buttons', async () => {
+    normalText(); // the card over the map is what could be painted over
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     Object.assign(mockLoc, { asked: false, granted: false });
     await open();
