@@ -2,10 +2,11 @@
 // the phone's state, Navigation app, Language) and "About CoUSJ" (Privacy notice, About). Emergency numbers is
 // X5's and stays out while its flag is off. Queried by role and name.
 import { tokens } from '@cousj/design-tokens';
-import type { ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n } from '../../../test/render';
+import { glyphOf } from '../../../test/glyph';
 import { SettingsScreen, type SettingsScreenProps } from '../screens/SettingsScreen';
 
 function props(over: Partial<SettingsScreenProps> = {}): SettingsScreenProps {
@@ -177,5 +178,22 @@ describe('SettingsScreen as the M64 board draws it', () => {
       borderBottomWidth: 1,
     });
     expect(screen.getByText('English · More languages later')).toBeOnTheScreen();
+  });
+
+  it('draws each row the icon of the M64 board, in the text colour', async () => {
+    const rows = [
+      ['settings-row-location', await glyphOf('spot')],
+      ['settings-row-privacyNotice', await glyphOf('document')],
+      ['settings-row-about', await glyphOf('status.info')],
+    ] as const;
+    await renderWithI18n(<SettingsScreen {...props()} />);
+    for (const [row, mark] of rows) {
+      const glyph = within(screen.getByTestId(row)).getByText(mark, {
+        includeHiddenElements: true,
+      });
+      expect(StyleSheet.flatten(glyph.props.style as TextStyle).color).toBe(
+        tokens.color.sys.onSurface,
+      );
+    }
   });
 });

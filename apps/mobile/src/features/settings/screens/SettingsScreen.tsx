@@ -84,7 +84,7 @@ export function SettingsScreen({
 
   const stateLine = (state: PhoneState | null) =>
     state === null ? t('settings.state.loading') : t(STATE_KEY[state]);
-  const mark = (icon: AppIconName) => <AppIcon name={icon} color="onSurfaceVariant" />;
+  const mark = (icon: AppIconName) => <AppIcon name={icon} color="onSurface" />;
 
   const choices: { app: NavApp | null; label: string }[] = [
     { app: 'google_maps', label: t(APP_KEY.google_maps) },
@@ -149,7 +149,7 @@ export function SettingsScreen({
               title={t('settings.location.title')}
               supporting={stateLine(location)}
               divider
-              leading={mark('locate')}
+              leading={mark('spot')}
               accessibilityHint={t('settings.openSettings.hint')}
               onPress={onOpenPhoneSettings}
               testID="settings-row-location"
@@ -182,7 +182,7 @@ export function SettingsScreen({
               }}
               testID="settings-language"
             >
-              <AppIcon name="language" color="onSurfaceVariant" />
+              <AppIcon name="language" color="onSurface" />
               <View style={{ flex: 1 }}>
                 <AppText role="body">{t('settings.language.title')}</AppText>
                 <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -205,14 +205,14 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.privacyNotice.title')}
               divider
-              leading={mark('privacy')}
+              leading={mark('document')}
               onPress={() => onOpen('privacyNotice')}
               testID="settings-row-privacyNotice"
             />
             <ListRow
               title={t('settings.about.title')}
               divider
-              leading={mark('help')}
+              leading={mark('status.info')}
               onPress={() => onOpen('about')}
               testID="settings-row-about"
             />

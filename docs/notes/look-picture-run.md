@@ -7,7 +7,7 @@ spoken name, and the version would need a new text.
 
 ### Changed
 
-- "You're booked" shows a check; a wrapped map credit stays clear of the rounded corner; Settings has plain icons, dividers, a navy title and Language as a row.
+- "You're booked" shows a check; a wrapped map credit stays clear of the rounded corner; Settings has plain icons as the M64 board draws them, dividers, a navy title and Language as a row.
 
 ## AI-USAGE
 
