@@ -44,6 +44,7 @@ tags:
     element:
       id: 'privacy-delete-email-input'
     centerElement: true
+    timeout: 90000 # a long page at large text
 - tapOn:
     id: 'privacy-delete-email-input'
 - inputText: 'joelle.hayek@net.demo.usj.test'
