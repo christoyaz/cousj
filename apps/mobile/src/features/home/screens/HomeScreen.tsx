@@ -7,22 +7,21 @@
 // (B14b, JD2 part 2): a tap on a pin opens M22 with that campus chosen ('/find?campus='); it is left out while the
 // points are read and the camera's reads answer (at most 2 s). The camera opens on the member's area with the nearest
 // campus where a recent pin or an earlier location grant gives one (04 §4.5 rules 1 and 2, home-focus.ts), else on
-// every campus. The zoom buttons sit at the end side above the credit; and where the points cannot be read, or
+// every campus. No zoom buttons (issue 1418 H1: the bell covered them; "Where to?" lists the campuses). Where the points cannot be read, or
 // the map's style fails, the map's place is the plain "Map unavailable" with the card working over it (S0-88).
 // Notes as built: the map shows no loading state of its own, the next ride's skeleton, offline strip and trip-day line come with S0-88's states and B38. Right after
 // the first run, Home opens with "How CoUSJ works" up (05 M11 S0-88; B24): Got it alone closes it, the screen
 // behind is hidden from the screen reader while it is up, and focus moves to its title once it is open
 // (a11y-annotations P9).
-import { tokens } from '@cousj/design-tokens';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { usePinWithdrawn } from '../../../lib/pin-consent';
-import { CampusesMap, type CousjMapHandle } from '../../../map';
+import { CampusesMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
 import { useConnection } from '../../../lib/connection';
-import { ErrorState, MandatorySheet, MapControls, MapUnavailable, WhereToCard } from '../../../ui';
+import { ErrorState, MandatorySheet, MapUnavailable, WhereToCard } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { AttentionLine, type AttentionKind } from '../components/AttentionLine';
@@ -53,9 +52,6 @@ const ATTENTION_HREF = {
 // eslint-disable-next-line no-restricted-syntax
 const MAP_PADDING = { top: 96, bottom: 320, left: 48, right: 48 } as const;
 
-// The credit sits 8 dp above the card and is 24 dp high; the buttons sit 16 dp above that, clear of its touch slop (05 §4.9, S0-66).
-const ABOVE_CREDIT = tokens.space['2'] + tokens.space['2'] + tokens.space['6'] + tokens.space['2'];
-
 export interface HomeScreenProps {
   /** The clock, for "Today" and "Tomorrow"; the current time when left out. */
   now?: Date;
@@ -63,6 +59,11 @@ export interface HomeScreenProps {
 
 export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const theme = useAppTheme();
+  // Under the bell (8 dp from the top, 48 dp high, at the same 16 dp edge), so it never covers the compass. No
+  // status-bar inset here: the Android map adds it itself when it reaches the screen's top (under the environment
+  // ribbon it does not, and the page has none). MapLibre's ornament position is physical, as the camera's padding is.
+  // eslint-disable-next-line no-restricted-syntax
+  const compassPosition = { top: theme.space['2'] * 2 + theme.size.touchMin, right: 16 };
   const { t } = useTranslation();
   const router = useRouter();
   useAboutYouRequired();
@@ -72,7 +73,6 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const points = useCampusPoints();
   const [cardHeight, setCardHeight] = useState(0);
   const [styleFailed, setStyleFailed] = useState(false);
-  const map = useRef<CousjMapHandle>(null);
   const pinWithdrawn = usePinWithdrawn();
   const focus = useHomeFocus(points.status === 'ready' ? points.points : null);
   const intro = useHowItWorksIntro();
@@ -114,32 +114,17 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
       >
         {drawn && measured && focus.status === 'ready' ? (
           <CampusesMap
-            ref={map}
             campuses={points.points}
             focus={focus.focus}
             showPosition={focus.position && !pinWithdrawn}
             padding={MAP_PADDING}
             attributionBottom={cardHeight + theme.space['2']}
+            compassPosition={compassPosition}
             onLoadState={(state) => setStyleFailed(state === 'failed')}
             onSelect={(campus) => router.push({ pathname: '/find', params: { campus } })}
           />
         ) : null}
         {noMap ? <MapUnavailable bottomInset={cardHeight} /> : null}
-        {drawn && measured && focus.status === 'ready' && !styleFailed ? (
-          <View
-            pointerEvents="box-none"
-            style={{
-              position: 'absolute',
-              end: theme.space['4'],
-              bottom: cardHeight + ABOVE_CREDIT,
-            }}
-          >
-            <MapControls
-              onZoomIn={() => map.current?.zoomBy(1)}
-              onZoomOut={() => map.current?.zoomBy(-1)}
-            />
-          </View>
-        ) : null}
         <HomeBell count={bell} onOpen={() => router.push('/notifications')} />
         <View
           testID="home.cardFrame"

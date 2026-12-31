@@ -12,7 +12,7 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
   await expect(page.getByRole('heading', { level: 1, name: t('title') })).toBeVisible();
   const table = page.getByRole('table', { name: t('caption') });
   await expect(table.getByRole('columnheader')).toHaveText(
-    ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'].map((column) =>
+    ['campus', 'code', 'trips', 'series', 'pins', 'gates', 'area', 'state'].map((column) =>
       t(`col.${column}`),
     ),
   );
@@ -21,22 +21,22 @@ test('a moderator reads every campus, the closed one too, with its counts', asyn
   await expect(rows.nth(1).getByRole('rowheader')).toHaveText('CST');
   await expect(rows.nth(1).getByRole('cell')).toHaveText([
     'CST Mar RoukozScience and Technology Campus',
-    t('closed'),
     '0',
     '0',
     '0',
     '0',
     t('area.fallback'),
+    t('closed'),
   ]);
   await expect(rows.nth(2).getByRole('rowheader')).toHaveText('CFDSS');
   await expect(rows.nth(2).getByRole('cell')).toHaveText([
     'Abed HuvelinLaw and Social Sciences Campus',
-    t('open'),
     '12',
     '3',
     '2',
     '4',
     t('area.outline'),
+    t('open'),
   ]);
   // Not in the text, nor in an attribute.
   expect(await page.content()).not.toMatch(/35\.5\d|33\.8\d/);

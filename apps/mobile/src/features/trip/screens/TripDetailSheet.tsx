@@ -155,7 +155,9 @@ export function TripDetailSheet({
         {viewer.role === 'requested' ? (
           <StatusStrip kind="info" icon="time" text={t('trip.state.requestPending')} />
         ) : null}
-        {bookedStrip === undefined ? null : <StatusStrip kind="info" text={bookedStrip} />}
+        {bookedStrip === undefined ? null : (
+          <StatusStrip kind="info" icon="accept" text={bookedStrip} />
+        )}
         {change === undefined ? null : (
           <StatusStrip
             kind="info"

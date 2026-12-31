@@ -130,6 +130,20 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
      has Babel transform `plist/`. Development and CI only, never the app. The `-` override goes with
      `jest-expo`'s dependency on jsdom 20 or if the web preset is used; the plist one when xcode or
      simple-plist asks for plist 5.
+   - The advisories of Thu 31 Dec 2026 (47 in the two lockfiles, on `glob`, `minimatch`,
+     `@isaacs/nonrecursive-glob-match`, `ws`, `js-yaml` and `tar`): `@expo/fingerprint>glob: 15.0.14`,
+     `glob@7: 15.0.14`, `glob@14: 15.0.14` (Expo's tools ask for ^14), `minimatch@10: 11.0.26`,
+     `minimatch@11: 11.0.26`, `ws@7: 7.5.16`, `ws@8: 8.23.4`, `js-yaml@3: 3.15.3` and `js-yaml@4: 4.3.3`;
+     in the EAS CLI lockfile also tar 8.2.3 (8.2.1 has its own advisory). No ignore entry. glob 14 has no
+     release free of GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3. Node 24 loads the ES module build of glob 15 (its
+     `module-sync` export condition), and the two patches that call `sync()` through Babel's interop now call `.default.sync()`.
+     `glob@15.0.14`, `minimatch@11.0.26` and `@isaacs/nonrecursive-glob-match@1.1.13` were 6 days old, so
+     they are dated `minimumReleaseAgeExclude` entries (the EAS lockfile also takes tar 8.2.3, 3 days old,
+     and keeps the same path-scurry 4.1.5 and nonrecursive-glob-match 1.1.13 as the root): the same
+     publishers as before, no install script, npm provenance naming each project's own tag (read, not
+     cryptographically verified: the verifier's host is blocked in the cloud). `ws` and `js-yaml` have no
+     provenance: their files are byte-identical to their tags, except js-yaml 4.3.3's six `dist/` bundles,
+     built at publish. The exclusions go once each is older than 7 days. Development and CI only.
    - `vite` (GHSA-p4f5-76q4-ffq7, critical, CVSS 9.1, first refused by osv in CI on Wed 16 Dec 2026), from
      Wed 16 Dec 2026: no override; the console's range moves from ^8.3.4 to ^8.3.7, the fixed patch of the same
      line (published Mon 9 Nov 2026, past the 7-day rule). It brings vite's own rolldown 1.2.19 (it asks for
