@@ -16,6 +16,6 @@ The console page for the search monitoring flag (design 08 V-10).
 
 ## decisions-log
 
-| Date            | Id  | Decision                                                                                                                                                     |
-| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Thu 31 Dec 2026 | B50 | Decided by Claude: the search flag list is its own page after Sanctions, since the console has no "security page" (design 08 V-10); it never re-reads alone. |
+| Date            | Id  | Decision                                                                                                                                                     | Recorded in full |
+| --------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| Thu 31 Dec 2026 | B50 | Decided by Claude: the search flag list is its own page after Sanctions, since the console has no "security page" (design 08 V-10); it never re-reads alone. | 06 §9            |
