@@ -280,8 +280,22 @@ export function CousjMap({
         </Map>
       )}
       {cover}
-      <View style={{ position: 'absolute', end: edge, bottom: attributionBottom ?? edge }}>
-        <AttributionControl />
+      {/* Held off both edges, so a credit long enough to wrap never runs into a rounded corner (M20). */}
+      <View
+        testID="map-attribution-row"
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          start: edge,
+          end: edge,
+          bottom: attributionBottom ?? edge,
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <AttributionControl />
+        </View>
       </View>
       {explainer !== null && (
         <View
