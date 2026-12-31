@@ -6,7 +6,7 @@
 // handlers only and calls no server.
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -14,17 +14,7 @@ import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { withAlpha } from './colour';
 import { RIPPLE, hiddenFromAccessibility } from './state';
-
-/** 07 §3.6's level 3 shadow turned upwards: the card rises from the tab bar. */
-const UP_SHADOW: ViewStyle['boxShadow'] = [
-  {
-    offsetX: tokens.elevation['3'].offsetX,
-    offsetY: -tokens.elevation['3'].offsetY,
-    blurRadius: tokens.elevation['3'].blur,
-    spreadDistance: tokens.elevation['3'].spread,
-    color: tokens.elevation['3'].color,
-  },
-];
+import { UP_SHADOW } from './up-shadow';
 
 export interface WhereToCardProps {
   /** Opens M22, "Where to?". */

@@ -127,7 +127,9 @@ describe('MandatorySheet (05 M11 S0-88)', () => {
     expect(lastProps().accessibilityRole).toBeNull();
     expect(lastProps().accessibilityLabel).toBeNull();
     expect(
-      isHiddenFromAccessibility(screen.getByTestId('mock-handle', { includeHiddenElements: true })),
+      isHiddenFromAccessibility(
+        screen.getByTestId('mandatory-sheet.handle', { includeHiddenElements: true }),
+      ),
     ).toBe(true);
     expect(isHiddenFromAccessibility(screen.getByText(CONTENT))).toBe(false);
   });

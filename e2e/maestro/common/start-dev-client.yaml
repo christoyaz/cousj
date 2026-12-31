@@ -48,6 +48,11 @@ appId: app.cousj.dev
       visible: 'This is the developer menu.*'
     commands:
       - back
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
