@@ -107,6 +107,7 @@ export function ReportSheet({
           {rows.map((row) => (
             <ListRow
               key={row.key}
+              divider
               title={t(row.label)}
               onPress={() => {
                 setPicked(row);

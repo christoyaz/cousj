@@ -8,6 +8,7 @@
 // the phone, saves the choice and navigates.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
+import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,9 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import {
   AppButton,
+  AppIcon,
   AppIconButton,
   AppText,
-  IconTile,
   ListRow,
   ModalSheet,
   SectionHeader,
@@ -61,6 +62,9 @@ const APP_KEY = {
   other: tk('settings.navApp.other'),
 } as const satisfies Record<NavApp, string>;
 
+/** Between the two parts of Language's second line (M64). */
+const SEPARATOR = ' · ';
+
 export function SettingsScreen({
   notifications,
   location,
@@ -80,7 +84,7 @@ export function SettingsScreen({
 
   const stateLine = (state: PhoneState | null) =>
     state === null ? t('settings.state.loading') : t(STATE_KEY[state]);
-  const tile = (icon: AppIconName) => <IconTile name={icon} inRow />;
+  const mark = (icon: AppIconName) => <AppIcon name={icon} color="onSurface" />;
 
   const choices: { app: NavApp | null; label: string }[] = [
     { app: 'google_maps', label: t(APP_KEY.google_maps) },
@@ -112,7 +116,11 @@ export function SettingsScreen({
             onPress={onBack}
             testID="settings-back"
           />
-          <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
+          <AppText
+            role="screenTitle"
+            accessibilityRole="header"
+            style={{ flex: 1, color: theme.colors.primary }}
+          >
             {t('settings.title')}
           </AppText>
         </View>
@@ -122,7 +130,8 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.notifications.title')}
               supporting={stateLine(notifications)}
-              leading={tile('inbox')}
+              divider
+              leading={mark('inbox')}
               accessibilityHint={t('settings.openSettings.hint')}
               onPress={onOpenPhoneSettings}
               testID="settings-row-notifications"
@@ -130,7 +139,8 @@ export function SettingsScreen({
             {notificationTypes ? (
               <ListRow
                 title={t('settings.types.row')}
-                leading={tile('inbox')}
+                divider
+                leading={mark('inbox')}
                 onPress={() => onOpen('notificationTypes')}
                 testID="settings-row-notificationTypes"
               />
@@ -138,7 +148,8 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.location.title')}
               supporting={stateLine(location)}
-              leading={tile('locate')}
+              divider
+              leading={mark('spot')}
               accessibilityHint={t('settings.openSettings.hint')}
               onPress={onOpenPhoneSettings}
               testID="settings-row-location"
@@ -146,7 +157,8 @@ export function SettingsScreen({
             <ListRow
               title={t('settings.navApp.title')}
               supporting={navApp === null ? t('settings.navApp.ask') : t(APP_KEY[navApp])}
-              leading={tile('navigate')}
+              divider
+              leading={mark('navigate')}
               onPress={() => setChoosing(true)}
               testID="settings-row-navApp"
             />
@@ -159,20 +171,24 @@ export function SettingsScreen({
                 t('settings.language.later'),
               ].join(', ')}
               style={{
-                minHeight: theme.size.touchMin,
-                justifyContent: 'center',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.space['4'],
+                minHeight: tokens.layout.listRowTwoLine,
                 paddingHorizontal: theme.space['4'],
                 paddingVertical: theme.space['2'],
+                borderBottomWidth: 1,
+                borderBottomColor: theme.colors.chatBubbleTheirs,
               }}
               testID="settings-language"
             >
-              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('settings.language.title')}
-              </AppText>
-              <AppText role="body">{t('settings.language.value')}</AppText>
-              <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                {t('settings.language.later')}
-              </AppText>
+              <AppIcon name="language" color="onSurface" />
+              <View style={{ flex: 1 }}>
+                <AppText role="body">{t('settings.language.title')}</AppText>
+                <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {[t('settings.language.value'), t('settings.language.later')].join(SEPARATOR)}
+                </AppText>
+              </View>
             </View>
           </View>
           <View style={{ paddingTop: theme.space['2'] }} testID="settings-about-group">
@@ -180,20 +196,23 @@ export function SettingsScreen({
             {emergency ? (
               <ListRow
                 title={t('settings.emergency.title')}
-                leading={tile('emergency')}
+                divider
+                leading={mark('emergency')}
                 onPress={() => onOpen('emergency')}
                 testID="settings-row-emergency"
               />
             ) : null}
             <ListRow
               title={t('settings.privacyNotice.title')}
-              leading={tile('privacy')}
+              divider
+              leading={mark('document')}
               onPress={() => onOpen('privacyNotice')}
               testID="settings-row-privacyNotice"
             />
             <ListRow
               title={t('settings.about.title')}
-              leading={tile('help')}
+              divider
+              leading={mark('status.info')}
               onPress={() => onOpen('about')}
               testID="settings-row-about"
             />
