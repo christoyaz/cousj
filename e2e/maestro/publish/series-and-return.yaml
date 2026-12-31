@@ -153,6 +153,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: 'publish-leave-at'
+    centerElement: true # so that what would follow it is on screen too
     timeout: 60000
 # From the campus there is no "latest arrival" field: it exists only for a trip to the campus.
 - assertNotVisible:

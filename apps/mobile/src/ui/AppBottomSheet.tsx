@@ -11,6 +11,7 @@ import BottomSheet, {
   BottomSheetFlatList,
   BottomSheetScrollView,
   type BottomSheetBackgroundProps,
+  type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -178,6 +179,11 @@ export function AppBottomSheet({
   const heading = (_from: number, to: number) => {
     if (held.current !== null && (to === 0 || to === 1)) held.current = to;
   };
+  // Below full the library locks the scroll where it is, so the peek's summary must be back first.
+  const scroll = useRef<BottomSheetScrollViewMethods>(null);
+  useEffect(() => {
+    if (index < 2) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [index]);
   const snapTo = (next: SheetIndex) => {
     sheet.current?.snapToIndex(next);
     setIndex(next);
@@ -299,6 +305,7 @@ export function AppBottomSheet({
             // The peek scrolls with the rest: at large text it can be taller than the sheet (the trip card),
             // and outside the scroll view it would hold what is under it out of reach.
             <BottomSheetScrollView
+              ref={scroll}
               testID={`${testID}-scroll`}
               keyboardShouldPersistTaps="handled" // a tap in the peek still acts with the keyboard up
               contentContainerStyle={{ paddingBottom: barHeight }}

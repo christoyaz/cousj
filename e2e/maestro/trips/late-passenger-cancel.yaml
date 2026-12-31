@@ -39,6 +39,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: 'trip.cancelSeat'
+    centerElement: true # clear of the action bar, which lies over the sheet's foot
     timeout: 60000
 - tapOn:
     id: 'trip.cancelSeat'
