@@ -42,7 +42,7 @@ export function CampusTabs({ details, gates }: { details: ReactNode; gates: Reac
             aria-selected={shown === tab}
             aria-controls={`${ids}-panel-${tab}`}
             tabIndex={shown === tab ? 0 : -1}
-            className="aria-selected:border-b-2 aria-selected:border-primary"
+            className="rounded-none aria-selected:border-b-2 aria-selected:border-primary"
             onClick={() => show(tab)}
             onKeyDown={move}
           >
