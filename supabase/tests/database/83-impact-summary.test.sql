@@ -101,7 +101,7 @@ select pg_temp.more(c, n::int, now() - interval '3 days', pg_temp.today())
 from unnest(array['U-INV', 'U-PIN', 'U-UNR', 'U-CXL', 'U-BLK']) with ordinality as u (c, n);
 select private.job_close_impact_steps(pg_temp.run_at());
 select is(pg_temp.community(), 'null'::jsonb, 'flag off: no totals');
-update public.app_settings set value = 'true' where key = 'features.pricing';
+update public.app_settings set value = 'true' where key = 'features.impact';
 select pg_temp.more('U-PAST', 6, pg_temp.run_at(), pg_temp.today());
 select is(pg_temp.community() -> 'rides', '6'::jsonb, 'six passengers are in the totals, the seventh''s ride of today is not');
 create temp table seen as select pg_temp.community() as j;

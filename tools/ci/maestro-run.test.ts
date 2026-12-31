@@ -226,11 +226,11 @@ describe('what a flow is given', () => {
     );
   });
 
-  // e3-01 needs both price switches and a driver with a car; the demo seed gives Karim none yet.
+  // e3-01 needs both price switches, the impact one and a driver with a car; the demo seed gives Karim none yet.
   it('switches prices and cars on for the price flow, and gives the driver a car', () => {
     const sql = flowSql('e3/price-lower-free.yaml') ?? '';
     for (const part of [
-      "where key in ('features.vehicles', 'features.pricing')",
+      "where key in ('features.vehicles', 'features.pricing', 'features.impact')",
       'insert into public.vehicles',
       "where u.email = 'karim.haddad@net.demo.usj.test'",
       "m.slug = 'ademe-kia-picanto-ice-1.2-at-2026'",
