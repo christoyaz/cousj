@@ -251,7 +251,7 @@ describe('ProfileTab: My cars (X1)', () => {
 });
 
 describe('ProfileTab: "Your impact" (S0-130, X3)', () => {
-  it('no row without features.pricing', async () => {
+  it('no row without features.impact', async () => {
     await open();
     expect(screen.queryByRole('button', { name: /Your impact/u })).toBeNull();
   });

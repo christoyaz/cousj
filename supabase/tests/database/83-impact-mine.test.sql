@@ -26,7 +26,7 @@ select is(pg_temp.summary('U-ACC'), '{"mine": null, "community": null, "counterf
 select throws_ok($$select pg_temp.as_member('U-ACC', 'select public.set_commute_counterfactual(''drive_alone'')')$$,
   'PT400', 'invalid_input', 'flag off: no answer is collected');
 
-update public.app_settings set value = 'true' where key = 'features.pricing';
+update public.app_settings set value = 'true' where key = 'features.impact';
 
 select is(pg_temp.summary('U-DRV'), '{"mine": null, "community": null, "counterfactual": "not_answered"}'::jsonb,
   'no record of its own: not available, never zero');

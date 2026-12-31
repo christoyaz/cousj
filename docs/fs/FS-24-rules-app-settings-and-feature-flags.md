@@ -9,7 +9,7 @@
 | Steps | B45 |
 | Screens | — |
 | Console pages | C09, C10 |
-| Settings | profile, auth.provider, app.min_version, app.maintenance, app.environment_label, map.tiles_source, map.tiles_url, map.glyphs_url, map.sprite_url, support.contact_email, eta.tod_factors, features.live_location, features.vehicles, features.pricing, features.ratings, features.urgence, features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
+| Settings | profile, auth.provider, app.min_version, app.maintenance, app.environment_label, map.tiles_source, map.tiles_url, map.glyphs_url, map.sprite_url, support.contact_email, eta.tod_factors, features.impact, features.live_location, features.vehicles, features.pricing, features.ratings, features.urgence, features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
 | Notifications | — |
 | Test flows | config.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
@@ -51,7 +51,7 @@ The default of every key is in the migrations that create it; the registry is th
 - `late.grace_s` must be less than `late.full_refund_after_s`. (`70-admin-settings`)
 - Outside production only: an empty support address, `auth.provider = keycloak`, `profile = demo`. (`71-settings-history-rules`)
 - `auth.*` and `wallet.*` keys need a fresh sign-in (`wallet.step_up_max_age`, default 10 min). (`70-admin-settings`)
-- Of the `features.*` flags only `features.live_location` (shipped on: the privacy kill switch), `features.urgence` (shipped off, since B79), `features.ratings` (shipped off, since B77), `features.vehicles` (shipped off, since B57), `features.pricing` (shipped off, since B71) and `features.admin_stats`, `features.notification_preferences`, `features.offline_card` and `features.place_search` (shipped off, since B97) `features.saved_searches` (shipped off, since B91) and `features.live_traffic` (shipped off, since B64) are editable. The others ship `false` and read-only until their step (`features.wallet`, `features.instant_booking`, `features.group_chat`). (`74-live-switch-on`, `88-urgence-switch-on`, `98-ratings-switch-on`, `97-vehicles-switch-on`, `121-pricing-switch-on`, `107-extras-switches`, `118-saved-rides-switch-on`)
+- Of the `features.*` flags only `features.live_location` (shipped on: the privacy kill switch), `features.urgence` (shipped off, since B79), `features.ratings` (shipped off, since B77), `features.vehicles` (shipped off, since B57), `features.pricing` (shipped off, since B71), `features.impact` (shipped off, since B72) and `features.admin_stats`, `features.notification_preferences`, `features.offline_card` and `features.place_search` (shipped off, since B97) `features.saved_searches` (shipped off, since B91) and `features.live_traffic` (shipped off, since B64) are editable. The others ship `false` and read-only until their step (`features.wallet`, `features.instant_booking`, `features.group_chat`). (`74-live-switch-on`, `88-urgence-switch-on`, `98-ratings-switch-on`, `97-vehicles-switch-on`, `121-pricing-switch-on`, `107-extras-switches`, `118-saved-rides-switch-on`)
 - Turning live location off ends every active session at once. (`74-live-switch-on`, `52-live-ends`)
 
 <!-- /hand:rules -->
@@ -66,11 +66,51 @@ No state machine: each key has a version number (`70-admin-settings`).
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.app_settings` | `public_or_member_row` (`visibility in ('public', 'member')`): members; `staff_row` (`visibility = 'staff'`): nobody | `updated_by`: nobody; `reason`: nobody |
+| `public.faculties` | `every_row` (`true`): members | — |
+| `public.legal_documents` | `published` (`published_at is not null and published_at <= now()`): members; `draft` (`published_at is null`): nobody; `scheduled` (`published_at > now()`): nobody | `created_by`: nobody |
+| `private.audit_log` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `admin_list_settings` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_update_settings` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_settings_history` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_faculties` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_upsert_faculty` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_list_legal_documents` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_publish_legal_document` | ADM | `42501`: anon, svc; `forbidden`: U-SUS, MOD; `mfa_required`: ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.app_settings` | `key`, `value_schema`, `visibility`, `editable`, `setting_group`, `phase`, `description_key`, `version`, `updated_at` | R | while the setting exists |
+| `public.app_settings` | `value` | R | the current value only; the history is in audit_log |
+| `public.app_settings` | `updated_by` | P | until the next change, or the admin's account deletion; the history is in audit_log |
+| `public.app_settings` | `reason` | R | until the next change; the history is in audit_log |
+| `public.faculties` | `code`, `name`, `kind`, `active`, `sort`, `campus_id` | R | while the faculty is listed |
+| `public.legal_documents` | `id`, `kind`, `version`, `title`, `body_md`, `requires_reacceptance`, `published_at`, `created_at` | R | indefinite (proof of what was accepted) |
+| `public.legal_documents` | `created_by` | X | indefinite; set null when the account goes |
+| `private.audit_log` | `id`, `at`, `actor_id`, `actor_kind`, `action`, `entity`, `entity_id`, `diff`, `reason`, `request_id`, `prev_hash`, `row_hash` | X | 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash |
 
 ## Errors and rate limits
 

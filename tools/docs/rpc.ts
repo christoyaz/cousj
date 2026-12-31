@@ -7,7 +7,7 @@ import { cell } from './markdown.ts';
 const code = (value: string): string => `\`${value}\``;
 
 /** The denied personas, grouped under the code they get. */
-function refusals(deny: Record<string, string>): string {
+export function refusals(deny: Record<string, string>): string {
   const byCode = new Map<string, string[]>();
   for (const [persona, answer] of Object.entries(deny))
     byCode.set(answer, [...(byCode.get(answer) ?? []), persona]);

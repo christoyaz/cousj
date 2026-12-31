@@ -20,6 +20,11 @@
 #   index §8 (a brief line and the build steps that meet it) or from the row's own text in
 #   research 01 §1; ADD-* rows from BUILD-STEPS.md §10.2 ("Delivered by"). ADD-DOC-FEAT is on every
 #   card: its evidence is the FS cards themselves (BUILD-STEPS.md §10.2).
+# - tables, rpcs: what the code on main reads or writes and calls for the feature (B105): the api-client calls,
+#   the Edge Functions' svc.* functions and the function bodies in the migrations. Names are those of the data
+#   inventory and of security/rpc-matrix.yaml; another name is refused. The tables are the main ones, curated
+#   by hand: no check proves a list complete. Shared plumbing (rate limits,
+#   idempotency keys, the notification and audit writes every change makes) is mostly left out.
 # - status: designed for all 32 cards at B01b (BUILD-STEPS.md B01).
 version: 1
 features:
@@ -43,6 +48,19 @@ features:
     notifications: [] # none in 03 §3.20
     flows: [auth-01, auth-02, auth-03]
     rcm: [F-01, S-01, S-02, S-03, C-07, ADD-AUTH, ADD-DOC-FEAT]
+    tables:
+      [
+        public.profiles,
+        public.profile_private,
+        private.identity_links,
+        private.session_sso,
+        private.banned_subjects,
+        public.user_roles,
+        public.moderation_actions,
+        public.attestations,
+        public.consents,
+      ]
+    rpcs: [get_public_config, get_my_account_state]
     status: designed
 
   - id: FS-02
@@ -59,6 +77,27 @@ features:
     flows: [auth-01, onb-01]
     # S-05: research 01 §1.6 asks for the privacy notice at first launch, which M06 records.
     rcm: [S-05, ADD-DOC-FEAT]
+    tables:
+      [
+        public.legal_documents,
+        public.consents,
+        public.attestations,
+        public.profile_private,
+        public.profiles,
+        public.faculties,
+        public.campuses,
+      ]
+    rpcs:
+      [
+        get_my_account_state,
+        get_legal_document,
+        accept_legal_document,
+        confirm_age_18,
+        attest_driver,
+        record_consent,
+        list_faculties,
+        update_my_profile,
+      ]
     status: designed
 
   - id: FS-03
@@ -74,6 +113,16 @@ features:
     notifications: [] # none in 03 §3.20
     flows: [find-01]
     rcm: [O-01, O-02, S-11, ADD-DOC-FEAT]
+    tables:
+      [
+        public.profiles,
+        public.profile_private,
+        private.identity_links,
+        public.faculties,
+        public.campuses,
+      ]
+    rpcs:
+      [get_my_profile, update_my_profile, update_my_preferences, get_person_card, list_faculties]
     status: designed
 
   - id: FS-04
@@ -95,6 +144,35 @@ features:
     notifications: [] # none in 03 §3.20
     flows: [pub-01, pin-01, map-01]
     rcm: [F-02, F-03, F-04, S-07, S-09, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trips,
+        public.trip_stops,
+        public.trip_series,
+        public.campuses,
+        public.places,
+        private.route_quotes,
+        private.route_cache,
+        private.home_points,
+        public.vehicles,
+        public.vehicle_models,
+        public.bookings,
+        private.place_names,
+      ]
+    rpcs:
+      [
+        publish_trip,
+        begin_trip_quote,
+        list_places,
+        search_places,
+        get_my_recent_pins,
+        get_my_home_point,
+        set_my_home_point,
+        svc.quote_context,
+        svc.store_route_quote,
+        svc.read_route,
+        svc.store_route,
+      ]
     status: designed
 
   - id: FS-05
@@ -110,6 +188,26 @@ features:
     notifications: [trip.materialised, series.holiday_skipped, series.conflict_skipped]
     flows: [pub-02]
     rcm: [F-02, F-03, F-04, O-12, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trip_series,
+        public.trip_series_exceptions,
+        public.trips,
+        private.series_trip_times,
+        public.holidays,
+      ]
+    rpcs:
+      [
+        publish_trip,
+        list_my_series,
+        get_trip_series,
+        update_trip_series,
+        pause_trip_series,
+        resume_trip_series,
+        end_trip_series,
+        skip_series_date,
+        restore_series_date,
+      ]
     status: designed
 
   - id: FS-06
@@ -137,6 +235,31 @@ features:
     notifications: [] # none in 03 §3.20
     flows: [home-01, find-01, find-03, pin-01, priv-01, map-01]
     rcm: [F-05, F-06, S-07, S-12, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trips,
+        public.trip_stops,
+        public.ride_requests,
+        public.passenger_requests,
+        public.campuses,
+        public.places,
+        public.profiles,
+        private.home_points,
+        private.place_names,
+      ]
+    rpcs:
+      [
+        search_trips,
+        get_home,
+        get_search_time_window,
+        get_my_recent_campuses,
+        get_my_recent_pins,
+        list_places,
+        search_places,
+        get_my_home_point,
+        set_my_home_point,
+        svc.refine_context,
+      ]
     status: designed
 
   - id: FS-07
@@ -156,6 +279,17 @@ features:
     notifications: [request.created, request.withdrawn, request.expired]
     flows: [find-01, map-01]
     rcm: [F-05, F-06, F-07, F-08, F-09, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trips,
+        public.trip_stops,
+        public.ride_requests,
+        public.bookings,
+        public.profiles,
+        public.campuses,
+        private.pickup_codes,
+      ]
+    rpcs: [get_trip, get_person_card, create_ride_request, withdraw_ride_request, get_ride_request]
     status: designed
 
   - id: FS-08
@@ -180,6 +314,30 @@ features:
     notifications: [invite.created, invite.expired]
     flows: [find-02, find-03, map-01]
     rcm: [F-07, F-08, F-09, ADD-DOC-FEAT]
+    tables:
+      [
+        public.passenger_requests,
+        public.ride_requests,
+        public.trips,
+        public.bookings,
+        public.profiles,
+        private.route_quotes,
+      ]
+    rpcs:
+      [
+        create_passenger_request,
+        cancel_passenger_request,
+        get_passenger_request,
+        list_my_passenger_requests,
+        search_passenger_requests,
+        create_invite,
+        begin_pin_refine,
+        begin_invite_quote,
+        svc.pin_context,
+        svc.refine_pins_context,
+        svc.invite_quote_context,
+        svc.store_route_quote,
+      ]
     status: designed
 
   - id: FS-09
@@ -203,6 +361,26 @@ features:
       - invite.declined
     flows: [req-01, req-02]
     rcm: [F-07, F-08, F-09, ADD-DOC-FEAT]
+    tables:
+      [
+        public.ride_requests,
+        public.bookings,
+        public.passenger_requests,
+        public.trips,
+        public.trip_stops,
+        private.route_quotes,
+      ]
+    rpcs:
+      [
+        list_ride_requests,
+        get_ride_request,
+        accept_ride_request,
+        decline_ride_request,
+        begin_insert_quote,
+        begin_invite_quote_for_request,
+        svc.insert_quote_context,
+        svc.store_route_quote,
+      ]
     status: designed
 
   - id: FS-10
@@ -220,6 +398,19 @@ features:
     notifications: [reminder.t60, reminder.t15]
     flows: [notif-01, link-01]
     rcm: [F-11, F-12, ADD-DOC-FEAT]
+    tables: [public.notifications, private.notification_outbox, public.push_tokens]
+    rpcs:
+      [
+        list_notifications,
+        mark_notifications_read,
+        get_unread_counts,
+        register_push_token,
+        unregister_push_token,
+        svc.outbox_claim,
+        svc.outbox_mark,
+        svc.push_receipts_due,
+        svc.prune_push_token,
+      ]
     status: designed
 
   - id: FS-11
@@ -241,6 +432,8 @@ features:
     notifications: [message.new]
     flows: [chat-01, chat-02, off-01]
     rcm: [F-10, S-10, S-11, ADD-DOC-FEAT]
+    tables: [public.conversations, public.messages]
+    rpcs: [list_conversations, list_messages, send_message, mark_conversation_read]
     status: designed
 
   - id: FS-12
@@ -268,6 +461,37 @@ features:
       - booking.removed_by_driver
     flows: [trips-01, trips-02, trips-03]
     rcm: [F-02, F-03, F-04, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trips,
+        public.trip_stops,
+        public.trip_changes,
+        public.bookings,
+        public.ride_requests,
+        public.series_bookings,
+        public.trip_series,
+        public.reliability_events,
+        private.pickup_codes,
+      ]
+    rpcs:
+      [
+        list_my_trips,
+        get_trip,
+        get_home,
+        update_trip,
+        cancel_trip,
+        cancel_booking,
+        remove_passenger,
+        get_cancel_terms,
+        get_last_trip_change,
+        acknowledge_trip_change,
+        update_trip_series,
+        end_trip_series,
+        begin_edit_quote,
+        svc.get_trip_for_quote,
+        svc.edit_quote_context,
+        svc.store_edit_quote,
+      ]
     status: designed
 
   - id: FS-13
@@ -291,6 +515,22 @@ features:
       ]
     flows: [] # TODO(docs): B37's "every Monday" Maestro path has no id in 05 §19.2.
     rcm: [F-07, F-08, F-09, O-12, ADD-DOC-FEAT]
+    tables:
+      [
+        public.series_bookings,
+        public.bookings,
+        public.ride_requests,
+        public.trip_series,
+        public.trips,
+      ]
+    rpcs:
+      [
+        create_ride_request,
+        accept_ride_request,
+        get_series_booking,
+        end_series_booking,
+        list_my_trips,
+      ]
     status: designed
 
   - id: FS-14
@@ -333,6 +573,38 @@ features:
     flows: [day-01, day-02, day-03, day-04, day-05, arr-01, arr-02, map-01]
     # 09 §9.2's F1-F6 mapping names no function for this card; S-09 and S-12 come from index §8 (B38a).
     rcm: [S-09, S-12, ADD-DOC-FEAT]
+    tables:
+      [
+        public.trips,
+        public.trip_stops,
+        public.bookings,
+        public.arrival_events,
+        private.pickup_codes,
+        public.reliability_events,
+        public.disputes,
+        public.live_sessions,
+        public.conversations,
+        public.app_settings,
+      ]
+    rpcs:
+      [
+        start_trip,
+        signal_at_pickup,
+        mark_boarded,
+        mark_absent,
+        report_driver_no_show,
+        get_pickup_code,
+        submit_pickup_code,
+        report_arrival,
+        confirm_arrival,
+        interrupt_trip,
+        open_contest,
+        withdraw_contest,
+        start_live_session,
+        stop_live_session,
+        get_navigation_stops,
+        get_trip_wrap_up,
+      ]
     status: designed
 
   - id: FS-15
@@ -347,6 +619,26 @@ features:
     notifications: [report.received]
     flows: [safe-01]
     rcm: [O-06, ADD-DOC-FEAT]
+    tables:
+      [
+        public.reports,
+        public.blocks,
+        public.messages,
+        public.conversations,
+        public.profiles,
+        public.trips,
+        public.bookings,
+        public.ride_requests,
+      ]
+    rpcs:
+      [
+        create_report,
+        list_my_reports,
+        block_user,
+        unblock_user,
+        list_blocked_users,
+        get_block_effects,
+      ]
     status: designed
 
   - id: FS-16
@@ -361,6 +653,37 @@ features:
     notifications: [export.ready]
     flows: [priv-02, priv-03]
     rcm: [O-08, ADD-DOC-FEAT]
+    tables:
+      [
+        public.consents,
+        public.data_exports,
+        public.profiles,
+        public.profile_private,
+        private.storage_deletions,
+        private.audit_log,
+        private.identity_links,
+        private.banned_subjects,
+        private.home_points,
+        public.trips,
+        public.bookings,
+        public.ride_requests,
+        public.reports,
+      ]
+    rpcs:
+      [
+        get_privacy_summary,
+        list_my_consents,
+        record_consent,
+        request_data_export,
+        get_data_export,
+        get_deletion_blockers,
+        request_account_deletion,
+        svc.export_account,
+        svc.export_mark_ready,
+        svc.export_mark_failed,
+        svc.export_sweep_keep,
+        svc.delete_account,
+      ]
     status: designed
 
   - id: FS-17
@@ -376,6 +699,8 @@ features:
     flows: [] # TODO(docs): 05 §19.2 names no flow for settings, help, about or the FAQ.
     # M-07: research 01 §1.8 gives the app's About screen (M66b) as the evidence for the authors' credit.
     rcm: [M-07, ADD-DOC-FEAT]
+    tables: [public.legal_documents, public.app_settings]
+    rpcs: [get_public_config, get_legal_document]
     status: designed
 
   # Console, core: FS-18 to FS-25 (09 §9.2).
@@ -392,6 +717,15 @@ features:
     notifications: [] # none in 03 §3.20 or 06 §12
     flows: [auth.spec]
     rcm: [O-07, ADD-AUTH, ADD-DOC-FEAT]
+    tables:
+      [
+        public.user_roles,
+        public.profiles,
+        public.profile_private,
+        private.session_sso,
+        private.audit_log,
+      ]
+    rpcs: [admin_whoami, admin_session_start]
     status: designed
 
   - id: FS-19
@@ -406,6 +740,8 @@ features:
     notifications: [] # none in 03 §3.20 or 06 §12
     flows: [audit.spec]
     rcm: [O-07, ADD-DOC-FEAT]
+    tables: [private.audit_log, private.audit_checkpoints, private.audit_bridges, public.profiles]
+    rpcs: [admin_list_audit, admin_entity_audit]
     status: designed
 
   - id: FS-20
@@ -432,6 +768,35 @@ features:
       - report.closed
     flows: [moderation.spec]
     rcm: [O-06, O-07, ADD-DOC-FEAT]
+    tables:
+      [
+        public.reports,
+        public.moderation_actions,
+        private.banned_subjects,
+        public.messages,
+        public.conversations,
+        public.trips,
+        private.audit_log,
+      ]
+    rpcs:
+      [
+        admin_list_reports,
+        admin_get_report,
+        admin_get_report_photo,
+        admin_assign_report,
+        admin_dismiss_report,
+        admin_escalate_report,
+        admin_reopen_report,
+        admin_get_report_conversation,
+        admin_remove_message,
+        admin_remove_content,
+        admin_security_cancel,
+        admin_preview_sanction,
+        admin_apply_sanction,
+        admin_lift_sanction,
+        admin_sanction_departed,
+        admin_lift_departed_ban,
+      ]
     status: designed
 
   - id: FS-21
@@ -447,6 +812,19 @@ features:
     flows: [users-staff.spec]
     # S-03: 06 §1.1 meets the brief's role clause with the two staff roles managed here.
     rcm: [S-03, ADD-DOC-FEAT]
+    tables:
+      [
+        public.user_roles,
+        public.profiles,
+        public.profile_private,
+        private.identity_links,
+        public.moderation_actions,
+        public.attestations,
+        public.consents,
+        private.audit_log,
+      ]
+    rpcs:
+      [admin_search_users, admin_get_user, admin_list_staff, admin_grant_role, admin_revoke_role]
     status: designed
 
   - id: FS-22
@@ -462,6 +840,16 @@ features:
     notifications: [staff.contest_new, contest.resolved]
     flows: [contests.spec]
     rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the contests.
+    tables:
+      [
+        public.disputes,
+        public.bookings,
+        public.arrival_events,
+        public.reliability_events,
+        public.trips,
+        private.audit_log,
+      ]
+    rpcs: [admin_list_disputes, admin_get_dispute, admin_resolve_dispute]
     status: designed
 
   - id: FS-23
@@ -477,6 +865,25 @@ features:
     notifications: [trip.holiday_prompt]
     flows: [config.spec]
     rcm: [O-12, O-13, ADD-DOC-FEAT]
+    tables:
+      [
+        public.campuses,
+        public.places,
+        public.holidays,
+        public.trip_series_exceptions,
+        private.audit_log,
+      ]
+    rpcs:
+      [
+        admin_list_campuses,
+        admin_upsert_campus,
+        admin_list_places,
+        admin_upsert_place,
+        admin_set_place_active,
+        admin_list_holidays,
+        admin_upsert_holiday,
+        admin_delete_holiday,
+      ]
     status: designed
 
   - id: FS-24
@@ -502,6 +909,7 @@ features:
       - map.sprite_url
       - support.contact_email
       - eta.tod_factors
+      - features.impact
       - features.live_location
       - features.vehicles
       - features.pricing
@@ -517,6 +925,17 @@ features:
     notifications: [] # none in 03 §3.20 or 06 §12
     flows: [config.spec]
     rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the rules and settings pages.
+    tables: [public.app_settings, public.faculties, public.legal_documents, private.audit_log]
+    rpcs:
+      [
+        admin_list_settings,
+        admin_update_settings,
+        admin_settings_history,
+        admin_list_faculties,
+        admin_upsert_faculty,
+        admin_list_legal_documents,
+        admin_publish_legal_document,
+      ]
     status: designed
 
   - id: FS-25
@@ -531,6 +950,18 @@ features:
     notifications: [] # none in 03 §3.20 or 06 §12
     flows: [] # TODO(docs): 06 §13.3 names no Playwright spec for C02, which B46 checks with Playwright.
     rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the overview.
+    tables:
+      [
+        public.campuses,
+        public.trips,
+        public.passenger_requests,
+        public.reports,
+        public.disputes,
+        private.rate_limit_counters,
+        public.profiles,
+        public.app_settings,
+      ]
+    rpcs: [admin_overview, admin_list_search_flags]
     status: designed
 
   # Extras: FS-26 to FS-32 (09 §9.2), each behind its flag until its mini-gate (BUILD-STEPS.md §0).
@@ -548,6 +979,22 @@ features:
     # vehicles.spec: 06 §13.3 tags it X1 but lists it for §9.12-§9.14, where C13 is X3's (FS-28).
     flows: [e1-01, vehicles.spec]
     rcm: [O-01, O-02, O-03, ADD-SEC-WAF, ADD-DOC-FEAT]
+    tables: [public.vehicles, public.vehicle_models, public.profiles, private.storage_deletions]
+    rpcs:
+      [
+        search_vehicle_models,
+        list_my_vehicles,
+        upsert_vehicle,
+        delete_vehicle,
+        get_trip_vehicle,
+        begin_photo_upload,
+        get_photo_path,
+        remove_avatar,
+        svc.set_avatar,
+        svc.photo_sweep_due,
+        svc.photo_sweep_done,
+        admin_remove_content,
+      ]
     status: designed
 
   - id: FS-27
@@ -569,6 +1016,14 @@ features:
     # TODO(docs): no flow id covers C02's quota tile or B64's fallback with the key removed.
     flows: [config.spec]
     rcm: [O-00, C-08, C-09, ADD-DOC-FEAT]
+    tables: [public.trips, public.trip_stops, private.route_quotes, private.route_cache]
+    rpcs:
+      [
+        svc.recompute_candidates,
+        svc.recompute_context,
+        svc.store_recompute_quote,
+        svc.apply_route_recompute,
+      ]
     status: designed
 
   - id: FS-28
@@ -582,6 +1037,7 @@ features:
     console: [C02, C12, C13, C14]
     settings:
       [
+        features.impact,
         features.pricing,
         limits.price_reads_per_10min,
         limits.price_breakdowns_per_10min,
@@ -591,6 +1047,43 @@ features:
     flows: [e3-01, pricing.spec, vehicles.spec, stats.spec]
     # O-00 for fair pricing (an extra the brief does not list); O-09 to O-11 for Impact USJ (index §8, B72).
     rcm: [O-00, O-09, O-10, O-11, ADD-DOC-FEAT]
+    tables:
+      [
+        public.pricing_settings,
+        public.fuel_prices,
+        public.electricity_prices,
+        public.fx_rates,
+        public.vehicles,
+        public.vehicle_models,
+        public.impact_records,
+        private.impact_steps,
+        public.profile_private,
+        private.job_runs,
+      ]
+    rpcs:
+      [
+        get_trip_prices,
+        get_trip_price_breakdown,
+        preview_seat_share,
+        get_impact_summary,
+        set_commute_counterfactual,
+        admin_get_pricing_settings,
+        admin_preview_seat_share,
+        admin_publish_pricing_settings,
+        admin_list_fuel_prices,
+        admin_enter_fuel_price,
+        admin_approve_fuel_price,
+        admin_reject_fuel_price,
+        admin_list_electricity_prices,
+        admin_set_electricity_price,
+        admin_list_fx_rates,
+        admin_set_fx_rate,
+        admin_list_vehicle_reviews,
+        admin_decide_vehicle_review,
+        admin_stats,
+        svc.ingest_fuel_price,
+        svc.fuel_fetch_failed,
+      ]
     status: designed
 
   - id: FS-29
@@ -610,6 +1103,8 @@ features:
     notifications: [rating.requested, rating.revealed]
     flows: [e4-01] # TODO(docs): 06 §13.3 names no Playwright spec for X4's console parts (B76).
     rcm: [O-04, O-05, ADD-DOC-FEAT]
+    tables: [public.ratings, public.reliability_events, public.bookings, public.profile_private]
+    rpcs: [submit_rating, list_pending_ratings, get_my_rating_summary, get_person_card]
     status: designed
 
   - id: FS-30
@@ -625,6 +1120,8 @@ features:
     # config.spec covers 06 §9.10, which holds the emergency numbers group.
     flows: [e5-01, config.spec]
     rcm: [O-00, ADD-DOC-FEAT]
+    tables: [public.app_settings, public.trips, public.bookings, public.campuses]
+    rpcs: [get_trip_share_card]
     status: designed
 
   - id: FS-31
@@ -691,6 +1188,15 @@ features:
       - staff.wallet_invariants_red
     flows: [e6-01, e6-02, e6-03, wallet.spec]
     rcm: [O-00, ADD-DOC-FEAT]
+    tables:
+      [
+        wallet.wallet_accounts,
+        wallet.wallet_journals,
+        wallet.wallet_ledger,
+        wallet.wallet_holds,
+        public.bookings,
+      ]
+    rpcs: [get_wallet_summary, list_wallet_holds, list_wallet_history, admin_set_wallet_enabled]
     status: designed
 
   - id: FS-32
@@ -715,4 +1221,32 @@ features:
     flows: [e7-01, e7-02, e7-03, config.spec, stats.spec]
     # F-05 (saved searches) and F-11 (choosing which notifications) from research 01 §1.3's text.
     rcm: [F-05, F-11, O-00, ADD-DOC-FEAT]
+    tables:
+      [
+        public.saved_searches,
+        public.conversations,
+        public.conversation_members,
+        public.messages,
+        public.notification_preferences,
+        private.place_names,
+        private.impact_steps,
+        public.trips,
+      ]
+    rpcs:
+      [
+        set_instant_booking,
+        begin_book_quote,
+        svc.book_quote_context,
+        save_search,
+        list_saved_searches,
+        delete_saved_search,
+        list_group_conversations,
+        list_group_messages,
+        send_message_to_group,
+        mark_group_read,
+        get_notification_preferences,
+        set_notification_preferences,
+        search_places,
+        admin_stats,
+      ]
     status: designed

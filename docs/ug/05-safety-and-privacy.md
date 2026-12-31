@@ -112,7 +112,7 @@ Instead of the app you see **Account suspended** with the end date ("Until 12 De
 
 ## 5.7 Settings, help and contact
 
-- **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English" with "More languages later" under it; **Privacy notice**; **About** (version, build, commit and environment, the map credits and the open-source licences).
+- **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English · More languages later" under the word "Language"; **Privacy notice**; **About** (version, build, commit and environment, the map credits and the open-source licences).
 - **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address; if the address could not be read, the page offers **Try again**. Help and About also say where to report a problem or a person: the demo address privacy@demo.usj.test, answered within 2 working days. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
 - The **Community charter** is on Profile, and you accept it on your first run.
 
