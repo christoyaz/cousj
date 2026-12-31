@@ -647,7 +647,7 @@ entries:
     purpose: the object name of the member's optional photo in the private bucket avatars (X1)
     sensitivity: M
     source: system
-    visible_to: [system]
+    visible_to: [system, self (the boolean has_photo only), person_card (the boolean only)]
     legal_basis: membership
     retention: "until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it"
     retention_job: the profiles_queue_photo trigger queues the object; the media job deletes it (B58)
