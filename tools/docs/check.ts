@@ -61,6 +61,8 @@ export function checkFeatures(doc: unknown): string[] {
       if (!isStrings(feature[key])) findings.push(`${id}: ${key} must be a list of strings`);
     if (!STATUSES.includes(String(feature['status'])))
       findings.push(`${id}: status must be designed, shipped or '${STATUSES[2]}'`);
+    if (feature['status'] === STATUSES[2] && feature['group'] !== 'extras')
+      findings.push(`${id}: status '${STATUSES[2]}' is for the extras only`);
   }
   return findings;
 }
