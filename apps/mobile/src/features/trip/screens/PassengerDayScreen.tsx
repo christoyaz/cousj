@@ -95,9 +95,10 @@ export function PassengerDayScreen({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
   // Below the floating Back, above the sheet as measured.
-  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight);
+  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight, sheetIndex);
   const day = passengerDay(trip, now);
   const edge = tokens.layout.gutter;
   const route = useMemo(
@@ -272,7 +273,10 @@ export function PassengerDayScreen({
       <AppBottomSheet
         name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
-        onIndexChange={(_index, height) => setSheetHeight(height)}
+        onIndexChange={(index, height) => {
+          setSheetHeight(height);
+          setSheetIndex(index);
+        }}
         peek={
           <View style={{ paddingBottom: theme.space['3'], gap: theme.space['2'] }}>
             <OfflineNotice />

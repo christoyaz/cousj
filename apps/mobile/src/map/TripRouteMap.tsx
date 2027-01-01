@@ -21,6 +21,8 @@ export interface TripRouteMapProps {
   data: TripMapData;
   /** Height the sheet covers at the bottom, in dp. */
   sheetHeight?: number;
+  /** Which of its three heights it rests at; left out for a sheet with one. */
+  sheetIndex?: 0 | 1 | 2;
   /** Height covered at the top, in dp: the status bar and a floating Back, on a page with no title bar. */
   topCover?: number;
   /** M28: the passengers' areas, one memoized array (a new one rebuilds every ring), and the tap on one. */
@@ -31,11 +33,12 @@ export interface TripRouteMapProps {
 export function TripRouteMap({
   data,
   sheetHeight = 0,
+  sheetIndex,
   topCover = 0,
   requestAreas,
   onSelectArea,
 }: TripRouteMapProps) {
-  const padding = useFramePadding(topCover, sheetHeight);
+  const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   const map = useRef<CousjMapHandle>(null);
   const [height, setHeight] = useState(0);
   // Hidden when the sheet leaves no room for them, which is the full sheet (05 §4.9).

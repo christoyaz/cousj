@@ -71,13 +71,13 @@ const layout = (height: number) =>
     nativeEvent: { layout: { height } },
   });
 // The sheet's height, changed from the test.
-let setSheet: (height: number) => void = () => undefined;
+let setSheet: (height: number, index?: 0 | 1 | 2) => void = () => undefined;
 function OnSheet() {
-  const [height, set] = useState(0);
+  const [[height, index], set] = useState<[number, 0 | 1 | 2]>([0, 0]);
   useEffect(() => {
-    setSheet = set;
+    setSheet = (next, at = 0) => set([next, at]);
   }, [set]);
-  return <TripRouteMap data={data} sheetHeight={height} />;
+  return <TripRouteMap data={data} sheetHeight={height} sheetIndex={index} />;
 }
 const paddingBottom = () => (mockRoute.mock.calls.at(-1)?.[0].padding as { bottom: number }).bottom;
 
@@ -103,25 +103,24 @@ describe('TripRouteMap buttons and frame', () => {
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
   });
 
-  it('frames above the first measured sheet height, not above each later one', async () => {
+  it('follows the closed sheet, and stays put when the sheet is raised', async () => {
     await renderWithI18n(<OnSheet />);
     expect(paddingBottom()).toBe(48);
     await act(() => setSheet(300));
     expect(paddingBottom()).toBe(348);
-    await act(() => setSheet(700));
+    await act(() => setSheet(700, 1));
+    expect(paddingBottom()).toBe(348);
+    await act(() => setSheet(900, 2));
     expect(paddingBottom()).toBe(348);
   });
 });
 
 describe('TripRouteMap and what else is on the page', () => {
-  it('frames above the measured peek, not the height guessed before it (publish-pin-7)', async () => {
+  it('frames above the measured peek, however tall, not the height guessed before it (publish-pin-7)', async () => {
     await renderWithI18n(<OnSheet />);
-    await layout(800);
     await act(() => setSheet(208));
-    await act(() => setSheet(256));
-    expect(paddingBottom()).toBe(304);
     await act(() => setSheet(700));
-    expect(paddingBottom()).toBe(304);
+    expect(paddingBottom()).toBe(748);
   });
 
   it("hides the buttons rather than put them under the page's top buttons", async () => {

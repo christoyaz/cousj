@@ -1,11 +1,8 @@
 // The camera's padding for a route map under a sheet (05 §4.9; issue 1418, publish-pin-7).
 import { useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
 
 /** Room kept around the drawn trip, in dp. */
 const MARGIN = 48;
-/** Half height is half the screen: a peek stays under this share of it. */
-const PEEK_SHARE = 0.45;
 
 export const frame = (top: number, bottom: number) => ({
   top: top + MARGIN,
@@ -22,14 +19,11 @@ export const frame = (top: number, bottom: number) => ({
  * The camera's padding on a page with a sheet: above the sheet as first measured. Later drags of the sheet leave
  * the map where it is; the fit button frames above the sheet as it stands.
  */
-export function useFramePadding(topCover: number, sheetHeight: number) {
-  // The sheet's first report is a guess, made before its summary is measured: every height that leaves most of
-  // the page free (a peek) is followed, a taller one (half, full) is not.
-  const page = useWindowDimensions().height;
-  const [measured, setMeasured] = useState(sheetHeight);
-  const peek = sheetHeight < page * PEEK_SHARE;
-  if (sheetHeight > 0 && sheetHeight !== measured && (measured === 0 || peek)) {
-    setMeasured(sheetHeight);
-  }
+export function useFramePadding(topCover: number, sheetHeight: number, sheetIndex: 0 | 1 | 2 = 0) {
+  // The closed sheet is followed: its first height is a guess, made before its summary is measured. A raised
+  // sheet leaves the map where it is, and a full one leaves no map to frame.
+  const [measured, setMeasured] = useState(0);
+  const follows = sheetIndex === 0 || (sheetIndex === 1 && measured === 0);
+  if (follows && sheetHeight > 0 && sheetHeight !== measured) setMeasured(sheetHeight);
   return useMemo(() => frame(topCover, measured), [topCover, measured]);
 }

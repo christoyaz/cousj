@@ -367,7 +367,7 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
   it('tells the page the height it rests at, so the map keeps its markers in the open part', async () => {
     const onSheetHeight = jest.fn<void, [number]>();
     await renderWithI18n(sheet({ onSheetHeight }));
-    expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number));
+    expect(onSheetHeight).toHaveBeenCalledWith(expect.any(Number), 0);
     expect(onSheetHeight.mock.lastCall?.[0]).toBeGreaterThan(0);
   });
 });
