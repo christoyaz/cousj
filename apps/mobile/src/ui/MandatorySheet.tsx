@@ -1,7 +1,7 @@
 // MandatorySheet (05 M11 S0-88; 07 §5.10's sheet; ADR 0013): a modal sheet from the bottom that only its own
 // content closes, for "How CoUSJ works": the scrim, the Android back button and a swipe down do nothing, so
 // the caller hides it (visible false) from a button inside. The wrap-up (M40) gives `onBack`: there Android's Back
-// closes it as its own Done does, so a member is never stuck under the scrim (ADR 0036). ConfirmSheet's frame: white, the top corners
+// closes it as its own Done does, a way out if the sheet is not drawn over its scrim. ConfirmSheet's frame: white, the top corners
 // `radius.xl`, a handle that is drawn only, over the `backdrop` scrim. For the screen reader (a11y-annotations
 // P9): the library's sheet, background, handle and scrim are not read; the sheet is drawn in a full-screen
 // layer marked modal for iOS; onOpen runs once it is open, so the caller moves focus to its title. Hiding the
@@ -79,8 +79,7 @@ export function MandatorySheet({
   }, [mounted, visible]);
 
   // Back never leaves the page while the sheet is up: it does nothing (S0-88: only its own button closes it), or what
-  // the caller says. Read at the press, not listened to again: the newest listener answers first, and that must stay
-  // one the content added later (the contest, M41).
+  // the caller says. Read at the press, so it is always the caller's newest.
   useEffect(() => {
     if (!visible) return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {

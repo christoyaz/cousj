@@ -1459,9 +1459,8 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     expect(under).toBe(without - 72);
   });
 
-  it('leaves the contest for the result on the back button, then the result as Done does, and bounds its height', async () => {
-    over();
-    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+  /** Android's Back, answered as the phone does: the newest listener first. */
+  const listenToBack = () => {
     const handlers: ((event: {
       type: 'hardwareBackPress';
       timeStamp: number;
@@ -1476,18 +1475,25 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
           },
         };
       });
+    const back = async () => {
+      let handled: boolean | null | undefined;
+      await act(() => {
+        handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
+      });
+      return handled;
+    };
+    return { back, add };
+  };
+
+  it('leaves the contest for the result on the back button, then the result as Done does, and bounds its height', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const { back, add } = listenToBack();
     try {
       await open();
       const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
       expect(style.maxHeight).toBeGreaterThan(0);
       expect(style.maxHeight).toBeLessThan(Dimensions.get('window').height);
-      const back = async () => {
-        let handled: boolean | null | undefined;
-        await act(() => {
-          handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
-        });
-        return handled;
-      };
       expect(await back()).toBe(true);
       expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
       // back again, on the result, does what Done does: the sheet goes and the trip day stays
@@ -1495,6 +1501,27 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
       await waitFor(() => expect(screen.queryByTestId('wrapup.seat')).toBeNull());
       expect(screen.getByTestId('tripday.sheet')).toBeOnTheScreen();
     } finally {
+      add.mockRestore();
+    }
+  });
+
+  it('leaves the contest on the back button also after another page was over the day', async () => {
+    over();
+    serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
+    const { back, add } = listenToBack();
+    try {
+      await open();
+      for (const focused of [false, true]) {
+        mockFocused = focused;
+        await act(() => {
+          mockTopicChanged?.();
+        });
+      }
+      await screen.findByRole('header', { name: 'What happened at the pickup?' });
+      expect(await back()).toBe(true);
+      expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+    } finally {
+      mockFocused = true;
       add.mockRestore();
     }
   });
