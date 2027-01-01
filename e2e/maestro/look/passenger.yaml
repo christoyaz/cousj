@@ -83,6 +83,28 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M42-chat
+# The report page (M62), from the chat's menu; closed again without a report.
+- tapOn:
+    id: 'chat-header-more'
+- extendedWaitUntil:
+    visible:
+      id: 'member-menu'
+    timeout: 30000
+- tapOn:
+    id: 'member-menu-report'
+- extendedWaitUntil:
+    visible:
+      id: 'report-sheet'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M62-report
+- tapOn:
+    id: 'report-close'
+- extendedWaitUntil:
+    visible:
+      id: 'conversation-screen'
+    timeout: 30000
 - pressKey: back
 - tapOn:
     id: 'tabs.profile'
