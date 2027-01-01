@@ -1,0 +1,27 @@
+# look (issue 1418): "Find passengers now" (M28), as karim.haddad. It opens the seed's next scheduled trip (T1) by its
+# key: the first card of My trips is the TODAY trip, which offers no search for passengers once it boards. A flow of
+# its own, so that it does not depend on where look/driver.yaml is. Android only.
+# NOT RUN: never run on a device or an emulator; ids were read from the code on 1 Jan 2027.
+appId: app.cousj.dev
+tags:
+  - look
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: karim.haddad
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      TRIP_ID: 'a2800000-0000-4000-8000-000000000001'
+      WAIT_ID: 'trip.driver.sheet'
+- tapOn:
+    id: 'trip.driver.find'
+- extendedWaitUntil:
+    visible:
+      id: 'find-passengers.sheet'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: M28-find-passengers

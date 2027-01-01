@@ -37,26 +37,6 @@ tags:
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M26-driver
-# "Find passengers now" and its page (M28), where the trip still offers it.
-- runFlow:
-    when:
-      visible:
-        id: 'trip.driver.find'
-    commands:
-      - tapOn:
-          id: 'trip.driver.find'
-      - extendedWaitUntil:
-          visible:
-            id: 'find-passengers.sheet'
-          timeout: 30000
-      - waitForAnimationToEnd:
-          timeout: 5000
-      - takeScreenshot: M28-find-passengers
-      - pressKey: back
-      - extendedWaitUntil:
-          visible:
-            id: 'trip.driver.sheet'
-          timeout: 30000
 - pressKey: back
 - tapOn:
     id: 'tabs.requests'
