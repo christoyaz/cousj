@@ -16,6 +16,7 @@ describe('MARKER_IMAGES', () => {
       [
         MARKER_IMAGE.departure,
         MARKER_IMAGE.mine,
+        MARKER_IMAGE.request,
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
         CHIP_IMAGE,

@@ -109,8 +109,8 @@ export function Skeleton({
               testID={`${testID}-avatar`}
               style={{
                 ...shape,
-                width: theme.size.avatarLg,
-                height: theme.size.avatarLg,
+                width: theme.size.avatarXl,
+                height: theme.size.avatarXl,
                 borderRadius: theme.radius.full,
               }}
             />
