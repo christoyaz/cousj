@@ -2034,6 +2034,8 @@ Local Android builds on Windows (`npx expo prebuild -p android` + Gradle) are th
 
 Common setup: `launchApp` with `clearState: true`; `setPermissions` pre-grants only where a flow is not about the prompt (on iOS it hides the prompt: research 09 §5); two-party flows script the other member through `runScript` HTTP calls to the staging API with that fictitious user's token (never against production); `setLocation` / `travel` for location; `setAirplaneMode` for offline (Android); `addMedia` for photos; `takeScreenshot` at each assertion point; videos recorded in CI.
 
+*As built (1 Jan 2027): on Android the setup runs `stopApp`, `clearState`, a 3 s pause and then `launchApp` without clearing (`common/start-dev-client.yaml`, `launch.yaml`): a launch right after the wipe could be killed by Android's removal of the old task.*
+
 | ID | File | Tier | Platforms | Lane | Proves |
 |---|---|---|---|---|---|
 | auth-01 | `auth/sign-in.yaml` | Core | A + i | PR (A), daily (i) | Keycloak sign-in in the system browser → M05 → M06 → M07 → Home (no faculty or role step) *S0-77: → M06 (the 18+ and charter button) → M07 → Home.* *S0-78: → M06 (tick both boxes, Continue) → Home.* *S0-141: → M06 → "About you" (Faculty, Campus, Continue; skipped when the sign-in gave both) → Home.* |

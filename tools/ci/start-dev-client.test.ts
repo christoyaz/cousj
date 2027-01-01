@@ -39,6 +39,8 @@ describe('common/start-dev-client.yaml', () => {
       ].map((step) => all.indexOf(step));
       expect(split).toEqual([...split].sort((a, b) => a - b));
       expect(split).not.toContain(-1);
+      // Once for Android; start-dev-client's other one is iOS's. A second launch would hide a hang on the logo.
+      expect(all.split('"launchApp"').length - 1).toBe(name === 'launch.yaml' ? 1 : 2);
     },
   );
 
