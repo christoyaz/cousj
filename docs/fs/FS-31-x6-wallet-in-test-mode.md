@@ -13,7 +13,7 @@
 | Notifications | wallet.topup_completed, wallet.topup_failed, wallet.hold_created, wallet.released, wallet.refunded, wallet.release_blocked, wallet.withdrawal_completed, wallet.withdrawal_failed, wallet.disabled, request.needs_funds, booking.renewal_needs_funds, staff.release_blocked, staff.wallet_invariants_red |
 | Test flows | e6-01, e6-02, e6-03, wallet.spec |
 | Brief and addendum rows | O-00, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

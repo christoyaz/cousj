@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | config.spec |
 | Brief and addendum rows | O-00, C-08, C-09, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

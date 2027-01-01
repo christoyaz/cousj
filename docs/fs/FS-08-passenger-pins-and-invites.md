@@ -13,7 +13,7 @@
 | Notifications | invite.created, invite.expired |
 | Test flows | find-02, find-03, map-01 |
 | Brief and addendum rows | F-07, F-08, F-09, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | config.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

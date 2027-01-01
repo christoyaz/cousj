@@ -13,7 +13,7 @@
 | Notifications | booking.renewed, booking.renewed_price_up, booking.renewal_skipped, series_booking.week_skipped, series_booking.ended |
 | Test flows | — |
 | Brief and addendum rows | F-07, F-08, F-09, O-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

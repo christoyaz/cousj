@@ -36,6 +36,8 @@ const LISTS = [
   'rpcs',
 ];
 const GROUPS = ['members-core', 'console-core', 'extras'];
+/** The card statuses of docs/fs/_template.md, and `designed` for a card whose feature is not built yet. */
+const STATUSES = ['designed', 'shipped', 'designed, behind a flag, not enabled'];
 
 /** The shape of docs/features.yaml (09 §9.2), so that no card is generated from a broken entry. */
 export function checkFeatures(doc: unknown): string[] {
@@ -57,8 +59,8 @@ export function checkFeatures(doc: unknown): string[] {
       findings.push(`${id}: group must be members-core, console-core or extras`);
     for (const key of LISTS)
       if (!isStrings(feature[key])) findings.push(`${id}: ${key} must be a list of strings`);
-    if (!['designed', 'shipped'].includes(String(feature['status'])))
-      findings.push(`${id}: status must be designed or shipped`);
+    if (!STATUSES.includes(String(feature['status'])))
+      findings.push(`${id}: status must be designed, shipped or '${STATUSES[2]}'`);
   }
   return findings;
 }
