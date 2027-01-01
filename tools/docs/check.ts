@@ -37,7 +37,8 @@ const LISTS = [
 ];
 const GROUPS = ['members-core', 'console-core', 'extras'];
 /** The card statuses of docs/fs/_template.md, and `designed` for a card whose feature is not built yet. */
-const STATUSES = ['designed', 'shipped', 'designed, behind a flag, not enabled'];
+const SWITCHED_OFF = 'designed, behind a flag, not enabled';
+const STATUSES = ['designed', 'shipped', SWITCHED_OFF];
 
 /** The shape of docs/features.yaml (09 §9.2), so that no card is generated from a broken entry. */
 export function checkFeatures(doc: unknown): string[] {
@@ -60,9 +61,9 @@ export function checkFeatures(doc: unknown): string[] {
     for (const key of LISTS)
       if (!isStrings(feature[key])) findings.push(`${id}: ${key} must be a list of strings`);
     if (!STATUSES.includes(String(feature['status'])))
-      findings.push(`${id}: status must be designed, shipped or '${STATUSES[2]}'`);
-    if (feature['status'] === STATUSES[2] && feature['group'] !== 'extras')
-      findings.push(`${id}: status '${STATUSES[2]}' is for the extras only`);
+      findings.push(`${id}: status must be designed, shipped or '${SWITCHED_OFF}'`);
+    if (feature['status'] === SWITCHED_OFF && feature['group'] !== 'extras')
+      findings.push(`${id}: status '${SWITCHED_OFF}' is for the extras only`);
   }
   return findings;
 }

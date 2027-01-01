@@ -16,6 +16,6 @@ Feature card statuses (issue 1476, lane 2).
 
 ## decisions-log
 
-| Date           | Id   | Decision                                                                                                                                                                                                                   | Recorded in full             |
-| -------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Fri 1 Jan 2027 | B105 | Decided by Claude (issue 1476): on a feature card, `shipped` means built into the app or console on main, not a release and not a claim that a phone ran it. `docs:check` also allows the template's switched-off wording. | `docs/features.yaml`, header |
+| Date           | Id   | Decision                                                                                                                                                                                                                                       | Recorded in full             |
+| -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Fri 1 Jan 2027 | B105 | Decided by Claude (issue 1476): on a feature card, `shipped` means built into the app or console on main, not a release and not a claim that a phone ran it. `docs:check` also allows the template's switched-off wording, on the extras only. | `docs/features.yaml`, header |

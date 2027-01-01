@@ -27,7 +27,7 @@
 #   idempotency keys, the notification and audit writes every change makes) is mostly left out.
 # - status: the wording of docs/fs/_template.md. `shipped` = built into the app or console on main (not a
 #   release, and not a claim that a phone ran it); an extra whose switch is off is `designed, behind a flag,
-#   not enabled`. Parts still missing are listed on the card under "Not built". Every card read `designed` from B01b until Fri 1 Jan 2027.
+#   not enabled`. Parts still missing are stated on the card. Every card read `designed` from B01b until Fri 1 Jan 2027.
 version: 1
 features:
   # Members, core: FS-01 to FS-17 (09 §9.2).
