@@ -396,6 +396,8 @@ here: the flag stays off until G-X3. A reset in the first days of a semester (1 
 members' own figures and no USJ totals yet: too few rides are in it. The seeded price is also the one the reader's
 jump checks compare the first real read with (§2.1).
 
+*As built Fri 1 Jan 2027:* Karim's car is now seeded, by `tools/seed/seed-cars.ts`.
+
 ### 7.2 DS-X3-2
 
 The scene expects all-of-USJ figures and "from each ride's distance and car". The built page has neither.
