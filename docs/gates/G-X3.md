@@ -68,15 +68,6 @@ impact first needs the student's word on publishing them earlier.
 With prices off no new fuel
 price is read, so money comes from the last approved one: enter a current fuel price and exchange rate by hand first, or accept the old ones.
 
-Your impact and the Impact USJ block have their own switch, `features.impact` (Thu 31 Dec 2026), so they can open before the
-prices. Before it goes on: the student's yes, and these words published. The
-savings records lines (fuel, CO2 and money; approved 28 Dec, in notice version 5) and, from the seat price sentences
-approved 31 Dec, "You can say how you would otherwise have travelled; it is used to estimate savings." and "Your own
-savings are shown to you; totals for all of USJ are shown without names." Those two publish with the price, so opening
-impact first needs the student's word on publishing them earlier.
-With prices off no new fuel
-price is read, so money comes from the last approved one: enter a current fuel price and exchange rate by hand first, or accept the old ones.
-
 ## Already proven
 
 pgTAP, Deno and component tests run in CI on the pull request that landed each piece. None of this was seen on a phone, a simulator or staging.
