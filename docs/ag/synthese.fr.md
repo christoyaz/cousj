@@ -1,6 +1,6 @@
 # Synthèse · Guide d'administration et de modération
 
-> Sources : 09 §9.2 (Guide d'administration et de modération), §9.4 (une « Synthèse » de 1 à 2 pages après la page de titre de chaque PDF). Rédigé à : B109. Première version le mercredi 23 décembre 2026, d'après les chapitres 01 à 10 ; à revérifier au moment de la validation.
+> Sources : 09 §9.2 (Guide d'administration et de modération), §9.4 (une « Synthèse » de 1 à 2 pages après la page de titre de chaque PDF). Rédigé à : B109. Première version le mercredi 23 décembre 2026, d'après les chapitres 01 à 10 ; pages des options, menu et interrupteurs revus le vendredi 1er janvier 2027 ; à revérifier au moment de la validation.
 
 ## À qui s'adresse ce guide
 
@@ -22,13 +22,16 @@ Deux rôles : **modérateur** et **administrateur** (qui peut tout ce que peut u
 - **Membres** : recherche par nom ou par e-mail complet, fiche, sanctions. L'e-mail n'est visible que des administrateurs.
 - **Journal d'audit** (`/audit`) : les actions inscrites, pour les administrateurs.
 - **Personnel et rôles** : attribution et retrait ; le dernier administrateur actif ne peut pas être retiré.
-- **Règles** et **Réglages** : modification avec motif ; un administrateur y gère aussi la liste des facultés et publie les nouvelles versions des textes juridiques. Les options supplémentaires sont désactivées et en lecture seule, sauf l'écran d'urgence et les évaluations, qu'un administrateur peut activer après validation.
+- **Règles** et **Réglages** : modification avec motif ; un administrateur y gère aussi la liste des facultés et publie les nouvelles versions des textes juridiques. Les options supplémentaires sont désactivées. Un administrateur peut les activer après validation, sauf la conversation de groupe, la réservation immédiate, les photos de profil et le portefeuille, en lecture seule.
+- **Pages des options** : « Car review » (véhicules à examiner) et « Stats » (totaux seulement), visibles quand leur interrupteur est activé ; « Fuel and rates » (carburant, électricité, taux de change, règles de partage des frais) et « Wallet » (mode test : il permet seulement de couper les trajets payants), pour les administrateurs.
+- **Recherches inhabituelles** (« Unusual searching ») : les membres au-dessus du seuil de recherches par jour, en nombres seulement ; chaque consultation est inscrite au journal.
+- **Depuis un signalement** : annulation d'un trajet par sécurité, et décision sur un membre qui a supprimé son compte.
 
-Le menu a un lien pour chaque page construite : vue d'ensemble, signalements, contestations, membres, sanctions, campus, calendrier, règles, et, pour les administrateurs seulement, personnel, journal d'audit et réglages de l'application.
+Le menu a un lien pour chaque page : vue d'ensemble, signalements, contestations, membres, sanctions, recherches inhabituelles, campus, calendrier, règles ; examen des véhicules et statistiques quand ils sont activés ; et, pour les administrateurs seulement, personnel, carburant et taux, portefeuille, journal d'audit et réglages de l'application.
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les pages des options supplémentaires (tarifs, véhicules, statistiques, portefeuille) ; la page web de suppression de compte et la suppression d'un compte par le personnel (le membre le fait dans l'application). Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
+Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les litiges, déblocages bloqués et registre du portefeuille ; la page web de suppression de compte et la suppression d'un compte par le personnel (le membre le fait dans l'application). Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
 
 ## Administration du système
 
