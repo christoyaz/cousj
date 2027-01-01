@@ -1,17 +1,24 @@
 // The route map behind M26 and M28 (05 §4.9; M28 part P3): it hands the passengers' areas and the tap on one to
 // RouteMap as given, and nothing when there are none (M26, M23 draw no areas).
-import { render } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useEffect, useState, type Ref } from 'react';
+import { renderWithI18n } from '../../test/render';
 import { TripRouteMap } from '../TripRouteMap';
 import type { PinArea } from '../pin-areas';
 import type { TripMapData } from '../trip-map';
 
 const mockRoute = jest.fn<undefined, [Record<string, unknown>]>();
-jest.mock('../RouteMap', () => ({
-  RouteMap: (props: Record<string, unknown>) => {
-    mockRoute(props);
-    return null;
-  },
-}));
+const mockHandle = { zoomBy: jest.fn(), fitRoute: jest.fn() };
+jest.mock('../RouteMap', () => {
+  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
+  return {
+    RouteMap: ({ ref, ...props }: { ref?: Ref<unknown> } & Record<string, unknown>) => {
+      useImperativeHandle(ref, () => mockHandle);
+      mockRoute(props);
+      return null;
+    },
+  };
+});
 
 const data: TripMapData = {
   parts: [],
@@ -27,21 +34,23 @@ beforeEach(() => mockRoute.mockClear());
 describe('TripRouteMap', () => {
   it('passes the areas array itself and the tap handler to RouteMap', async () => {
     const onSelectArea = jest.fn();
-    await render(<TripRouteMap data={data} requestAreas={areas} onSelectArea={onSelectArea} />);
+    await renderWithI18n(
+      <TripRouteMap data={data} requestAreas={areas} onSelectArea={onSelectArea} />,
+    );
     const props = mockRoute.mock.calls.at(-1)?.[0];
     expect(props?.requestAreas).toBe(areas);
     expect(props?.onSelectArea).toBe(onSelectArea);
   });
 
   it('frames the trip below whatever covers the top of the map (M23 has no title bar)', async () => {
-    await render(<TripRouteMap data={data} topCover={107} sheetHeight={300} />);
+    await renderWithI18n(<TripRouteMap data={data} topCover={107} sheetHeight={300} />);
     const props = mockRoute.mock.calls.at(-1)?.[0];
     // The camera's ViewPadding keys, as MapLibre names them.
     expect(props?.padding).toMatchObject({ top: 155, bottom: 348 });
   });
 
   it('passes neither key when the screen has no areas', async () => {
-    await render(<TripRouteMap data={data} />);
+    await renderWithI18n(<TripRouteMap data={data} />);
     const props = mockRoute.mock.calls.at(-1)?.[0] ?? {};
     expect('requestAreas' in props).toBe(false);
     expect('onSelectArea' in props).toBe(false);
@@ -50,7 +59,56 @@ describe('TripRouteMap', () => {
 
 describe('TripRouteMap attribution (issue 1418, find-22)', () => {
   it('keeps the credit 8 dp above the sheet', async () => {
-    await render(<TripRouteMap data={data} sheetHeight={200} />);
+    await renderWithI18n(<TripRouteMap data={data} sheetHeight={200} />);
     expect(mockRoute.mock.calls.at(-1)?.[0]?.attributionBottom).toBe(208);
+  });
+});
+
+// The map buttons and the framing (issue 1418, find-16 and publish-pin-7).
+const HIDDEN = { includeHiddenElements: true };
+const layout = (height: number) =>
+  fireEvent(screen.getByTestId('trip.map.frame', HIDDEN), 'layout', {
+    nativeEvent: { layout: { height } },
+  });
+// The sheet's height, changed from the test.
+let setSheet: (height: number) => void = () => undefined;
+function OnSheet() {
+  const [height, set] = useState(0);
+  useEffect(() => {
+    setSheet = set;
+  }, [set]);
+  return <TripRouteMap data={data} sheetHeight={height} />;
+}
+const paddingBottom = () => (mockRoute.mock.calls.at(-1)?.[0].padding as { bottom: number }).bottom;
+
+describe('TripRouteMap buttons and frame', () => {
+  it('has zoom and fit route buttons above a sheet, and they move the camera', async () => {
+    await renderWithI18n(<TripRouteMap data={data} sheetHeight={300} />);
+    await layout(800);
+    await fireEvent.press(screen.getByRole('button', { name: 'Zoom in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Zoom out' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the whole route' }));
+    expect(mockHandle.zoomBy.mock.calls).toEqual([[1], [-1]]);
+    expect(mockHandle.fitRoute).toHaveBeenCalledWith(expect.objectContaining({ bottom: 348 }));
+    expect(screen.queryByRole('button', { name: 'My location' })).toBeNull();
+  });
+
+  it('has none without a sheet, or when the sheet leaves no room for them', async () => {
+    await renderWithI18n(<OnSheet />);
+    await layout(800);
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    await act(() => setSheet(300));
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
+    await act(() => setSheet(700));
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+  });
+
+  it('frames above the first measured sheet height, not above each later one', async () => {
+    await renderWithI18n(<OnSheet />);
+    expect(paddingBottom()).toBe(48);
+    await act(() => setSheet(300));
+    expect(paddingBottom()).toBe(348);
+    await act(() => setSheet(700));
+    expect(paddingBottom()).toBe(348);
   });
 });
