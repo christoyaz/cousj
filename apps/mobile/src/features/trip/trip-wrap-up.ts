@@ -33,7 +33,12 @@ export interface WrapUpSeat {
 }
 
 export interface WrapUpView {
-  title: { key: string; params: { campus?: string; time?: string } };
+  title: {
+    key: string;
+    params: { campus?: string; time?: string };
+    /** The same with the campus's name, for a screen reader, where the shown one has its code. */
+    spoken?: { campus?: string; time?: string };
+  };
   seats: WrapUpSeat[];
 }
 
@@ -41,6 +46,8 @@ export interface WrapUpContext {
   viewer: WrapUpViewer;
   /** The trip's campus, short name. */
   campus: string;
+  /** Its code ("CST"), for the title. */
+  campusCode?: string;
   direction: 'to_campus' | 'from_campus';
   /** The clock a contest window is checked against; the view is pure, so the caller gives it. */
   now: Date;
@@ -155,6 +162,7 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
   const {
     viewer,
     campus,
+    campusCode,
     direction,
     now,
     contested = [],
@@ -240,7 +248,14 @@ export function wrapUpView(wrapUp: TripWrapUp, context: WrapUpContext): WrapUpVi
                 ? { key: TITLE, params: { campus, time } }
                 : { key: TITLE_FROM, params: { time } };
   return {
-    title,
+    title:
+      campusCode === undefined || !('campus' in title.params)
+        ? title
+        : {
+            key: title.key,
+            params: { ...title.params, campus: campusCode },
+            spoken: title.params,
+          },
     // the driver's sheet mid-trip lists the seats that have an outcome, not the riders still ahead
     seats: (running && viewer === 'driver' ? seats.filter(outcome) : seats).map((seat) => ({
       bookingId: seat.bookingId,

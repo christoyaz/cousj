@@ -949,7 +949,7 @@ describe('TripDayRoute for a passenger: the wrap-up sheet (M40, S0-116)', () => 
       get_trip_wrap_up: () => ok(wrapUp({ minutes: 8, mark: true, contest_until: T('09:00') })),
     });
     await renderWithI18n(<TripDayRoute />);
-    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(await screen.findByText('Arrived at CST 08:21')).toBeOnTheScreen();
     expect(screen.getByText('8 min after the promise')).toBeOnTheScreen();
     // a passenger's own seat has no name line, and no word about the driver's mark
     expect(screen.queryByText(/late-arrival mark/)).not.toBeOnTheScreen();
