@@ -112,3 +112,22 @@ describe('TripRouteMap buttons and frame', () => {
     expect(paddingBottom()).toBe(348);
   });
 });
+
+describe('TripRouteMap and what else is on the page', () => {
+  it('frames above the measured peek, not the height guessed before it (publish-pin-7)', async () => {
+    await renderWithI18n(<OnSheet />);
+    await layout(800);
+    await act(() => setSheet(208));
+    await act(() => setSheet(256));
+    expect(paddingBottom()).toBe(304);
+    await act(() => setSheet(700));
+    expect(paddingBottom()).toBe(304);
+  });
+
+  it("hides the buttons rather than put them under the page's top buttons", async () => {
+    await renderWithI18n(<TripRouteMap data={data} sheetHeight={420} />);
+    await layout(700);
+    // 700 - 420 - 48 leaves 232 dp: the buttons and the credit's line need 208, the top row 56 more.
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+  });
+});

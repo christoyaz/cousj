@@ -168,3 +168,11 @@ it('fits the route on demand, above the sheet as it stands', async () => {
   await act(() => handle.current?.fitRoute(pad(500)));
   expect(mockFitBounds).toHaveBeenCalledWith([...BOUNDS], { padding: pad(500), duration: 300 });
 });
+
+it('frames the box once more when the map has loaded: an earlier move is dropped on Android', async () => {
+  await renderWithI18n(<Framed />);
+  await act(() => setBottom(348));
+  mockFitBounds.mockClear();
+  await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFinishLoadingMap');
+  expect(mockFitBounds).toHaveBeenCalledWith([...BOUNDS], { padding: pad(348), duration: 300 });
+});

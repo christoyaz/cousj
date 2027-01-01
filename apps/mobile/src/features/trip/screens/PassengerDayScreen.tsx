@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime, pickupRange } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
+import { useFramePadding } from '../../../map/frame-padding';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -95,6 +96,8 @@ export function PassengerDayScreen({
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
+  // Below the floating Back, above the sheet as measured.
+  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight);
   const day = passengerDay(trip, now);
   const edge = tokens.layout.gutter;
   const route = useMemo(
@@ -245,6 +248,7 @@ export function PassengerDayScreen({
             code,
             ...(campusBy === null ? { shortName: trip.campus.shortName } : {}),
           }}
+          padding={padding}
           attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />

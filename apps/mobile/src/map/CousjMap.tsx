@@ -305,7 +305,13 @@ export function CousjMap({
             const [lng, lat] = event.nativeEvent.lngLat;
             onPress?.({ lat, lng });
           }}
-          onDidFinishLoadingMap={() => onLoadState?.('loaded')}
+          onDidFinishLoadingMap={() => {
+            // Android drops a camera move made before the map is ready.
+            if (refit && bounds && !moved.current) {
+              camera.current?.fitBounds([...bounds], { padding, duration: cameraMs });
+            }
+            onLoadState?.('loaded');
+          }}
           onDidFailLoadingMap={() => onLoadState?.('failed')}
           onRegionDidChange={(event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
             const { center: rest, zoom: restZoom } = event.nativeEvent;
