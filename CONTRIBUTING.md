@@ -41,6 +41,7 @@ The rules in force are in [`CLAUDE.md`](CLAUDE.md), written for the AI-assisted 
 ### Security-critical pull requests
 
 A change is critical when its diff touches a `security-critical` path of `.github/labeler.yml` (the list to check first), when its step card says security-critical, or when its subject is one of these: sign-in, hooks and roles; any migration that changes a table, policy, grant, function, trigger or job; Realtime and Storage policies; Edge Functions; the wallet; the price computation; live location and arrival; console role gates and staff RPCs; host scripts and the Caddy configuration; workflows that hold secrets. Also a rule file (`CLAUDE.md`, design 08 and 09, this file), a git hook, a workflow, `.claude/settings.json`, and any change to what a check checks or that makes one weaker (including `tools/docs/**`, `docs/data-inventory.yaml` and `docs/rcm.yaml`).
+
 They carry the `security-critical` label (set from the paths in `.github/labeler.yml`, or by hand; never removed). They need two review rounds, a security review whose findings are each cross-checked by a second reviewer, `pnpm security:all`, and the step's row of design 08 §23 with the checklist of §23.1. All of it is recorded in the pull request.
 
 ## 3. What the hooks and CI check, and how to fix a red one
