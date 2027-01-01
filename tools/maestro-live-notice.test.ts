@@ -21,6 +21,8 @@ describe('the live-location notice in the flows', () => {
   it('is scrolled to, answered and seen gone, none of it optional', () => {
     const steps = parseAllDocuments(read(SUB)).at(-1)?.toJS() as unknown;
     expect(steps).toEqual([
+      // The text first: scrolled while it loads, the sheet is too short and the text then pushes the button away.
+      { extendedWaitUntil: { visible: { id: 'legal-markdown' }, timeout: 30000 } },
       {
         scrollUntilVisible: {
           element: { id: 'live-consent-confirm', enabled: true },
@@ -36,6 +38,16 @@ describe('the live-location notice in the flows', () => {
   it.each(answering)('%s answers it through the sub-flow', (name) => {
     expect(read(name)).toContain('accept-live-notice.yaml');
   });
+
+  // A notice that opens after the optional wait must still fail at the notice.
+  it.each(['common/start-trip.yaml', 'arrival/arrived-wrap-up.yaml'])(
+    '%s checks no notice is left up once the trip has started',
+    (name) => {
+      const flow = read(name);
+      const after = flow.slice(flow.indexOf("notVisible: 'Start trip'"));
+      expect(after).toMatch(/- assertNotVisible:\n +id: 'live-consent'/);
+    },
+  );
 
   it('is answered nowhere else', () => {
     const own = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(

@@ -10,7 +10,10 @@ import { renderWithI18n } from '../../../test/render';
 import { LiveConsentSheet, type LiveConsentText } from '../components/LiveConsentSheet';
 
 // The library's modal draws its children in place (the ConfirmSheet tests cover the sheet itself).
-function MockBottomSheetModal({ ref, children }: { ref?: Ref<unknown>; children?: ReactNode }) {
+const mockModal = jest.fn();
+function MockBottomSheetModal(props: { ref?: Ref<unknown>; children?: ReactNode }) {
+  const { ref, children } = props;
+  mockModal(props);
   useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: jest.fn() }));
   return createElement(Fragment, null, children);
 }
@@ -41,6 +44,15 @@ describe('LiveConsentSheet (M38)', () => {
       screen.getByText('To offer rides, you share your live location while you drive.'),
     ).toBeOnTheScreen();
     expect(screen.getByText('Your location is sent live and never stored.')).toBeOnTheScreen();
+  });
+
+  // A drag that begins on the notice must scroll it: with the sheet's own content drag on, Android gives the drag
+  // to the sheet and the notice stays put, most of the sheet at large text.
+  it('leaves a drag on the notice to the scroll, not to the sheet', async () => {
+    await renderWithI18n(<LiveConsentSheet visible text={ready} {...handlers} />);
+    expect(mockModal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enableContentPanningGesture: false }),
+    );
   });
 
   it('records the version shown with Share my location', async () => {
