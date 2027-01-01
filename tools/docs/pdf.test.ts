@@ -10,6 +10,7 @@ import {
   missingCharacters,
   outputPath,
   pandocArgs,
+  staged,
   type PdfDocument,
 } from './pdf.ts';
 
@@ -179,6 +180,50 @@ describe('docs:pdf', () => {
       return (prose.match(/(?<!\\)<\/?[A-Za-z][\w-]*>/g) ?? []).map((tag) => `${source} ${tag}`);
     });
     expect(bare).toEqual([]);
+  });
+
+  // The chapters point to these generated pages: they travel inside the TD.
+  it('gives the TD its generated pages as annexes, before the configuration reference', () => {
+    expect(sourcesOf('CoUSJ-Technical-Documentation').slice(-7)).toEqual(
+      [
+        'erd',
+        'data-inventory',
+        'rpc-catalogue',
+        'settings',
+        'notifications',
+        'licences',
+        'config-reference',
+      ].map((name) => `docs/generated/${name}.md`),
+    );
+  });
+
+  // The links of the chapters lead nowhere in a PDF: it is built from copies whose links do (pdf-links.ts).
+  it('builds from copies with the links rewritten, still finding the pictures of the chapters', () => {
+    const doc = { ...index, sources: ['docs/td/01-a.md', 'docs/generated/c.md'] };
+    const text = new Map([
+      ['docs/td/01-a.md', '# A\n\n[c](../generated/c.md) [x](../rcm.yaml)\n'],
+      ['docs/generated/c.md', '# C\n'],
+    ]);
+    const copy = staged(doc, 'abc', (path) => text.get(path) ?? '');
+    expect(copy.doc.sources).toEqual(
+      doc.sources.map((source) => `dist/docs/src/${doc.output}/${source}`),
+    );
+    expect([...copy.files.keys()]).toEqual(copy.doc.sources);
+    const first = copy.files.get(copy.doc.sources[0] ?? '');
+    expect(first).toContain('[c](#docs-generated-c--c)');
+    expect(first).toContain('/blob/abc/docs/rcm.yaml)');
+    expect(pandocArgs(copy.doc, build)).toContain('--resource-path=docs/td:docs/generated');
+    expect(pandocArgs(copy.doc, build)).toContain(`--output=dist/docs/${doc.output}-v0.1.0.pdf`);
+  });
+
+  // A row taller than a page is cut at its foot, and eleven columns leave a few letters a line: the text was
+  // lost (the RPC catalogue) or ran to hundreds of pages (the data inventory).
+  it('prints a table too wide or too tall for the page as one entry a row, before the widths are set', () => {
+    const args = pandocArgs(index, build);
+    const at = args.indexOf('--lua-filter=tools/docs/pdf-records.lua');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(args.indexOf('--lua-filter=tools/docs/pdf-tables.lua'));
+    expect(read('tools/docs/pdf-records.lua')).toContain('function Table(');
   });
 
   // 09 §9.4: a diagram is a picture in the PDF, not its source.
