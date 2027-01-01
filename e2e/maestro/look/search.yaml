@@ -57,7 +57,10 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
-      - tapOn: 'Not now'
+      - runFlow:
+          file: ../common/answer-location-explainer.yaml
+          env:
+            BUTTON: 'Not now'
 - extendedWaitUntil:
     visible:
       id: 'pin-peek'

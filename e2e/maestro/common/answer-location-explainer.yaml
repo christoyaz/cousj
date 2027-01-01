@@ -1,0 +1,15 @@
+# Sub-flow: answers the map's location explainer with BUTTON. With little room (large text on a small phone) the card
+# scrolls its buttons with its words, so it is swiped from inside the card until the button shows; a swipe from the
+# middle of the screen would move the sheet instead. At normal text size the button shows and nothing is swiped.
+appId: app.cousj.dev
+---
+- repeat:
+    times: 4
+    while:
+      notVisible: ${BUTTON}
+    commands:
+      - swipe:
+          from:
+            id: 'map-location-explainer-scroll'
+          direction: UP
+- tapOn: ${BUTTON}

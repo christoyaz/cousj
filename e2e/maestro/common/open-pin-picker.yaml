@@ -44,4 +44,7 @@ appId: app.cousj.dev
       visible:
         id: 'map-location-explainer'
     commands:
-      - tapOn: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"
+      - runFlow:
+          file: answer-location-explainer.yaml
+          env:
+            BUTTON: "${typeof EXPLAINER_BUTTON !== 'undefined' && EXPLAINER_BUTTON || 'Not now'}"
