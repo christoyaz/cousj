@@ -1,6 +1,6 @@
 # 03 · Reports and moderation
 
-> Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
+> Sources: 09 §9.2 (AG, chapter 03); 06 §9.3; screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026, and the safety cancel, deleted-member and kept-photo sections on Fri 1 Jan 2027: `apps/console/src/pages/reports/`, `pages/sanctions/`, `packages/i18n/en.json` (`console.reports.*`, `console.sanctions.*`), migrations `b40_*` and `b46_admin_overview`.
 
 **Draft status.** The queue, the report page and the sanctions are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. The screenshots come from a local stack with the demo data.
 
@@ -58,6 +58,28 @@ You can also act without a report: open the member (chapter 05), or open **Sanct
 ![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
 
 _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+
+## Cancel a trip for safety
+
+For a report that names a trip, while it is in review (escalated: admin only), **Cancel trip for safety** is under the decision panels. It does not decide the report: do that too.
+
+1. Choose **This trip only**, or **Its whole series** for a repeating trip (every coming trip is cancelled and the series ends).
+2. Press the button, give a reason, and add a message if you want one (up to 300 characters; the driver, passengers and requesters all receive it).
+
+Everyone on the trip is told, and nobody gets a late mark. The console then shows how many trips, seats and pending requests were cancelled. It works only on a trip that is scheduled or boarding: one under way or finished is refused (a series that is still active can still be ended). You cannot cancel a trip you drive or ride, nor act if you recently reported or rode with the driver, or filed a report about the trip. A staff member's trip is an admin's. It is recorded.
+
+## A report about a deleted member
+
+If the reported member deleted their account, the page shows **Deleted member** and the decision applies to the identity kept for the report. Take the report first (an escalated one is an admin's).
+
+- Choose **Warning**, **Suspend for 7 days** or **30 days**, then **Record this decision** with a reason. The report closes as Actioned.
+- **Ban this person** is an admin's and needs a sign-in less than 10 minutes old; you type `BAN`. A suspension or a ban stops this person from signing up again while it lasts.
+- If another decision already bans this person, the server refuses a suspension: record a warning instead.
+- An admin can **Lift the ban** decided on the report, after a fresh sign-in. The page says if another decision still bans them.
+
+## A photo kept with a report
+
+This needs profile photos (`features.photos`), which cannot be turned on from the console yet, so today no report shows it. With it on, and while the report is not closed, **Show photo** shows the photo as the report kept it; each look is recorded. **Remove photo** (in review, or escalated for an admin) asks for a reason and an optional message. It removes the member's **current** photo, which may not be the one kept, tells the member, and cannot be undone.
 
 ## When the server refuses you
 
