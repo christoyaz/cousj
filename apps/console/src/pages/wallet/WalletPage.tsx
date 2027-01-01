@@ -31,7 +31,7 @@ export function WalletPage() {
   const state = useQuery({
     queryKey: STATE_KEY,
     queryFn: async ({ signal }) => {
-      const rows = unwrap(await adminListSettings(client, 'member', signal));
+      const rows = unwrap(await adminListSettings(client, 'wallet', signal));
       const value = rows.find((row) => row.key === 'wallet.enabled')?.value;
       if (typeof value !== 'boolean') throw new ReadFailure('unknown');
       return value;
