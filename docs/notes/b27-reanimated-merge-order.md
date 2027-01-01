@@ -4,7 +4,7 @@ A pnpm patch for Reanimated 4.5.1 on Android: when one commit holds two updates 
 oldest (upstream pull request 10052). It is the likely cause, not a proven one, of a sheet that vanished behind its
 scrim in Android run 53188859582. ADR 0036.
 
-The suite `sheets` (by hand only) opens two sheets 200 times each, to look for the fault with and without the patch.
+The suite `sheets` (by hand only) opens two sheets, up to 200 times each, to look for the fault with and without the patch.
 
 ## CHANGELOG
 

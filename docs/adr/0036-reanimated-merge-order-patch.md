@@ -28,7 +28,8 @@ have the new one. Upstream describes a sticky header that jumps back for a frame
 Carry that one line as `patches/react-native-reanimated@4.5.1.patch`. Not an upgrade: Expo SDK 57 pins 4.5.1, and
 4.5.5 also rewrites the layout-animation proxies and the settled-style registry, too much to take just before the
 submission. The library ships no prebuilt Android binary, so Gradle compiles the patched source.
-`tools/checks/reanimated-patch.test.ts` fails if the patch is lost. An upgrade to 4.5.4 or later removes both.
+`tools/checks/reanimated-patch.test.ts` fails if the patch is lost. The patch goes away when Expo
+SDK 57 accepts 4.5.4 or later: that upgrade removes the patch and the test together.
 
 `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` stays off (upstream issue 10805, a different fault with the same look).
 No retry, no longer wait and no override of reduced motion is added.
@@ -41,6 +42,6 @@ No retry, no longer wait and no override of reduced motion is added.
 
 - It touches every animation on Android (not iOS, whose branch is unchanged): views that got two updates in one
   commit now show the newer one.
-- It is a native change: a phone build made before it keeps the fault until it is built again.
-- **Not proven:** that this is what hid the sheet. It is the likely cause: the code is wrong in the way the recording
-  shows, but the fault was not reproduced on purpose.
+- It is a native change: a phone build made before it keeps the old merge order until it is built again.
+- **Not proven:** that this is what hid the sheet. It is the likely cause: the code has a fault that can produce what
+  the recording shows, but the fault was not reproduced on purpose.

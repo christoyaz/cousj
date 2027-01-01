@@ -932,6 +932,7 @@ The criteria and screen-reader patterns are 07 §9 and 05 §14. How they are che
 
 - **Deterministic layers never retry:** Vitest, Jest, pgTAP, Deno and integration tests run once. A failure is a bug in the code or the test, fixed before merge.
 - **E2E layers** (Maestro, Playwright) get one automatic retry per failed flow in nightly and weekly runs only, never in a PR run used as merge evidence.
+  *Note as built (Sat 2 Jan 2027, B27):* the suite `sheets` (by hand only) is never retried: a quiet second run would hide a sheet that vanished (ADR 0036).
 - **A flake** is a flow that fails and then passes on the same SHA. On the first flake, an issue labelled `flaky` with both run links is opened the same day.
 - **Quarantine** (E2E flows only): the flow is listed in `e2e/maestro/quarantine.yaml` (flow, issue, date); it still runs and reports but does not fail the nightly. At most **2** flows are in quarantine at once; a third stops feature steps until the count is back to 2. **Every gate requires zero quarantined flows** (fix or rewrite, never delete). pgTAP, matrix, golden, security and integration tests are never quarantined.
 - **Budget:** the nightly pass rate before retries over the last 20 runs stays ≥ 95 %; below that, the next step is a stability step.

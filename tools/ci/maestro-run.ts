@@ -1,6 +1,6 @@
 // The Android lane's flow runner (design 09 §4.11, §5.6; B21). It runs the flows of e2e/maestro tagged with a suite,
-// one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1, but never one of sheets/ (a pass then is
-// flaky), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
+// one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1 (a pass then is
+// flaky), but never one of sheets/ (ADR 0036), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
 // local demo data before every attempt (a flow that wrote cannot run twice on the same data), --minutes stops starting
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
 // run again (maestro-crash.ts), and a flow listed in e2e/maestro/quarantine.yaml is run and

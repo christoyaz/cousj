@@ -1,9 +1,11 @@
 # sheets/results-loop (B27, ADR 0036): opens one sheet again and again, for the fault where a sheet is drawn for a frame and then
 # goes while its scrim stays (Android run 53188859582). The lane turns every system animation off, as that run had it.
 # Here: "Post my request" over the search results and their map, the sheet of that run, as rana.nassar.
-# It counts each time the sheet is not there and goes on, then fails at the end if there was one: nothing is tried
-# again to hide it, and the runner never runs it a second time. By hand only (Actions, android-e2e, suite=sheets); never part of core. Run it on a build with the
-# patch and on one without: the fault is rare, so a quiet run alone proves little. Android only.
+# It counts a sheet that never shows within 5 s or is missing at a second look just after, and fails at the end if there
+# was one; the runner never runs it a second time. Not counted: a sheet that comes back within the first wait, or goes
+# after the look. A tap that opened nothing counts too, and Back then leaves the page and ends the flow: only a
+# sheet-gone picture with the scrim and no sheet is the fault. By hand only (Actions, android-e2e, suite=sheets), never
+# part of core. Run it with the patch and without: the fault is rare, so a quiet run alone proves little. Android only.
 # NOT RUN: never run on a device or an emulator.
 appId: app.cousj.dev
 tags:
@@ -95,13 +97,15 @@ tags:
       # Looked at again a moment later: the fault takes the sheet away after it was drawn.
       - waitForAnimationToEnd:
           timeout: 1000
-      # Asked as « is it there », which answers at once; « is it gone » would wait 7 s for a sheet that is there.
+      # A short look, not `when: visible`, which waits up to 7 s and would miss a sheet that comes back.
       - evalScript: ${output.there = false}
       - runFlow:
-          when:
-            visible:
-              id: 'find.post.sheet'
+          optional: true
           commands:
+            - extendedWaitUntil:
+                visible:
+                  id: 'find.post.sheet'
+                timeout: 500
             - evalScript: ${output.there = true}
       - runFlow:
           when:
