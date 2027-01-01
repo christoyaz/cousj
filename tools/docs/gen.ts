@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { generatedFiles } from './check.ts';
 import { foldAll } from './notes.ts';
+import { rcmPages } from './rcm.ts';
 
 /* v8 ignore next -- @preserve */
 if (import.meta.main) {
@@ -26,7 +27,7 @@ if (import.meta.main) {
   // Everything is generated before anything is written, so a damaged card stops the run with no file changed.
   let files: Map<string, string>;
   try {
-    files = generatedFiles();
+    files = new Map([...generatedFiles(), ...rcmPages()]);
   } catch (error) {
     console.error(`docs:gen: ${(error as Error).message}`);
     process.exit(1);

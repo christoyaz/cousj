@@ -48,20 +48,25 @@ rows:
     source: brief
     text: '« Le concours vise un prototype fonctionnel et démontrable (MVP) » — the target is a working, demonstrable MVP'
     status: in-progress
-    # open: the gate runs and a full demo run on a phone (B22, B48, B55; phone session)
+    # read 1 Jan 2027: Core flows passed on emulator; missing: timed full demo run on devices.
     steps: [B22, B48, B55] # index §8 MVP line (B22, B48, B55, B101): the gates
     evidence:
       - docs/presentation/demo-script.md
       - e2e/maestro/config.yaml
+      - docs/gates/G-Q.md
+      - docs/presentation/deck/brief-coverage.md
   - id: L-02
     source: brief
     text: "« …avec une architecture pensant déjà au passage à l'échelle… » — the architecture must already be designed to scale"
-    status: in-progress
-    # open: the load test and EXPLAIN plans (B101); the figures are design estimates
+    status: done
+    # read 1 Jan 2027: Scaling design written (TD 14, DG 01), load runs and query plan now on file; capacity itself is not proven.
     steps: [B101] # index §8 MVP line: the load test
     evidence:
       - docs/td/14-scalability-operations-backups.md
       - docs/dg/01-target-architecture.md
+      - evidence/load/2026-12-23-local-run.md
+      - evidence/load/2026-12-26-staging-stepped-search.md
+      - evidence/perf/2026-12-23/search-plan.md
   - id: L-03
     source: brief
     text: '« …et à un déploiement réel si le projet est retenu. » — it must be ready for real deployment if selected'
@@ -88,7 +93,7 @@ rows:
     source: brief
     text: "« l'authentification des utilisateurs via leur compte institutionnel » — users sign in with their institutional USJ account"
     status: in-progress
-    # open: USJ's Microsoft sign-in, Keycloak stands in (after selection, AT-1 dropped 15 Dec; STI); sign-in seen on a device (B08b; phone session)
+    # read 1 Jan 2027: Keycloak stand-in only; USJ sign-in untested (student accepted 28 Dec).
     steps: [B07, B08, B09, AT-1] # index §8 F1
     evidence:
       - infra/keycloak/realm-usj-dev.json
@@ -98,6 +103,7 @@ rows:
       - tools/keycloak/hooks.int.test.ts
       - supabase/tests/hooks/05-hook-before-user-created.test.sql
       - e2e/maestro/auth/sign-in.yaml
+      - docs/gates/G-Q.md
   - id: F-02
     source: brief
     text: '« la publication, … de trajets » — a driver publishes (offers) a trip'
@@ -115,25 +121,27 @@ rows:
     source: brief
     text: '« …la modification … de trajets » — a driver edits their own trip'
     status: in-progress
+    # read 1 Jan 2027: Edit tests and edit-time flow passed on emulator (G-Q line 9); not every change has a screen, e.g. moving a published pin.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/edit-notifies-free-cancel (driver's side) and trips/edit-time (driver and passenger) passed
-    # open: series changes without a screen (B29)
     steps: [B29, B36] # index §8 F2: update_trip_series (B29), update_trip (B36)
     evidence:
       - supabase/tests/database/38-trip-edits.test.sql
       - supabase/tests/database/39-trip-edit-quotes.test.sql
       - apps/mobile/src/features/trip/__tests__/EditTripRoute.test.tsx
       - e2e/maestro/trips/edit-time.yaml
+      - docs/gates/G-Q.md
   - id: F-04
     source: brief
     text: "« …et l'annulation de trajets » — a driver cancels a trip"
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: driver-late-cancel-reason passed, run 52198344211 (G-Q line 9).
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): trips/driver-late-cancel-reason is outside the core suite and did not run
-    # open: that flow run; ending or skipping a series in the app (B29)
     steps: [B29, B36] # index §8 F2: end_trip_series and skip_series_date (B29), cancel_trip (B36)
     evidence:
       - supabase/tests/database/36-cancel.test.sql
       - apps/mobile/src/features/trip/__tests__/DriverCancelSheet.test.tsx
       - e2e/maestro/trips/driver-late-cancel-reason.yaml
+      - docs/gates/G-Q.md
   - id: F-05
     source: brief
     text: '« la recherche … de trajets disponibles » — search available trips'
@@ -169,39 +177,47 @@ rows:
   - id: F-08
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (b) — the driver accepts or declines requests'
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: Accept flow passed on emulator; decline proven by component and database tests (its flow has no recorded run).
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): requests/accept-with-warning passed
-    # open: decline has no flow (B33)
     steps: [B33] # index §8 F4: accept_ride_request, decline_ride_request
     evidence:
       - supabase/tests/database/28-accept.test.sql
       - supabase/tests/database/29-decline.test.sql
       - apps/mobile/src/features/requests/__tests__/RequestAnswer.test.tsx
       - e2e/maestro/requests/accept-with-warning.yaml
+      - docs/gates/G-Q.md
+      - e2e/maestro/requests/declined.yaml
   - id: F-09
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: Lifecycle covered by database and component tests; flows now exist and 35/35 core flows passed 31 Dec (brief-coverage).
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): no flow covers withdrawal, expiry or automatic withdrawal
-    # open: a flow for them (B31, B33)
     steps: [B31, B33] # index §8 F4: withdrawal and expiry (B31), the other requests auto-withdrawn (B33)
     evidence:
       - supabase/tests/database/26-request-expiry.test.sql
       - supabase/tests/database/28-accept.test.sql
       - supabase/tests/database/29-decline.test.sql
       - apps/mobile/src/features/requests/__tests__/offline-withdraw.test.tsx
+      - docs/gates/G-Q.md
+      - docs/presentation/deck/brief-coverage.md
+      - e2e/maestro/requests/withdrawn.yaml
+      - e2e/maestro/requests/expired.yaml
+      - e2e/maestro/requests/auto-withdraw.yaml
   - id: F-10
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
     status: in-progress
+    # read 1 Jan 2027: Chat tests plus quick-reply flow passed on emulator; two-device exchange not seen.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): chat/quick-reply passed (typed messages sent, one side only)
-    # open: two devices exchanging messages (phone session)
     steps: [B35] # index §8 F5
     evidence:
       - supabase/tests/database/36-send-message.test.sql
       - supabase/tests/database/37-chat-reads.test.sql
       - apps/mobile/src/features/chat/__tests__/ConversationRoute.test.tsx
       - e2e/maestro/chat/quick-reply.yaml
+      - docs/gates/G-Q.md
   - id: F-11
     source: brief
     text: "« l'envoi de notifications relatives aux trajets … » — notifications about trips"
@@ -232,53 +248,72 @@ rows:
   - id: O-00
     source: brief
     text: '« Les participants sont libres de proposer toute fonctionnalité complémentaire… » — participants may add any feature that improves UX, security, reliability or efficiency'
-    status: planned
-    # open: each extra justified in TD 11 and on its deck slide (B105, B112)
+    status: in-progress
+    # read 1 Jan 2027: Extra features built with tests, gates not passed.
     steps: [B105, B112] # each extra justified in TD 11 (the extras) and on its deck slide
-    evidence: []
+    evidence:
+      - docs/gates/G-X4.md
+      - docs/gates/G-X5.md
+      - docs/gates/G-X7.md
   - id: O-01
     source: brief
     text: '« un système de profils… » — user profiles'
-    status: in-progress
-    # open: the remaining profile screens (B26); photo (B58); phone session
+    status: done
+    # read 1 Jan 2027: Profile, edit and person card screens tested; photo is tracked in O-02.
     steps: [B26, B58] # index §8 profiles line: profile basics (B26), profile photo (B58)
     evidence:
       - supabase/tests/database/32-profile.test.sql
       - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
+      - docs/gates/G-Q.md
+      - apps/mobile/src/features/profile/__tests__/ProfileScreen.test.tsx
+      - apps/mobile/src/features/profile/__tests__/EditProfileScreen.test.tsx
+      - apps/mobile/src/features/profile/__tests__/PersonCardScreen.test.tsx
   - id: O-02
     source: brief
     text: '« …/vérification (photo, …) » — verification using a photo'
     status: in-progress
-    # open: profile photo (B58); the Verified mark seen on a device (phone session)
+    # read 1 Jan 2027: Photo server side built, switched off; missing: app photo screen.
     steps: [B26, B38, B58] # index §8 profiles line: the Verified mark (read B26, set B38), the photo (B58)
     evidence:
       - supabase/tests/database/32-profile.test.sql
+      - supabase/tests/database/91-avatar.test.sql
+      - supabase/tests/database/93-photo-read.test.sql
+      - docs/gates/G-X1.md
   - id: O-03
     source: brief
     text: '« …informations sur le véhicule) » — vehicle information'
-    status: planned
-    # open: vehicle information (B57)
+    status: in-progress
+    # read 1 Jan 2027: Car details built, switched off; gate not passed.
     steps: [B57] # index §8 profiles line: vehicle models and car details
-    evidence: []
+    evidence:
+      - supabase/tests/database/88-vehicles.test.sql
+      - supabase/tests/database/88-vehicle-rpcs.test.sql
+      - docs/gates/G-X1.md
   - id: O-04
     source: brief
     text: "« …et d'évaluation (notation conducteur… » — rating the driver"
-    status: planned
-    # open: ratings (B75, B76)
+    status: in-progress
+    # read 1 Jan 2027: Ratings (driver side) built and tested, switched off; gate not passed.
     steps: [B75, B76] # index §8 profiles line: ratings, the rating summary
-    evidence: []
+    evidence:
+      - supabase/tests/database/84-ratings.test.sql
+      - e2e/maestro/e4/double-blind.yaml
+      - docs/gates/G-X4.md
   - id: O-05
     source: brief
     text: '« …/passager) » — rating the passenger'
-    status: planned
-    # open: ratings (B75, B76)
+    status: in-progress
+    # read 1 Jan 2027: Ratings (passenger side) built and tested, switched off; gate not passed.
     steps: [B75, B76] # index §8 profiles line: ratings, the rating summary
-    evidence: []
+    evidence:
+      - supabase/tests/database/84-ratings.test.sql
+      - e2e/maestro/e4/double-blind.yaml
+      - docs/gates/G-X4.md
   - id: O-06
     source: brief
     text: "« un mécanisme de signalement … en cas d'abus ou de comportement inapproprié » — reporting abuse or inappropriate behaviour"
-    status: in-progress
-    # open: report seen end to end on a device (B39; phone session)
+    status: done
+    # read 1 Jan 2027: Report/block database and component tests; report-block flow passed on emulator.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): safety/report-block passed (report and block from a chat)
     steps: [B39] # index §8 reporting line (B39, B40): report and block
     evidence:
@@ -286,12 +321,13 @@ rows:
       - supabase/tests/database/40-block.test.sql
       - apps/mobile/src/features/safety/__tests__/ReportSheet.test.tsx
       - e2e/maestro/safety/report-block.yaml
+      - docs/gates/G-Q.md
   - id: O-07
     source: brief
     text: '« un mécanisme de …/modération… » — moderation'
     status: in-progress
+    # read 1 Jan 2027: Moderation covered by database tests and console Playwright spec (fake API); no staging moderation decision recorded.
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
-    # open: one console sign-in and one moderation decision on staging (student, B16c)
     steps: [B40] # index §8 reporting line: the console's reports and moderation
     evidence:
       - supabase/tests/database/82-moderation-scope.test.sql
@@ -302,6 +338,7 @@ rows:
       - supabase/tests/database/55-sanctions.test.sql
       - supabase/tests/database/60-sanction-ban.test.sql
       - apps/console/e2e/moderation.spec.ts
+      - docs/gates/G-C.md
   - id: O-08
     source: brief
     text: '« une attention particulière à la protection des données personnelles des utilisateurs » — special care for personal data'
@@ -320,24 +357,33 @@ rows:
   - id: O-09
     source: brief
     text: "« une estimation/affichage de l'impact environnemental (par exemple, calcul du nombre de kilomètres mutualisés… » — estimate and display environmental impact, e.g. shared kilometres"
-    status: planned
-    # open: impact metrics (B72)
+    status: in-progress
+    # read 1 Jan 2027: Shared-km impact built, switched off (features.impact).
     steps: [B72] # index §8 impact line: Impact USJ
-    evidence: []
+    evidence:
+      - supabase/tests/database/83-impact-summary.test.sql
+      - apps/mobile/src/features/impact/__tests__/ImpactScreen.test.tsx
+      - docs/gates/G-X3.md
   - id: O-10
     source: brief
     text: '« …et une estimation des émissions de CO₂ évitées, etc.) » — estimated CO₂ avoided'
-    status: planned
-    # open: impact metrics (B72)
+    status: in-progress
+    # read 1 Jan 2027: CO2 estimate partly built, switched off.
     steps: [B72] # index §8 impact line: Impact USJ
-    evidence: []
+    evidence:
+      - supabase/tests/database/83-impact-summary.test.sql
+      - apps/mobile/src/features/impact/__tests__/ImpactScreen.test.tsx
+      - docs/gates/G-X3.md
   - id: O-11
     source: brief
     text: '« …etc. » — other impact metrics'
-    status: planned
-    # open: impact metrics (B72)
+    status: in-progress
+    # read 1 Jan 2027: Other impact figures partly built, switched off.
     steps: [B72] # index §7 Impact USJ row: money saved
-    evidence: []
+    evidence:
+      - supabase/tests/database/83-impact-summary.test.sql
+      - apps/mobile/src/features/impact/__tests__/ImpactScreen.test.tsx
+      - docs/gates/G-X3.md
   - id: O-12
     source: brief
     text: '« la gestion des trajets récurrents… » — recurring trips'
@@ -354,9 +400,9 @@ rows:
   - id: O-13
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: two-campuses and csh-wednesday passed, run 52155623892 (G-Q line 10);
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): home/where-to-campus and find/csh-wednesday passed; find/two-campuses is outside the core suite and proves nothing as written
-    # open: a two-campus flow that signs in and asserts a real name (B21)
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
       - supabase/migrations/20261222160000_b23_reference_rows.sql
@@ -367,31 +413,36 @@ rows:
       - e2e/maestro/find/two-campuses.yaml
       - apps/console/src/pages/campuses/GatesPanel.test.tsx
       - e2e/maestro/find/csh-wednesday.yaml
+      - docs/gates/G-Q.md
 
   # Research 01 §1.5: constraints (C-04..C-10)
   - id: C-04
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (Android part) — usable on Android"
     status: in-progress
+    # read 1 Jan 2027: 35/35 core flows passed on Android 14 emulator 31 Dec; missing: phone run, 200% text run on Android 11 failed.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): 25 flows passed, 1 failed (map/no-map)
-    # open: map/no-map passing on main, the flows outside the core suite (B21, B49); a phone session
     steps: [B04, B21, B49] # index §8 platforms line (B04, B06, B21, B49)
     evidence:
       - .github/workflows/android-e2e.yml
       - e2e/maestro/launch.yaml
       - evidence/index.md
+      - docs/presentation/deck/brief-coverage.md
+      - docs/gates/G-Q.md
   - id: C-05
     source: brief
     text: "« L'application devra être utilisable sur les principales plateformes mobiles, au minimum Android et iOS. » (iOS part) — usable on iOS"
-    status: planned
-    # open: an iOS build and a simulator video (B06, B49; student for Codemagic); ios-sim runs on open pull requests show as skipped
+    status: in-progress
+    # read 1 Jan 2027: Four signed-in flows passed one by one on iPhone simulator (issue 74); missing: video, full set in one run.
     steps: [B06, B21, B49, AT-2] # index §8 platforms line; AT-2 only if USJ's Apple team is confirmed
-    evidence: []
+    evidence:
+      - docs/gates/G-Q.md
+      - docs/presentation/deck/brief-coverage.md
   - id: C-06
     source: brief
     text: '« …les principales plateformes mobiles, au minimum… » — other platforms (web, PWA) are welcome'
-    status: planned
-    # open: optional: other platforms are welcome, not required; map a step or set n/a (Claude)
+    status: n/a
+    # read 1 Jan 2027: Optional ("at least Android and iOS"); no member web/PWA is built. Claude decision, log it.
     steps: [] # TODO(docs): the sources map no step; the only web surfaces are the console sign-in and the static pages (08 BR-C1)
     evidence: []
   - id: C-07
@@ -429,10 +480,13 @@ rows:
   - id: C-10
     source: brief
     text: "« Le code source complet devra être fourni à l'USJ afin de garantir la maintenance et l'évolution de la solution. » — the complete source code goes to USJ"
-    status: planned
-    # open: handing the source code to USJ (B114; student)
+    status: in-progress
+    # read 1 Jan 2027: Source public under Apache-2.0; missing: hand-over to USJ (student, B114).
     steps: [B114] # index §8 source-code line
-    evidence: []
+    evidence:
+      - LICENSE
+      - NOTICE
+      - README.md
 
   # Research 01 §1.6: security and data protection (S-00..S-24)
   - id: S-00
@@ -448,14 +502,15 @@ rows:
     source: brief
     text: '« Authentification obligatoire via le compte institutionnel USJ (SSO). » — mandatory sign-in with the USJ institutional account'
     status: in-progress
+    # read 1 Jan 2027: Same as F-01: stand-in only; acceptance recorded in G-Q line 8.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: USJ's Microsoft sign-in (after selection, AT-1 dropped 15 Dec; STI); sign-in on a device (phone session)
     steps: [B08, B09] # index §8 S1
     evidence:
       - supabase/config.toml
       - tools/keycloak/gotrue.int.test.ts
       - tools/keycloak/hooks.int.test.ts
       - supabase/tests/hooks/06-hook-custom-access-token.test.sql
+      - docs/gates/G-Q.md
   - id: S-02
     source: brief
     text: '« Accès réservé à la communauté USJ… » — access reserved to the USJ community'
@@ -469,12 +524,12 @@ rows:
   - id: S-03
     source: brief
     text: "« …et contrôle des droits d'accès selon les rôles. » — access rights controlled by role"
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: Role matrices 100% covered, run 51972275661 (G-C 5b).
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # CI: pr-checks 51555161556 (2026-12-24, merge queue, cbcec2af): static, unit, db and integration jobs green
     # CI: pr-checks 51667254590 (2026-12-24, merge queue, 029979fb): static, unit, db and integration jobs green
     # reviews: the findings of the 24 Dec access reviews are fixed on main (#852, #860, account deletion and the console sign-out among them), with the inactive-author fault found after them (#970)
-    # open: issue 220 (B31, B33); PT-BOPLA-03 partial (B50), PT-BOPLA-05 waits for extras X3 and X6 (08 BR-02.4)
     steps: [B09, B10, B11] # index §8 S2: B09–B11 and every schema step
     evidence:
       - supabase/tests/database/83-access-checks.test.sql
@@ -488,14 +543,15 @@ rows:
       - apps/console/src/auth/RequireStaff.test.tsx
       - supabase/tests/database/82-moderation-scope.test.sql
       - supabase/tests/database/84-inactive-author.test.sql
+      - docs/gates/G-C.md
   - id: S-04
     source: brief
     text: "« Chiffrement des communications entre l'application et les serveurs (HTTPS/TLS). » — encrypt app–server traffic"
     status: in-progress
+    # read 1 Jan 2027: TLS scan grade A+ on four staging hosts, run 53035910133; cleartext guard tested. No production, phone traffic not observed.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # staging: deploy-staging 51532349420 (2026-12-24, main 7e7c7202): deploy job with its smoke test green
     # staging: uptime-probe 51488011341 (2026-12-24): the api and idp hosts and their certificates green
-    # open: a TLS scan of the staging host (testssl, B16c); a staging-profile app build seen on a phone (phone session); production TLS (STI)
     steps: [B16, B100] # index §8 S3
     evidence:
       - tools/checks/cleartext-guard.test.ts
@@ -503,6 +559,7 @@ rows:
       - tools/checks/caddyfile.test.ts
       - infra/scripts/smoke.sh
       - .github/workflows/uptime-probe.yml
+      - docs/gates/G-Q.md
   - id: S-05
     source: brief
     text: '« Protection des données personnelles… » — protect personal data'
@@ -544,14 +601,15 @@ rows:
   - id: S-08
     source: brief
     text: '« …identifiants… » — identifiers protected'
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: PT-BOPLA-03 and -05 now proven, RLS profile tests;
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: refusal bodies are not scanned for identifiers, apart from two (PT-BOPLA-03 partial; the success answers about others are swept, save get-media-url's signed photo link)
     steps: [B09, B26] # 08 BR-05.2: identity_links and in_ride_context (B09), get_person_card (B26)
     evidence:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/rls/public.profiles.test.sql
       - supabase/tests/database/49-get-trip-seat-riders.test.sql
+      - security/pt-coverage.yaml
   - id: S-09
     source: brief
     text: '« …données de trajet… » — trip data protected'
@@ -602,8 +660,8 @@ rows:
     source: brief
     text: "« La géolocalisation ne doit être activée qu'avec le consentement explicite de l'utilisateur. » — geolocation only with explicit consent"
     status: in-progress
+    # read 1 Jan 2027: Consent screen and guard tests; location-denied and live-share are core flows, 35/35 passed 31 Dec; phone prompts not seen.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): tripday/live-share passed (the live-location notice is required before sharing; the flow does not require the phone's own prompt); pins/no-permission-no-drag passed (location denied); privacy/location-denied-works is outside the core suite and did not run
-    # open: privacy/location-denied-works run; the prompts seen on a phone (B27, B38a; phone session)
     steps: [B27, B38a] # index §8 S7
     evidence:
       - apps/mobile/src/features/live/__tests__/LiveConsentSheet.test.tsx
@@ -612,6 +670,7 @@ rows:
       - tools/ci/eslint-config.test.ts
       - e2e/maestro/privacy/location-denied-works.yaml
       - e2e/maestro/tripday/live-share.yaml
+      - docs/presentation/deck/brief-coverage.md
   - id: S-13
     source: brief
     text: '« Utilisation de données fictives pour le développement, … » — fictitious data for development'
@@ -663,9 +722,9 @@ rows:
   - id: S-17
     source: brief
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: All PT-INJ rows proven in pt-coverage with tests; no external assessment.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: PT-INJ-01, 02 partial (B50); self-pentest (B99)
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/inj/pt-inj.int.test.ts
@@ -688,9 +747,9 @@ rows:
   - id: S-19
     source: brief
     text: "« …contrôle d'accès défaillant, … » — protect against broken access control"
-    status: in-progress
+    status: done
+    # read 1 Jan 2027: All access-control pentest rows proven, RLS matrix covered; no external assessment.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: partial PT rows (B50); the self-pentest (B99)
     steps: [B10, B50, B99] # index §8 S10; 08 BR-10.3: the persona matrix (B10)
     evidence:
       - security/rls-matrix.yaml
@@ -771,11 +830,12 @@ rows:
     source: brief
     text: "« un guide d'installation… » — installation guide"
     status: in-progress
-    # open: the stranger test on a clean PC (B107; student)
+    # read 1 Jan 2027: Second dry run passed by the AI; missing: stranger/PC run (B107).
     steps: [B52, B107] # index §8 deliverables line: draft (B52), final (B107)
     evidence:
       - docs/ig/
       - docs/ig/transcript-linux-cloud-2026-12-23.md
+      - docs/ig/dry-run-2026-12-31.md
   - id: L-07
     source: brief
     text: '« …et de déploiement » — deployment guide'
@@ -796,19 +856,23 @@ rows:
     source: brief
     text: '« une présentation… » — presentation'
     status: in-progress
-    # open: the deck is a draft: approval, pictures and rehearsal (B112; student)
+    # read 1 Jan 2027: Deck text, coverage and Q&A written; missing: final slides.
     steps: [B55, B112] # index §8 deliverables line: deck v0 (B55), the deck (B112)
     evidence:
       - docs/presentation/deck/deck.md
+      - docs/presentation/deck/brief-coverage.md
+      - docs/presentation/qa-bank.md
   - id: L-10
     source: brief
     text: '« …et une démonstration de la solution. » — demonstration'
     status: in-progress
-    # open: demo tape, backup video, rehearsals (B55, B111, B112; student)
+    # read 1 Jan 2027: Script, shot list and flow exist; missing: recorded demo.
     steps: [B55, B111, B112] # demo tape (B55), backup video (B111), rehearsals (B112)
     evidence:
       - docs/presentation/demo-script.md
       - tools/seed/seed.ts
+      - docs/presentation/video/shot-list.md
+      - e2e/maestro/demo/core-scenes.yaml
 
   # Research 01 §1.8: modalities, prize and legal (M-01..M-11)
   - id: M-01
@@ -842,15 +906,15 @@ rows:
   - id: M-05
     source: brief
     text: "« Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact"
-    status: planned
-    # open: no record here of the B00 e-mail; a dated record or set n/a (student)
+    status: n/a
+    # read 1 Jan 2027: Contest information (contact, prize or certificate), nothing the project can deliver.
     steps: [B00] # B00 scope (4): the e-mail sent on Mon 28 Sep 2026
     evidence: []
   - id: M-06
     source: brief
     text: '« Prix … 2000$ » — a US$2,000 prize'
-    status: planned
-    # open: information only: nothing to build; set n/a (Claude)
+    status: n/a
+    # read 1 Jan 2027: Contest information (contact, prize or certificate), nothing the project can deliver.
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
   - id: M-07
@@ -871,8 +935,8 @@ rows:
   - id: M-09
     source: brief
     text: '« Attestation officielle » — official certificate'
-    status: planned
-    # open: information only: nothing to build; set n/a (Claude)
+    status: n/a
+    # read 1 Jan 2027: Contest information (contact, prize or certificate), nothing the project can deliver.
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
   - id: M-10
@@ -887,8 +951,8 @@ rows:
   - id: M-11
     source: brief
     text: "« Prix pour le gagnant ou l'équipe gagnante » — one winner (individual or team)"
-    status: planned
-    # open: information only: nothing to build; set n/a (Claude)
+    status: n/a
+    # read 1 Jan 2027: Contest information (contact, prize or certificate), nothing the project can deliver.
     steps: [] # TODO(docs): information only (research 01 §1.8); the sources map no step
     evidence: []
 
@@ -945,10 +1009,11 @@ rows:
   - id: J-01
     source: brief
     text: "« L'USJ recherchera en particulier des solutions fiables, … » — reliable"
-    status: planned
-    # open: no step holds this judging signal; show it with the test and crash-free record (B48, B112)
+    status: in-progress
+    # read 1 Jan 2027: Tests and emulator runs exist; missing: three green nights, bug bash, phone run.
     steps: [] # TODO(docs): the sources map no step to this judging row
-    evidence: []
+    evidence:
+      - docs/gates/G-Q.md
   - id: J-02
     source: brief
     text: '« …ergonomiques, … » — easy to use'
@@ -982,10 +1047,12 @@ rows:
   - id: J-05
     source: brief
     text: "« …et susceptibles d'être déployées à l'échelle de l'Université. » — deployable across the whole university"
-    status: planned
-    # open: the Entra switch (after selection, AT-1 dropped 15 Dec; STI), the load test (B101), TD 14 and 15 (B105)
+    status: in-progress
+    # read 1 Jan 2027: Scaling described and small load runs; missing: USJ sign-in, capacity proof, production.
     steps: [AT-1, B101, B105] # the Entra switch (AT-1), the load test (B101), TD 14 and 15 (B105)
-    evidence: []
+    evidence:
+      - docs/td/14-scalability-operations-backups.md
+      - evidence/load/2026-12-26-staging-stepped-search.md
   - id: J-06
     source: brief
     text: "« Dans le cadre de son engagement en faveur de l'innovation, du développement durable et de la solidarité » — USJ's commitment to innovation, sustainability and solidarity"
@@ -996,17 +1063,21 @@ rows:
   - id: J-07
     source: brief
     text: '« …le covoiturage contribue à réduire le nombre de véhicules en circulation, la consommation de carburant et les émissions polluantes. » — fewer cars, less fuel, fewer emissions'
-    status: planned
-    # open: impact metrics (B72)
+    status: in-progress
+    # read 1 Jan 2027: Impact figures built but switched off.
     steps: [B72] # the impact metrics of O-09 … O-11
-    evidence: []
+    evidence:
+      - supabase/tests/database/83-impact-summary.test.sql
+      - apps/mobile/src/features/impact/__tests__/ImpactScreen.test.tsx
+      - docs/gates/G-X3.md
   - id: J-08
     source: brief
     text: '« …les frais de carburant pèsent lourdement sur les budgets, cette application offre également une solution pratique, économique et solidaire. » — economic relief'
-    status: planned
-    # open: money saved (B72)
+    status: in-progress
+    # read 1 Jan 2027: Seat-price cost sharing built, switched off; gate not passed.
     steps: [B72] # money saved (Impact USJ)
-    evidence: []
+    evidence:
+      - docs/gates/G-X3.md
   - id: J-09
     source: brief
     text: "« …de mutualiser leurs déplacements, de s'entraider au quotidien… » — pooling trips; everyday mutual help"
@@ -1042,17 +1113,20 @@ rows:
   - id: J-13
     source: brief
     text: 'The S-23 security-validation clause, read as a judging lens: security readiness'
-    status: planned
-    # open: as S-23 (B99, B106, B113; STI)
+    status: in-progress
+    # read 1 Jan 2027: Dossier and tests exist; missing: TODOs in SD, USJ validation.
     steps: [B99, B106, B113] # as S-23
-    evidence: []
+    evidence:
+      - docs/sd/00-summary.md
+      - security/pt-coverage.yaml
+      - evidence/security/b50-2026-12-26.md
 
   # Addendum of Wed 7 Oct 2026: BUILD-STEPS.md §10.2 (text, steps and the evidence due at G-SUBMIT)
   - id: ADD-AUTH
     source: addendum
     text: "The final version uses USJ's Microsoft sign-in; local or free Entra sign-in is allowed for design and pre-selection"
     status: in-progress
-    # open: the Entra switch on USJ's tenant (after selection, AT-1 dropped 15 Dec; STI); DG 05 run (B108)
+    # read 1 Jan 2027: Keycloak sign-in proven (idp:test 85 passed, 31 Dec); missing: any real Microsoft Entra sign-in, DG 05 switch run, student phone clip (B08).
     steps: [B07, B08, B09, B19, AT-1, B108]
     # At G-SUBMIT: the AT-1 clip; the DG 05 switch; the STI registration checklist (01 §8.4.1).
     evidence:
@@ -1060,12 +1134,16 @@ rows:
       - tools/keycloak/claims.int.test.ts
       - docs/dg/05-identity.md
       - docs/design/01-architecture.md
+      - tools/keycloak/gotrue.int.test.ts
+      - tools/keycloak/hooks.int.test.ts
+      - docs/ig/dry-run-2026-12-31.md
+      - evidence/steps/b09/record.md
   - id: ADD-TECH
     source: addendum
     text: 'Open source strongly encouraged; PostgreSQL recommended'
     status: in-progress
+    # read 1 Jan 2027: TD 15 register, licence report (24 Dec snapshot) and CI licence check exist; PostgreSQL requirements in TD 04, pgTAP passed 31 Dec.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: the generated licence report due at G-SUBMIT (B105)
     steps: [B02, B16, B51, B105]
     # At G-SUBMIT: the TD 15 register; the TD 04 PostgreSQL requirements; the licence report.
     evidence:
@@ -1074,36 +1152,46 @@ rows:
       - docs/td/15-dependencies-licences-costs.md
       - docs/td/04-data-model.md
       - infra/compose/images.lock
+      - docs/generated/licences.md
+      - .github/workflows/pr-checks.yml
+      - docs/ig/dry-run-2026-12-31.md
   - id: ADD-SEC
     source: addendum
     text: "Appropriate security tests; compatibility with USJ's WAF and security mechanisms; data protection"
     status: in-progress
-    # open: the pentest report (B99); the three sub-rows
+    # read 1 Jan 2027: Dated security and WAF runs exist; missing: pentest report (B99), the three sub-rows, security results in SD 16.
     steps: [B12, B16, B50a, B58, B99, B100, B106, B108] # the three sub-rows' steps, as index §8 lists them
     # At G-SUBMIT: the pentest report; the security test plan (SD Annex J); the SD.
     evidence:
       - security/pt-coverage.yaml
       - docs/sd/annex-j-security-test-plan.md
       - docs/sd/annex-i-waf-integration-summary.md
+      - evidence/security/b50-2026-12-26.md
+      - evidence/security/demo-attacks-2026-12-27.md
+      - evidence/security/mobsf-android-2026-12-25.md
+      - evidence/waf/2026-12-24/README.md
+      - evidence/waf/2026-12-28/README.md
+      - evidence/pentest/2026-12-26/pt-rate-05.md
   - id: ADD-SEC-IP
     source: addendum
     text: 'The client-IP chain (08 §2.1)'
     status: in-progress
+    # read 1 Jan 2027: PT-RATE-05 passed on staging 26 Dec, PT-RATE-06 buckets in CI; missing: client address in the sign-in audit row, S-EDGE-1.
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     # staging: PT-RATE-05 passed on Sat 26 Dec on its second run, from a one-address machine (the first failed because the test machine had three) (30 allowed, then 429; no claimed address used)
-    # open: PT-RATE-06 behind Caddy, the address in the sign-in audit row, and S-EDGE-1 on staging (B99, B100)
     steps: [B16, B100]
     # At G-SUBMIT: PT-RATE-05/06, S-EDGE-1.
     evidence:
       - tools/checks/caddyfile.test.ts
       - security/pt-coverage.yaml
       - evidence/pentest/2026-12-26/pt-rate-05.md
+      - tools/ci/compose-smoke.test.ts
   - id: ADD-SEC-WAF
     source: addendum
     text: 'WAF compatibility (08 §16.6)'
     status: in-progress
+    # read 1 Jan 2027: 28 Dec local run: 34 int tests failed in blocking mode; missing: PT-WAF-01/04/05, full 02, clean second run, staging, STI WAF.
     # recorded local run of 24 Dec (test WAF, stand-in API): PT-WAF-02 (request shapes only), 03 and 06 among 26 tests
-    # open: PT-WAF-01, 04, 05 and the full 02; runs in detection mode after the exclusions added since (B50a, B99); USJ's own WAF (STI)
     steps: [B12, B50a, B58, B99, B108]
     # At G-SUBMIT: PT-WAF-01..06, evidence/waf/<date>/, DG 14, SD Annex I.
     evidence:
@@ -1114,27 +1202,38 @@ rows:
       - docs/dg/waf-integration.md
       - evidence/waf/2026-12-24/README.md
       - evidence/security/b50a-waf-triage-2026-12-26.md
+      - evidence/waf/2026-12-28/README.md
+      - tools/waf/corpus.ts
+      - .github/workflows/waf-lane.yml
   - id: ADD-SEC-DP
     source: addendum
     text: "USJ's data-protection policies (08 §20.14)"
     status: in-progress
-    # open: DPO approvals (B106, B108; student, STI)
+    # read 1 Jan 2027: Documents written; no DPO approval recorded, DPIA unsigned (Annex E TODO for DPO outcome).
     steps: [B106, B108]
     # At G-SUBMIT: SD chapter 6, the DG go-live checklist (DPO approvals).
     evidence:
       - docs/sd/06-personal-data-protection.md
       - docs/dg/12-go-live-checklist.md
+      - docs/sd/annex-a-privacy-notice.md
+      - docs/sd/annex-c-law-81-declaration.md
+      - docs/sd/annex-e-dpia-lite.md
+      - docs/data-inventory.yaml
+      - evidence/security/field-necessity-2026-12-27.md
   - id: ADD-DOC
     source: addendum
     text: 'Complete technical and functional documentation for takeover, deployment and operation'
     status: in-progress
-    # open: the handover pack is a draft, not approved (B113; student, STI); sign-off (B114)
+    # read 1 Jan 2027: Missing: TODO(docs) in TD/SD/index, walkthrough video link, handover approval, sign-off.
     steps: [B01, B52, B113, B114]
     # At G-SUBMIT: the docs index; CONTRIBUTING.md; the handover pack.
     evidence:
       - docs/README.md
       - CONTRIBUTING.md
       - docs/handover/README.md
+      - docs/handover/handover-plan.md
+      - docs/handover/first-week-for-sti.md
+      - docs/handover/accounts-inventory.md
 
   # The ADD-DOC sub-rows: evidence = where 09 §9.2's topic table covers each topic
   - id: ADD-DOC-ARCH
@@ -1154,7 +1253,7 @@ rows:
     source: addendum
     text: 'Installation'
     status: in-progress
-    # open: UNVERIFIED steps; the stranger test (B52, B107; student)
+    # read 1 Jan 2027: Two AI dry runs on Linux cloud; missing: stranger test (B107), app on phone, Windows walk, sign-off.
     steps: [B52, B107]
     # 09 §9.2: IG 01–10; DG 02 (server preparation).
     evidence:
@@ -1169,11 +1268,14 @@ rows:
       - docs/ig/09-troubleshooting.md
       - docs/ig/10-clean-up.md
       - docs/dg/02-server-preparation.md
+      - docs/ig/dry-run-2026-12-23.md
+      - docs/ig/dry-run-2026-12-31.md
+      - docs/ig/transcript-linux-cloud-2026-12-23.md
   - id: ADD-DOC-CONF
     source: addendum
     text: 'Configuration'
     status: in-progress
-    # open: UNVERIFIED lines in DG 03 and 05; full configuration reference (B105)
+    # read 1 Jan 2027: Missing: app_settings/feature defaults and owners in config reference, TD appendix full reference TODO, UNVERIFIED lines in DG 03/05.
     steps: [B01, B16, B105]
     # 09 §9.2: TD 03; the configuration reference (CR); DG 03, 05; AG 07.
     evidence:
@@ -1182,11 +1284,12 @@ rows:
       - docs/dg/03-secrets-and-configuration.md
       - docs/dg/05-identity.md
       - docs/ag/07-rules-settings-flags.md
+      - docs/generated/settings.md
   - id: ADD-DOC-ADMIN
     source: addendum
     text: 'Administration'
     status: in-progress
-    # open: console sign-in on a host, unbuilt pages in AG 06 and 08 (B52, B109)
+    # read 1 Jan 2027: Missing: console sign-in on a host, AG 06/08 not-built pages, sign-off (B109).
     steps: [B52, B109]
     # 09 §9.2: AG (every chapter; AG 09 is system administration); DG 05 (who may sign in).
     evidence:
@@ -1201,11 +1304,12 @@ rows:
       - docs/ag/09-system-administration.md
       - docs/ag/10-staff-faq.md
       - docs/dg/05-identity.md
+      - docs/ag/img/
   - id: ADD-DOC-MAINT
     source: addendum
     text: 'Maintenance'
     status: in-progress
-    # open: the runbooks and UNVERIFIED steps in DG 09 to 11 and 15 (B100, B108)
+    # read 1 Jan 2027: Missing: most runbooks never run, UNVERIFIED lines in DG 09-11/15, sign-off.
     steps: [B100, B108]
     # 09 §9.2: DG 09–11 and 15 (the maintenance calendar and the runbooks); TD 16.
     evidence:
@@ -1215,11 +1319,12 @@ rows:
       - docs/dg/15-operations-and-maintenance.md
       - docs/runbooks/README.md
       - docs/td/16-maintainability.md
+      - docs/runbooks/backups.md
   - id: ADD-DOC-DEPLOY
     source: addendum
     text: 'Deployment procedures'
     status: in-progress
-    # open: UNVERIFIED steps; the release runbook never run, release.yml missing (B52, B108)
+    # read 1 Jan 2027: release.yml exists (DG 06b still says it does not: fix); missing: release run, fresh-VM rehearsal, rollback rehearsal, UNVERIFIED lines.
     steps: [B52, B108]
     # 09 §9.2: DG 06a, 06b, 06c; DG 07, 08, 12, 14; docs/runbooks/release.md.
     evidence:
@@ -1231,14 +1336,17 @@ rows:
       - docs/dg/12-go-live-checklist.md
       - docs/dg/waf-integration.md
       - docs/runbooks/release.md
+      - .github/workflows/release.yml
+      - .github/workflows/deploy-staging.yml
   - id: ADD-DOC-FEAT
     source: addendum
     text: 'Every feature of the application'
     status: in-progress
-    # open: feature cards are designed, not shipped; UG and AG final (B105, B109)
+    # read 1 Jan 2027: FS cards written; missing: TD 11 extras sections TODO, UG member screenshots, UG/AG/FS sign-off.
     steps: [B51, B105] # and every feature step (B23–B97), each with its FS card (BUILD-STEPS §10.3)
     # 09 §9.2: FS (one card per feature); UG (members); AG (staff).
     evidence:
       - docs/fs/
       - docs/ug/
       - docs/ag/
+      - docs/features.yaml

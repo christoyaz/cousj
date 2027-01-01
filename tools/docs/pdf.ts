@@ -63,6 +63,7 @@ const ERD = 'docs/generated/erd.md';
 
 /** The generated pages the TD's chapters point to: its annexes. */
 const TD_ANNEXES = [
+  'rcm',
   'erd',
   'data-inventory',
   'rpc-catalogue',
@@ -138,6 +139,12 @@ export const DOCUMENTS: PdfDocument[] = [
     title: 'CoUSJ handover plan',
     subtitle: 'Plan de passation',
     output: 'CoUSJ-Handover-Plan',
+  },
+  {
+    sources: ['docs/generated/rcm/synthese.fr.md', 'docs/generated/rcm.md'],
+    title: 'CoUSJ requirements coverage matrix',
+    subtitle: 'Matrice de couverture des exigences',
+    output: 'CoUSJ-Requirements-Coverage-Matrix',
   },
 ];
 
