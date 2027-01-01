@@ -31,7 +31,7 @@ Fuel approvals, rejections and hand entries, electricity prices, exchange rates 
 
 ## Stats
 
-`/stats` shows totals only, no name, e-mail or place: members, trips, seats, seat requests, reliability events, sanctions, reports and a table by campus, for the last 7 or 30 days, since 1 September, or between two dates (at most 366 days). Small counts in some breakdowns and in the campus table show as **< 5** or **Hidden** so that nobody can be singled out (totals across all campuses stay exact), and reports you are a party to are not counted. While `features.impact` is on, the page also shows USJ's published Impact totals of the semester. Reading the page is not recorded.
+`/stats` shows totals only, no name, e-mail or place: members, trips, seats, seat requests, reliability events, sanctions, reports and a table by campus, for the last 7 or 30 days, since 1 September, or between two dates (at most 366 days). Small counts in some breakdowns and in the campus table show as **< 5** or **Hidden** so that nobody can be singled out, and reports you are a party to are not counted. While `features.impact` is on, the page also shows USJ's published Impact totals of the semester. Reading the page is not recorded.
 
 ## Wallet
 
