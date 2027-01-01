@@ -21,7 +21,7 @@ Three layers: zod schemas in `packages/schemas` (the app and console also parse 
 
 - The database functions use static SQL. The only dynamic `EXECUTE` in the migrations re-creates the audit action catalogue while a migration runs, through `format()` with `%L` (`20261222610000_b20_list_audit.sql`, `20261222630000_b40_report_conversation.sql`). CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
 - The API layer (PostgREST) parameterises queries. The one substring search on member data (staff user search) escapes the `LIKE` wildcards.
-- Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written.
+- Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written as Semgrep rules; the raw-`fetch` one exists as a test (`tools/ci/edge-fetch.ts`).
 - **Injection attack tests** run on the local stack and in CI (`tools/pentest/inj/pt-inj.int.test.ts`): PT-INJ-01, 03 and 04 are covered on the local stack; 02 is partial. Malformed requests: `tools/pentest/err/pt-err.int.test.ts` (partial). No ZAP run is recorded, and no run against a deployed host (B50, B99).
 
 The automated cases pass or fail in CI on each change.
@@ -38,7 +38,7 @@ TODO(docs): the SQL-injection results of the self-test (B99).
 
 - No Edge Function fetches an address supplied by a member.
 - The routing call goes through `safeFetch` (`packages/net/src/safe-fetch.ts`): an allow-list of origins, plain HTTP only for internal names, no redirects, a 5 s time-out, a 1 MiB cap and a content-type check (`safe-fetch.test.ts`).
-- The other outbound calls (Expo Push, the project's own API and Storage) use `fetch` with a time-out to addresses taken from server configuration, not through `safeFetch`. The design's Semgrep rule that would forbid a raw `fetch` (08 §15.5) is not written.
+- The other outbound calls (Expo Push, the project's own API and Storage) use `fetch` with a time-out to addresses taken from server configuration, not through `safeFetch`. The rule that forbids a raw `fetch` (08 §15.5) is a test over the functions' syntax tree (`tools/ci/edge-fetch.ts`, `edge-fetch.test.ts`), not a Semgrep rule; it allows three files, the push sender among them.
 - The routing engine (OSRM) has a compose service behind an off profile, with no published port; a graph was installed on staging on 26 December 2026 ([TD chapter 09](../td/09-matching-maps-routing.md), [ADR 0024](../adr/0024-routing-engine-image.md)).
 
 ## Errors

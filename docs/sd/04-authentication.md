@@ -88,7 +88,7 @@ These are proven by unit tests. No inspection of a real device is recorded.
 
 ## Step-up
 
-Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. Forcing the provider to ask for the password again is **not built** (step B19), and the account deletion request requires the same recent sign-in (the app's delete screen asks for that sign-in again when needed); withdrawal waits for the wallet.
+Sensitive staff actions (granting or removing roles, bans and lifting them, wallet and `auth.*` settings) need a sign-in of the current session that is at most 10 minutes old (`private.assert_recent_sso`). The check measures the time of the last identity-provider sign-in. The app's account-deletion screen asks the provider to ask for the password again (`prompt=login`, `max_age=0`, `apps/mobile/src/features/auth/sign-in.ts`); no run shows a real provider forcing it, and the console does not ask (step B19). Also, the account deletion request requires the same recent sign-in (the app's delete screen asks for that sign-in again when needed); withdrawal waits for the wallet.
 
 Staff also need a second factor: the server requires an `aal2` session unless the database owner turns the setting off. The console's `/mfa` page enrols a TOTP authenticator or checks it (`apps/console/src/pages/mfa/`, component tests). TOTP enrolment and verification are on in the local configuration (`supabase/config.toml`), and the spec above enrols and verifies a code on that stack. No sign-in on a host is recorded.
 
