@@ -67,7 +67,7 @@ function Row({
       testID="trip.changes.row"
       style={{ flexDirection: 'row', gap: theme.space['4'], alignItems: 'flex-start' }}
     >
-      <AppIcon name={icon} size="stripLarge" color="onSurfaceVariant" />
+      <AppIcon name={icon} color="onSurfaceVariant" />
       <View style={{ flex: 1 }}>
         <AppText role="caption" style={{ color: theme.colors.onSurfaceVariant }}>
           {label}
@@ -76,7 +76,7 @@ function Row({
           {old === null ? null : (
             <>
               <AppText
-                role="secondary"
+                role="body"
                 style={{ color: theme.colors.onSurfaceVariant, textDecorationLine: 'line-through' }}
               >
                 {old}
@@ -84,7 +84,9 @@ function Row({
               <AppIcon name="direction.toCampus" size="sm" color="onSurfaceVariant" />
             </>
           )}
-          <AppText role="cardTitle">{now}</AppText>
+          <AppText role="sectionTitle" accessibilityRole="text">
+            {now}
+          </AppText>
         </View>
       </View>
     </View>
@@ -174,7 +176,7 @@ export function TripChangeSheet({
           : moved('time', t('trip.changes.departure'), rows.departure)}
         {pickup === null ? null : (
           <Row
-            icon="pin.account"
+            icon="pin.mine"
             label={t('trip.changes.pickup')}
             old={null}
             now={pickupText}
@@ -214,7 +216,7 @@ export function TripChangeSheet({
         />
         <AppButton
           size="lg"
-          variant="destructiveOutlined"
+          variant="tertiary"
           label={t('trip.changes.cancelFree')}
           disabled={ready === null || keeping || offline}
           onPress={() => {

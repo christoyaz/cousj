@@ -34,18 +34,6 @@ describe('wrapUpView title', () => {
     expect(view.title).toEqual({ key: 'wrapup.title', params: { campus: 'CST', time: '07:52' } });
   });
 
-  it("shows the campus's code in the title and says its name aloud (the M40 board)", () => {
-    const view = wrapUpView(wrapUp([seat()]), {
-      viewer: 'driver',
-      campus: 'CST Mar Roukoz',
-      campusCode: 'CST',
-      direction: 'to_campus',
-      now: NOW,
-    });
-    expect(view.title.params.campus).toBe('CST');
-    expect(view.title.spoken?.campus).toBe('CST Mar Roukoz');
-  });
-
   it('does not name the campus for a trip from it (the end is the passenger drop-offs)', () => {
     const view = wrapUpView(wrapUp([seat()]), {
       viewer: 'passenger',

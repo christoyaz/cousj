@@ -185,7 +185,6 @@ export function TripRoute() {
         viewer={trip.relation === 'driver' ? 'driver' : 'passenger'}
         direction={trip.direction}
         campus={trip.campus.shortName}
-        campusCode={trip.campus.code}
         closed={closed}
         absent={absent}
         early={driverMarked}

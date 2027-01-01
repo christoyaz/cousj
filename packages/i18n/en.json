@@ -2346,7 +2346,6 @@
   "tripday.next": "Next stop · {{time}}",
   "tripday.next.a11y": "Next stop at {{time}}",
   "tripday.row": "Stop {{n}} · about {{time}}",
-  "tripday.row.at": "{{place}} · {{time}}",
   "tripday.row.dropoff": "Drop-off · about {{time}}",
   "tripday.row.noTime": "Stop {{n}}",
   "tripday.noNext": "No more stops",

@@ -18,13 +18,7 @@ import { withAlpha } from './colour';
 import { RIPPLE, hiddenFromAccessibility } from './state';
 
 export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'tertiary'
-  | 'text'
-  | 'destructive'
-  | 'destructiveText'
-  | 'destructiveOutlined';
+  'primary' | 'secondary' | 'tertiary' | 'text' | 'destructive' | 'destructiveText';
 export type ButtonSize = 'md' | 'lg';
 
 /** The fill and the ink of each variant, as Paper's Button paints its mode (07 §5.1's table). */
@@ -35,7 +29,6 @@ const LOOK: Record<ButtonVariant, { fill: IconColour | 'transparent'; ink: IconC
   text: { fill: 'transparent', ink: 'link' }, // text, ext.link ink
   destructive: { fill: 'error', ink: 'onError' }, // contained, error colours
   destructiveText: { fill: 'transparent', ink: 'error' }, // text, in the error ink
-  destructiveOutlined: { fill: 'surface', ink: 'error' }, // outlined as tertiary, in the error ink (M32)
 };
 
 export interface AppButtonProps {
@@ -80,7 +73,6 @@ export function AppButton({
   const look = LOOK[variant];
   const ink = inactive ? theme.colors.onSurfaceDisabled : theme.colors[look.ink];
   const textual = variant === 'text' || variant === 'destructiveText';
-  const outlined = variant === 'tertiary' || variant === 'destructiveOutlined';
   const role: TextRole = largeLabel
     ? 'buttonLarge'
     : textual
@@ -91,13 +83,13 @@ export function AppButton({
   const fill =
     look.fill === 'transparent'
       ? 'transparent'
-      : inactive && !outlined
+      : inactive && variant !== 'tertiary'
         ? theme.colors.surfaceDisabled
         : theme.colors[look.fill];
   const surface: ViewStyle = {
     backgroundColor: fill,
     borderRadius: theme.radius.full,
-    borderWidth: outlined ? 1 : 0,
+    borderWidth: variant === 'tertiary' ? 1 : 0,
     borderColor: inactive ? theme.colors.surfaceDisabled : theme.colors.outline,
     alignSelf: size === 'lg' ? 'stretch' : undefined,
   };
