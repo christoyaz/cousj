@@ -11,7 +11,7 @@
 | Console pages | C07, C08 |
 | Settings | — |
 | Notifications | trip.holiday_prompt |
-| Test flows | config.spec |
+| Test flows | campuses.spec, campus-form.spec, calendar.spec |
 | Brief and addendum rows | O-12, O-13, ADD-DOC-FEAT |
 | Status | shipped |
 

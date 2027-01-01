@@ -7,7 +7,7 @@
 | Group | extras |
 | Actors | driver, passenger, member, moderator, admin, system |
 | Steps | B68, B69, B70, B71, B72, B73 |
-| Screens | M57, M11, M15, M19, M23, M26, M27, M29 |
+| Screens | M57, M11, M15, M15b, M19, M23, M26, M27, M29 |
 | Console pages | C02, C12, C13, C14 |
 | Settings | features.impact, features.pricing, limits.price_reads_per_10min, limits.price_breakdowns_per_10min, limits.price_previews_per_10min |
 | Notifications | vehicle.review_decided, staff.fuel_price_pending, staff.fuel_price_failed |

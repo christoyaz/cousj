@@ -11,7 +11,7 @@
 | Console pages | C09, C10 |
 | Settings | profile, auth.provider, app.min_version, app.maintenance, app.environment_label, map.tiles_source, map.tiles_url, map.glyphs_url, map.sprite_url, support.contact_email, eta.tod_factors, features.impact, features.live_location, features.vehicles, features.pricing, features.ratings, features.urgence, features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
 | Notifications | — |
-| Test flows | config.spec |
+| Test flows | settings.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
 | Status | shipped |
 
