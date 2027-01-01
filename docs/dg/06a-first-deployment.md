@@ -101,7 +101,7 @@ A new production host has **no legal text**, so no member can finish first run. 
 No administrator can publish the first ones from the console, because a forward migration is how a new installation gets them (`private.publish_legal_document`, migration `20261223135000_b45_reference_data.sql`). Do this **after** the first deployment has succeeded, when `app.env` is already set. None of it has been run (UNVERIFIED).
 
 1. USJ's legal service or DPO approves the three texts (chapter 12, row 4.5). The function refuses a text marked as a draft, or holding an unfilled `[blank]`.
-2. Add one new migration to the repository your host deploys from, named with a version newer than the latest one (`supabase/migrations/<YYYYMMDDHHMMSS>_legal_texts.sql`). It publishes the charter first, then the privacy notice, then the live-location notice. The guard keeps them off staging and local hosts, whose demo texts use the same version numbers:
+2. Put the text in **USJ's own copy of the repository**, not in the project's public one: a migration there would also change the demo's public pages and fail the project's tests. In that copy, add one new migration, newer than the latest (`supabase/migrations/<YYYYMMDDHHMMSS>_b108_legal_texts.sql`). It publishes the charter first, then the privacy notice, then the live-location notice. The version numbers are ones the demo never uses; the guard keeps the texts off staging and local hosts:
 
    ```sql
    do $migration$
@@ -109,21 +109,22 @@ No administrator can publish the first ones from the console, because a forward 
      if coalesce(current_setting('app.env', true), '') <> 'production' then
        return;
      end if;
-     perform private.publish_legal_document(null, 'charter', 'charter@v1', 'Charter',
-       $text$<the approved charter, in Markdown>$text$, 'Approved by <who> on <date>.');
-     perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v1', 'Privacy notice',
-       $text$<the approved privacy notice>$text$, 'Approved by <who> on <date>.');
-     perform private.publish_legal_document(null, 'live_location_notice', 'live_location@v1',
+     perform private.publish_legal_document(null, 'charter', 'charter@v100', 'Charter',
+       $legal$<the approved charter, in Markdown>$legal$, 'Approved by <role> on <date>.');
+     perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v100', 'Privacy notice',
+       $legal$<the approved privacy notice>$legal$, 'Approved by <role> on <date>.');
+     perform private.publish_legal_document(null, 'live_location_notice', 'live_location@v100',
        'Live location while you drive',
-       $text$<the approved live-location notice>$text$, 'Approved by <who> on <date>.');
+       $legal$<the approved live-location notice>$legal$, 'Approved by <role> on <date>.');
    end
    $migration$;
    ```
 
-   `<who>` is a role, not a person's name: the repository is public. A test of the public pages (`tools/www/build.test.ts`) turns red on a new migration that mentions the legal texts until it has been read and listed there, and when a published text and its page differ (`pnpm www:gen` rebuilds the pages).
+   Keep the `$legal$` quotes: the page builder (`pnpm www:gen`) reads no other. Write the date as `2027-01-12` or in words; the function reads eight digits joined by dots or by dashes in the reverse order (`12-01-2027`) as a phone number and refuses the reason. Give a role, not a person's name.
 
-3. Deploy that commit (chapter 06b). A migration runs once: if it was skipped because `app.env` was not `production`, it does not run again, and a new migration is needed.
-4. **Check**, as the database administrator:
+3. That copy's tests will now turn red, and need USJ's own values: `tools/www/build.test.ts` lists the migrations that mention the legal texts, and holds the latest notice to `docs/sd/published/` and the versions in `tools/seed/seed.ts`; `pnpm www:gen` also needs the notice to keep the line `- Contact for questions and requests about your data: <address>` and a paragraph that starts `**What happens at once.**`.
+4. Deploy that commit (chapter 06b). `deploy.sh` fetches the project's public repository unless told otherwise, so give USJ's copy **on every deployment**: `sudo COUSJ_REPO_URL=<the copy's URL> /opt/cousj/bin/deploy.sh <40-hex commit>` (UNVERIFIED: not run on a host). A migration runs once: if it was skipped because `app.env` was not `production`, it does not run again, and a new migration is needed.
+5. **Check**, as the database administrator:
 
    ```sql
    select kind, version, published_at from public.legal_documents order by kind, published_at;
