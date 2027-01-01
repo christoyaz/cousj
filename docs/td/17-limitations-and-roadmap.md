@@ -31,7 +31,7 @@ State of main on 24 Dec 2026. Step statuses in [steps.md](../steps.md) lag behin
 | Extras X1 to X7    | some built in part or whole behind flags, none switched on ([chapter 11](11-extras.md))                                                                                                                                                                                                                     |
 | Testing            | no run of the whole Maestro set has passed (some flows have passed on an emulator); no recorded run of the Expo build workflow; no iOS result; load test only partly run (B101); no penetration-test report (B99, local attack tests only); no accessibility results table (B102); no usability test (B103) |
 | Operations         | a scheduled staging backup passed on 24 Dec (reported by the project owner and logged in `docs/notes/b51-catch-up-3.md`; no run output is kept); restore drill run locally only, not on the host; runbooks of B100 written, most never run                                                                  |
-| Documentation      | generated catalogues of settings, notifications and the RCM not built; [rcm.yaml](../rcm.yaml) statuses lag                                                                                                                                                                                                 |
+| Documentation      | some parts of the documents are still marked `TODO(docs)` (`pnpm docs:check` counts them)                                                                                                                                                                                                                   |
 
 ## Accepted risks and open issues
 
