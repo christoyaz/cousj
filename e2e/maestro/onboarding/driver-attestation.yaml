@@ -128,13 +128,7 @@ tags:
     timeout: 30000
 - assertVisible: 'Live location while you drive'
 - takeScreenshot: onb-01-live-consent
-- extendedWaitUntil:
-    visible:
-      id: 'live-consent-confirm'
-      enabled: true
-    timeout: 30000
-- tapOn:
-    id: 'live-consent-confirm'
+- runFlow: ../common/accept-live-notice.yaml
 - extendedWaitUntil:
     visible: 'Your trip is published'
     timeout: 60000

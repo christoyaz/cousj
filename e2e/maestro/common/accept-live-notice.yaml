@@ -1,0 +1,16 @@
+# Sub-flow: the live-location notice (M38) is up; share. At large text the button starts below the screen, so the
+# sheet is scrolled to it; a button that cannot be reached, or a notice that stays, fails here.
+appId: app.cousj.dev
+---
+- scrollUntilVisible:
+    element:
+      id: 'live-consent-confirm'
+      enabled: true
+    centerElement: true # clear of the system bar, where a tap is Home
+    timeout: 60000
+- tapOn:
+    id: 'live-consent-confirm'
+- extendedWaitUntil:
+    notVisible:
+      id: 'live-consent'
+    timeout: 15000
