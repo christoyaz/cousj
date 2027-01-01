@@ -45,11 +45,9 @@ tags:
       # fresh install or cleared app data), or the phone never asks and the notice is not due.
       - extendedWaitUntil:
           visible:
-            id: 'live-consent-confirm'
-            enabled: true
+            id: 'live-consent'
           timeout: 15000
-      - tapOn:
-          id: 'live-consent-confirm'
+      - runFlow: ../common/accept-live-notice.yaml
       # The foreground location permission, then (Android 13 and up) notifications.
       - extendedWaitUntil:
           visible: 'While using the app'
