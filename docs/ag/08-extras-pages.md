@@ -49,9 +49,7 @@ _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo dat
 
 `/wallet` shows **TEST MODE: pretend money. No real money moves.** and whether paid rides are on. Its one action is **Turn paid rides off**: a reason, the words `PAID RIDES OFF` typed, and a recent sign-in (less than 10 minutes old by default). Every held share goes back to its passenger, who is told, and bookings stay with no money held. It is recorded. The page cannot turn paid rides on.
 
-![Wallet page in test mode](img/08-wallet.png)
-
-_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an admin._
+**Known fault, found on 1 Jan 2027:** the page asks for the setting under the wrong group, so it shows an error where it should say whether paid rides are on. The off button still shows.
 
 ## Unusual searching
 

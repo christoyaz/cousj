@@ -154,7 +154,6 @@ test('the admin’s pages: staff and roles', async ({ page }) => {
   await page.getByRole('tab', { name: en('console.pricing.tab.rules') }).click();
   await page.waitForLoadState('networkidle');
   await shoot(page, '08-cost-share-rules');
-  await visit(page, 'console.wallet.title', '08-wallet');
 });
 
 // A new sign-in reads the switches again, so the menu now shows Stats.

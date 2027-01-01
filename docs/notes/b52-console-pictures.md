@@ -6,7 +6,7 @@ Administration guide: console screenshots for chapters 02 to 09, taken again aft
 
 ### Changed
 
-- The administration guide's screenshots were retaken, and eleven pages that had none now have one.
+- The administration guide's screenshots were retaken, and ten pictures of pages that had none were added.
 
 ## AI-USAGE
 

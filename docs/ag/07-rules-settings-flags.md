@@ -13,7 +13,7 @@
 
 ![Rules page as a moderator reads it](img/07-rules.png)
 
-_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator. The demo data shortens `contest.window` to 3 minutes; the shipped default is 24 hours._
 
 ![App settings with the feature switches](img/07-app-settings.png)
 
