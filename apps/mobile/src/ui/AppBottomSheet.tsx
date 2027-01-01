@@ -70,13 +70,17 @@ export interface SnapInput {
   bar: number;
   /** The peek content's height, under the handle row. */
   peek: number;
+  /** False when nothing scrolls the summary (the screen's own list): it is then never capped. */
+  scrolls?: boolean;
 }
 
 /**
  * The sheet's three heights, from the bottom of the screen (the bar is under the sheet's lower part): the
  * fitted peek; the half, its top at mid-screen; the full, its top under the 48 dp back button and the
  * attribution line (the status bar + 8 + 48 + 8 + 24 + 8 = 96: 120 of 800 on Android, as drawn). They stay in
- * order when the peek is tall (large text).
+ * order when the peek is tall (large text). A summary too tall even for the full height is capped: the peek goes
+ * to mid-screen (never less than one target of summary over the bar), the half halfway to full, and the rest of
+ * the summary scrolls at full.
  */
 export function sheetSnapPoints({
   screen,
@@ -84,8 +88,15 @@ export function sheetSnapPoints({
   bar,
   peek,
   head = 0,
+  scrolls = true,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
+  const under = Math.round(screen - insetTop - 96);
+  const mid = Math.round((screen + head) / 2);
+  const capped = Math.max(mid, Math.round(HANDLE_ROW + bar) + HANDLE_ROW);
+  if (scrolls && peekHeight > under - 2 && capped < under - 2) {
+    return [capped, Math.round((capped + under) / 2), under];
+  }
   const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
   const small = Math.min(peekHeight, full - 2);
   const half = Math.min(Math.max(Math.round((screen + head) / 2), small + 1), full - 1);
@@ -150,6 +161,7 @@ export function AppBottomSheet({
     insetTop: insets.top,
     bar: barHeight,
     peek: peekHeight + (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)),
+    scrolls,
   });
 
   // The screen hears the height the sheet rests at, again when a measure changes it.
