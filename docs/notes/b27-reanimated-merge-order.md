@@ -1,0 +1,24 @@
+# b27-reanimated-merge-order
+
+A pnpm patch for Reanimated 4.5.1 on Android: when one commit holds two updates of a view, the newest wins, not the
+oldest (upstream pull request 10052). It is the likely cause, not a proven one, of a sheet that vanished behind its
+scrim in Android run 53188859582. ADR 0036.
+
+## CHANGELOG
+
+### Fixed
+
+- B27: on Android, a view that gets two animated updates at once shows the newer one (a patch for Reanimated; the
+  likely cause of a bottom sheet that vanished while its scrim stayed).
+
+## AI-USAGE
+
+| Date           | Step | What was done                                                                              |
+| -------------- | ---- | ------------------------------------------------------------------------------------------ |
+| Sat 2 Jan 2027 | B27  | Cloud thread (Claude Opus): the Reanimated merge-order patch, its check test and ADR 0036. |
+
+## decisions-log
+
+| Date           | Id  | Decision                                                                                                                                                                                            | Where    |
+| -------------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Sat 2 Jan 2027 | B27 | Decided by Claude: carry upstream's one-line merge-order fix as a pnpm patch of Reanimated 4.5.1, not an upgrade to 4.5.4 or later, which changes much more native code just before the submission. | ADR 0036 |

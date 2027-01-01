@@ -1,0 +1,13 @@
+diff --git a/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp b/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp
+index 743532cf9b9c0556fb57dfc4e47deb961a39e358..413d253fcd09ac293dac1fdd0b4b846316f2cdc7 100644
+--- a/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp
++++ b/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp
+@@ -25,7 +25,7 @@ mergeProps(const ShadowNode &shadowNode, const PropsMap &propsMap, const ShadowN
+   if (propsVector.size() > 1) {
+     folly::dynamic newPropsDynamic = folly::dynamic::object;
+     for (const auto &props : propsVector) {
+-      newPropsDynamic = folly::dynamic::merge(props.operator folly::dynamic(), newPropsDynamic);
++      newPropsDynamic = folly::dynamic::merge(newPropsDynamic, props.operator folly::dynamic());
+     }
+     return shadowNode.getComponentDescriptor().cloneProps(propsParserContext, newProps, RawProps(newPropsDynamic));
+   }

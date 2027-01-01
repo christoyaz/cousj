@@ -48,6 +48,7 @@ An ADR is required for:
 | [0033](0033-ios-sign-in-alert.md)                 | Trap F3: the signed-in iOS flows tap "Continue" on the system's sign-in alert                                                                     | accepted, Fri 25 Dec 2026 | B21                    |
 | [0034](0034-trivy-image-scan.md)                  | Trivy, a pinned binary, scans the pinned container images                                                                                         | accepted, Sun 27 Dec 2026 | B100                   |
 | [0035](0035-vendored-jpeg-js.md)                  | jpeg-js 0.4.4 vendored into the Edge Functions for the photo upload                                                                               | accepted, Thu 24 Dec 2026 | B58                    |
+| [0036](0036-reanimated-merge-order-patch.md)      | A pnpm patch for react-native-reanimated: the newest update of a view wins on Android                                                             | accepted, Sat 2 Jan 2027  | B27                    |
 
 ## Named by the design, not written yet
 
