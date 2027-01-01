@@ -41,7 +41,7 @@ import { PublishReviewScreen } from './PublishReviewScreen';
 
 const REF = 'M20';
 /** The small map's height, in dp (05 M20: a preview above the facts, not a full page). */
-const MAP_HEIGHT = 200;
+const MAP_HEIGHT = 168;
 
 // A draft that lost a part cannot be sent; M16's Next keeps this from happening.
 const INCOMPLETE: RpcResult<PublishedTrip> = {

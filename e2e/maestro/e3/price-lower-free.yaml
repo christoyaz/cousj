@@ -2,7 +2,7 @@
 # cost share per seat, cannot raise it, reads how it is calculated, lowers it, publishes, then opens Profile, Your
 # impact, and finds the figures for all of USJ. Persona: karim.haddad (the default).
 # State it needs: the local stack; a fresh `pnpm demo:reset --target local`; then, on the LOCAL database only,
-# features.vehicles and features.pricing on and a car for Karim. On the Android lane the reset is --reset's and the rest
+# features.vehicles, features.pricing and features.impact on and a car for Karim. On the Android lane the reset is --reset's and the rest
 # tools/ci/maestro-run.ts's flowSql (only with --reset).
 # The car is a 2026 Picanto from the car list, not the script's 2021 one, and the route is the flow's own, not the
 # script's 20.3 km: the demo data has neither yet.
@@ -175,7 +175,7 @@ tags:
 - pressKey: back
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 # Your impact, with the figures for all of USJ.
 - tapOn: 'Profile.*'

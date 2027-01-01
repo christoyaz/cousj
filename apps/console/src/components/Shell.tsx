@@ -1,11 +1,31 @@
-// The console shell (design 06 §8.1, §3.3): the top bar with the product name and the environment badge,
-// the sidebar (a menu button opens it under 1024 px, Tailwind's lg) and the content area. The sidebar holds one
+// The console shell (design 06 §8.1, §3.3): a navy sidebar with the product name, the environment badge, the
+// sections and the staff member (a navy top bar under 1024 px, Tailwind's lg, where a menu button opens the
+// sections) and the content area. The sidebar holds one
 // link per page that has landed, without the admin-only pages unless the caller is known to be an admin (06 §5.1; the
-// server decides again), and the two queues carry a count from admin_overview(). The « MODE TEST » banner, the staff
-// member's name and Sign out are in the top bar (B19); the banner comes with the steps that give it its data.
+// server decides again), and the two queues carry a count from admin_overview(). The « MODE TEST » banner
+// comes with the steps that give it its data.
 import { adminOverview } from '@cousj/api-client';
 import { tk } from '@cousj/i18n';
 import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Ban,
+  CalendarDays,
+  CarFront,
+  Car,
+  ChartColumn,
+  Flag,
+  Fuel,
+  History,
+  LayoutDashboard,
+  Scale,
+  School,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+  Wallet,
+  ScanSearch,
+} from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
@@ -13,27 +33,28 @@ import { useConsoleClient } from '../api/client-context';
 import { ReadFailure, unwrap } from '../api/read-failure';
 import { useStaff } from '../auth/useStaff';
 import type { AppEnv, Config } from '../config';
-import { EnvBadge } from './EnvBadge';
 import { SignOut } from './SignOut';
 
 const POLL_MS = 60_000;
 const REFUSED = new Set(['forbidden', 'mfa_required', 'reauth_required']);
 
 const SECTIONS = [
-  { to: '/', label: tk('console.overview.title') },
-  { to: '/reports', label: tk('console.reports.title'), queue: 'reports' },
-  { to: '/contests', label: tk('console.contests.title'), queue: 'contests' },
-  { to: '/car-reviews', label: tk('console.carReviews.title'), flag: 'vehicles' },
-  { to: '/users', label: tk('console.shell.nav.users') },
-  { to: '/sanctions', label: tk('console.sanctions.title') },
-  { to: '/campuses', label: tk('console.campuses.title') },
-  { to: '/calendar', label: tk('console.calendar.title') },
-  { to: '/staff', label: tk('console.staff.title'), admin: true },
-  { to: '/pricing', label: tk('console.pricing.sections'), admin: true },
-  { to: '/stats', label: tk('console.stats.title'), flag: 'admin_stats' },
-  { to: '/rules', label: tk('console.rules.title') },
-  { to: '/audit', label: tk('console.auditLog.title'), admin: true },
-  { to: '/settings', label: tk('console.settings.title'), admin: true },
+  { to: '/', label: tk('console.overview.title'), icon: LayoutDashboard },
+  { to: '/reports', label: tk('console.reports.title'), icon: Flag, queue: 'reports' },
+  { to: '/contests', label: tk('console.contests.title'), icon: Scale, queue: 'contests' },
+  { to: '/car-reviews', label: tk('console.carReviews.title'), icon: Car, flag: 'vehicles' },
+  { to: '/users', label: tk('console.shell.nav.users'), icon: Users },
+  { to: '/sanctions', label: tk('console.sanctions.title'), icon: Ban },
+  { to: '/search-flags', label: tk('console.searchFlags.title'), icon: ScanSearch },
+  { to: '/campuses', label: tk('console.campuses.title'), icon: School },
+  { to: '/calendar', label: tk('console.calendar.title'), icon: CalendarDays },
+  { to: '/staff', label: tk('console.staff.title'), icon: ShieldCheck, admin: true },
+  { to: '/pricing', label: tk('console.pricing.sections'), icon: Fuel, admin: true },
+  { to: '/wallet', label: tk('console.wallet.title'), icon: Wallet, admin: true },
+  { to: '/stats', label: tk('console.stats.title'), icon: ChartColumn, flag: 'admin_stats' },
+  { to: '/rules', label: tk('console.rules.title'), icon: SlidersHorizontal },
+  { to: '/audit', label: tk('console.auditLog.title'), icon: History, admin: true },
+  { to: '/settings', label: tk('console.settings.title'), icon: Settings, admin: true },
 ] as const;
 
 function Sections() {
@@ -73,28 +94,30 @@ function Sections() {
     contests: counts?.contests.open ?? 0,
   };
   return (
-    <ul className="grid gap-1 p-2">
+    <ul className="grid gap-1 p-3">
       {SECTIONS.filter(
         (section) =>
           (admin || !('admin' in section)) &&
           (!('flag' in section) || staff?.flags[section.flag] === true),
       ).map((section) => {
         const count = 'queue' in section ? waiting[section.queue] : 0;
+        const Icon = section.icon;
         return (
           <li key={section.to}>
             <NavLink
               to={section.to}
               end={section.to === '/'}
-              className="flex min-h-12 items-center justify-between gap-2 rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+              className="flex min-h-12 items-center gap-3 rounded-md px-3 font-medium hover:underline scroll-my-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-card aria-[current=page]:bg-card aria-[current=page]:text-primary"
             >
-              {t(section.label)}
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              <span className="flex-1">{t(section.label)}</span>
               {'queue' in section && unknown ? (
                 // A failed count is not an empty queue: say it is unknown (the old answer is not shown).
                 <>
                   {' '}
                   <span
                     aria-hidden="true"
-                    className="rounded-full border border-border px-2 text-sm"
+                    className="rounded-full border border-current px-2 text-sm"
                   >
                     {t('console.shell.nav.countUnknownMark')}
                   </span>
@@ -105,7 +128,7 @@ function Sections() {
                   {' '}
                   <span
                     aria-hidden="true"
-                    className="rounded-full border border-border px-2 text-sm"
+                    className="rounded-full bg-destructive px-2 text-sm font-semibold text-destructive-foreground"
                   >
                     {count}
                   </span>
@@ -157,12 +180,12 @@ export function Shell({
   );
   const product = t('console.shell.productName');
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen bg-page font-sans text-foreground lg:flex">
       <title>{page === undefined ? product : `${t(page.label)} · ${product}`}</title>
-      <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
+      <header className="flex flex-wrap items-center gap-3 bg-primary px-4 py-2 text-accent lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-1 lg:self-start lg:px-0 lg:py-0">
         <button
           type="button"
-          className="min-h-12 min-w-12 rounded-md px-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+          className="min-h-12 min-w-12 rounded-md px-3 text-primary-foreground hover:underline focus-visible:outline-2 focus-visible:outline-card lg:hidden"
           aria-expanded={menuOpen}
           aria-controls={navId}
           onClick={() => {
@@ -171,20 +194,24 @@ export function Shell({
         >
           {t('console.shell.menu')}
         </button>
-        <span className="text-lg font-semibold">{t('console.shell.productName')}</span>
-        <EnvBadge appEnv={appEnv} />
-        <SignOut idpEndSessionUrls={idpEndSessionUrls} />
-      </header>
-      <OfflineNotice />
-      <div className="lg:flex">
+        <div className="flex flex-wrap items-center gap-3 lg:px-4 lg:pt-4">
+          <span className="rounded-tile bg-card p-2 text-primary">
+            <CarFront aria-hidden="true" className="size-5" />
+          </span>
+          <span className="text-lg font-semibold text-primary-foreground">{product}</span>
+        </div>
         <nav
           id={navId}
           aria-label={t('console.shell.navigation')}
-          className={`${menuOpen ? 'block' : 'hidden'} border-e border-border lg:block lg:min-h-screen lg:w-64`}
+          className={`${menuOpen ? 'block' : 'hidden'} w-full lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto`}
         >
           <Sections />
         </nav>
-        <main className="min-w-0 flex-1 p-6">{children ?? <Outlet />}</main>
+        <SignOut idpEndSessionUrls={idpEndSessionUrls} appEnv={appEnv} />
+      </header>
+      <div className="min-w-0 flex-1">
+        <OfflineNotice />
+        <main className="p-6">{children ?? <Outlet />}</main>
       </div>
     </div>
   );

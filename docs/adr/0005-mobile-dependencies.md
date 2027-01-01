@@ -71,8 +71,13 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
    - `node-forge` (the 1.4.0 and 1.4.1 advisories, GHSA-86w9-cpqp-85rv among them): `node-forge: 1.4.4`
      (1.4.1 from Tue 3 Nov 2026, #60; 1.4.3 from Wed 11 Nov 2026, #70; 1.4.4 from Tue 1 Dec 2026, for
      GHSA-w73w-hhm4-q25p, 8 days old, the same maintainers, no install script and no provenance on
-     either version). Expo's CLI and its code-signing package use it, in development and CI only, never
-     in the app.
+     either version). `node-forge: 1.5.0` from Mon 28 Dec 2026, for GHSA-4f24-j528-49r3 and the other advisories of
+     27 Dec (in the root lockfile and the EAS CLI one): 1 day old, so a `minimumReleaseAgeExclude` entry,
+     as for `cross-spawn` below: the same publisher as 1.4.4, no dependencies, no install script and no
+     provenance on either version; of its 59 files, 53 are byte-identical to tag v1.5.0 and the other 6
+     are the `dist/` bundles, built at publish and not in the repository (nothing here loads them: the
+     package's entry point is `lib/`). The exclusion goes once 1.5.0 is older than 7 days. Expo's CLI and
+     its code-signing package use it, in development and CI only, never in the app.
    - `glob` (GHSA-3g3m-2fjr-6pw4) and `minimatch` (GHSA-g3hv-75wg-m249), from Mon 16 Nov 2026
      (`evidence/deps/osv-december.md`): Expo 57.0.32 moves its own tooling to glob 14 and minimatch 11. Two
      overrides move the users left behind: `@expo/fingerprint>glob: 14.0.6` (14.0.4 until Tue 1 Dec 2026,
@@ -125,6 +130,20 @@ hooks plugin carry its rules) and `eslint-plugin-react-native-a11y` (09 §2.6: r
      has Babel transform `plist/`. Development and CI only, never the app. The `-` override goes with
      `jest-expo`'s dependency on jsdom 20 or if the web preset is used; the plist one when xcode or
      simple-plist asks for plist 5.
+   - The advisories of Thu 31 Dec 2026 (47 in the two lockfiles, on `glob`, `minimatch`,
+     `@isaacs/nonrecursive-glob-match`, `ws`, `js-yaml` and `tar`): `@expo/fingerprint>glob: 15.0.14`,
+     `glob@7: 15.0.14`, `glob@14: 15.0.14` (Expo's tools ask for ^14), `minimatch@10: 11.0.26`,
+     `minimatch@11: 11.0.26`, `ws@7: 7.5.16`, `ws@8: 8.23.4`, `js-yaml@3: 3.15.3` and `js-yaml@4: 4.3.3`;
+     in the EAS CLI lockfile also tar 8.2.3 (8.2.1 has its own advisory). No ignore entry. glob 14 has no
+     release free of GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3. Node 24 loads the ES module build of glob 15 (its
+     `module-sync` export condition), and the two patches that call `sync()` through Babel's interop now call `.default.sync()`.
+     `glob@15.0.14`, `minimatch@11.0.26` and `@isaacs/nonrecursive-glob-match@1.1.13` were 6 days old, so
+     they are dated `minimumReleaseAgeExclude` entries (the EAS lockfile also takes tar 8.2.3, 3 days old,
+     and keeps the same path-scurry 4.1.5 and nonrecursive-glob-match 1.1.13 as the root): the same
+     publishers as before, no install script, npm provenance naming each project's own tag (read, not
+     cryptographically verified: the verifier's host is blocked in the cloud). `ws` and `js-yaml` have no
+     provenance: their files are byte-identical to their tags, except js-yaml 4.3.3's six `dist/` bundles,
+     built at publish. The exclusions go once each is older than 7 days. Development and CI only.
    - `vite` (GHSA-p4f5-76q4-ffq7, critical, CVSS 9.1, first refused by osv in CI on Wed 16 Dec 2026), from
      Wed 16 Dec 2026: no override; the console's range moves from ^8.3.4 to ^8.3.7, the fixed patch of the same
      line (published Mon 9 Nov 2026, past the 7-day rule). It brings vite's own rolldown 1.2.19 (it asks for

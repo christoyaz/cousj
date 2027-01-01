@@ -1,10 +1,10 @@
 // M11 Home (05 M11, S0-84 to S0-87; B30): the Where to? card opens M22 ('/find') and Offer a ride the publish flow
 // ('/publish', which sends a member who has not attested to M08 itself). On top of the field, from get_home: the
 // attention line when something waits, then the next ride. The reads are faked; the map is a stub (CampusesMap has its own test).
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { CampusPoint, Home } from '@cousj/api-client';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import type { Ref } from 'react';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { renderWithI18n } from '../../../test/render';
 import type { HomeFocusQuery } from '../home-focus';
@@ -82,13 +82,12 @@ jest.mock('../../offline-card', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { OfflineCardEntry: () => <Text testID="home.offlineCard" /> };
 });
-const mockZoomBy = jest.fn();
+let mockCompass: unknown;
 let mockMapProps: { focus?: unknown; showPosition?: boolean } = {};
 let mockAttributionBottom: number | undefined;
 let mockOnLoadState: ((state: 'loaded' | 'failed') => void) | undefined;
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   return {
     CampusesMap: ({
       campuses,
@@ -97,7 +96,7 @@ jest.mock('../../../map', () => {
       focus,
       showPosition,
       attributionBottom,
-      ref,
+      compassPosition,
     }: {
       campuses: CampusPoint[];
       onSelect: (id: string) => void;
@@ -105,9 +104,9 @@ jest.mock('../../../map', () => {
       focus: unknown;
       showPosition: boolean;
       attributionBottom?: number;
-      ref: Ref<unknown>;
+      compassPosition?: unknown;
     }) => {
-      useImperativeHandle(ref, () => ({ zoomBy: mockZoomBy }));
+      mockCompass = compassPosition;
       mockOnLoadState = onLoadState;
       mockMapProps = { focus, showPosition };
       mockAttributionBottom = attributionBottom;
@@ -217,7 +216,6 @@ describe('HomeScreen (M11)', () => {
     mockFocus = { status: 'ready', focus: null, position: false };
     mockMapProps = {};
     mockAttributionBottom = undefined;
-    mockZoomBy.mockReset();
     mockOnLoadState = undefined;
   });
 
@@ -277,17 +275,44 @@ describe('HomeScreen (M11)', () => {
     ).toBe('CST,CSH');
   });
 
-  it('draws the map and the zoom buttons only once the card is measured, so the credit never starts low', async () => {
+  it('draws the map only once the card is measured, so the credit never starts low', async () => {
     mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
     await renderUnmeasured();
     expect(screen.queryByTestId('home.map', { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     await measureCard();
     expect(screen.getByTestId('home.map', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
     // 8 dp above the card
     expect(mockAttributionBottom).toBe(CARD_HEIGHT + 8);
   });
+
+  it('draws no zoom buttons over the map, where the bell would cover them (issue 1418 H1)', async () => {
+    mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
+    await render();
+    expect(screen.getByTestId('home.map', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
+  });
+
+  it('puts the compass under the bell: 8 dp, the 48 dp bell and 8 dp from the top', async () => {
+    mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
+    await render();
+    // no insets in the test window
+    // eslint-disable-next-line no-restricted-syntax -- MapLibre's ornament position is physical
+    expect(mockCompass).toEqual({ top: 64, right: 16 });
+  });
+
+  /* eslint-disable no-restricted-syntax -- physical insets and ornament positions */
+  it('adds no status-bar inset to the compass: the Android map adds it itself when it reaches the top', async () => {
+    mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
+    await renderWithI18n(
+      <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
+        <HomeScreen now={NOW} />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await measureCard();
+    expect(mockCompass).toEqual({ top: 64, right: 16 });
+  });
+  /* eslint-enable no-restricted-syntax */
 
   it('says "Map unavailable" where the points cannot be read or there is no campus, with the card working', async () => {
     await render();
@@ -296,7 +321,6 @@ describe('HomeScreen (M11)', () => {
     mockPoints = { status: 'error' };
     await render();
     expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Where to?' })).toBeOnTheScreen();
     await screen.unmount();
     mockPoints = { status: 'ready', points: [] };
@@ -304,24 +328,14 @@ describe('HomeScreen (M11)', () => {
     expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
   });
 
-  it('says "Map unavailable" over a map whose style failed, hides the zoom buttons, and clears when it loads', async () => {
+  it('says "Map unavailable" over a map whose style failed, and clears when it loads', async () => {
     mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
     await render();
     expect(screen.queryByText('Map unavailable')).toBeNull();
     await act(() => mockOnLoadState?.('failed'));
     expect(screen.getByText('Map unavailable')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     await act(() => mockOnLoadState?.('loaded'));
     expect(screen.queryByText('Map unavailable')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
-  });
-
-  it('steps the zoom from two buttons named Zoom in and Zoom out', async () => {
-    mockPoints = { status: 'ready', points: [CST_POINT, CSH_POINT] };
-    await render();
-    await fireEvent.press(screen.getByRole('button', { name: 'Zoom in' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(mockZoomBy.mock.calls).toEqual([[1], [-1]]);
   });
 
   it('opens the map only once the camera reads have answered, and hands it the focus and the dot', async () => {
@@ -329,7 +343,6 @@ describe('HomeScreen (M11)', () => {
     mockFocus = { status: 'loading' };
     await render();
     expect(screen.queryByTestId('home.map', { includeHiddenElements: true })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
     await screen.unmount();
     const focus = { area: { lat: 33.84, lng: 35.88 }, campus: CST_POINT.at };
     mockFocus = { status: 'ready', focus, position: true };
@@ -406,10 +419,10 @@ describe('HomeScreen (M11)', () => {
     await render();
     expect(screen.getByText('Leaves')).toBeOnTheScreen();
     expect(screen.queryByText('Arrives by')).toBeNull();
-    expect(screen.getByText('2 passengers, 1 seat left')).toBeOnTheScreen();
+    expect(screen.getByText('2 passengers · 1 seat left')).toBeOnTheScreen();
     await fireEvent.press(
       screen.getByRole('button', {
-        name: /^Tomorrow · From CST Mar Roukoz, leaves at .*, 2 passengers, 1 seat left$/,
+        name: /^Tomorrow · Driving from CST Mar Roukoz, leaves at .*, 2 passengers, 1 seat left$/,
       }),
     );
     expect(mockPush.mock.calls).toEqual([
@@ -450,7 +463,9 @@ describe('HomeScreen (M11)', () => {
       mockQuery = { status: 'ready', readAt: DRIVING_OPEN_AT, home: driving };
       await renderWithI18n(<HomeScreen />);
       await fireEvent.press(screen.getByRole('button', { name: 'Open trip day' }));
-      await fireEvent.press(screen.getByRole('button', { name: /^Today · From CST Mar Roukoz,/ }));
+      await fireEvent.press(
+        screen.getByRole('button', { name: /^Today · Driving from CST Mar Roukoz,/ }),
+      );
       expect(mockPush.mock.calls).toEqual([
         [{ pathname: '/trip/[tripId]/day', params: { tripId: TRIP } }],
         [{ pathname: '/trip/[tripId]', params: { tripId: TRIP } }],

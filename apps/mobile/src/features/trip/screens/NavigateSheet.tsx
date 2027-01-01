@@ -51,7 +51,8 @@ export function NavigateSheet({
       style={{
         backgroundColor: theme.colors.surface,
         paddingHorizontal: tokens.layout.gutter,
-        paddingVertical: theme.space['4'],
+        // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
+        paddingBottom: theme.space['4'],
         gap: theme.space['4'],
       }}
     >
@@ -59,6 +60,7 @@ export function NavigateSheet({
       {failed ? <StatusStrip kind="error" text={t('tripday.navigate.failed')} /> : null}
       <View>
         <ListRow
+          divider
           title={t('tripday.navigate.google')}
           supporting={googleDetail}
           leading={<AppIcon name="navigate" />}
@@ -69,6 +71,7 @@ export function NavigateSheet({
           testID="tripday.navigate.google"
         />
         <ListRow
+          divider
           title={t('tripday.navigate.waze')}
           supporting={nextOnly}
           leading={<AppIcon name="navigate" />}
@@ -80,6 +83,7 @@ export function NavigateSheet({
         />
         {android ? (
           <ListRow
+            divider
             title={t('tripday.navigate.other')}
             supporting={nextOnly}
             leading={<AppIcon name="navigate" />}

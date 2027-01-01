@@ -15,6 +15,7 @@ import { useStaff } from '../../auth/useStaff';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { DecideControls } from '../sanctions/DecideControls';
 import { useFocusWhen } from './use-focus-when';
+import { CARD } from '../look';
 
 export function ReportSanction({ d }: { d: ReportDetail }) {
   const { t } = useTranslation();
@@ -33,10 +34,7 @@ export function ReportSanction({ d }: { d: ReportDetail }) {
     (d.status === 'in_review' || (d.status === 'escalated' && staff.admin));
   if (target === null || (!eligible && !applied)) return null;
   return (
-    <section
-      aria-labelledby="sanction-title"
-      className="grid gap-4 rounded-md border border-border p-4"
-    >
+    <section aria-labelledby="sanction-title" className={`grid gap-4 ${CARD}`}>
       <h2 id="sanction-title" ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {t('console.reports.sanction.title')}
       </h2>

@@ -7,8 +7,8 @@
 // has keyboard or switch focus, as on AppButton.
 import { icons, type AppIconName } from '@cousj/design-tokens/icons';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { Platform, View } from 'react-native';
+import { IconButton, Surface } from 'react-native-paper';
 import { useAppTheme } from '../theme/theme';
 import type { IconColour } from './AppIcon';
 import { hiddenFromAccessibility } from './state';
@@ -20,6 +20,10 @@ export interface AppIconButtonProps {
   onPress: () => void;
   color?: IconColour;
   outlined?: boolean;
+  /** Over a map: white with a soft shadow and no edge (07 §3.5; the S3-MapSheet board). */
+  floating?: boolean;
+  /** The outlined form's edge in outline instead of outlineVariant (the stepper, as M30 draws it). */
+  strongEdge?: boolean;
   filled?: boolean;
   disabled?: boolean;
   testID?: string;
@@ -29,53 +33,73 @@ export function AppIconButton({
   icon,
   accessibilityLabel,
   onPress,
-  color = 'onSurfaceVariant',
+  color,
   outlined = false,
+  floating = false,
+  strongEdge = false,
   filled = false,
   disabled = false,
   testID = 'app-icon-button',
 }: AppIconButtonProps) {
   const theme = useAppTheme();
   const size = theme.size.touchMin;
+  // The back arrow is navy on Android and the label colour on iOS (07 §5.12); other glyphs are grey.
+  const back = Platform.OS === 'ios' ? 'onSurface' : 'primary';
+  const glyph = color ?? (floating || icon === 'back' ? back : 'onSurfaceVariant');
   const ring = theme.size.focusRing;
   const [focused, setFocused] = useState(false);
   const fill = filled
     ? disabled
       ? theme.colors.surfaceDisabled
       : theme.colors.primary
-    : outlined
+    : outlined || floating
       ? theme.colors.surface
       : undefined;
+  const button = (
+    <IconButton
+      icon={icons[icon].mdi ?? ''}
+      size={theme.size.iconMd}
+      iconColor={
+        disabled
+          ? theme.colors.onSurfaceDisabled
+          : filled
+            ? theme.colors.onPrimary
+            : theme.colors[glyph]
+      }
+      containerColor={fill}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      disabled={disabled}
+      testID={testID}
+      // The pressable itself is 48 × 48, on both platforms (Paper sizes only its Surface).
+      contentStyle={{ width: size, height: size }}
+      style={{
+        width: size,
+        height: size,
+        margin: 0,
+        borderRadius: theme.radius.full,
+        borderWidth: outlined ? 1 : 0,
+        borderColor: strongEdge ? theme.colors.outline : theme.colors.outlineVariant,
+      }}
+    />
+  );
   return (
-    <View style={{ width: size, height: size }}>
-      <IconButton
-        icon={icons[icon].mdi ?? ''}
-        size={theme.size.iconMd}
-        iconColor={
-          disabled
-            ? theme.colors.onSurfaceDisabled
-            : filled
-              ? theme.colors.onPrimary
-              : theme.colors[color]
-        }
-        containerColor={fill}
-        accessibilityLabel={accessibilityLabel}
-        onPress={onPress}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        disabled={disabled}
-        testID={testID}
-        // The pressable itself is 48 × 48, on both platforms (Paper sizes only its Surface).
-        contentStyle={{ width: size, height: size }}
-        style={{
-          width: size,
-          height: size,
-          margin: 0,
-          borderRadius: theme.radius.full,
-          borderWidth: outlined ? 1 : 0,
-          borderColor: theme.colors.outlineVariant,
-        }}
-      />
+    // Floating, the box is a view of its own, so the circle's elevation stays inside it: a badge drawn after
+    // the button stays on top on Android.
+    <View testID={`${testID}-box`} collapsable={!floating} style={{ width: size, height: size }}>
+      {floating ? (
+        <Surface
+          testID={`${testID}-float`}
+          elevation={2}
+          style={{ borderRadius: theme.radius.full }}
+        >
+          {button}
+        </Surface>
+      ) : (
+        button
+      )}
       {focused ? (
         <View
           testID={`${testID}-focus`}

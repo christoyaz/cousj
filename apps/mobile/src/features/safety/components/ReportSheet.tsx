@@ -79,7 +79,6 @@ export function ReportSheet({
   const sending = status === 'sending';
   const page = {
     paddingHorizontal: tokens.layout.gutter,
-    paddingTop: theme.space['2'],
     paddingBottom: theme.space['3'],
     gap: theme.space['3'],
   };
@@ -108,6 +107,7 @@ export function ReportSheet({
           {rows.map((row) => (
             <ListRow
               key={row.key}
+              divider
               title={t(row.label)}
               onPress={() => {
                 setPicked(row);

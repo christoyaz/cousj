@@ -67,6 +67,8 @@ export * from './src/admin-pricing.ts';
 export * from './src/admin-stats.ts';
 export * from './src/admin-sanctions.ts';
 export * from './src/admin-settings.ts';
+// B87: the wallet kill switch.
+export * from './src/admin-wallet.ts';
 // B45: the console's reference data.
 export * from './src/admin-reference.ts';
 export * from './src/admin-fuel.ts';
@@ -80,3 +82,4 @@ export * from './src/place-search.ts';
 export * from './src/prices.ts';
 export * from './src/wallet.ts';
 export * from './src/admin-vehicle-reviews.ts';
+export * from './src/admin-search-flags.ts';

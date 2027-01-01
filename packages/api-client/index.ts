@@ -676,6 +676,9 @@ export {
   type SettingChange,
   type UpdateSettingsClient,
 } from './src/admin-settings.ts';
+// B87: the console's wallet kill switch.
+export type { WalletSwitched } from '@cousj/schemas';
+export { adminSetWalletEnabled, type SetWalletClient } from './src/admin-wallet.ts';
 // B45: the console's faculties and legal text versions.
 export type { AdminFaculty, AdminLegalVersion, FacultyKind } from '@cousj/schemas';
 export {
@@ -771,6 +774,9 @@ export {
   type RoleClient,
   type RoleInput,
 } from './src/admin-staff.ts';
+// B50: members who search unusually often.
+export type { SearchFlags } from '@cousj/schemas';
+export { adminListSearchFlags, type SearchFlagsClient } from './src/admin-search-flags.ts';
 // B41: the console's Users search and detail.
 export type { UserDetail, UserHit, UserSearch } from '@cousj/schemas';
 export {

@@ -164,6 +164,17 @@ describe('the console shell (design 06 §8.1)', () => {
     expect(within(banner).queryByText('STAGING')).toBeNull();
   });
 
+  it('keeps the sections, then Sign out at their foot, in the bar that names the product (look B)', async () => {
+    await renderAt('/');
+    const bar = screen.getByRole('banner');
+    const nav = within(bar).getByRole('navigation', { name: 'Console sections' });
+    const out = within(bar).getByRole('button', { name: 'Sign out' });
+    expect(nav.compareDocumentPosition(out) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
   it('has the navigation and the main content landmarks', async () => {
     await renderAt('/');
     expect(screen.getByRole('navigation', { name: 'Console sections' })).toBeTruthy();
@@ -203,19 +214,21 @@ describe('the console shell (design 06 §8.1)', () => {
     ['Campuses', '/campuses'],
     ['Calendar', '/calendar'],
     ['Sanctions', '/sanctions'],
+    ['Unusual searching', '/search-flags'],
     ['Staff and roles', '/staff'],
     ['Fuel and rates', '/pricing'],
     ['Rules', '/rules'],
     ['Audit log', '/audit'],
     ['App settings', '/settings'],
+    ['Wallet', '/wallet'],
   ])('offers an admin %s in the sidebar', async (name, href) => {
-    await renderAt('/wallet');
+    await renderAt('/wallet/ledger');
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     expect((await within(nav).findByRole('link', { name })).getAttribute('href')).toBe(href);
   });
 
   it('offers Stats only while its flag is on', async () => {
-    await renderAt('/wallet', 'local', client({ flags: { admin_stats: true } }));
+    await renderAt('/wallet/ledger', 'local', client({ flags: { admin_stats: true } }));
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     expect((await within(nav).findByRole('link', { name: 'Stats' })).getAttribute('href')).toBe(
       '/stats',
@@ -223,7 +236,7 @@ describe('the console shell (design 06 §8.1)', () => {
   });
 
   it('does not offer Stats while its flag is off', async () => {
-    await renderAt('/wallet');
+    await renderAt('/wallet/ledger');
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     // An admin-only link shows that whoami has answered.
     await within(nav).findByRole('link', { name: 'App settings' });
@@ -245,20 +258,21 @@ describe('the console shell (design 06 §8.1)', () => {
     ['a moderator', ['moderator']],
     ['a caller who cannot be read yet', null],
   ])('does not offer %s the admin pages (06 §5.1)', async (_, roles) => {
-    await renderAt('/wallet', 'local', client({ roles, reports: 1 }));
+    await renderAt('/wallet/ledger', 'local', client({ roles, reports: 1 }));
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     // The badge shows the reads have answered.
     await within(nav).findByRole('link', { name: 'Reports 1 waiting' });
     expect(within(nav).queryByRole('link', { name: 'Staff and roles' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'App settings' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'Audit log' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Wallet' })).toBeNull();
     expect(within(nav).getByRole('link', { name: 'Rules' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Sanctions' })).toBeTruthy();
   });
 
   it('reads the counts again once a decision has been sent', async () => {
     const { state, api } = changing();
-    const queries = await renderAt('/wallet', 'local', api);
+    const queries = await renderAt('/wallet/ledger', 'local', api);
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.reports = 2;
@@ -269,7 +283,7 @@ describe('the console shell (design 06 §8.1)', () => {
   it('drops the counts and stops asking once the caller is refused', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { state, api } = changing();
-    await renderAt('/wallet', 'local', api);
+    await renderAt('/wallet/ledger', 'local', api);
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.refused = true;
@@ -286,7 +300,7 @@ describe('the console shell (design 06 §8.1)', () => {
   it('asks again after a failure that is not a refusal', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { state, api } = changing();
-    await renderAt('/wallet', 'local', api);
+    await renderAt('/wallet/ledger', 'local', api);
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     await within(nav).findByRole('link', { name: 'Reports 3 waiting' });
     state.failing = true;
@@ -300,7 +314,7 @@ describe('the console shell (design 06 §8.1)', () => {
   });
 
   it('has the staff member’s Sign out button in the top bar', async () => {
-    await renderAt('/wallet');
+    await renderAt('/wallet/ledger');
     const bar = screen.getByRole('banner');
     expect(within(bar).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
@@ -313,14 +327,14 @@ describe('the console shell (design 06 §8.1)', () => {
   });
 
   it('counts what waits in each queue on its link (06 §8.1)', async () => {
-    await renderAt('/wallet', 'local', client({ reports: 3, contests: 2 }));
+    await renderAt('/wallet/ledger', 'local', client({ reports: 3, contests: 2 }));
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     expect(await within(nav).findByRole('link', { name: 'Reports 3 waiting' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Contests 2 waiting' })).toBeTruthy();
   });
 
   it('shows no count on an empty queue', async () => {
-    await renderAt('/wallet', 'local', client({ reports: 0, contests: 2 }));
+    await renderAt('/wallet/ledger', 'local', client({ reports: 0, contests: 2 }));
     const nav = screen.getByRole('navigation', { name: 'Console sections' });
     await within(nav).findByRole('link', { name: 'Contests 2 waiting' });
     expect(within(nav).getByRole('link', { name: 'Reports' })).toBeTruthy();
@@ -343,7 +357,7 @@ describe('the console shell (design 06 §8.1)', () => {
   });
 
   it('shows "Page not found" for a route no step has built yet (06 §1.3)', async () => {
-    await renderAt('/wallet');
+    await renderAt('/wallet/ledger');
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeTruthy();
   });
 

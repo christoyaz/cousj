@@ -44,6 +44,7 @@ tags:
     element:
       id: 'privacy-delete-email-input'
     centerElement: true
+    timeout: 90000 # a long page at large text
 - tapOn:
     id: 'privacy-delete-email-input'
 - inputText: 'joelle.hayek@net.demo.usj.test'
@@ -72,12 +73,16 @@ tags:
     timeout: 60000
 - assertVisible: 'Your account is being deleted'
 - takeScreenshot: priv-03-goodbye
+- scrollUntilVisible:
+    element:
+      id: 'privacy-goodbye-done'
+    timeout: 60000
 - tapOn:
     id: 'privacy-goodbye-done'
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: 'welcome.signIn'
-    timeout: 30000
+    timeout: 60000
 # Signing in again is not common/sign-in.yaml: that one ends on Home, and this account lands on the scheduled page.
 - scrollUntilVisible:
     element:
@@ -101,5 +106,5 @@ tags:
     timeout: 90000
 - assertVisible: 'Your account is being deleted'
 - assertNotVisible:
-    id: 'home'
+    id: 'home-page'
 - takeScreenshot: priv-03-scheduled

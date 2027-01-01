@@ -27,7 +27,7 @@ when their trigger fires.
 | B04d | Devices | 1 | done | #59 | | Phone clip and device notes recorded (#59). |
 | B05 | UI foundations: tokens, theme and primitives | 1 | in-progress | | | split into B05a and B05b (09 §1.3); Token package done. B05b lacks the gallery screenshot flow on main and its font 2.0 run. |
 | B05a | Token package | 1 | done | #71 | | Token package merged (#71). |
-| B05b | Theme, primitives and gallery | 1 | in-progress | | | Gallery and Inter font on main. Missing: screenshot flow (step/b05b-gallery-shots), a pass at font 2.0, UD-READY item 3. |
+| B05b | Theme, primitives and gallery | 1 | in-progress | | | gallery and its screenshot flow built, at font 1.0 two runs passed (360 and 320 dp); at font 2.0 both fail before the gallery opens; the lane has a w360 profile for 360 dp |
 | B06 | iOS simulator build lane | 1 | in-progress | | | Lane, iOS suites and variables on main; no Codemagic run yet (student). ios-fallback.yml waits for the B06b answer. |
 | B07 | Keycloak realm `usj-dev` | 1 | done | #53 | | Keycloak realm merged (#53). |
 | B08 | Sign-in on Android | 1 | in-progress | | | split into B08a and B08b (09 §1.3); Code on main; sign-in and sign-out passed on the emulator. Only the phone clip is missing. |
@@ -91,7 +91,7 @@ when their trigger fires.
 | B47 | Core hardening: limits, deep links, offline, multi-campus | 2 | in-progress | | | Limits, deep links, T-CAMP tests, search plan, campus sweep done. Owed: off-01, a11y-02, spoofed-header run. |
 | B48 | Core complete (G-C) | 2 | in-progress | | G-C | G-C record and store checks drafted. Missing: deps/g-c pass, whole verify, iOS evidence, sign-off and tag. |
 | B49 | Core E2E suite, stable | 3 | in-progress | | | Size baseline recorded (JS over budget). No Android nightly yet, no three green nights, iOS videos or timing. |
-| B50 | Security scans and the attack script (core) | 3 | in-progress | | | Attack script, pentest suites and MobSF on main. Open: partial rows, PT-BOPLA-04, web scan, candidate scan. |
+| B50 | Security scans and the attack script (core) | 3 | in-progress | | | Attack script, pentest suites, MobSF and the 26 Dec run record on main; PT-BOPLA-04 proven. Open: partial rows, 16 unread Semgrep findings, web scan, candidate scan. |
 | B50a | WAF compatibility lane (added Wed 7 Oct 2026, ADD-SEC) | 3 | in-progress | | | WAF lane and weekly job on main; one detection run. Owed: second run, findings, PT-WAF-05, waf staging names. |
 | B51 | Core docs: technical documentation and dossier chapters | 3 | in-progress | | | TD and SD drafts on main with TODO(docs) left; student review owed. |
 | B52 | Core docs: user guide, installation guide and deployment guide drafts | 3 | in-progress | | | Guide drafts and console screenshots on main. Missing: member screenshots, index rows, PC install. |
@@ -99,50 +99,50 @@ when their trigger fires.
 | B54 | Core fix round (B54.1 …) | 3 | planned | | | |
 | B55 | Core demo tape and the core quality gate (G-Q) | 3 | in-progress | | G-Q | Core deck is on main; gate record of 24 Dec is stale. Tape, student yes and tag owed. |
 | B56 | X1 design pass | 4 (X1) | done | | | X1 design re-check signed in the review log by Claude under delegation, Tue 15 Dec. |
-| B57 | Vehicle models and car details | 4 (X1) | in-progress | | | Car tables, calls, screens and publish built, switched off. Left: model seed, share card, change car on a ride, e1-01. |
+| B57 | Vehicle models and car details | 4 (X1) | in-progress | | | Car tables, calls, screens, publish, share card, car change, model list and the console switch built, switched off. Left: e1-01. |
 | B58 | Profile photo | 4 (X1) | in-progress | | | Only log redaction merged. Upload and photo-link work is on step/b58-photo-db; no M45 screens on main. |
-| B59 | Console for X1 | 4 (X1) | planned | | | |
+| B59 | Console for X1 | 4 (X1) | in-progress | | | the car block on the member page; photo removal and photos in report evidence wait for B58 |
 | B60 | X1 mini-gate (G-X1) | 4 (X1) | planned | | G-X1 | |
-| B61 | X2 design pass | 4 (X2) | planned | | | Design is on a branch; parked until the student answers on live traffic. |
+| B61 | X2 design pass | 4 (X2) | planned | | | Stays on the plan (26 Dec). Design to be rewritten around our own traffic; no building before the student says yes. |
 | B62 | Live sessions and sharing (moved) | 4 (X2) | planned | | | Retired id: moved to B38a on 8 Oct, so no work is owed here. Exclude from counts. |
 | B63 | Live ETAs (moved) | 4 (X2) | planned | | | Retired id: moved to B38b on 8 Oct, so no work is owed here. Exclude from counts. |
-| B64 | Traffic-provider adapter | 4 (X2) | planned | | | |
+| B64 | Traffic-provider adapter | 4 (X2) | planned | | | Stays on the plan (26 Dec). Waits for the yes to the new X2 design. |
 | B65 | Arrival detection and late-arrival marks (moved) | 4 (X2) | planned | | | Retired id: moved to B38c on 8 Oct, so no work is owed here. Exclude from counts. |
-| B66 | Console for X2 | 4 (X2) | planned | | | |
-| B67 | X2 mini-gate (G-X2) | 4 (X2) | planned | | G-X2 | |
+| B66 | Console for X2 | 4 (X2) | planned | | | Stays on the plan (26 Dec). Waits for the yes to the new X2 design. |
+| B67 | X2 mini-gate (G-X2) | 4 (X2) | planned | | G-X2 | Stays on the plan (26 Dec). Waits for the yes to the new X2 design. |
 | B68 | X3 design pass | 4 (X3) | in-progress | | | Design merged (#1167). Only the sign-off record is left. |
 | B69 | Price data pipeline | 4 (X3) | in-progress | | | Tables, settings, fuel reader, hourly job and manual entry built. Left: other admin calls, C12, jump hold, retention. |
 | B70 | Seat price | 4 (X3) | in-progress | | | Formula and price columns built (#1172); publish choice in #1174. Left: edit, invite, accept, renewal, settlement. |
 | B71 | The price in the app, and the vehicle review queue | 4 (X3) | planned | | | |
 | B72 | Impact USJ | 4 (X3) | in-progress | | | Records, totals and Your impact built, switched off. Left: money and rush-hour figures, console block, demo data. |
 | B73 | X3 mini-gate (G-X3) | 4 (X3) | planned | | G-X3 | |
-| B74 | X4 design pass | 4 (X4) | in-progress | | | Design pass is on step/b74-x4-design, not on main or signed. |
-| B75 | Ratings | 4 (X4) | in-progress | | | Ratings built, switched off. Left: e4-01 has never run; no Rate on past trips. |
+| B74 | X4 design pass | 4 (X4) | in-progress | | | Design pass is on main, not signed. |
+| B75 | Ratings | 4 (X4) | in-progress | | | Ratings built, switched off; Rate on past trips built. e4-01 passed on the emulator. Left: a phone run. |
 | B76 | Reliability counts on ride cards | 4 (X4) | done | | | Counts, My ratings, person card, request reads and console ratings built, switched off. |
 | B77 | X4 mini-gate (G-X4) | 4 (X4) | in-progress | | G-X4 | Gate G-X4 drafted, not passed; needs privacy notice, staging switch, clip and the student's decision. |
-| B78 | X5 design pass | 4 (X5) | in-progress | | | Design pass is on step/b78-x5-design, not on main or signed. |
-| B79 | Emergency screen | 4 (X5) | in-progress | | | Screen, share card and switch built. Left: interrupt link, offline share, car on the card, e5-01. |
+| B78 | X5 design pass | 4 (X5) | in-progress | | | Design pass is on main, not signed. |
+| B79 | Emergency screen | 4 (X5) | in-progress | | | Built, switched off, with offline share; e5-01 passed on the emulator. Left: car on the card, a phone and an iOS run. |
 | B80 | X5 mini-gate (G-X5) | 4 (X5) | planned | | G-X5 | |
-| B81 | X6 design pass | 4 (X6) | in-progress | | | Design and boards on a branch; hallway test and signature owed; parked until Sunday. |
-| B82 | Ledger, provider and kill switch | 4 (X6) | planned | | | |
-| B83 | Top-up, balance and history | 4 (X6) | planned | | | |
-| B84 | Hold on accept, release on arrival | 4 (X6) | planned | | | |
-| B85 | Money rules for cancellations, no-shows and late arrivals | 4 (X6) | planned | | | |
+| B81 | X6 design pass | 4 (X6) | in-progress | | | Design and boards on a branch; signature owed. Hallway test not done. No longer parked (26 Dec). |
+| B82 | Ledger, provider and kill switch | 4 (X6) | in-progress | | | Part 1, the ledger and its nightly check. Owed: holds, kill switch, the audit checkpoint of 08 §10.3, account closing at deletion (design review log X6-7), the wallet in the export and in the restore drill counts. |
+| B83 | Top-up, balance and history | 4 (X6) | in-progress | | | The reads of balance, held and history; top-up and the screens are left. |
+| B84 | Hold on accept, release on arrival | 4 (X6) | in-progress | | | Hold at booking and release or return by the job, switched off. Owed: the balance and Top up screens, the wording for each side, the returned accept outcome, renewals. |
+| B85 | Money rules for cancellations, no-shows and late arrivals | 4 (X6) | in-progress | | | The rules are in the release job, switched off. Owed: the wording each side reads. |
 | B86 | Withdrawal and limits | 4 (X6) | planned | | | |
-| B87 | Console for the wallet | 4 (X6) | planned | | | |
+| B87 | Console for the wallet | 4 (X6) | in-progress | | | the kill switch call; the console pages are still to come |
 | B88 | X6 mini-gate (G-X6) | 4 (X6) | planned | | G-X6 | |
 | B89 | X7 design pass | 4 (X7) | done | | | X7 design pass signed in the review log by Claude under delegation, Tue 15 Dec; M69 and M70 boards drawn. |
 | B90 | Instant booking | 4 (X7) | planned | | | |
-| B91 | Saved-search alerts | 4 (X7) | in-progress | | | Built on unmerged step/b91 branches; nothing on main yet. |
-| B92 | Group chat | 4 (X7) | planned | | | |
+| B91 | Saved-search alerts | 4 (X7) | in-progress | | | database part merged, off; the M69 screens are next |
+| B92 | Group chat | 4 (X7) | in-progress | | | part 1 (database) built; part 2 (send, list, read, broadcasts, block filtering) and part 3 (M71) to do |
 | B93 | Per-type notification settings | 4 (X7) | in-progress | | | Built on an unmerged branch; being landed. |
-| B94 | Place-name search | 4 (X7) | in-progress | | | Built on unmerged step/b94 branches; waits for the saved-places work (same functions). |
-| B95 | Admin stats page | 4 (X7) | in-progress | | | Built on an unmerged branch (step/b95-admin-stats). |
-| B96 | Offline trip card | 4 (X7) | in-progress | | | Built on unmerged step/b96 branches; nothing on main yet. |
+| B94 | Place-name search | 4 (X7) | in-progress | | | database on main; the app search bar, the demo town names (skip those already in places) and a device check are left |
+| B95 | Admin stats page | 4 (X7) | in-progress | | | the admin_stats RPC and the console Stats page; the console page and the Impact USJ block (X3) are left |
+| B96 | Offline trip card | 4 (X7) | in-progress | | | data, encrypted store, saving and clearing; the screen, Home entry and durable queue are left |
 | B97 | X7 mini-gate (G-X7) | 4 (X7) | planned | | G-X7 | |
 | B98 | Feature-freeze record | 5 | planned | | | Not started. The record can be drafted now; final flags and signature come after Mon 4 Jan. |
 | B99 | Self-pentest (B99.1 … for the fixes) | 5 | planned | | | Run waits for the freeze. Open now: WAF blocking mode, Annex J, report skeleton. No report yet. |
-| B100 | Production readiness | 5 | in-progress | | | Runbooks and calendar exist, most never run. Open: release.md, Trivy pin, production-mode smoke, scans, walk-throughs. |
+| B100 | Production readiness | 5 | in-progress | | | Runbooks, the release one too, and calendar exist, most never run. Open: Trivy pin, production-mode smoke, scans, walk-throughs. |
 | B101 | Load test | 5 | in-progress | | | k6 runners and staging reads on main. Open: publish p95, staging run against targets, memory, TD report. |
 | B102 | Accessibility pass | 5 | in-progress | | | Some labelling fixes landed. Missing: full pass, TalkBack and font-scale runs, results table in the TD. |
 | B103 | Usability test (B103.1 … for the fixes) | 5 | planned | | | |
@@ -152,7 +152,7 @@ when their trigger fires.
 | B107 | Installation guide complete and the stranger test | 5 | in-progress | | | Install guide and Linux cloud dry runs on main. Missing: classmate stranger test, Ubuntu transcript in evidence/stranger-test, fixes, sign-off. |
 | B108 | Deployment guide complete, the DG rehearsal and the DEP clip | 5 | in-progress | | | Deployment guide drafted. Missing: rehearsal on a fresh VM with 06a to 06c, transcript, restore drill, DEP clip, sign-off. |
 | B109 | User guide complete | 5 | in-progress | | | User and admin guides drafted. Open: extras sections, screenshots, FAQ match, sign-off. |
-| B110 | Code freeze (G-FREEZE) | 5 | planned | | G-FREEZE | Not started. release.yml and SBOM can be built now; builds and the student's tag come after the freeze. |
+| B110 | Code freeze (G-FREEZE) | 5 | in-progress | | G-FREEZE | release.yml written, not run yet. Owed: environment release and its secrets (the student), the version bump, the builds and the tag. |
 | B111 | Backup video and the SEC and DEP clips | 5 | in-progress | | | Shot list and security clip script drafted. Open: captions, extras in the shot list, recording after the freeze. |
 | B112 | Deck, Q&A bank and rehearsals | 5 | in-progress | | | Deck and question bank on main. Open: update for extras, export, rehearsal log, timed rehearsals. |
 | B113 | Handover plan and recorded walkthrough | 5 | in-progress | | | Three handover drafts on main. Open: finish them, walkthrough script and recording. |

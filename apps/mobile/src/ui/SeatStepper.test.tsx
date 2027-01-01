@@ -75,13 +75,6 @@ describe('SeatStepper (07 §5.2)', () => {
     expect(stepper()).toHaveAccessibilityValue({ now: 3 });
   });
 
-  it('draws the value in the body role between the buttons', async () => {
-    await renderWithI18n(<Stepper initial={2} />);
-    expect(screen.getByText('2')).toHaveStyle({
-      fontSize: tokens.font.role.body.ios.fontSize,
-    });
-  });
-
   it('reads its value and its buttons in the pseudo-locale', async () => {
     await renderWithI18n(<Stepper initial={2} />, { pseudo: true });
     expect((stepper().props.accessibilityValue as { text: string }).text).toMatch(
@@ -104,5 +97,13 @@ describe('SeatStepper (07 §5.2)', () => {
     expect(onChange).not.toHaveBeenCalled();
     await fireEvent.press(more());
     expect(onChange).toHaveBeenCalledWith(3);
+  });
+
+  it('writes the number at 22 sp inside stronger button edges (issue 1418, day-safety-18)', async () => {
+    await renderWithI18n(<SeatStepper label={LABEL} value={2} onChange={jest.fn()} />);
+    expect(screen.getByText('2', { includeHiddenElements: true })).toHaveStyle({ fontSize: 22 });
+    for (const edge of screen.getAllByTestId(/-container$/, { includeHiddenElements: true })) {
+      expect(edge).toHaveStyle({ borderColor: tokens.color.sys.outline });
+    }
   });
 });

@@ -10,6 +10,7 @@ import {
   type ReportFilter,
   type ReportListRow,
 } from '@cousj/api-client';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -19,11 +20,12 @@ import { DataTable, type DataTableColumn } from '../../components/DataTable';
 import { DateTime } from '../../components/DateTime';
 import { StatusBadge } from '../../components/StatusBadge';
 import { UserChip } from '../../components/UserChip';
-import { REPORT_STATUS_TONE } from './labels';
+import { SELECT } from '../look';
+import { REPORT_STATUS_ICON, REPORT_STATUS_TONE } from './labels';
 import { Reporter } from './Reporter';
 
-const SELECT =
-  'min-h-12 rounded-md border border-input bg-card px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring';
+// The browser's own arrow is replaced by the drawn chevron, so the select leaves room for it.
+const FILTER = `${SELECT} w-full min-w-0 appearance-none pe-8`;
 
 /** The address's value when it is one of the page's choices, else undefined (an unknown value is ignored). */
 function choice<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
@@ -60,30 +62,36 @@ export function ReportsPage() {
   ) {
     const id = `reports-filter-${name}`;
     return (
-      <div className="grid gap-1">
+      <div className="grid min-w-0 max-w-full grid-cols-1 gap-1">
         <label htmlFor={id} className="text-sm font-semibold">
           {label}
         </label>
-        <select
-          id={id}
-          className={SELECT}
-          value={params.get(name) ?? ''}
-          onChange={(event) => {
-            setParams((current) => {
-              const next = new URLSearchParams(current);
-              if (event.target.value === '') next.delete(name);
-              else next.set(name, event.target.value);
-              return next;
-            });
-          }}
-        >
-          <option value="">{anyLabel}</option>
-          {options.map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
+        <div className="relative grid min-w-0 grid-cols-1">
+          <select
+            id={id}
+            className={FILTER}
+            value={params.get(name) ?? ''}
+            onChange={(event) => {
+              setParams((current) => {
+                const next = new URLSearchParams(current);
+                if (event.target.value === '') next.delete(name);
+                else next.set(name, event.target.value);
+                return next;
+              });
+            }}
+          >
+            <option value="">{anyLabel}</option>
+            {options.map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute end-2 top-1/2 size-4 -translate-y-1/2"
+          />
+        </div>
       </div>
     );
   }
@@ -124,6 +132,7 @@ export function ReportsPage() {
     {
       id: 'open',
       header: t('console.reports.col.openOnTarget'),
+      align: 'end',
       cell: (r) => String(r.openOnTarget),
     },
     {
@@ -142,6 +151,7 @@ export function ReportsPage() {
       cell: (r) => (
         <StatusBadge
           tone={REPORT_STATUS_TONE[r.status]}
+          icon={REPORT_STATUS_ICON[r.status]}
           label={t(`console.reports.status.${r.status}`)}
         />
       ),
@@ -152,7 +162,7 @@ export function ReportsPage() {
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold">{t('console.reports.title')}</h1>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-3 rounded-lg bg-card p-4 shadow-card xl:grid xl:grid-cols-[124fr_156fr_279fr_167fr_136fr]"
         aria-label={t('console.reports.filters')}
         onSubmit={(event) => {
           event.preventDefault();

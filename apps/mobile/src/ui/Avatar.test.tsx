@@ -2,7 +2,7 @@
 // 32 / 40 / 64 dp; it sits beside the name, so the screen reader skips it.
 import { tokens } from '@cousj/design-tokens';
 import { isHiddenFromAccessibility, screen } from '@testing-library/react-native';
-import { Dimensions, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { Dimensions, Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { Avatar, initials } from './Avatar';
 
@@ -38,6 +38,23 @@ describe('Avatar (07 §5.13)', () => {
     });
   });
 
+  it('draws the initials in the medium family on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
+      fontFamily: 'sans-serif-medium',
+      fontWeight: 'normal',
+    });
+    jest.restoreAllMocks();
+  });
+
+  it("leaves the initials at Paper's regular weight on iOS", async () => {
+    await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toHaveStyle({
+      fontWeight: '400',
+    });
+  });
+
   it('is 40 dp by default and hidden from the screen reader', async () => {
     await renderWithI18n(<Avatar name="Maya Khoury" testID="avatar" />);
     const avatar = screen.getByTestId('avatar', { includeHiddenElements: true });
@@ -53,12 +70,12 @@ describe('Avatar (07 §5.13)', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it.each([
-      ['sm', tokens.size.avatarSm],
-      ['md', tokens.size.avatarMd],
-      ['lg', tokens.size.avatarLg],
+      ['sm', tokens.size.avatarSm, tokens.font.role.caption.android.fontSize],
+      ['md', tokens.size.avatarMd, tokens.font.role.secondary.android.fontSize],
+      ['lg', tokens.size.avatarLg, tokens.font.role.screenTitle.android.fontSize],
     ] as const)(
-      'size %s: the initials keep their size and fill the %d dp circle',
-      async (size, dp) => {
+      'size %s: the initials keep their size on the line of the %d dp circle',
+      async (size, dp, fontSize) => {
         jest
           .spyOn(Dimensions, 'get')
           .mockReturnValue({ width: 320, height: 640, scale: 2, fontScale: 2 });
@@ -66,7 +83,7 @@ describe('Avatar (07 §5.13)', () => {
         const label = screen.getByText('KH', { includeHiddenElements: true });
         expect(label.props.maxFontSizeMultiplier).toBe(1);
         const style = StyleSheet.flatten(label.props.style as StyleProp<TextStyle>);
-        expect(style.fontSize).toBe(dp / 2);
+        expect(style.fontSize).toBe(fontSize);
         expect(style.lineHeight).toBe(dp);
       },
     );

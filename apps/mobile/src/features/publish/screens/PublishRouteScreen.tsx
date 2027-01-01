@@ -10,17 +10,19 @@
 // Next also waits for the quote (`quotePending`); a quote that was refused or failed says why under the route
 // card, with Try again when asking again can help, unless a time field already has its own fault. With no campus
 // the point row opens the campus list. A draft's day gone by in Beirut moves to today. The "Every week" switch sits under the times once the campus is chosen (S0-101): on, its line names the day's
-// weekday and says holidays are skipped. Not built here: the drive line's car-clock glyph and Next's arrow (no icon
+// weekday and says holidays are skipped. Not built here: Next's arrow (no icon
 // token). A missing campus, point or time has no sentence: the empty row or field shows it.
 import { tokens } from '@cousj/design-tokens';
 import type { TFunction } from 'i18next';
 import { useEffect, useState, type Dispatch } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import {
+  AppIcon,
   ActionBar,
   AppButton,
   AppText,
@@ -155,6 +157,7 @@ export function PublishRouteScreen({
   choosingCampus: held,
   onChoosingCampus,
 }: PublishRouteScreenProps) {
+  const { bottom } = useSafeAreaInsets();
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
@@ -203,6 +206,7 @@ export function PublishRouteScreen({
             key="campuses"
             keyboardShouldPersistTaps="handled"
             testID="publish-campus-scroll"
+            contentContainerStyle={{ paddingBottom: bottom }}
           >
             <CampusPicker
               campuses={campuses}
@@ -335,9 +339,23 @@ export function PublishRouteScreen({
         !toCampus ||
         departureError !== undefined ||
         arrivalError !== undefined ? null : (
-          <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t('publish.time.usualDrive', { minutes: Math.ceil(usualDurationS / 60) })}
-          </AppText>
+          // 8 dp under the field it speaks of, not the page's 16 (M16).
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: theme.space['2'],
+              marginTop: -theme.space['2'],
+            }}
+          >
+            <AppIcon name="usualDrive" size="sm" color="onSurfaceVariant" />
+            <AppText
+              role="secondary"
+              style={{ flexShrink: 1, color: theme.colors.onSurfaceVariant }}
+            >
+              {t('publish.time.usualDrive', { minutes: Math.ceil(usualDurationS / 60) })}
+            </AppText>
+          </View>
         )}
         {campus === undefined ? null : (
           <SwitchRow
@@ -354,6 +372,7 @@ export function PublishRouteScreen({
       <ActionBar
         primary={{
           label: t('common.next'),
+          icon: 'action.next',
           onPress: onNext,
           disabled: !canLeaveRouteStep(form, issues) || noCampus || quotePending,
         }}

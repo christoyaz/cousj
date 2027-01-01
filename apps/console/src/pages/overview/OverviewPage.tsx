@@ -6,6 +6,7 @@
 // who may open the page, and the server decides again (a moderator or an admin with MFA).
 import { adminOverview, type AdminOverview } from '@cousj/api-client';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, CircleAlert, Flag, Scale, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -16,8 +17,18 @@ import { DateTime } from '../../components/DateTime';
 import { ErrorMessage } from '../../components/ErrorMessage';
 
 const POLL_MS = 60_000;
-const LINK =
-  'inline-flex min-h-12 items-center gap-3 rounded-md px-2 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+// The row's link is stretched over the whole row, so a click anywhere on it opens the list.
+const ROW_LINK =
+  'font-semibold underline-offset-2 after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+
+/** The disc at the start of a row: what the row is about, and red when it is late. */
+function disc(row: NeedsRow): { Icon: LucideIcon; tint: string } {
+  if (row.overdue) {
+    return { Icon: CircleAlert, tint: 'bg-error-container text-on-error-container' };
+  }
+  const Icon = row.to.startsWith('/contests') ? Scale : Flag;
+  return { Icon, tint: 'bg-secondary text-secondary-foreground' };
+}
 
 interface NeedsRow {
   key: string;
@@ -106,8 +117,10 @@ export function OverviewPage() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">{t('console.overview.title')}</h1>
-      <CampusFilter campuses={campusOptions} value={campusId} onChange={setCampusId} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t('console.overview.title')}</h1>
+        <CampusFilter campuses={campusOptions} value={campusId} onChange={setCampusId} />
+      </div>
       {body}
     </div>
   );
@@ -125,26 +138,42 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
         {rows.length === 0 ? (
           <p>{t('console.overview.needs.empty')}</p>
         ) : (
-          <ul aria-labelledby="overview-needs" className="grid gap-1">
-            {rows.map((row) => (
-              <li key={row.key}>
-                <Link
-                  to={row.to}
-                  className={`${LINK} ${row.overdue ? 'text-destructive font-semibold' : 'text-primary'}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-3 rounded-full ${row.overdue ? 'bg-destructive' : 'bg-muted'}`}
-                  />
-                  {t(`console.overview.needs.${row.key}`, { count: row.count })}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="rounded-lg bg-card shadow-card">
+            <ul aria-labelledby="overview-needs" className="divide-y divide-border">
+              {rows.map((row) => {
+                const { Icon, tint } = disc(row);
+                return (
+                  <li key={row.key} className="relative flex min-h-16 items-center gap-4 px-4 py-2">
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-full ${tint}`}
+                    >
+                      <Icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <Link
+                        to={row.to}
+                        className={`${ROW_LINK} ${row.overdue ? 'text-destructive' : 'text-foreground'}`}
+                      >
+                        {t(`console.overview.needs.${row.key}`, { count: row.count })}
+                      </Link>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary"
+                    >
+                      <span aria-hidden="true">{t('console.overview.needs.go')}</span>
+                      <ArrowRight className="size-4" />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         {overview.reports.oldest_open_at === null ? null : (
           <p className="text-muted-foreground">
-            {t('console.overview.needs.oldest')}
+            {t('console.overview.needs.oldest')}{' '}
             <DateTime at={overview.reports.oldest_open_at} now={now} />
           </p>
         )}
@@ -158,12 +187,12 @@ function Counts({ overview, now }: { overview: AdminOverview; now: Date }) {
             role="region"
             aria-label={t('console.overview.campuses.title')}
             tabIndex={0}
-            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+            className="overflow-x-auto rounded-lg bg-card shadow-card focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <table className="w-full max-w-3xl border-collapse text-start">
+            <table className="w-full border-collapse text-start">
               <caption className="sr-only">{t('console.overview.campuses.caption')}</caption>
               <thead>
-                <tr className="border-b border-border">
+                <tr className="border-b border-border bg-page text-xs text-muted-foreground">
                   <th scope="col" className="p-2 text-start">
                     {t('console.overview.campuses.col.campus')}
                   </th>

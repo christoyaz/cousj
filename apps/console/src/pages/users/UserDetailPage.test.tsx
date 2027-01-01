@@ -47,6 +47,7 @@ const detail = {
 
 function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users/${ID}`) {
   const { client, calls } = fakeClient(answer);
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderPage(
     client,
     [
@@ -54,8 +55,9 @@ function setup(answer: (call: Call) => Answer = () => ok(detail), path = `/users
       { path: '/users', element: null },
     ],
     path,
+    query,
   );
-  return { calls };
+  return { calls, query };
 }
 
 const asRole = (role: 'moderator' | 'admin') => (call: Call) =>
@@ -66,6 +68,14 @@ afterEach(cleanup);
 const block = (name: string) => screen.findByRole('region', { name });
 
 describe('UserDetailPage', () => {
+  it('keeps the back link, and the focus on it, when the member arrives', async () => {
+    setup();
+    const back = screen.getByRole('link', { name: 'Back to the member search' });
+    back.focus();
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    expect(document.activeElement).toBe(back);
+  });
+
   it('reads the member once, as admin_get_user, and names them', async () => {
     const { calls } = setup();
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Maya Khoury');
@@ -107,6 +117,15 @@ describe('UserDetailPage', () => {
     expect(within(identity).getByText(/25 Dec 2026/)).toBeTruthy();
     expect(within(identity).getByText('14 Sep 2026')).toBeTruthy();
     expect(within(identity).getByText('17 Dec 2026')).toBeTruthy();
+  });
+
+  it('shows the account state as a badge', async () => {
+    setup();
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    const identity = screen.getByRole('region', { name: 'Identity' });
+    expect(
+      within(identity).getByText('Suspended').closest('[data-tone]')?.getAttribute('data-tone'),
+    ).toBe('error');
   });
 
   it('says "Not given" for a missing faculty and "Never" for no sign-in, and shows no e-mail row', async () => {
@@ -241,6 +260,16 @@ describe('UserDetailPage', () => {
       screen.getByRole('link', { name: 'Back to the member search' }).getAttribute('href'),
     ).toBe('/users');
     expect(screen.queryByRole('link', { name: 'Warn, suspend or ban this member' })).toBeNull();
+  });
+
+  it('drops the name from the title once a re-read says the member is gone', async () => {
+    let gone = false;
+    const { query } = setup(() => (gone ? refused('not_found', 404) : ok(detail)));
+    await screen.findByRole('heading', { level: 1, name: 'Maya Khoury' });
+    gone = true;
+    await act(() => query.invalidateQueries({ queryKey: ['user'] }));
+    expect(await screen.findByText('No member has this id.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 
   it('says no member has this id on not_found', async () => {

@@ -82,7 +82,7 @@ afterEach(cleanup);
 
 const table = () => screen.findByRole('table', { name: 'Campuses and their counts' });
 const rowOf = (grid: HTMLElement, code: string) =>
-  within(grid).getByRole('row', { name: new RegExp(`^${code} `) });
+  within(grid).getByRole('rowheader', { name: code }).closest('tr') as HTMLElement;
 /** A row's cells after its row header, as text, in column order. */
 const cellsOf = (row: HTMLElement) =>
   within(row)
@@ -107,14 +107,14 @@ describe('CampusesPage', () => {
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
     ).toEqual([
-      'Code',
       'Campus',
-      'State',
+      'Code',
       'Trips in the next 7 days',
       'Active series',
       'Open pins',
       'Open gates',
       'Area',
+      'State',
     ]);
   });
 
@@ -133,22 +133,24 @@ describe('CampusesPage', () => {
     const grid = await table();
     expect(cellsOf(rowOf(grid, 'CST'))).toEqual([
       'CST Mar RoukozScience and Technology Campus',
-      'Open',
       '12',
       '3',
       '2',
       '4',
       'Outline',
+      'Open',
     ]);
     expect(cellsOf(rowOf(grid, 'CFDSS'))).toEqual([
       'HuvelinLaw and Social Sciences Campus',
-      'Closed',
       '0',
       '0',
       '0',
       '0',
       'Circle (no outline)',
+      'Closed',
     ]);
+    // The state is a badge.
+    expect(within(rowOf(grid, 'CST')).getByText('Open').closest('[data-tone]')).not.toBeNull();
   });
 
   it('links each code to its campus page', async () => {

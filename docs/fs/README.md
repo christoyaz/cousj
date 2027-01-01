@@ -30,7 +30,7 @@ The brief's six functions map to FS-01 (F1); FS-04, FS-05, FS-12 (F2); FS-06, FS
 
 ## French « Synthèse »
 
-TODO(docs): `docs/fs/synthese.fr.md`, the FS's 1–2 page French « Synthèse », written at B105 (09 §9.4; `BUILD-STEPS.md` B105).
+[synthese.fr.md](synthese.fr.md) is the FS's short French « Synthèse », written Sat 26 Dec 2026 (09 §9.4; `BUILD-STEPS.md` B105).
 
 ## Sign-off
 

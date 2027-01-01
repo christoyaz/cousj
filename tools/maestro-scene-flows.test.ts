@@ -24,7 +24,7 @@ describe.each([
       "assertNotVisible: '.*CST Mar Roukoz.*'",
     ],
   ],
-  ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home'"]],
+  ['auth/first-run', 'DS-01', ['yara.rizk', "id: 'charter-adult'", "id: 'home-page'"]],
   [
     'trips/edit-time',
     'DS-09',

@@ -41,7 +41,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const theme = useAppTheme();
   return (
     <View style={{ gap: tokens.layout.cardGap }}>
-      <AppText role="sectionTitle" style={{ color: theme.colors.onSurface }}>
+      <AppText
+        role="cardTitle"
+        accessibilityRole="header"
+        style={{ color: theme.colors.onSurface }}
+      >
         {title}
       </AppText>
       {children}

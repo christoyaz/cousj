@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Written Thu 31 Dec 2026 from main at 6ca602d.
+
+- Traffic-aware ETAs are **not built**. The only built part is the **See live traffic** button (B64), which opens Google Maps and puts no traffic into CoUSJ's times. (`traffic-provider.test.ts`, `LiveTrafficLink.test.tsx`)
+- The button needs `features.live_traffic` on. It is off as shipped. An admin can switch it on from the console (`107-extras-switches`); it is meant to stay off until the privacy notice says so and the student agrees.
+- The student decided on Sat 26 Dec 2026 that there is no outside traffic provider, and that the design is to be rewritten around our own traffic. Nothing of that is built until the student says yes to it (decisions log, B61).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. On the trip day (M36) the driver or a booked passenger reads "Estimate without live traffic" under the times.
+2. With the switch on, **See live traffic** shows under it. It opens Google Maps' traffic layer centred on the trip's campus, never on a member's stop. (`LiveTrafficLink.test.tsx`, `PassengerDayRoute.test.tsx`)
+
+Alternative flows:
+
+- Switch off, still loading or unreadable: no button. (`LiveTrafficLink.test.tsx`)
+- Trip over: no button. (`LiveTrafficLink.test.tsx`, `PassengerDayRoute.test.tsx`)
+
+Not built: a traffic provider (`_shared/traffic-provider.ts` answers `none` for every value), traffic in quotes or live ETAs, traffic drawn on CoUSJ's map, and the console's provider settings and quota tile. The app can label a live time "Includes traffic", but nothing on main sends such a time.
+
+The functions under "Permissions" below recompute stale routes (B36); they use no traffic data.
+
+No device run of the button is recorded on this card.
 
 <!-- /hand:flows -->
 
@@ -35,7 +51,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Show the **See live traffic** button | `features.live_traffic` | `false` (migration `20261225367100_b64_live_traffic_switch.sql`) |
+| Traffic provider | `traffic.provider` | no such setting row yet; read as `none` |
+| Provider's monthly call limit | `traffic.monthly_cap` | no such setting row yet (not built) |
+
+- Only the app reads `features.live_traffic`; nothing on the server does.
+- Times come from CoUSJ's own model (route times and the factor of the hour, `eta.tod_factors`) and, during a trip, the observed pace.
 
 <!-- /hand:rules -->
 
@@ -43,22 +66,65 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine. The button is shown or hidden.
 
 <!-- /hand:states -->
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `public.trip_stops` | `t1_ends` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and kind in ('origin', 'destination')`): U-DRV, U-ACC; `t1_pickup` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and kind = 'pickup' and status <> 'removed'`): U-DRV, U-ACC; `t1_removed` (`trip_id = 'a2800000-0000-4000-8000-000000000001' and status = 'removed'`): U-DRV; `t2_stops` (`trip_id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `owner_id`: nobody; `booking_id`: nobody; `created_at`: nobody; `updated_at`: nobody |
+| `private.route_quotes` | nobody (no client grant) | — |
+| `private.route_cache` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `svc.recompute_candidates` | svc | `42501`: anon | `42501` |
+| `svc.recompute_context` | svc | `42501`: anon | `42501` |
+| `svc.store_recompute_quote` | svc | `42501`: anon | `42501` |
+| `svc.apply_route_recompute` | svc | `42501`: anon | `42501` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `public.trip_stops` | `id`, `trip_id`, `seq`, `kind`, `owner_id`, `label`, `planned_eta_at`, `promised_at`, `leg_distance_m`, `leg_duration_s`, `status`, `created_at`, `updated_at`, `booking_id` | M | with the trip; deleted at its 12-month pseudonymisation (02 §6.3.4) |
+| `public.trip_stops` | `point` | L | nulled 30 days after the trip ends (02 §6.3.4, 08 §20.7) |
+| `private.route_quotes` | `id`, `trip_id`, `route_version`, `mode`, `requested_by`, `inputs_hash`, `distance_m`, `duration_s`, `detour_m`, `detour_s`, `campus_eta_at`, `breaks_promise`, `late_by_s`, `shifts`, `base_distance_m`, `base_duration_s`, `direct_distance_m`, `estimated`, `created_at`, `expires_at`, `subject_request_id`, `subject_passenger_request_id` | M | deleted 1 day after it was made (02 §6.4.2) |
+| `private.route_quotes` | `stops`, `route_line` | L | deleted 1 day after it was made (02 §6.4.2) |
+| `private.route_quotes` | `provider`, `osrm_dataset_version` | X | deleted 1 day after it was made (02 §6.4.2) |
+| `private.route_cache` | `key`, `source`, `pinned`, `computed_at`, `last_used_at` | M | unpinned rows unused for 30 days are deleted; pinned rows stay (02 §6.2.4) |
+| `private.route_cache` | `route_line`, `distance_m`, `duration_s`, `legs` | L | unpinned rows unused for 30 days are deleted; pinned rows stay (02 §6.2.4) |
 
 ## Errors and rate limits
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No error code and no rate limit of its own. If the link cannot open, nothing happens (`LiveTrafficButton.tsx`).
 
 <!-- /hand:errors -->

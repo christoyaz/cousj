@@ -15,6 +15,10 @@ tags:
     condition: ${!!(typeof PERSONA_PASSWORD !== 'undefined' && PERSONA_PASSWORD || typeof MAESTRO_PERSONA_PASSWORD !== 'undefined' && MAESTRO_PERSONA_PASSWORD)}
     label: 'A persona password was given (PERSONA_PASSWORD or MAESTRO_PERSONA_PASSWORD)'
 - runFlow: ../common/start-dev-client.yaml
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 - runFlow:
@@ -40,6 +44,10 @@ tags:
       id: 'welcome.message'
     timeout: 90000
 - assertVisible: 'This account can.t use CoUSJ\.'
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - assertVisible:
     id: 'welcome.signIn'
 - takeScreenshot: auth-02-refused
@@ -47,18 +55,24 @@ tags:
 - stopApp
 - launchApp:
     clearState: false
+# The button and the line under it may start below the screen at large text: wait for the headline.
 - extendedWaitUntil:
-    visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'
+    visible: 'DEVELOPMENT SERVERS|Carpool with the USJ community'
     timeout: 60000
 - runFlow:
     when:
       visible: 'DEVELOPMENT SERVERS'
     commands:
       - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
+    timeout: 120000
 - extendedWaitUntil:
     visible:
       id: 'welcome.signIn'
     timeout: 120000
 - assertNotVisible:
-    id: 'home|charter'
+    id: 'home-page|charter'
 - takeScreenshot: auth-02-relaunched

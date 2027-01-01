@@ -43,7 +43,7 @@ export function NotificationPreferencesScreen({
 }: NotificationPreferencesScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const { offline } = useConnection();
   const title = t('settings.types.title');
   const failure = t('settings.types.saveFailed');
@@ -68,7 +68,6 @@ export function NotificationPreferencesScreen({
           icon="back"
           accessibilityLabel={t('common.back')}
           onPress={onBack}
-          color="onSurface"
           testID="settings-types-back"
         />
         <AppText role="screenTitle" accessibilityRole="header" style={{ flex: 1 }}>
@@ -79,7 +78,7 @@ export function NotificationPreferencesScreen({
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: theme.space['4'],
-          paddingBottom: theme.space['6'],
+          paddingBottom: theme.space['6'] + bottom,
           paddingTop: theme.space['2'],
           gap: theme.space['2'],
         }}

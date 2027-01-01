@@ -47,6 +47,7 @@ export interface CampusesMapProps {
   /** Where the card covers the map, so the framed box stays in the part left free. */
   padding?: ViewPadding;
   attributionBottom?: number;
+  compassPosition?: { top: number; right: number };
   /** Home's default camera (04 §4.5 rules 1 and 2); left out, the camera frames every campus (rule 3). */
   focus?: HomeFocus | null;
   /** Draws the position dot: the OS permission was given earlier. The map never asks for it. */
@@ -65,6 +66,7 @@ export function CampusesMap({
   onSelect,
   padding,
   attributionBottom,
+  compassPosition,
   focus = null,
   showPosition = false,
   onLoadState,
@@ -141,6 +143,7 @@ export function CampusesMap({
       padding={padding}
       urls={urls}
       attributionBottom={attributionBottom}
+      {...(compassPosition === undefined ? {} : { compassPosition })}
       {...(locationPorts ? { locationPorts } : {})}
       testID={testID}
     >
