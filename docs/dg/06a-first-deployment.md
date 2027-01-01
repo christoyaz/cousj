@@ -87,7 +87,8 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 4. **Publish the legal texts** (production only; "The legal texts", below).
 5. **Make the first administrator** ("The first administrator", below).
 6. **Add the map files, the routing graph and the map settings** ("The map and the routing graph", below).
-7. **First backup.** Run the first backup by hand and check it (chapter 09), so that the first night's timer is not the first proof.
+7. **Set the support address** ("The support address", below).
+8. **First backup.** Run the first backup by hand and check it (chapter 09), so that the first night's timer is not the first proof.
 
 ## The legal texts (production)
 
@@ -179,6 +180,10 @@ A deployment brings no map: the app draws none until the map files are on the ho
    `map.tiles_source` stays `self`.
 
 5. **Check.** `/opt/cousj/mapdata.log` has a line for each; `curl -sI -H 'Range: bytes=0-6' https://tiles.<domain>/lebanon-<date>.pmtiles` answers 206; `ops-health` shows `osrm: true` (chapter 10); a phone draws the map.
+
+## The support address
+
+`support.contact_email` ships **empty**, and while it is empty the app's Help page shows neither "Contact support" nor "Report a problem with the app", only a line saying there is no address. As an administrator, with a reason, set it in the console's **App settings** page to the address USJ chooses (chapter 12, row 4.7). Nothing refuses a host that never saved one; only a later save of an empty value is refused in production. No console sign-in has been run on a host (UNVERIFIED). Check: the Help page in the app shows "Contact support". Do not write the address in the repository.
 
 ## Verification
 
