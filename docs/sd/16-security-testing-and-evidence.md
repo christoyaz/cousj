@@ -48,7 +48,9 @@ TODO(docs): the generated results section (`security-summary`, 09 §9.3) once th
 
 **Not done.** The self-test of 08 §25 (B99) is planned after the feature freeze. Some of its cases are already covered by automated tests (on 1 Jan 2027 `security/pt-coverage.yaml` marks 76 proven, 12 partial and 2 not possible locally; [Annex J](annex-j-security-test-plan.md)), and PT-RATE-05 has been run on staging ([record](../../evidence/pentest/2026-12-26/pt-rate-05.md)). Neither is the test.
 
-TODO(docs): the pentest report (B99).
+The report is prepared and empty: [pentest-report.md](pentest-report.md).
+
+TODO(docs): the pentest results (B99).
 
 ## Known-issues register
 
