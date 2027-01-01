@@ -11,7 +11,7 @@
 | Console pages | C01 |
 | Settings | — |
 | Notifications | — |
-| Test flows | auth.spec |
+| Test flows | sign-in-edges.spec, sign-out.spec |
 | Brief and addendum rows | O-07, ADD-AUTH, ADD-DOC-FEAT |
 | Status | shipped |
 

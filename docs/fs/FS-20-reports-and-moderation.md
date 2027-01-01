@@ -46,10 +46,9 @@ Effects: a suspension cancels the member's trips and seats up to its end and pau
 
 On the report page, staff can read the reported conversation after giving a reason, and remove one member message of it, which emits `content.removed`. (`ReportConversation.test.tsx`, `81-report-conversation`, `admin_remove_message.test.sql`)
 
-Not built yet (B40):
+A suspension or a ban ends the member's sessions in the same transaction; an access token already issued lives out its hour, and the calls that need an active member refuse it meanwhile. The sign-up and token hooks refuse a banned identity's stored hash. (`81-end-sessions`, `05-hook-before-user-created.test.sql`, `06-hook-custom-access-token.test.sql` in `supabase/tests/hooks/`)
 
-- A ban does not end the member's existing sessions (no test). The sign-up and token hooks do refuse a banned identity's stored hash (`05-hook-before-user-created.test.sql`, `06-hook-custom-access-token.test.sql` in `supabase/tests/hooks/`).
-- Staff cancellation of a single trip (`trip.security_cancelled`) has a catalogue entry and no function that emits it. (no test)
+Safety cancel: on a report that names a trip, while it is in review (or escalated, for an admin), staff choose "Cancel trip for safety" and give a reason, for that one trip, or for every trip of its series not yet started; the series then ends. Only a trip not yet started (scheduled or boarding) is cancelled; booked seats and pending requests end with no fee and no reliability mark, the driver and passengers get `trip.security_cancelled`, and the action is audited. The report stays open and is decided apart. Staff cannot cancel a trip they drive or ride, nor one of a driver they reported or rode with lately; a staff member's trip needs an admin. (`ReportSafetyCancel.tsx`, `ReportSafetyCancel.test.tsx`, `82-security-cancel`, `20261225335300_b40_security_cancel.sql`)
 
 <!-- /hand:flows -->
 
