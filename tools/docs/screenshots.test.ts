@@ -10,9 +10,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
-import { collectScreenshots, PICTURES } from './screenshots.ts';
+import { collectScreenshots, phonePicture, PICTURES } from './screenshots.ts';
 
 let root: string;
 let from: string;
@@ -69,6 +70,134 @@ describe('collectScreenshots', () => {
     writeFileSync(join(from, 'flows', 'auth-01-welcome.png'), 'TOKEN=something');
     expect(() => collectScreenshots(from, to, [picture])).toThrow(/not a PNG/);
     expect(() => readdirSync(to)).toThrow();
+  });
+});
+
+// A 1080 x 2400 picture as the test phone takes it: a white status bar, the dark DEVELOPMENT strip up to row 190,
+// then the screen. The rows use the five PNG filters in turn.
+const STRIP = [48, 48, 54] as const;
+const WIDTH = 1080;
+const chunk = (type: string, data: Buffer) => {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const out = Buffer.alloc(body.length + 8);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE(crc32(body), body.length + 4);
+  return out;
+};
+const paeth = (a: number, b: number, c: number) => {
+  const p = a + b - c;
+  const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+const phonePng = (
+  screen: (x: number, y: number) => number,
+  strip: readonly number[] = STRIP,
+  height = 2400,
+) => {
+  const line = WIDTH * 3;
+  const raw = Buffer.alloc(line * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < WIDTH; x += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const value = y < 128 ? 255 : y < 191 ? (strip[c] ?? 0) : screen(x, y);
+        raw[y * line + x * 3 + c] = value;
+      }
+    }
+  }
+  const filtered = Buffer.alloc((line + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const type = y % 5;
+    filtered[y * (line + 1)] = type;
+    for (let i = 0; i < line; i += 1) {
+      const a = i >= 3 ? (raw[y * line + i - 3] ?? 0) : 0;
+      const b = y > 0 ? (raw[(y - 1) * line + i] ?? 0) : 0;
+      const c = y > 0 && i >= 3 ? (raw[(y - 1) * line + i - 3] ?? 0) : 0;
+      const guess = [0, a, b, (a + b) >> 1, paeth(a, b, c)][type] ?? 0;
+      filtered[y * (line + 1) + 1 + i] = (raw[y * line + i] ?? 0) - guess;
+    }
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(WIDTH, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from(SIGNATURE, 'latin1'),
+    chunk('IHDR', header),
+    chunk('tEXt', Buffer.from('Comment\0from the phone', 'latin1')),
+    chunk('IDAT', deflateSync(filtered)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+/** Reads back what the tool writes: one IDAT, any filter. */
+const pixels = (bytes: Buffer) => {
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  const length = bytes.readUInt32BE(33);
+  const data = inflateSync(bytes.subarray(41, 41 + length));
+  const line = width * 3;
+  const raw = Buffer.alloc(line * height);
+  for (let y = 0; y < height; y += 1) {
+    const type = data[y * (line + 1)] ?? 0;
+    for (let i = 0; i < line; i += 1) {
+      const a = i >= 3 ? (raw[y * line + i - 3] ?? 0) : 0;
+      const b = y > 0 ? (raw[(y - 1) * line + i] ?? 0) : 0;
+      const c = y > 0 && i >= 3 ? (raw[(y - 1) * line + i - 3] ?? 0) : 0;
+      const guess = [0, a, b, (a + b) >> 1, paeth(a, b, c)][type] ?? 0;
+      raw[y * line + i] = (data[y * (line + 1) + 1 + i] ?? 0) + guess;
+    }
+  }
+  return { width, height, at: (x: number, y: number) => raw[y * line + x * 3] };
+};
+
+describe('phonePicture', () => {
+  // Blocks of 2 x 2 screen pixels, so halving keeps each value exactly.
+  const screen = (x: number, y: number) =>
+    (Math.floor(x / 2) + Math.floor((y - 191) / 2) * 7) % 251;
+
+  it('cuts the status bar and the strip, and halves what is left', () => {
+    const out = phonePicture(phonePng(screen), 'M02');
+    const picture = pixels(out);
+    expect([picture.width, picture.height]).toEqual([540, 1104]);
+    for (const [x, y] of [
+      [0, 0],
+      [539, 0],
+      [17, 500],
+      [539, 1103],
+    ] as const) {
+      expect(picture.at(x, y)).toBe((x + y * 7) % 251);
+    }
+    expect(out.includes('from the phone')).toBe(false);
+  });
+
+  it('refuses a picture whose strip is not where the crop ends', () => {
+    expect(() => phonePicture(phonePng(screen, [255, 255, 255]), 'M02')).toThrow(/M02/);
+  });
+
+  it('refuses another size of screen', () => {
+    expect(() => phonePicture(phonePng(screen, STRIP, 2000), 'M02')).toThrow(/1080 x 2400/);
+  });
+});
+
+describe('a flow the run tried twice', () => {
+  const flow = (name: string, text: string) => {
+    mkdirSync(join(from, name));
+    put(name, 'M11-home', text);
+  };
+  const home = { chapter: '01', shot: 'M11-home', file: '01-home' };
+
+  it('takes the picture of the last attempt', () => {
+    flow('look-search-2', 'second');
+    flow('look-search-10', 'tenth');
+    flow('look-search-1', 'first');
+    collectScreenshots(from, to, [home]);
+    expect(readFileSync(join(to, '01-home.png'))).toEqual(png('tenth'));
+  });
+
+  it('still refuses the same name from two flows', () => {
+    flow('look-search-1', 'one');
+    flow('look-driver-1', 'two');
+    expect(() => collectScreenshots(from, to, [home])).toThrow(/more than one/);
   });
 });
 
