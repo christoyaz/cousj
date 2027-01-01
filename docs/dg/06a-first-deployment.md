@@ -123,7 +123,7 @@ No administrator can publish the first ones from the console, because a forward 
    Keep the `$legal$` quotes: the page builder (`pnpm www:gen`) reads no other. Write the date as `2027-01-12` or in words; the function reads eight digits joined by dots or by dashes in the reverse order (`12-01-2027`) as a phone number and refuses the reason. Give a role, not a person's name.
 
 3. That copy's tests will now turn red, and need USJ's own values: `tools/www/build.test.ts` lists the migrations that mention the legal texts, and holds the latest notice to `docs/sd/published/` and the versions in `tools/seed/seed.ts`; `pnpm www:gen` also needs the notice to keep the line `- Contact for questions and requests about your data: <address>` and a paragraph that starts `**What happens at once.**`.
-4. Deploy that commit (chapter 06b). `deploy.sh` fetches the project's public repository unless told otherwise, so give USJ's copy **on every deployment**: `sudo COUSJ_REPO_URL=<the copy's URL> /opt/cousj/bin/deploy.sh <40-hex commit>` (UNVERIFIED: not run on a host). A migration runs once: if it was skipped because `app.env` was not `production`, it does not run again, and a new migration is needed.
+4. Deploy that commit (chapter 06b). `deploy.sh` fetches the project's public repository unless told otherwise, so give USJ's copy **on every deployment**: `sudo COUSJ_REPO_URL=<the copy's URL> /opt/cousj/bin/deploy.sh <40-hex commit>` (UNVERIFIED: not run on a host). The host must be able to read that copy without a password, and the commit must be on its `main`. A migration runs once: if it was skipped because `app.env` was not `production`, it does not run again, and a new migration is needed.
 5. **Check**, as the database administrator:
 
    ```sql
