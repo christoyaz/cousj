@@ -21,6 +21,6 @@ lane 1).
 
 ## decisions-log
 
-| Date           | Id   | Decision                                                                                                                                                                                                                                    |     |
-| -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| Fri 1 Jan 2027 | B105 | Decided by Claude: the contest rows M-05, M-06, M-09 and M-11 (contact, prize, certificate, one winner) and C-06 (other platforms are welcome, not required) are n/a; no member web app is built. A row with a named gap stays in-progress. |     |
+| Date           | Id   | Decision                                                                                                                                                                                                                     |     |
+| -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Fri 1 Jan 2027 | B105 | Decided by Claude: the contest rows M-06, M-09 and M-11 (prize, certificate, one winner) and C-06 (other platforms are welcome, not required) are n/a; no member web app is built. A row with a named gap stays in-progress. |     |
