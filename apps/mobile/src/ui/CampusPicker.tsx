@@ -233,7 +233,10 @@ export function CampusPicker({
       <View
         testID={`${testID}-search-box`}
         // 12 dp under the small top bar (issue 1418, find-6).
-        style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['3'] }}
+        style={{
+          paddingHorizontal: theme.space['4'],
+          paddingTop: theme.space[Platform.OS === 'ios' ? '2' : '3'],
+        }}
       >
         <TextInput
           mode="outlined"

@@ -17,7 +17,15 @@ import { useConnection } from '../../../lib/connection';
 import { errorText } from '../../../lib/errors';
 import { takePinResult } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
-import { ActionBar, AppIconButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
+import {
+  ActionBar,
+  AppIconButton,
+  AppSnackbar,
+  AppText,
+  ErrorState,
+  Skeleton,
+  useSmallBarMinHeight,
+} from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { OfflineNotice } from '../../connection';
 import { setPinStart, useMyHomePoint } from '../../pin';
@@ -202,6 +210,7 @@ export function EditProfileRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const profile = useMyProfile();
   const { state } = profile;
 
@@ -247,6 +256,7 @@ export function EditProfileRoute() {
       <View
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

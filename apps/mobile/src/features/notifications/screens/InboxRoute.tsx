@@ -22,7 +22,7 @@ import type { LinkResult } from '../../../lib/links';
 import { openRoute } from '../../../lib/notification-route';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { AppIconButton, AppText, useSmallBarMinHeight } from '../../../ui';
 import { NotFoundScreen } from '../../boot';
 import { useActiveCampuses } from '../../campuses';
 import type { NotificationCtx } from '../inbox-text';
@@ -59,6 +59,7 @@ export function InboxRoute() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const client = useMemo(() => getSupabase(), []);
   const inbox = useInbox(client);
   const { state, markAllSeen } = inbox;
@@ -130,6 +131,7 @@ export function InboxRoute() {
       <View
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

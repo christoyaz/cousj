@@ -8,6 +8,15 @@ import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 
+/**
+ * The Android bar's height, status bar included, for a page that draws its own row (its sides and gaps are
+ * already the bar's). Nothing on the iPhone.
+ */
+export function useSmallBarMinHeight(): number | undefined {
+  const { top } = useSafeAreaInsets();
+  return Platform.OS === 'ios' ? undefined : top + tokens.layout.topBarSmall;
+}
+
 export function TopBarFrame({
   children,
   filled = false,

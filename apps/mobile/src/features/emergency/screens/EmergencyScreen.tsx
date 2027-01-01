@@ -8,7 +8,15 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppIconButton, AppText, Card, StatusStrip } from '../../../ui';
+import {
+  AppButton,
+  AppIcon,
+  AppIconButton,
+  AppText,
+  Card,
+  StatusStrip,
+  useSmallBarMinHeight,
+} from '../../../ui';
 
 const ICONS: Record<string, AppIconName> = {
   '112': 'service.police',
@@ -42,11 +50,13 @@ export function EmergencyScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   return (
     <View testID="emergency" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

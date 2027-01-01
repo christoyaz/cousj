@@ -14,7 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
-import { ActionBar, AppButton, AppIcon, AppIconButton, AppText } from '../../../ui';
+import {
+  ActionBar,
+  AppButton,
+  AppIcon,
+  AppIconButton,
+  AppText,
+  useSmallBarMinHeight,
+} from '../../../ui';
 import { FAQ } from '../faq';
 import { useContestWindowText } from '../../trip/useContestWindowText';
 
@@ -37,6 +44,7 @@ export function HelpScreen(props: HelpScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const gutter = tokens.layout.gutter;
   const loading = contact.status === 'loading';
@@ -63,6 +71,7 @@ export function HelpScreen(props: HelpScreenProps) {
       <View
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

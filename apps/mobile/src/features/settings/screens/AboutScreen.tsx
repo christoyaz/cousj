@@ -1,5 +1,6 @@
 // M66b, About (05 §3.2, `(app)/settings/about`; 07 §6.1): version, build, commit and environment, the map and car-data credits,
 // the open-source licences, which open in place, the authors (when the build names them) and the AI-use line. The full USJ logo waits for USJ's files (07 B-3).
+import { useSmallBarMinHeight } from '../../../ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -22,6 +23,7 @@ export function AboutScreen() {
   const [open, setOpen] = useState(false);
   // Below the status bar, so the title is not drawn under it (B04d).
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const rows: [string, string | null][] = [
     [t('settings.about.version'), info.version],
     [t('settings.about.build'), info.build],
@@ -43,6 +45,7 @@ export function AboutScreen() {
         <View
           style={{
             paddingTop: top,
+            minHeight: barMinHeight,
             flexDirection: 'row',
             alignItems: 'center',
             gap: theme.space['1'],

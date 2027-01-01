@@ -6,7 +6,7 @@ import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { AppIconButton, AppText, useSmallBarMinHeight } from '../../../ui';
 
 export interface ListPageFrameProps {
   title: string;
@@ -30,6 +30,7 @@ export function ListPageFrame({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View
@@ -37,6 +38,7 @@ export function ListPageFrame({
         importantForAccessibility={barHidden ? 'no-hide-descendants' : 'auto'}
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

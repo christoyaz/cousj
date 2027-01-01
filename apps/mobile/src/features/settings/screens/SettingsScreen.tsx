@@ -23,6 +23,7 @@ import {
   ModalSheet,
   SectionHeader,
   ToggleChip,
+  useSmallBarMinHeight,
 } from '../../../ui';
 import type { NavApp } from '../../trip';
 import { SheetTitle } from '../../../ui/SheetTitle';
@@ -80,6 +81,7 @@ export function SettingsScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const [choosing, setChoosing] = useState(false);
 
   const stateLine = (state: PhoneState | null) =>
@@ -104,6 +106,7 @@ export function SettingsScreen({
         <View
           style={{
             paddingTop: top,
+            minHeight: barMinHeight,
             paddingHorizontal: theme.space['1'],
             flexDirection: 'row',
             alignItems: 'center',

@@ -4,7 +4,7 @@ import { Platform, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { AppIconButton, AppText, useSmallBarMinHeight } from '../../../ui';
 
 export interface PrivacyBarProps {
   title: string;
@@ -16,11 +16,13 @@ export function PrivacyBar({ title, onBack, testID }: PrivacyBarProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   return (
     <View
       testID={testID}
       style={{
         paddingTop: top,
+        minHeight: barMinHeight,
         paddingHorizontal: theme.space['1'],
         flexDirection: 'row',
         alignItems: 'center',

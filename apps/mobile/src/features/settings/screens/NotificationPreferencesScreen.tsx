@@ -9,7 +9,14 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText, ErrorState, Skeleton, SwitchRow } from '../../../ui';
+import {
+  AppIconButton,
+  AppText,
+  ErrorState,
+  Skeleton,
+  SwitchRow,
+  useSmallBarMinHeight,
+} from '../../../ui';
 import { OfflineNotice } from '../../connection';
 import type { PreferencesQuery } from '../queries';
 
@@ -44,6 +51,7 @@ export function NotificationPreferencesScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const { offline } = useConnection();
   const title = t('settings.types.title');
   const failure = t('settings.types.saveFailed');
@@ -58,6 +66,7 @@ export function NotificationPreferencesScreen({
       <View
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',

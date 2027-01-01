@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText, ErrorState, Skeleton } from '../../../ui';
+import { AppIconButton, AppText, ErrorState, Skeleton, useSmallBarMinHeight } from '../../../ui';
 import { LegalMarkdown } from '../components/LegalMarkdown';
 
 /** What the screen shows of a published text. */
@@ -48,6 +48,7 @@ export function LegalDocumentScreen({
   const theme = useAppTheme();
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
+  const barMinHeight = useSmallBarMinHeight();
   const gutter = theme.space['4'];
   const title = state.status === 'ready' ? state.document.title : name;
   return (
@@ -56,6 +57,7 @@ export function LegalDocumentScreen({
         testID="legal-document-bar"
         style={{
           paddingTop: top,
+          minHeight: barMinHeight,
           paddingHorizontal: theme.space['1'],
           flexDirection: 'row',
           alignItems: 'center',
