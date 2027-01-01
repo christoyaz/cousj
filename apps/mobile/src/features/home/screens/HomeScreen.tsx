@@ -17,6 +17,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePinWithdrawn } from '../../../lib/pin-consent';
 import { CampusesMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
@@ -72,6 +73,14 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
   const { offline } = useConnection();
   const points = useCampusPoints();
   const [cardHeight, setCardHeight] = useState(0);
+  // A tall card (large text) stops under the bell, with the map's credit between them; taller, it scrolls.
+  const [pageHeight, setPageHeight] = useState(0);
+  const { top } = useSafeAreaInsets();
+  const cardRoom =
+    pageHeight -
+    top -
+    (theme.space['2'] * 2 + theme.size.touchMin) -
+    (theme.space['6'] + theme.space['2']);
   const [styleFailed, setStyleFailed] = useState(false);
   const pinWithdrawn = usePinWithdrawn();
   const focus = useHomeFocus(points.status === 'ready' ? points.points : null);
@@ -109,6 +118,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
     <View style={{ flex: 1 }}>
       <View
         testID="home-page"
+        onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}
         {...(intro.visible ? hiddenFromAccessibility : {})}
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.background }}
       >
@@ -131,6 +141,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
           onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}
         >
           <WhereToCard
+            {...(cardRoom > 0 ? { maxHeight: cardRoom } : {})}
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >

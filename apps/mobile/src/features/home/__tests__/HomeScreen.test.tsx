@@ -318,6 +318,7 @@ describe('HomeScreen (M11)', () => {
   it('keeps a tall card below the bell, its upper part scrolling', async () => {
     mockQuery = { status: 'ready', home: riding, readAt: NOW };
     await renderWithI18n(
+      // eslint-disable-next-line no-restricted-syntax -- physical insets
       <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
         <HomeScreen now={NOW} />
       </SafeAreaInsetsContext.Provider>,

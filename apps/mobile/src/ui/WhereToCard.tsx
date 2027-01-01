@@ -5,8 +5,8 @@
 // The next ride and what needs attention sit on top of it later (S0-86, S0-87: they read get_home). It takes
 // handlers only and calls no server.
 import { tokens } from '@cousj/design-tokens';
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
@@ -23,6 +23,8 @@ export interface WhereToCardProps {
   onOffer: () => void;
   /** What sits on top of the field: the attention line, then the next ride (S0-87, S0-86). */
   children?: ReactNode;
+  /** What the screen leaves the card; a taller card scrolls, opening at its foot with Where to? in view. */
+  maxHeight?: number;
   testID?: string;
 }
 
@@ -30,6 +32,7 @@ export function WhereToCard({
   onWhereTo,
   onOffer,
   children,
+  maxHeight,
   testID = 'home.card',
 }: WhereToCardProps) {
   const theme = useAppTheme();
@@ -37,6 +40,8 @@ export function WhereToCard({
   const ripple = withAlpha(theme.colors.onSurface, RIPPLE);
   const whereTo = t('home.whereTo.title');
   const offer = t('home.offerRide');
+  const scroll = useRef<ScrollView>(null);
+  const toFoot = () => scroll.current?.scrollToEnd({ animated: false });
   return (
     <View
       testID={testID}
@@ -44,83 +49,92 @@ export function WhereToCard({
         backgroundColor: theme.colors.surface,
         borderTopStartRadius: theme.radius.xl,
         borderTopEndRadius: theme.radius.xl,
-        padding: tokens.layout.cardPadding,
-        gap: theme.space['2'],
         boxShadow: UP_SHADOW,
+        ...(maxHeight === undefined ? {} : { maxHeight }),
       }}
     >
-      {children}
-      <TouchableRipple
-        onPress={onWhereTo}
-        rippleColor={ripple}
-        borderless
-        accessibilityRole="button"
-        accessibilityLabel={whereTo}
-        testID="home.whereTo"
-        style={{
-          minHeight: tokens.layout.listRowOneLine,
-          borderRadius: theme.radius.full,
-          backgroundColor: theme.colors.elevation.level3,
-          justifyContent: 'center',
-          paddingHorizontal: theme.space['4'],
-        }}
+      <ScrollView
+        ref={scroll}
+        testID={`${testID}.scroll`}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{ padding: tokens.layout.cardPadding, gap: theme.space['2'] }}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={toFoot}
+        onLayout={toFoot}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
-          <AppIcon name="action.find" color="onSurface" />
-          <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
-            {whereTo}
-          </AppText>
-        </View>
-      </TouchableRipple>
-      {/* 12 dp above the line and 6 below, with the card's own 8 dp gap (M11). */}
-      <View
-        {...hiddenFromAccessibility}
-        style={{
-          height: 1,
-          backgroundColor: theme.colors.outlineVariant,
-          marginTop: theme.space['1'],
-          marginBottom: -theme.space['1'] / 2,
-        }}
-      />
-      <TouchableRipple
-        onPress={onOffer}
-        rippleColor={ripple}
-        accessibilityRole="button"
-        accessibilityLabel={offer}
-        testID="home.offerRide"
-        style={{
-          minHeight: theme.size.touchMin,
-          justifyContent: 'center',
-          paddingVertical: theme.space['1'],
-        }}
-      >
-        <View
+        {children}
+        <TouchableRipple
+          onPress={onWhereTo}
+          rippleColor={ripple}
+          borderless
+          accessibilityRole="button"
+          accessibilityLabel={whereTo}
+          testID="home.whereTo"
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: (theme.space['3'] + theme.space['4']) / 2, // 14 dp (M11)
+            minHeight: tokens.layout.listRowOneLine,
+            borderRadius: theme.radius.full,
+            backgroundColor: theme.colors.elevation.level3,
+            justifyContent: 'center',
+            paddingHorizontal: theme.space['4'],
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
+            <AppIcon name="action.find" color="onSurface" />
+            <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
+              {whereTo}
+            </AppText>
+          </View>
+        </TouchableRipple>
+        {/* 12 dp above the line and 6 below, with the card's own 8 dp gap (M11). */}
+        <View
+          {...hiddenFromAccessibility}
+          style={{
+            height: 1,
+            backgroundColor: theme.colors.outlineVariant,
+            marginTop: theme.space['1'],
+            marginBottom: -theme.space['1'] / 2,
+          }}
+        />
+        <TouchableRipple
+          onPress={onOffer}
+          rippleColor={ripple}
+          accessibilityRole="button"
+          accessibilityLabel={offer}
+          testID="home.offerRide"
+          style={{
+            minHeight: theme.size.touchMin,
+            justifyContent: 'center',
+            paddingVertical: theme.space['1'],
           }}
         >
           <View
-            testID="home.offerRide.mark"
-            {...hiddenFromAccessibility}
             style={{
-              width: theme.space['7'] + theme.space['1'], // 36 dp (M11)
-              height: theme.space['7'] + theme.space['1'],
-              borderRadius: theme.radius.full,
-              backgroundColor: theme.colors.primaryContainer,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: (theme.space['3'] + theme.space['4']) / 2, // 14 dp (M11)
             }}
           >
-            <AppIcon name="action.offer" color="onPrimaryContainer" />
+            <View
+              testID="home.offerRide.mark"
+              {...hiddenFromAccessibility}
+              style={{
+                width: theme.space['7'] + theme.space['1'], // 36 dp (M11)
+                height: theme.space['7'] + theme.space['1'],
+                borderRadius: theme.radius.full,
+                backgroundColor: theme.colors.primaryContainer,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AppIcon name="action.offer" color="onPrimaryContainer" />
+            </View>
+            <AppText role="cardTitle" style={{ flex: 1, color: theme.colors.primary }}>
+              {offer}
+            </AppText>
+            <AppIcon name="chevron.next" />
           </View>
-          <AppText role="cardTitle" style={{ flex: 1, color: theme.colors.primary }}>
-            {offer}
-          </AppText>
-          <AppIcon name="chevron.next" />
-        </View>
-      </TouchableRipple>
+        </TouchableRipple>
+      </ScrollView>
     </View>
   );
 }
