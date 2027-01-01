@@ -55,8 +55,9 @@ tags:
 - stopApp
 - launchApp:
     clearState: false
+# The button and the line under it may start below the screen at large text: wait for the headline.
 - extendedWaitUntil:
-    visible: 'DEVELOPMENT SERVERS|Sign in with your USJ account'
+    visible: 'DEVELOPMENT SERVERS|Carpool with the USJ community'
     timeout: 60000
 - runFlow:
     when:

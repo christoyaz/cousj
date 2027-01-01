@@ -72,6 +72,15 @@ it('before the third rating says when the average appears, and no tag section wi
   expect(screen.queryByText('What went well')).toBeNull();
 });
 
+// An average is published in groups of three (08 §13.5), so a minimum of 4 or 5 is first reached at 6.
+it('names the first count at which the average really appears', async () => {
+  mockRpc.mockReturnValue(ok(summary({ average: null, count: 4, min_for_average: 4, tags: {} })));
+  await renderWithI18n(<MyRatingsRoute />);
+  await waitFor(() =>
+    expect(screen.getByText('Your average appears after 6 ratings (4 so far).')).toBeOnTheScreen(),
+  );
+});
+
 it('a failed read offers Try again, which reads again', async () => {
   mockRpc.mockReturnValueOnce({ data: null, error: { message: 'x', code: 'P0001' }, status: 500 });
   mockRpc.mockReturnValue(ok(summary()));

@@ -1,7 +1,7 @@
 // Home's bell (05 M11 header row, S0-62: a white round 48 dp button at the top end with its unread count in the
 // red badge, never straight on the map). It opens the inbox (M43); named "Notifications", or "Notifications,
 // 3 unread" when the count is above 0 (the badge itself is read with the button, 07 §5.7). BellButton is the
-// button alone, which the Trips header holds too (05 §3.3), there with no outline.
+// button alone, which the Trips header holds too (05 §3.3), there with no surface of its own.
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,15 +16,15 @@ export interface HomeBellProps {
 export function BellButton({
   count,
   onOpen,
-  outlined = false,
-}: HomeBellProps & { outlined?: boolean }) {
+  floating = false,
+}: HomeBellProps & { floating?: boolean }) {
   const { t } = useTranslation();
   return (
     <View>
       <AppIconButton
         icon="inbox"
-        outlined={outlined}
-        color="onSurface"
+        floating={floating}
+        color={floating ? undefined : 'onSurface'}
         testID="home.bell"
         accessibilityLabel={
           count > 0 ? t('home.bell.unread.a11y', { count }) : t('notifications.title')
@@ -51,7 +51,7 @@ export function HomeBell(props: HomeBellProps) {
         end: theme.space['4'],
       }}
     >
-      <BellButton {...props} outlined />
+      <BellButton {...props} floating />
     </View>
   );
 }
