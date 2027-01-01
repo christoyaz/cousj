@@ -22,6 +22,11 @@ tags:
     visible:
       id: 'find-passengers.sheet'
     timeout: 30000
+# The sheet opens while the pins load: wait for the list, or for its empty line.
+- extendedWaitUntil:
+    visible:
+      id: 'find-passengers\.row\..*|find-passengers\.empty'
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: M28-find-passengers
