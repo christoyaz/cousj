@@ -182,6 +182,7 @@ export function TripDetailSheet({
   );
   return (
     <AppBottomSheet
+      capPeek
       testID="trip.sheet"
       name={t('sheet.name.trip.a11y')}
       peek={peek}
