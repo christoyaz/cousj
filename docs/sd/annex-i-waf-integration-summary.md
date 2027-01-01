@@ -4,9 +4,9 @@
 
 **For STI.** One page to configure USJ's WAF or ADC for CoUSJ in production. The full sheet, with the reasons, is DG chapter 14.
 
-**Status, said plainly.** A test WAF (Coraza 2.6.2 with OWASP CRS 4.25.3 LTS) runs on a developer machine or a CI runner (B50a, `infra/waf/`, `pnpm waf:test`, ADR 0026). It has no `waf-*` hostname. A weekly workflow exists, local and CI runs are recorded (I.5), and **no WAF of STI's has seen CoUSJ**. The only claim CoUSJ may make is the lane's own, "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", and it is **not made yet**: the run against staging and in blocking mode is B99's. CoUSJ never says "compatible with USJ's WAF" before STI has tested it. A line marked UNVERIFIED has no run behind it; a line marked NOT BUILT describes something the design asks for and the repository lacks. The application's controls hold with the WAF bypassed (08 §16.6).
+**Status, said plainly.** A test WAF (Coraza 2.6.2 with OWASP CRS 4.25.3 LTS) runs on a developer machine or a CI runner (B50a, `infra/waf/`, `pnpm waf:test`, ADR 0026). It has no `waf-*` hostname. A weekly workflow exists, local and CI runs are recorded (I.6), and **no WAF of STI's has seen CoUSJ**. The only claim CoUSJ may make is the lane's own, "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", and it is **not made yet**: the run against staging and in blocking mode is B99's. CoUSJ never says "compatible with USJ's WAF" before STI has tested it. A line marked UNVERIFIED has no run behind it; a line marked NOT BUILT describes something the design asks for and the repository lacks. The application's controls hold with the WAF bypassed (08 §16.6).
 
-**Limits of what was shown** (Thu 24 Dec 2026): nothing has run on staging; the app and console screens have not been used through the firewall; blocking mode has run against the local stack with the integration and sign-in suites only, and on 28 Dec 34 integration tests failed in it (I.5).
+**Limits of what was shown** (Mon 28 Dec 2026): nothing has run on staging; the app and console screens have not been used through the firewall; blocking mode has run against the local stack with the integration and sign-in suites and two signed downloads, and on 28 Dec 34 integration tests failed in it (I.6).
 
 ## I.1 Names, methods and paths
 
@@ -72,6 +72,6 @@ The rules of paranoia level 2 were counted to find these. A console read of a ta
 3. The `wallet-webhook` function, a test of `media-upload` through the WAF, the OpenAPI 3.1 description of the public surface (its generator is NOT BUILT; it would be handed to STI and never served), the measured traffic profile (B101) and the edge limits (B100).
 4. A run through STI's WAF after any policy change, following DG chapter 14, section 14.7. Until then, STI measures the testssl grade (target A, AC-ARCH-3) on its own endpoint.
 
-## I.5 Runs recorded
+## I.6 Runs recorded
 
 The full table and what it does not show are in [Annex J](annex-j-security-test-plan.md). In short, to 28 Dec 2026: detection-mode runs passed on a developer machine and on CI runners; in blocking mode at paranoia 2 on the local stack the sign-in suite passed (85 of 85) and the integration suite had **242 passed, 34 failed, 2 skipped**. The failures are in attack test files, mostly because a test expects the API's own answer and gets the WAF's refusal; not every failure was read. Local and CI only.
