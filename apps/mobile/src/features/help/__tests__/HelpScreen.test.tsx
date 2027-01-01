@@ -137,7 +137,7 @@ describe('HelpScreen', () => {
 
   // Review round 1 (cross-checked): the board's six questions, their heading, the line said when it replaces
   // the buttons (WCAG 4.1.3), and a pressed state on each question.
-  it("lists the board's six questions under the Questions heading (S11-Settings F2)", async () => {
+  it("lists the board's six questions (S11-Settings F2), then the guide's six, under the Questions heading", async () => {
     await renderWithI18n(<HelpScreen {...props()} />);
     expect(screen.getByRole('header', { name: 'Questions' })).toBeTruthy();
     expect(
@@ -151,6 +151,12 @@ describe('HelpScreen', () => {
       "What if my driver doesn't come?",
       'Why was my request declined?',
       'How do I stop offering rides?',
+      'What is the Verified mark?',
+      'Can others see my phone number?',
+      'Does CoUSJ follow my location?',
+      'What if I am in danger?',
+      'How do I block or report someone?',
+      'How do I get my data or delete my account?',
     ]);
   });
 

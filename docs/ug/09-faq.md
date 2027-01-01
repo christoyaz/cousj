@@ -1,8 +1,8 @@
 # 09 · FAQ
 
-> Sources: 09 §9.1 (the FAQ also appears in the app), §9.2 (User guide, chapter 09); the app's help page (M67) on `main` on Wed 23 Dec 2026; chapters 01 to 06 of this guide. Written at: B109 (the in-app FAQ, M67, matches it).
+> Sources: 09 §9.1 (the FAQ also appears in the app), §9.2 (User guide, chapter 09); the app's help page (M67) on `main` on Wed 23 Dec 2026, its last six questions added on Fri 1 Jan 2027; chapters 01 to 06 of this guide. Written at: B109 (the in-app FAQ, M67, matches it).
 
-> **Status.** Part A is word for word the six questions the app's **Help & contact** page shows today. Part B has questions that this guide answers and the app does not show yet; B109 makes the two lists match. Answers describe the app on `main`, read in the code and not run on a phone. Times such as "2 hours" are default settings that a USJ administrator can change.
+> **Status.** Part A is word for word the twelve questions the app's **Help & contact** page shows. Part B has four more that stay in this guide only. Answers describe the app on `main`, read in the code and not run on a phone. Times such as "2 hours" are default settings that a USJ administrator can change.
 
 ## Part A. The questions in the app
 
@@ -26,6 +26,24 @@ From the Trips tab, open each upcoming trip and cancel it on its page. For a rep
 
 > **Cancel trip** on a repeating trip asks whether to cancel only that date or every week from now on (chapter 03). **Not built yet:** pausing a repeating trip.
 
+**What is the Verified mark?**
+It means a member has completed a ride, as a passenger or as a driver with someone on board. It stays for good. It is not a score or a USJ badge, and a member without it shows nothing.
+
+**Can others see my phone number?**
+No. Phone numbers and e-mail addresses are never shown to other members. To talk, use the chat.
+
+**Does CoUSJ follow my location?**
+CoUSJ reads it to place your pin when you ask, on Home if you already allowed it (neither stored nor sent), and while a driver shares a trip with its booked passengers. It keeps no history of positions and asks for no background location permission. A shared trip shows a notification.
+
+**What if I am in danger?**
+CoUSJ does not monitor trips and calls nobody for you. If you feel unsafe, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). Once you are safe, report the member.
+
+**How do I block or report someone?**
+Open their person card and tap Block or Report. A chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.
+
+**How do I get my data or delete my account?**
+On your Profile, open Privacy centre. Download my data gives you a file, once a day. Delete my account deletes your account between the seventh and the tenth day, or later while a trip, a disputed seat or a mark that can still be contested is not over.
+
 ## Part B. More questions this guide answers
 
 **Who can use CoUSJ?**
@@ -33,24 +51,6 @@ Members of the USJ community who sign in with their USJ account and confirm they
 
 **Do I pay for a ride?**
 Nothing is charged in the app. The seat price and the wallet are extras that are switched off, and the wallet is a practice wallet in test mode that moves no real money (chapter 06). The app has no card field.
-
-**What is the ✓ Verified mark?**
-It means a member has completed one ride, as a passenger or as a driver with someone on board, in which the passenger was boarded with the pickup code. It stays for good. It is not a score and not a USJ badge, and a member without it shows nothing (chapters 02 and 05).
-
-**Can the driver see my phone number?**
-No. Phone numbers are not shown to anyone; use the chat (chapter 04).
-
-**Does CoUSJ follow me?**
-No. The app reads your location only while it is open, to place your pin (once, and only the pin you confirm is kept) and, for a driver, to share during a trip; Home also reads the phone's last known position, if you already allowed it, without storing or sending it. A driver shares their position with the trip's booked passengers from **Start trip** until the trip ends, and it is not stored either (chapter 05). You can withdraw your location consents in **Profile**, **Privacy centre**, **Consents**.
-
-**Does CoUSJ watch my trip? What if I am in danger?**
-CoUSJ does not monitor trips. In danger, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). The Emergency screen is an extra that is built and switched off (chapter 05).
-
-**How do I block or report someone?**
-From their person card, with **Block** or **Report**; a chat's **⋯** menu also has **Report**. Blocked people are listed in **Profile**, **Blocked members**. **Profile**, **My reports** lists the reports you sent and their status (chapter 05).
-
-**How do I get a copy of my data, or delete my account?**
-**Profile**, **Privacy centre**, **Download my data** gives you a file, once a day. **Profile**, **Privacy centre**, **Delete my account** deletes your account between the seventh and the tenth day, sometimes later (chapter 05).
 
 **How do I reach support?**
 **Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you. The page also gives the demo address for reporting a problem or a person, privacy@demo.usj.test (answered within 2 working days).
