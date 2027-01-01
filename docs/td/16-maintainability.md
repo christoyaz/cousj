@@ -55,7 +55,7 @@ A campus outside the map data's area would also need new tiles and a new routing
 4. A new lock-screen key goes in `PUSH_KEYS` of `supabase/functions/_shared/push-text.ts`. Lock-screen text stays generic.
 5. Extend the pgTAP tests.
 
-A generated notification catalogue (design 09 §9.3) is not built yet.
+Then run `pnpm docs:gen`: it rewrites the [notification catalogue](../generated/notifications.md) from the push catalogue.
 
 ## Add a screen
 

@@ -34,7 +34,7 @@ Flags `features.pricing` and `features.impact` (Your impact and the Impact USJ b
 - **Screens.** Amounts on publish, search, the trip page, requests and Trips; "How is this calculated?"; Your impact; the console's pricing and Car review pages.
 - **Impact.** One record per completed seat on a measured route, and USJ totals ([`20261225349400_b72_impact_records.sql`](../../supabase/migrations/20261225349400_b72_impact_records.sql)).
 
-Not built: the switch that lets an admin turn it on, the phone flow and browser tests, and the price attack tests. Design: 04 §7 and §8.
+Not done: the flow `e3-01` is written and never run, and the mini-gate has not passed. A console browser test (`pricing.spec.ts`) and price attack tests (`tools/pentest/price/`) are written. Design: 04 §7 and §8.
 
 ## X4 · Double-blind ratings and reliability counts on ride cards
 
@@ -68,4 +68,4 @@ Switched off. What is on `main` on Mon 28 Dec 2026, none of it run on a phone; t
 
 While a comfort's flag is off, its database calls refuse or answer nothing; deleting one's own saved ride and switching instant booking off on one's own trip still work. A muted notification type skips only the push outbox row. Place search calls no geocoder. The statistics call returns no identifier. In role and kind breakdowns and for one campus it hides counts from 1 to 4, and the figures related to them, in the database; the totals for all campuses are exact when two or more campuses are open.
 
-TODO(docs): one full sub-chapter for each extra that ships, at its mini-gate (B60, B67, B73, B77, B80, B88, B97).
+No extra has shipped (switched on), so none has a sub-chapter here. Each one is described in its feature card ([FS-26](../fs/FS-26-x1-profile-photo-and-car-details.md) to [FS-32](../fs/FS-32-x7-comforts.md)) and its gate record in [`docs/gates/`](../gates/README.md).
