@@ -2,6 +2,11 @@
 # sheet is scrolled to it; a button that cannot be reached, or a notice that stays, fails here.
 appId: app.cousj.dev
 ---
+# The text first: scrolled while it loads, the sheet is short and the text then pushes the button down again.
+- extendedWaitUntil:
+    visible:
+      id: 'legal-markdown'
+    timeout: 30000
 - scrollUntilVisible:
     element:
       id: 'live-consent-confirm'

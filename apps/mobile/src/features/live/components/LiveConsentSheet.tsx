@@ -5,8 +5,8 @@
 // is never trimmed: it is the store and legal disclosure, and a shorter text would be a change to 08. Share my
 // location hands back the version shown, so the grant names the text the driver read; it is off until the text
 // has come. A text that could not be read shows its error and Try again in place of Share my location, so no
-// consent is ever given to an empty box. Not now, the scrim, back and a swipe down close the sheet: nothing is
-// recorded or published.
+// consent is ever given to an empty box. Not now, the scrim, back and a swipe down on the handle close the sheet:
+// nothing is recorded or published. A drag on the content scrolls (the notice, then the sheet), never the sheet.
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
@@ -93,6 +93,7 @@ export function LiveConsentSheet({
           </View>
         )
       }
+      scrollingContent
       confirm={confirm}
       cancelLabel={t('common.notNow')}
       onCancel={onNotNow}
