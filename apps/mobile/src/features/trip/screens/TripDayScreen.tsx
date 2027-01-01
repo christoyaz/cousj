@@ -229,9 +229,10 @@ function TripDayView({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
   // Below the floating Back, above the sheet as first measured.
-  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight);
+  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight, sheetIndex);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
@@ -408,7 +409,10 @@ function TripDayView({
       <AppBottomSheet
         name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
-        onIndexChange={(_index, height) => setSheetHeight(height)}
+        onIndexChange={(index, height) => {
+          setSheetHeight(height);
+          setSheetIndex(index);
+        }}
         peek={
           <View
             style={{

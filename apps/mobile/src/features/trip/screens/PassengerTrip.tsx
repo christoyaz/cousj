@@ -395,6 +395,7 @@ export function PassengerTrip({
   /** The trip whose seat the member cancelled on this page: known, so no row is read for it (the snackbar's text is not). */
   const [cancelledHere, setCancelledHere] = useState<string | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   /** M32 is open over the trip. */
   const [reviewing, setReviewing] = useState(false);
   /** The route's ask for M32 was seen (once). */
@@ -714,7 +715,9 @@ export function PassengerTrip({
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.surface }}>
-      {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
+      {map === null ? null : (
+        <TripRouteMap data={map} sheetHeight={sheetHeight} sheetIndex={sheetIndex} />
+      )}
       {shown.seat === null ? null : <DriverChat tripId={tripId} onFound={setChat} />}
       <TripDetailSheet
         notice={notice}
@@ -741,7 +744,10 @@ export function PassengerTrip({
           </Fragment>
         }
         stops={shown.stops ?? undefined}
-        onSheetHeight={setSheetHeight}
+        onSheetHeight={(height, index) => {
+          setSheetHeight(height);
+          setSheetIndex(index);
+        }}
       />
       {shown.stop === null ? null : (
         <ModalSheet

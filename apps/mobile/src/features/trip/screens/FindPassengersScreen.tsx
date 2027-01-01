@@ -63,6 +63,7 @@ export function FindPassengersScreen({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const [sheetIndex, setSheetIndex] = useState<SheetIndex>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
   const [full, setFull] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -164,6 +165,7 @@ export function FindPassengersScreen({
         <TripRouteMap
           data={map}
           sheetHeight={sheetHeight}
+          sheetIndex={sheetIndex}
           requestAreas={areas}
           onSelectArea={setChosen}
         />
@@ -189,6 +191,7 @@ export function FindPassengersScreen({
         testID="find-passengers.sheet"
         onIndexChange={(index: SheetIndex, height) => {
           setSheetHeight(height);
+          setSheetIndex(index);
           setFull(index === 2);
         }}
         peek={peek}
