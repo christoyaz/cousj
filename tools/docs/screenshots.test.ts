@@ -1,5 +1,13 @@
 // B52: the user guide's pictures (design 09 §9.3) are copied from a run's Maestro screenshots, by name.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -20,8 +28,10 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+const SIGNATURE = '\x89PNG\r\n\x1a\n';
+const png = (text: string) => Buffer.from(SIGNATURE + text, 'latin1');
 const put = (dir: string, name: string, text = name) => {
-  writeFileSync(join(from, dir, `${name}.png`), text);
+  writeFileSync(join(from, dir, `${name}.png`), png(text));
 };
 const picture = { chapter: '01', shot: 'auth-01-welcome', file: '01-welcome' };
 
@@ -31,7 +41,7 @@ describe('collectScreenshots', () => {
     put('flows', 'not-in-the-list');
     expect(collectScreenshots(from, to, [picture])).toEqual(['01-welcome.png']);
     expect(readdirSync(to)).toEqual(['01-welcome.png']);
-    expect(readFileSync(join(to, '01-welcome.png'), 'utf8')).toBe('auth-01-welcome');
+    expect(readFileSync(join(to, '01-welcome.png'))).toEqual(png('auth-01-welcome'));
   });
 
   it('names every missing picture and copies nothing', () => {
@@ -47,6 +57,19 @@ describe('collectScreenshots', () => {
     put('flows/a', 'auth-01-welcome', 'two');
     expect(() => collectScreenshots(from, to, [picture])).toThrow(/more than one/);
   });
+
+  it('never follows a link out of the folder', () => {
+    writeFileSync(join(root, 'outside'), png('outside'));
+    symlinkSync(join(root, 'outside'), join(from, 'flows', 'auth-01-welcome.png'));
+    expect(() => collectScreenshots(from, to, [picture])).toThrow(/auth-01-welcome/);
+    expect(() => readdirSync(to)).toThrow();
+  });
+
+  it('refuses a file that is not a PNG picture', () => {
+    writeFileSync(join(from, 'flows', 'auth-01-welcome.png'), 'TOKEN=something');
+    expect(() => collectScreenshots(from, to, [picture])).toThrow(/not a PNG/);
+    expect(() => readdirSync(to)).toThrow();
+  });
 });
 
 describe('the list', () => {
@@ -59,12 +82,10 @@ describe('the list', () => {
       })
       .join('\n');
 
-  it('asks only for pictures a Maestro flow takes', () => {
-    const taken = new Set(
-      [...flows(join(repoRoot, 'e2e/maestro')).matchAll(/takeScreenshot:\s*(\S+)/g)].map(
-        (match) => match[1],
-      ),
-    );
+  // One `look` run then holds the whole set (a run takes the flows of one suite tag).
+  it('asks only for pictures the flows of the look suite take', () => {
+    const look = flows(join(repoRoot, 'e2e/maestro/look'));
+    const taken = new Set([...look.matchAll(/takeScreenshot:\s*(\S+)/g)].map((match) => match[1]));
     expect(PICTURES.filter((entry) => !taken.has(entry.shot))).toEqual([]);
   });
 
