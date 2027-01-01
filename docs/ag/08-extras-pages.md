@@ -25,6 +25,14 @@ The switches are on **App settings** (chapter 07). Wallet disputes, blocked rele
 
 Fuel approvals, rejections and hand entries, electricity prices, exchange rates and rule versions are recorded in the audit log.
 
+![Fuel tab with the price in use and the entry form](img/08-fuel-and-rates.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an admin._
+
+![Cost-share rules tab](img/08-cost-share-rules.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an admin._
+
 ## Car review
 
 `/car-reviews` lists the cars of drivers who did not find their model and picked a category, oldest first, at most 100. No plate is shown. Check that the category is believable, then choose **Approve**, **Lower to** a category that uses less fuel, or **Reject**, with a reason. The driver is told that the car was reviewed, and the decision is recorded. Your own car is not listed, and a moderator does not see another staff member's car. If the car changed or was decided meanwhile, the list is read again.
@@ -33,10 +41,20 @@ Fuel approvals, rejections and hand entries, electricity prices, exchange rates 
 
 `/stats` shows totals only, no name, e-mail or place: members, trips, seats, seat requests, reliability events, sanctions, reports and a table by campus, for the last 7 or 30 days, since 1 September, or between two dates (at most 366 days). Small counts in some breakdowns and in the campus table show as **< 5** or **Hidden** so that nobody can be singled out, and reports you are a party to are not counted. While `features.impact` is on, the page also shows USJ's published Impact totals of the semester. Reading the page is not recorded.
 
+![Stats page with totals for the last 7 days, switched on in the local demo](img/08-stats.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an admin._
+
 ## Wallet
 
 `/wallet` shows **TEST MODE: pretend money. No real money moves.** and whether paid rides are on. Its one action is **Turn paid rides off**: a reason, the words `PAID RIDES OFF` typed, and a recent sign-in (less than 10 minutes old by default). Every held share goes back to its passenger, who is told, and bookings stay with no money held. It is recorded. The page cannot turn paid rides on.
 
+**Known fault, found on 1 Jan 2027:** the page asks for the setting under the wrong group, so it shows an error where it should say whether paid rides are on. The off button still shows.
+
 ## Unusual searching
 
 `/search-flags` lists, for **Today**, **Yesterday** or **Two days ago**, the members whose trip and pin searches in that day passed `limits.search_flag_per_day` (150 unless changed on **App settings**), most first, at most 50 rows with the total. It shows counts only: no search text, place or position. You are left out of your own list. Each read is recorded. The page has no action: to look further, open the member (chapter 05).
+
+![Unusual searching page with no member listed](img/08-unusual-searching.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._

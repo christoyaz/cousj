@@ -55,6 +55,10 @@ A suspension or a ban also ends the member's sessions, so they have to sign in a
 
 You can also act without a report: open the member (chapter 05), or open **Sanctions** in the menu (`/sanctions`).
 
+![Sanctions page with the member search](img/03-sanctions.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+
 ![Dialog to confirm a warning, with a staff-only reason and an optional message to the member](img/03-warn-dialog.png)
 
 _Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
