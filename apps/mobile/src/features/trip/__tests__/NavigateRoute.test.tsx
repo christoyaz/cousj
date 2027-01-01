@@ -87,6 +87,8 @@ describe('NavigateRoute (M37)', () => {
   it('asks the first time: the title, the apps and the two short lines', async () => {
     await renderWithI18n(<NavigateRoute />);
     expect(await screen.findByRole('header', { name: 'Navigate with' })).toBeOnTheScreen();
+    // 20 dp at the sides, as drawn (issue 1418, day-safety-10).
+    expect(screen.getByTestId('tripday.navigate')).toHaveStyle({ paddingHorizontal: 20 });
     expect(await google()).toBeOnTheScreen();
     expect(await waze()).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Other app, Next stop only' })).toBeOnTheScreen();

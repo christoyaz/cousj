@@ -141,6 +141,8 @@ export const icons = {
   'status.expired': { mdi: 'timer-off-outline', lucide: 'timer-off', mirrorInRtl: false },
   'status.ok': { mdi: 'check-circle-outline', lucide: 'circle-check', mirrorInRtl: false },
   'status.error': { mdi: 'alert-circle-outline', lucide: 'circle-alert', mirrorInRtl: false },
+  // The end mark of a wrong field only (issue 1418, publish-pin-25).
+  'status.errorFilled': { mdi: 'alert-circle', lucide: 'circle-alert', mirrorInRtl: false },
   'status.warning': { mdi: 'alert-outline', lucide: 'triangle-alert', mirrorInRtl: false },
   language: { mdi: 'translate', lucide: 'languages', mirrorInRtl: false },
   document: { mdi: 'file-document-outline', lucide: 'file-text', mirrorInRtl: false },

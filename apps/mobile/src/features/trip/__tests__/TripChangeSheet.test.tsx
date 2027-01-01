@@ -52,6 +52,11 @@ function props(patch: Partial<TripChangeSheetProps> = {}): TripChangeSheetProps 
 }
 
 describe('TripChangeSheet (M32)', () => {
+  it('stands 20 dp from the sheet sides (day-safety-10)', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.getByTestId('trip.changes.body')).toHaveStyle({ paddingHorizontal: 20 });
+  });
+
   it('names the driver and the day, and shows each change as old → new, the pickup as the new range', async () => {
     await renderWithI18n(<TripChangeSheet {...props()} />);
     expect(

@@ -1,6 +1,7 @@
 // AppTextField (07 §5.2, S0-68 "E1 Outlined"; 05 §4.6): Paper's outlined TextInput, a 1 dp outline at
 // radius 16, 2 dp primary while focused, the label always visible, the helper under it, an error that
 // replaces the helper and is linked to the field, and a counter under the end edge. Found by its label.
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
@@ -56,6 +57,22 @@ describe('AppTextField (07 §5.2)', () => {
     await renderWithI18n(<Field helper={HELPER} />);
     expect(screen.getByHintText(HELPER)).toBe(input());
     expect(screen.getByText(HELPER)).toBeOnTheScreen();
+  });
+
+  it('ends a wrong field that has a mark with the filled error circle (publish-pin-25)', async () => {
+    await renderWithI18n(
+      <AppTextField
+        label={ERROR}
+        value="25:00"
+        onChangeText={jest.fn()}
+        endIcon="time"
+        error={ERROR}
+      />,
+    );
+    const glyphs = MaterialCommunityIcons.glyphMap as Record<string, number>;
+    expect(
+      screen.getByTestId('app-text-field-end-icon', { includeHiddenElements: true }),
+    ).toHaveTextContent(String.fromCodePoint(Number(glyphs['alert-circle'])));
   });
 
   it('shows an error in place of the helper, with the error icon, linked as the hint', async () => {

@@ -6,7 +6,6 @@
 // "Something's wrong?" for a passenger; a seat the viewer's own contest holds under review carries "Withdraw the
 // contest" (M41 writes withdraw_contest). "Rate <name>" leads to M48 for a ride still to rate (X4). Not here yet
 // (owed): the money line (X6), behind its own step.
-import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useState, type Ref } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -97,7 +96,7 @@ export function WrapUpSheet({
       accessibilityLabel={title}
       style={{ backgroundColor: theme.colors.surface }}
       contentContainerStyle={{
-        paddingHorizontal: tokens.layout.gutter,
+        paddingHorizontal: theme.space['5'],
         // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
         paddingBottom: theme.space['4'],
         gap: theme.space['4'],

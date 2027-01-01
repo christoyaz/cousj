@@ -5,7 +5,6 @@
 // app you choose." No "Remember my choice" checkbox, no longer notes. A failed hand-over shows its sentence
 // above the rows. A visible Close (no drag-only dismissal). Fed by props: the route reads the stops and opens
 // the app; a stop's label is never drawn here (a member's name stays out of this sheet).
-import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
@@ -50,7 +49,7 @@ export function NavigateSheet({
       testID="tripday.navigate"
       style={{
         backgroundColor: theme.colors.surface,
-        paddingHorizontal: tokens.layout.gutter,
+        paddingHorizontal: theme.space['5'],
         // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
         paddingBottom: theme.space['4'],
         gap: theme.space['4'],

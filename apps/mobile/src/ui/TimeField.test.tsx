@@ -221,7 +221,7 @@ describe('TimeField (07 §5.2)', () => {
         onChange={jest.fn()}
       />,
     );
-    expect(endIcon()).toHaveTextContent(glyph('status.error'));
+    expect(endIcon()).toHaveTextContent(glyph('status.errorFilled'));
     expect(endIcon()).toHaveStyle({ color: tokens.color.sys.error });
     expect(
       screen.queryByTestId('time-field-face-error-icon', { includeHiddenElements: true }),

@@ -167,7 +167,7 @@ export function AppTextField({
                 error === undefined ? (
                   <AppIcon name={endIcon} testID={`${testID}-end-icon`} />
                 ) : (
-                  <AppIcon name="status.error" color="error" testID={`${testID}-end-icon`} />
+                  <AppIcon name="status.errorFilled" color="error" testID={`${testID}-end-icon`} />
                 )
               }
               {...hiddenFromAccessibility}

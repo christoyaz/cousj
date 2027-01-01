@@ -7,7 +7,6 @@
 // beside the passenger's current pickup on a trip to the campus. The scrim, back and a swipe down close it, and
 // change nothing.
 // Fed by props: the page reads the change, sends "Keep my seat" and opens M31.
-import { tokens } from '@cousj/design-tokens';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
@@ -148,9 +147,10 @@ export function TripChangeSheet({
   return (
     <ModalSheet visible={visible} busy={keeping} onDismiss={onDismiss} testID="trip.changes.sheet">
       <View
+        testID="trip.changes.body"
         style={{
           backgroundColor: theme.colors.surface,
-          paddingHorizontal: tokens.layout.gutter,
+          paddingHorizontal: theme.space['5'],
           // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
           paddingBottom: theme.space['4'],
           gap: theme.space['4'],
