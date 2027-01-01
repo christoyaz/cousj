@@ -342,17 +342,17 @@ describe('CousjMap locate: one explainer for both asks', () => {
 });
 
 // Large text on a small phone (run 53022163681): the card grew past the room above the sheet, so its buttons
-// were under it. The card now stops above what covers the map; the words scroll and the buttons stay.
+// were under it. The card now stops at the sheet and scrolls.
 describe('CousjMap location explainer at large text', () => {
-  async function card(height: number) {
+  async function card(height: number, explainerTop: number, covered: number) {
     await renderWithI18n(
       <CousjMap
         center={CENTER}
         urls={URLS}
         locationPorts={fakePorts(false).ports}
         askLocation
-        explainerTop={88}
-        attributionBottom={280}
+        explainerTop={explainerTop}
+        attributionBottom={covered}
       />,
     );
     await settle();
@@ -361,19 +361,27 @@ describe('CousjMap location explainer at large text', () => {
     });
     return screen.getByTestId('map-location-explainer');
   }
+  const maxHeight = (box: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(box.props.style as ViewStyle).maxHeight;
+  const scrolled = () => screen.getByTestId('map-location-explainer-scroll');
+  const button = (name: string) => screen.getByRole('button', { name });
 
-  it('ends above the credit and the sheet, with the words scrolling', async () => {
-    const box = await card(640);
-    // 640 high, less the card's top, what the sheet covers, the credit (24) and an 8 dp gap.
-    expect(box).toHaveStyle({ maxHeight: 640 - 88 - 280 - 24 - 8 });
-    const words = screen.getByTestId('map-location-explainer-words');
-    expect(words).toContainElement(screen.getByText(EXPLAINER));
-    expect(words).not.toContainElement(screen.getByRole('button', { name: CONTINUE }));
-    expect(words).not.toContainElement(screen.getByRole('button', { name: NOT_NOW }));
+  it('ends at the sheet, with the words scrolling and the buttons staying', async () => {
+    expect(maxHeight(await card(640, 88, 280))).toBe(640 - 88 - 280);
+    expect(scrolled()).toContainElement(screen.getByText(EXPLAINER));
+    expect(scrolled()).not.toContainElement(button(CONTINUE));
+    expect(scrolled()).not.toContainElement(button(NOT_NOW));
   });
 
-  it('is left as it is where there is no room to bound it (a full sheet)', async () => {
-    const box = await card(420);
-    expect(StyleSheet.flatten(box.props['style'] as ViewStyle).maxHeight).toBeUndefined();
+  // 320x569 with the test ribbon and a peek sheet of 309 at font 2.0.
+  it('with little room, scrolls the buttons with the words, so that all can be reached', async () => {
+    expect(maxHeight(await card(505, 64, 317))).toBe(505 - 64 - 317);
+    expect(scrolled()).toContainElement(screen.getByText(EXPLAINER));
+    expect(scrolled()).toContainElement(button(CONTINUE));
+    expect(scrolled()).toContainElement(button(NOT_NOW));
+  });
+
+  it('is left as it is under a full sheet, which covers it', async () => {
+    expect(maxHeight(await card(640, 88, 552))).toBeUndefined();
   });
 });
