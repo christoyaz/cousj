@@ -634,6 +634,7 @@ describe('the flows that wait on the clock', () => {
   // About 27 minutes: the server takes no geofence arrival before half the leg, and the flow waits up to 28.
   it('gives the geofence arrival the time its header says it takes', () => {
     expect(flowTimeoutMs('tripday/geofence-arrival.yaml')).toBe(2_100_000);
+    expect(flowTimeoutMs('sheets/results-loop.yaml')).toBe(2_400_000);
   });
 });
 

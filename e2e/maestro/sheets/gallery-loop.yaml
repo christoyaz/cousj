@@ -1,0 +1,56 @@
+# sheets/gallery-loop (B27, ADR 0036): opens one sheet again and again, for the fault where a sheet is drawn for a frame and then
+# goes while its scrim stays (Android run 53188859582). The lane turns every system animation off, as that run had it.
+# Here: the confirm sheet of the developer gallery, with no map under it.
+# It counts each time the sheet is not there and goes on, then fails at the end if there was one: nothing is tried
+# again to hide it. By hand only (Actions, android-e2e, suite=sheets); never part of core. Run it on a build with the
+# patch and on one without: the fault is rare, so a quiet run alone proves little. Android only.
+# NOT RUN: never run on a device or an emulator.
+appId: app.cousj.dev
+tags:
+  - sheets
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- openLink: 'cousj-dev://gallery'
+- extendedWaitUntil:
+    visible:
+      id: 'gallery'
+    timeout: 30000
+- tapOn:
+    id: 'gallery-page-components'
+# A looping spinner never lets the screen settle.
+- tapOn:
+    id: 'gallery-still'
+- scrollUntilVisible:
+    element: 'Show the confirm sheet'
+    timeout: 120000
+    centerElement: true
+- evalScript: ${output.opened = 0}
+- evalScript: ${output.gone = 0}
+- repeat:
+    times: 300
+    commands:
+      - tapOn: 'Show the confirm sheet'
+      - evalScript: ${output.opened = output.opened + 1}
+      - extendedWaitUntil:
+          visible:
+            id: 'confirm-sheet'
+          timeout: 5000
+          optional: true
+      # Looked at again a moment later: the fault takes the sheet away after it was drawn.
+      - waitForAnimationToEnd:
+          timeout: 1000
+      - runFlow:
+          when:
+            notVisible:
+              id: 'confirm-sheet'
+          commands:
+            - evalScript: ${output.gone = output.gone + 1}
+            - takeScreenshot: sheet-gone-${output.opened}
+      - pressKey: back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'confirm-sheet'
+          timeout: 10000
+- evalScript: ${console.log('sheets opened ' + output.opened + ', gone ' + output.gone)}
+- assertTrue: ${output.gone == 0}

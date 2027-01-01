@@ -326,6 +326,8 @@ export function flowTimeoutMs(file: string): number {
   if (file === 'gallery.yaml') return 1_500_000;
   // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
+  // Three hundred openings of a sheet (ADR 0036).
+  if (file.startsWith('sheets/')) return 2_400_000;
   // The flow takes about 27 minutes: it waits past the server's early-arrival limit, then drives and dwells.
   if (file === 'tripday/geofence-arrival.yaml') return 2_100_000;
   // Three searches or five sign-ins take longer than the usual flow.
