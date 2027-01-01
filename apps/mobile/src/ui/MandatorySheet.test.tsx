@@ -125,19 +125,17 @@ describe('MandatorySheet (05 M11 S0-88)', () => {
     const add = jest.spyOn(BackHandler, 'addEventListener');
     const first = jest.fn();
     const second = jest.fn();
-    let swap = (): void => {};
     function Page() {
       const [onBack, setOnBack] = useState(() => first);
-      swap = () => setOnBack(() => second);
       return (
         <MandatorySheet visible onBack={onBack}>
-          <Text>Inside</Text>
+          <Pressable testID="swap" onPress={() => setOnBack(() => second)} />
         </MandatorySheet>
       );
     }
     await renderWithI18n(<Page />);
     const listening = add.mock.calls.length;
-    await act(() => Promise.resolve(swap()));
+    await fireEvent.press(screen.getByTestId('swap'));
     // listened to once: a second listener would answer before one the content added since (M41 inside M40)
     expect(add.mock.calls).toHaveLength(listening);
     const handler = add.mock.lastCall?.[1];

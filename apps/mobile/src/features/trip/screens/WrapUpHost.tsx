@@ -1,5 +1,5 @@
 // M40 over the trip day (05 M40, S0-116; B38): the wrap-up opens as a sheet once the trip has arrived (or completed),
-// for the driver and for a booked passenger alike, and Done closes it. It reads get_trip_wrap_up (useWrapUp) only
+// for the driver and for a booked passenger alike, and Done closes it, as Android's Back does. It reads get_trip_wrap_up (useWrapUp) only
 // while the trip is over (or, for a seat marked absent, under way or interrupted), and not at all before. Reopening the trip day reads it again and shows it again: the
 // finished trip keeps its result. The route owns the trip and whether the sheet was closed (it outlives a failed
 // trip read, which unmounts this host, and it hides the day from TalkBack while the sheet is up: the sheet's
@@ -233,7 +233,7 @@ export function WrapUpHost({
   );
   const contest = useOpenContest();
   // The sheet is as tall as its content up to the screen, so the contest scrolls inside a bound: without one the
-  // tail (Send, Close) is clipped on a small phone or at a large text size, and this sheet has no other way out.
+  // tail (Send, Close) is clipped on a small phone or at a large text size, and the scrim does not close this sheet.
   const window = useWindowDimensions();
   // Not read while the sheet is closed, so it is read again when the sheet comes back from M48.
   // A completed seat can be rated before the trip arrives, or after it is interrupted (03 §3.14).
@@ -259,8 +259,8 @@ export function WrapUpHost({
     wasContesting.current = contesting !== null;
     if (ref?.current != null) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
   }, [contesting]);
-  // Android's back button leaves the contest for the result (the sheet itself ignores it); the most recent listener
-  // runs first, so this one answers before MandatorySheet's.
+  // Android's back button leaves the contest for the result (on the result Back does what Done does); the most
+  // recent listener runs first, so this one answers before MandatorySheet's.
   const inContest = contesting !== null;
   useEffect(() => {
     if (!inContest) return undefined;
@@ -300,7 +300,12 @@ export function WrapUpHost({
   };
   if (!over) return null;
   return (
-    <MandatorySheet visible={!closed} onOpen={focusTitle} testID="wrapup.sheet">
+    <MandatorySheet
+      visible={!closed}
+      onOpen={focusTitle}
+      onBack={inContest ? undefined : onDone}
+      testID="wrapup.sheet"
+    >
       {contesting === null ? (
         <WrapUpSheet
           view={view}
