@@ -90,8 +90,18 @@ describe('checkFeatures', () => {
   });
 
   it("accepts the card template's statuses for a shipped feature and a switched-off one", () => {
-    for (const status of ['shipped', 'designed, behind a flag, not enabled'])
-      expect(checkFeatures({ version: 1, features: [{ ...good, status }] })).toEqual([]);
+    for (const feature of [
+      { ...good, status: 'shipped' },
+      { ...good, group: 'extras', status: 'designed, behind a flag, not enabled' },
+    ])
+      expect(checkFeatures({ version: 1, features: [feature] })).toEqual([]);
+  });
+
+  it('refuses the switched-off status on a card that is not an extra', () => {
+    const status = 'designed, behind a flag, not enabled';
+    expect(checkFeatures({ version: 1, features: [{ ...good, status }] })).toEqual([
+      `FS-01: status '${status}' is for the extras only`,
+    ]);
   });
 
   it('refuses a missing field, a malformed id or slug, an unknown group or status', () => {
