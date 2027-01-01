@@ -22,7 +22,7 @@ Three layers: zod schemas in `packages/schemas` (the app and console also parse 
 - The database functions use static SQL. The only dynamic `EXECUTE` in the migrations re-creates the audit action catalogue while a migration runs, through `format()` with `%L` (`20261222610000_b20_list_audit.sql`, `20261222630000_b40_report_conversation.sql`). CI refuses an `EXECUTE` built by concatenation and requires `format()` with `%I` or `%L` (`tools/checks/sql-conventions.ts`).
 - The API layer (PostgREST) parameterises queries. The one substring search on member data (staff user search) escapes the `LIKE` wildcards.
 - Semgrep runs on every pull request with its TypeScript, React, secrets and OWASP packs and one project rule file (two rules, both against a direct table write from the console). The other project rules of 08 §15.3 are not written as Semgrep rules; the raw-`fetch` one exists as a test (`tools/ci/edge-fetch.ts`).
-- **Injection attack tests** run on the local stack and in CI (`tools/pentest/inj/pt-inj.int.test.ts`): PT-INJ-01, 03 and 04 are covered on the local stack; 02 is partial. Malformed requests: `tools/pentest/err/pt-err.int.test.ts` (partial). No ZAP run is recorded, and no run against a deployed host (B50, B99).
+- **Injection attack tests** run on the local stack and in CI (`tools/pentest/inj/pt-inj.int.test.ts`): `security/pt-coverage.yaml` marks PT-INJ-01 to 04 as proven on the local stack. Malformed requests: `tools/pentest/err/pt-err.int.test.ts` (partial). No injection test has run against a deployed host; ZAP's scan of staging on 31 Dec only listened ([chapter 16](16-security-testing-and-evidence.md#results); B99).
 
 The automated cases pass or fail in CI on each change.
 
