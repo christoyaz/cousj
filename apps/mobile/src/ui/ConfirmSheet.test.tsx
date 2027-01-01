@@ -50,6 +50,7 @@ interface MockModalProps {
   onChange?: (index: number) => void;
   onDismiss?: () => void;
   enablePanDownToClose?: boolean;
+  enableContentPanningGesture?: boolean;
   accessible?: boolean | null;
   accessibilityRole?: AccessibilityRole | null;
   accessibilityLabel?: string | null;
@@ -192,6 +193,14 @@ describe('ConfirmSheet (07 §5.10, S0-67)', () => {
       />,
     );
     expect(fill('Withdraw')).toHaveStyle({ backgroundColor: sys.error });
+  });
+
+  it('is dragged by its content unless the content scrolls by itself', async () => {
+    const plain = await renderWithI18n(<ConfirmSheet {...props()} />);
+    expect(sheetProps().enableContentPanningGesture).toBe(true);
+    await plain.unmount();
+    await renderWithI18n(<ConfirmSheet {...props({ scrollingContent: true })} />);
+    expect(sheetProps().enableContentPanningGesture).toBe(false);
   });
 
   it('confirms only from the action button', async () => {

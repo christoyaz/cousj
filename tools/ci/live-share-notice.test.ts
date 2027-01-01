@@ -6,14 +6,17 @@ import { parseAllDocuments } from 'yaml';
 
 type Step = Record<string, unknown>;
 
-const flow = readFileSync(
-  new URL('../../e2e/maestro/tripday/live-share.yaml', import.meta.url),
-  'utf8',
-);
-const steps = parseAllDocuments(flow)[1]?.toJS() as Step[];
+const read = (path: string): Step[] =>
+  parseAllDocuments(
+    readFileSync(new URL(`../../e2e/maestro/${path}`, import.meta.url), 'utf8'),
+  )[1]?.toJS() as Step[];
+const steps = read('tripday/live-share.yaml');
 
+// The shared notice sub-flow is read in place of the line that runs it: its steps are this flow's steps.
+const NOTICE = '../common/accept-live-notice.yaml';
 const flatten = (list: Step[]): Step[] =>
   list.flatMap((step) => {
+    if (step['runFlow'] === NOTICE) return read('common/accept-live-notice.yaml');
     const sub = (step['runFlow'] as { commands?: Step[] } | undefined)?.commands;
     return sub === undefined ? [step] : [step, ...flatten(sub)];
   });
@@ -30,10 +33,16 @@ describe('live-share, at Start trip', () => {
     expect(tapped).toBeGreaterThan(-1);
     expect(permission).toBeGreaterThan(tapped);
     const waits = between.filter((step) =>
-      JSON.stringify(step['extendedWaitUntil'] ?? null).includes('live-consent-confirm'),
+      JSON.stringify(step['extendedWaitUntil'] ?? null).includes('"visible":{"id":"live-consent"}'),
     );
     expect(waits).toHaveLength(1);
     expect((waits[0]?.['extendedWaitUntil'] as { optional?: boolean }).optional).not.toBe(true);
+    // Then its button is scrolled to, which is required too.
+    const scrolls = between.filter((step) =>
+      JSON.stringify(step['scrollUntilVisible'] ?? null).includes('live-consent-confirm'),
+    );
+    expect(scrolls).toHaveLength(1);
+    expect((scrolls[0]?.['scrollUntilVisible'] as { optional?: boolean }).optional).not.toBe(true);
   });
 
   it('taps the notice itself, not only when it shows', () => {
