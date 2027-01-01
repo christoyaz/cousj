@@ -94,6 +94,7 @@ const phonePng = (
   screen: (x: number, y: number) => number,
   strip: readonly number[] = STRIP,
   height = 2400,
+  damage: (rows: Buffer) => Buffer = (rows) => rows,
 ) => {
   const line = WIDTH * 3;
   const raw = Buffer.alloc(line * height);
@@ -125,7 +126,7 @@ const phonePng = (
     Buffer.from(SIGNATURE, 'latin1'),
     chunk('IHDR', header),
     chunk('tEXt', Buffer.from('Comment\0from the phone', 'latin1')),
-    chunk('IDAT', deflateSync(filtered)),
+    chunk('IDAT', deflateSync(damage(filtered))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 };
@@ -172,6 +173,19 @@ describe('phonePicture', () => {
 
   it('refuses a picture whose strip is not where the crop ends', () => {
     expect(() => phonePicture(phonePng(screen, [255, 255, 255]), 'M02')).toThrow(/M02/);
+  });
+
+  it('refuses pixel data that is cut short', () => {
+    const half = phonePng(screen, STRIP, 2400, (rows) => rows.subarray(0, rows.length / 2));
+    expect(() => phonePicture(half, 'M02')).toThrow(/M02.*damaged/);
+  });
+
+  it('refuses a row filter PNG does not have', () => {
+    const odd = phonePng(screen, STRIP, 2400, (rows) => {
+      rows[(WIDTH * 3 + 1) * 300] = 9;
+      return rows;
+    });
+    expect(() => phonePicture(odd, 'M02')).toThrow(/M02.*damaged/);
   });
 
   it('refuses another size of screen', () => {
