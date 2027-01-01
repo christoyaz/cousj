@@ -19,7 +19,11 @@
 
 <!-- hand:preconditions -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+Written Thu 31 Dec 2026 from main at 6ca602d.
+
+- Traffic-aware ETAs are **not built**. The only built part is the **See live traffic** button (B64), which opens Google Maps and puts no traffic into CoUSJ's times. (`traffic-provider.test.ts`, `LiveTrafficLink.test.tsx`)
+- The button needs `features.live_traffic` on. It is off as shipped. An admin can switch it on from the console (`107-extras-switches`); it is meant to stay off until the privacy notice says so and the student agrees.
+- The student decided on Sat 26 Dec 2026 that there is no outside traffic provider, and that the design is to be rewritten around our own traffic. Nothing of that is built until the student says yes to it (decisions log, B61).
 
 <!-- /hand:preconditions -->
 
@@ -27,7 +31,19 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:flows -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+1. On the trip day (M36) the driver or a booked passenger reads "Estimate without live traffic" under the times.
+2. With the switch on, **See live traffic** shows under it. It opens Google Maps' traffic layer centred on the trip's campus, never on a member's stop. (`LiveTrafficLink.test.tsx`, `PassengerDayRoute.test.tsx`)
+
+Alternative flows:
+
+- Switch off, still loading or unreadable: no button. (`LiveTrafficLink.test.tsx`)
+- Trip over: no button. (`LiveTrafficLink.test.tsx`, `PassengerDayRoute.test.tsx`)
+
+Not built: a traffic provider (`_shared/traffic-provider.ts` answers `none` for every value), traffic in quotes or live ETAs, traffic drawn on CoUSJ's map, and the console's provider settings and quota tile. The app can label a live time "Includes traffic", but nothing on main sends such a time.
+
+The functions under "Permissions" below recompute stale routes (B36); they use no traffic data.
+
+No device run of the button is recorded on this card.
 
 <!-- /hand:flows -->
 
@@ -35,7 +51,14 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:rules -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+| Rule | Setting | Default |
+| --- | --- | --- |
+| Show the **See live traffic** button | `features.live_traffic` | `false` (migration `20261225367100_b64_live_traffic_switch.sql`) |
+| Traffic provider | `traffic.provider` | no such setting row yet; read as `none` |
+| Provider's monthly call limit | `traffic.monthly_cap` | no such setting row yet (not built) |
+
+- Only the app reads `features.live_traffic`; nothing on the server does.
+- Times come from CoUSJ's own model (route times and the factor of the hour, `eta.tod_factors`) and, during a trip, the observed pace.
 
 <!-- /hand:rules -->
 
@@ -43,7 +66,7 @@ TODO(docs): written in the feature's own pull request (design 09 §3.6).
 
 <!-- hand:states -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No state machine. The button is shown or hidden.
 
 <!-- /hand:states -->
 
@@ -102,6 +125,6 @@ serve other features too. Purpose, source and deletion are in the [data inventor
 
 <!-- hand:errors -->
 
-TODO(docs): written in the feature's own pull request (design 09 §3.6).
+No error code and no rate limit of its own. If the link cannot open, nothing happens (`LiveTrafficButton.tsx`).
 
 <!-- /hand:errors -->

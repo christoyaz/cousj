@@ -66,6 +66,9 @@ tags:
           visible:
             id: 'publish-route'
           timeout: 5000
+- scrollUntilVisible:
+    element: 'Tomorrow'
+    timeout: 60000
 - tapOn: 'Tomorrow'
 - runFlow:
     file: ../common/set-time.yaml

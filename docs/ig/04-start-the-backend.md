@@ -9,7 +9,7 @@
 - Docker Engine is running (chapter 01).
 - About 4 GB of memory is free (`pnpm mem`, chapter 01). On Windows, WSL2's memory cap has to leave room for it.
 - You are in the repository root, and `pnpm install` has run (chapter 02).
-- The name `idp.127.0.0.1.sslip.io` has to resolve on your machine: the local stack uses `sslip.io` host names, which a public DNS service answers with the address written in the name. That needs an internet connection and a router that does not block the answer. **Check it before you start**: `nslookup idp.127.0.0.1.sslip.io` (or, on a Linux system without `nslookup`, `getent hosts idp.127.0.0.1.sslip.io`) must answer `127.0.0.1`. If it does not, use chapter 09, section 9.3. `pnpm dev:up` does not check this: it succeeds anyway, and `pnpm idp:test` then fails with `getaddrinfo ENOTFOUND`.
+- The names `idp.127.0.0.1.sslip.io` and `api.127.0.0.1.sslip.io` have to resolve on your machine: the local stack uses `sslip.io` host names, which a public DNS service answers with the address written in the name. That needs an internet connection and a router that does not block the answer. **Check it before you start**: `nslookup idp.127.0.0.1.sslip.io` (and the same for the `api.` name; on a Linux system without `nslookup`, `getent hosts <name>`) must answer `127.0.0.1` for both. If one does not, use chapter 09, section 9.3. `pnpm dev:up` does not check this: it succeeds anyway, and `pnpm idp:test` then fails with `getaddrinfo ENOTFOUND`.
 
 ## 4.2 Start it
 

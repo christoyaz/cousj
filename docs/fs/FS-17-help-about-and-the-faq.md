@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at c746a93.
+Drafted Wed 23 Dec 2026 from main at c746a93. About (flow 4) updated Thu 31 Dec 2026 from main at 6ca602d.
 
 - Help and the legal reader are public routes (`apps/mobile/src/app/(public)/`): no sign-in needed. (`legal-route.test.tsx`)
 - Settings and About are for signed-in members. (`SettingsRoute.test.tsx`)
@@ -36,15 +36,13 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 1. Help (`/help`): six bundled questions and answers (`apps/mobile/src/features/help/faq.ts`), "Contact support" and "Report a problem with the app". (`HelpScreen.test.tsx`)
 2. Both buttons open the mail app with the app version, build and a support code (environment, platform, short commit). No member data is prefilled (`support-mail.ts`). With no address set, contact is unavailable. (`HelpRoute.test.tsx`, `support-mail.test.ts`)
 3. Settings: rows that open the phone's notification and location settings, the navigation-app choice, the privacy notice and About. (`SettingsScreen.test.tsx`, `SettingsRoute.test.tsx`)
-4. About: version, build, commit, environment only. (`AboutScreen.test.tsx`)
+4. About: version, build, commit and environment; map credits (the map's attribution, which links to OpenStreetMap's copyright page, and the map style's source); the car-data credit (ADEME, Licence Ouverte 2.0); **Open-source licences**, which opens in place the list of libraries with their licences and the map style notices; the authors, only when the build names them; the AI-use line; and the reports contact line. (`AboutScreen.test.tsx`, `AttributionControl.test.tsx`)
 5. Legal reader (`/legal/[doc]`): `charter`, `privacy_notice`, `licences`, read with `get_legal_document`. (`legal-route.test.tsx`)
 
 Not built yet:
 
-- About has no licences list, map credits or authors' credit (row M-07 of this card) (B26). (no test)
+- The full USJ logo on About waits for USJ's files (07 B-3). (no test)
 - A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran; USJ has not approved them. The normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
-
-TODO(docs): the About page's licences and credits, B26.
 
 <!-- /hand:flows -->
 
