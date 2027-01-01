@@ -16,7 +16,7 @@ export const frame = (top: number, bottom: number) => ({
 });
 
 /**
- * The camera's padding on a page with a sheet: above the sheet as first measured. Later drags of the sheet leave
+ * The camera's padding on a page with a sheet: above the closed sheet. Later drags of the sheet leave
  * the map where it is; the fit button frames above the sheet as it stands.
  */
 export function useFramePadding(topCover: number, sheetHeight: number, sheetIndex: 0 | 1 | 2 = 0) {
