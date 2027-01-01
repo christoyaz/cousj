@@ -45,6 +45,10 @@ test -f check-zip/cousj-$REF/LICENSE && test -f check-zip/cousj-$REF/NOTICE
 
 The commit printed must be the tagged one shown on GitHub. Then follow [installation guide](../ig/README.md) chapters 02 to 05 from `check-bundle` on a machine that has the tools, and note the result below.
 
+## Complete the jury access kit
+
+Fill the public blanks of the [jury access kit](../presentation/jury-access-kit.md) by pull request and confirm the test server's settings. Send the contact and any staff access privately.
+
 ## Check every link while signed out
 
 Open each one in a private window, with no GitHub, Expo or Microsoft account signed in.
@@ -65,6 +69,10 @@ The archive folder is on the student's USJ OneDrive (B114). A shared link restri
 | Deliverable (brief)                         | Where                                                                 | Done |
 | ------------------------------------------- | --------------------------------------------------------------------- | ---- |
 | Full source code                            | repository, zip, bundle                                               | ☐    |
+| Documentation index (Guide de lecture)      | PDF in the release                                                    | ☐    |
+| Functional specification                    | PDF in the release                                                    | ☐    |
+| French quick-start (Démarrage rapide)       | PDF in the release                                                    | ☐    |
+| Requirements coverage matrix                | PDF in the release, once its build exists                             | ☐    |
 | Technical documentation                     | PDF in the release                                                    | ☐    |
 | Installation and deployment guide           | PDFs in the release                                                   | ☐    |
 | User guide (and administrator guide)        | PDFs in the release                                                   | ☐    |
@@ -78,4 +86,4 @@ The archive folder is on the student's USJ OneDrive (B114). A shared link restri
 | APK SHA-256 in `evidence/index.md`          | pull request                                                          | ☐    |
 | Cover e-mail sent, acknowledgement received | [draft](cover-email-draft.md)                                         | ☐    |
 
-After sending, keep the test server up until at least Sunday 28 February 2027, and keep a copy of the sent e-mail and of the acknowledgement outside this repository.
+After sending, keep the test server up until at least Sunday 28 February 2027 (the Google Cloud trial ends that day, so check its exact end time or move the host first, ADR 0017), and keep a copy of the sent e-mail and of the acknowledgement outside this repository.

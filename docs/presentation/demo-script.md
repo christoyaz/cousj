@@ -43,7 +43,7 @@
 **The live demo: 5 minutes, the core only, DS-02 to DS-08.** DS-01 (sign-in and first run) is a 20-second clip
 inside the pitch, because it needs the phone signed in as Yara Rizk, and DS-03 needs it signed in as Maya
 Khoury (OQ-DS-7). The live run has no extra: the extras are shown in a video (§5), not in the 10 minutes, and that video
-holds only the extras switched on when it is recorded (none is on Fri 1 Jan 2027; `video/shot-list.md`). The
+holds only the extras switched on when it is recorded (every extra is off by default in the code on Fri 1 Jan 2027; `video/shot-list.md`). The
 "with X1" to "with X7" notes in the scene cards below describe that video.
 
 | Slot | Scene                                   | Seconds          |

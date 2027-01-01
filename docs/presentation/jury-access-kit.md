@@ -15,7 +15,7 @@ CoUSJ is a competition prototype on a test server. Every person, trip and messag
 | Demo charter and privacy notice | <https://www.cousj-staging.duckdns.org> (demo texts; USJ has not approved them)                    |
 | iPhone                          | No real iPhone build. Videos from a cloud simulator, labelled "iOS simulator": `[iOS VIDEO LINKS]` |
 | Demo video                      | `[VIDEO LINK]`                                                                                     |
-| The test server stays up until  | Sunday 28 February 2027                                                                            |
+| The test server                 | Planned to stay up until Sunday 28 February 2027                                                   |
 
 ## Install the Android app
 
@@ -26,7 +26,7 @@ CoUSJ is a competition prototype on a test server. Every person, trip and messag
 
 ## Demo accounts
 
-The members are fictitious and share one demo-only password, written in [`infra/keycloak/personas.example.md`](../../infra/keycloak/personas.example.md). The two staff accounts do **not** use it.
+The members are fictitious and share one demo-only password, written in [`infra/keycloak/personas.example.md`](../../infra/keycloak/personas.example.md). That page says the values are for local use and CI; the member accounts use the same password on this test server. The two staff accounts do **not** use it.
 
 | Username       | Who to be                       | What to try                                       |
 | -------------- | ------------------------------- | ------------------------------------------------- |
@@ -48,7 +48,7 @@ The console is for moderators and administrators. It needs a staff account, its 
 
 ## The data is reset every night
 
-A scheduled job reloads the demo data at 22:17 UTC (00:17 in Beirut in winter) when it is turned on. A reset signs everyone out and replaces everything created since the last one. Several jurors may share an account, so another person's actions can appear.
+A scheduled job reloads the demo data once a night, when it is turned on. It is set for 00:17 Beirut time in winter but often starts hours later (between about 04:00 and 06:15 from 28 December to 1 January). The app gives errors for a minute or so while it runs. A reset signs everyone out and replaces everything created since the last one. Several jurors may share an account, so another person's actions can appear.
 
 ## What is switched off
 
