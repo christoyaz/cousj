@@ -31,7 +31,7 @@ Le menu a un lien pour chaque page : vue d'ensemble, signalements, contestations
 
 ## Ce qui est NON CONSTRUIT
 
-Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les litiges, déblocages bloqués et registre du portefeuille ; la page web de suppression de compte et la suppression d'un compte par le personnel (le membre le fait dans l'application). Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
+Les pages des lieux autres que les portes de campus (les fonctions serveur des lieux existent) ; l'export du journal d'audit ; les litiges, versements bloqués et registre du portefeuille ; la page web de suppression de compte et la suppression d'un compte par le personnel (le membre le fait dans l'application). Les procédures de réinitialisation du second facteur et des demandes de suppression sont écrites, mais jamais exécutées sur le serveur de test.
 
 ## Administration du système
 
