@@ -30,7 +30,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { type NativeSyntheticEvent, StyleSheet, View } from 'react-native';
+import { type NativeSyntheticEvent, ScrollView, StyleSheet, View } from 'react-native';
 import style from '../../assets/map/cousj-light.json';
 import { useAppTheme } from '../theme/theme';
 import { useTranslation } from 'react-i18next';
@@ -242,8 +242,22 @@ export function CousjMap({
   }, [mapStyle, askLocation, locationPorts, showExplainer, answerExplainer]);
 
   const edge = theme.space['2'];
+  // At large text the explainer can be taller than what the screen leaves free: it stops above the credit and
+  // whatever covers the map, its words scroll and its buttons stay. With hardly any room (a full sheet) it is
+  // left as it is.
+  const [height, setHeight] = useState(0);
+  const room =
+    height -
+    (explainerTop ?? edge * 2) -
+    (attributionBottom ?? edge) -
+    theme.space['6'] -
+    theme.space['2'];
   return (
-    <View style={StyleSheet.absoluteFill} testID={testID}>
+    <View
+      style={StyleSheet.absoluteFill}
+      testID={testID}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+    >
       {mapStyle !== null && (
         <Map
           style={StyleSheet.absoluteFill}
@@ -305,6 +319,7 @@ export function CousjMap({
             start: edge * 2,
             end: edge * 2,
             top: explainerTop ?? edge * 2,
+            ...(room >= theme.size.touchMin * 3 ? { maxHeight: room } : {}),
             // Tight, with the buttons side by side, so that the card ends above a half-open sheet.
             padding: edge,
             gap: edge,
@@ -312,7 +327,9 @@ export function CousjMap({
             backgroundColor: theme.colors.surface,
           }}
         >
-          <AppText role="body">{t('pin.location_explainer')}</AppText>
+          <ScrollView testID="map-location-explainer-words" style={{ flexGrow: 0, flexShrink: 1 }}>
+            <AppText role="body">{t('pin.location_explainer')}</AppText>
+          </ScrollView>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
             <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
             <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
