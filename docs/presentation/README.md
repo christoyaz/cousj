@@ -15,6 +15,8 @@ The brief asks for _une présentation et une démonstration de la solution_ (a p
 | [video/security-clip-script.md](video/security-clip-script.md) | Script of the security clip                                                       | Draft                                   |
 | [rehearsal-log.md](rehearsal-log.md)                           | The rehearsals (at least two full ones)                                           | Empty template                          |
 
+`demo-script.md` was drafted in B00, with UD-READY signed before B05b (index S0-145; "B05" there reads "B05b" since S0-164, Tue 10 Nov 2026).
+
 Format assumed until USJ says otherwise: a 10-minute pitch, a 5-minute live demo, then questions.
 
 Videos and other large files are not committed: they go to the evidence archive and are listed in [`evidence/index.md`](../../evidence/index.md) with their SHA-256 (09 §9.5). The submission steps are in [docs/submission/](../submission/README.md).

@@ -33,7 +33,7 @@ The brief asks that the winner supports the transfer to USJ's technical teams fo
 | 4   | 3 to 4 | Identity: registering CoUSJ in USJ's Microsoft directory (STI does it) | DG 05; 01 §8.4.1           | [to be filled in by STI] |
 | 5   | 4 to 6 | Operations, security review and the go-live checklist                  | DG 10 to 15; SD            | [to be filled in by STI] |
 
-A recorded 15-minute architecture walkthrough goes with session 1. It is **not recorded yet** (B113); its [script](walkthrough-script.md) is drafted.
+A recorded 15-minute architecture walkthrough goes with session 1. It is **not recorded yet** (B113); its [script](../presentation/video/walkthrough-script.md) is drafted.
 
 ## Not built at this draft's date
 
