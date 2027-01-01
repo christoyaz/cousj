@@ -14,10 +14,11 @@ tags:
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
 - tapOn: 'Profile.*'
-- extendedWaitUntil:
-    visible:
+# Below the fold on a small screen or at large text, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
       id: 'profile-row-privacyCentre'
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     id: 'profile-row-privacyCentre'
 - extendedWaitUntil:
@@ -26,10 +27,11 @@ tags:
     timeout: 30000
 - tapOn:
     id: 'privacy-row-export'
-- extendedWaitUntil:
-    visible:
+# Below the fold at large text.
+- scrollUntilVisible:
+    element:
       id: 'privacy-export-request'
-    timeout: 30000
+    timeout: 60000
 - assertNotVisible: 'Your file is ready'
 - takeScreenshot: priv-02-before
 - tapOn:

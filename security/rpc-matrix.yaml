@@ -1336,7 +1336,7 @@ rpcs:
       U-BAN: account_inactive
       svc: '42501'
     others: not_found
-  set_commute_counterfactual: # B72, 04 §8.1: off with features.pricing, as shipped
+  set_commute_counterfactual: # B72, 04 §8.1: off with features.impact, as shipped
     call: "public.set_commute_counterfactual('drive_alone')"
     allow: []
     deny:

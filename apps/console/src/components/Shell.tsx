@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Users,
   Wallet,
+  ScanSearch,
 } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +45,7 @@ const SECTIONS = [
   { to: '/car-reviews', label: tk('console.carReviews.title'), icon: Car, flag: 'vehicles' },
   { to: '/users', label: tk('console.shell.nav.users'), icon: Users },
   { to: '/sanctions', label: tk('console.sanctions.title'), icon: Ban },
+  { to: '/search-flags', label: tk('console.searchFlags.title'), icon: ScanSearch },
   { to: '/campuses', label: tk('console.campuses.title'), icon: School },
   { to: '/calendar', label: tk('console.calendar.title'), icon: CalendarDays },
   { to: '/staff', label: tk('console.staff.title'), icon: ShieldCheck, admin: true },

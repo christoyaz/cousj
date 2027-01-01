@@ -51,11 +51,11 @@ TODO(docs): the states as a Mermaid diagram, from 03 §3.
 
 ## Permissions
 
-Generated: who may do what, from the RLS and RPC matrices (`security/rls-matrix.yaml`, `security/rpc-matrix.yaml`; 09 §9.3). Until B10 creates them, a `TODO(docs)` line.
+Generated: who may do what, from the RLS and RPC matrices (`security/rls-matrix.yaml`, `security/rpc-matrix.yaml`; 09 §9.3). A card whose entry lists no table and no function says so.
 
 ## Data collected
 
-Generated: the data the feature collects, from `docs/data-inventory.yaml` (09 §9.3). Until it holds the feature's columns, a `TODO(docs)` line.
+Generated: the data the feature collects, from `docs/data-inventory.yaml` (09 §9.3), for the tables of the card's entry. A card whose entry lists no table says so.
 
 ## Errors and rate limits
 

@@ -14,13 +14,13 @@ Tap **Offer a ride** on **Home**. The offer has three short pages ("1 of 3" to "
    - **To a campus:** **Leave at** and **At \<campus> by**. The second one is your **promise**: the latest you will arrive. The page shows how long the drive usually takes at that hour ("Usually 35 min at this hour").
    - **From a campus:** **Leave \<campus> at**.
 2. **Seats.** One to four seats (three by default).
-3. **Review.** Check the facts, then **Publish**. (Driving times are straight-line estimates until the road-routing server is switched on; see chapter 02.) A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
+3. **Review.** Check the facts, then **Publish**. (Driving times are straight-line estimates only where the road-routing server is missing or does not answer; see chapter 02.) A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
 
 A trip must be published at least 30 minutes before it leaves, and no more than seven days ahead. A weekly trip on today's weekday that is too close to the departure time is not refused: it starts a week later, and the review page says so. The first time you publish, the live-location consent sheet appears (chapter 01).
 
 When the trip is published you can **Find passengers now** or **Add the return trip**.
 
-> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the instant booking row (an extra), and the route map on the review page. The car and cost share rows are built but switched off (chapter 06).
+> **Built on `main`:** the three pages, the route map on the review page, the publish, the "Trip is published" page. **Not built yet:** the instant booking row (an extra). The car and cost share rows are built but switched off (chapter 06).
 
 ### Repeating trips
 

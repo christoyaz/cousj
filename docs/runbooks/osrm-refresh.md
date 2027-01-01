@@ -1,6 +1,6 @@
 # Runbook RB-OSRM-REFRESH: a new routing graph (B100)
 
-**Never run on a host:** the `route-data` workflow has built the graph once; no graph has been sent to staging.
+**Run once on staging:** the `route-data` workflow built a graph and sent it there on Sat 26 Dec 2026 ([run 51949025482](https://github.com/christoyaz/cousj/actions/runs/51949025482)). The steps by hand below have not been run.
 
 ## Purpose
 
