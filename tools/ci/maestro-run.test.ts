@@ -503,6 +503,23 @@ describe('a run', () => {
     expect(outcome).toMatchObject({ exitCode: 1, failed: ['a/one.yaml'] });
   });
 
+  // ADR 0036: a second, quiet run would turn a sheet that vanished into a pass.
+  it('never runs a sheets/ flow again, so a lost sheet stays red', () => {
+    const runs: number[] = [];
+    const outcome = runSuite({
+      flows: [flow('sheets/one.yaml', 'sheets')],
+      suite: 'sheets',
+      retry: 1,
+      quarantine: [],
+      attempt: (_file, number) => {
+        runs.push(number);
+        return number === 2;
+      },
+    });
+    expect(runs).toEqual([1]);
+    expect(outcome).toMatchObject({ exitCode: 1, failed: ['sheets/one.yaml'], flaky: [] });
+  });
+
   it('fails when no flow carries the suite tag, so an empty run is never green', () => {
     expect(() =>
       runSuite({ flows: SUITE, suite: 'nothing', retry: 0, quarantine: [], attempt: () => true }),

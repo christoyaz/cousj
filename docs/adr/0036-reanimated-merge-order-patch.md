@@ -7,19 +7,20 @@
 
 In Android run 53188859582 (1 Jan 2027, API 34, all animations off) the flow `look/search` tapped "Post my request":
 the sheet was drawn for one frame, then it was gone for 30 seconds while the scrim stayed. The second attempt passed.
-The recordings show about 1 such case in 210 sheet openings over six days of runs.
+The PC manager's count of the recordings of six days of runs (2 Jan 2027): about 1 such case in 210 sheet openings.
 
 Reanimated queues every update of a view and hands the whole queue to one commit. When a commit holds two updates of
 one view, `mergeProps` (`Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp`) folds them. On iOS it applies them in
 order, so the newest wins. Its Android branch calls `folly::dynamic::merge(props, newPropsDynamic)`, and folly keeps
 the value of the second argument, so the **oldest** wins. A sheet whose first update is "below the screen" and whose
-second is "open" can then be committed below the screen; nothing moves it again, since it is already at rest. Read in
+second is "open" can then be committed below the screen. No animation moves it again, since it is already at rest;
+only a later React commit would put the newest value back, and whether one came in those 30 s was not checked. Read in
 the sheet library, the sheet's style follows two values (its position, and its index, which makes it see-through while
 closed) and the scrim's follows one, so the sheet can get two updates where the scrim gets one. That fits a sheet
 that goes while its scrim stays; it was not measured.
 
 Upstream fixed it with one swapped line: pull request 10052, picked to `4.5-stable` by pull request 10209 (commit
-7aad3b148, 11 Aug 2026). Read in the source of each tag: 4.5.1, 4.5.2 and 4.5.3 have the old order; 4.5.4 and 4.5.5
+00917d082, 11 Aug 2026). Read in the source of each tag: 4.5.1, 4.5.2 and 4.5.3 have the old order; 4.5.4 and 4.5.5
 have the new one. Upstream describes a sticky header that jumps back for a frame, not a sheet.
 
 ## Decision

@@ -1,5 +1,5 @@
 // The Android lane's flow runner (design 09 §4.11, §5.6; B21). It runs the flows of e2e/maestro tagged with a suite,
-// one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1 (a pass then is
+// one `maestro test` each, on the running emulator: a failed flow is run once more when --retry 1, but never one of sheets/ (a pass then is
 // flaky), --record films every attempt with adb (in three-minute parts, up to twelve minutes), --reset reloads the
 // local demo data before every attempt (a flow that wrote cannot run twice on the same data), --minutes stops starting
 // flows after that long, a flow under which the app crashes is stopped at once, fails with the crash text and is not
@@ -326,7 +326,7 @@ export function flowTimeoutMs(file: string): number {
   if (file === 'gallery.yaml') return 1_500_000;
   // The chained demo run holds seven scenes and nine sign-ins.
   if (file === 'demo/core-scenes.yaml') return 2_400_000;
-  // Three hundred openings of a sheet (ADR 0036).
+  // Two hundred openings of a sheet (ADR 0036).
   if (file.startsWith('sheets/')) return 2_400_000;
   // The flow takes about 27 minutes: it waits past the server's early-arrival limit, then drives and dwells.
   if (file === 'tripday/geofence-arrival.yaml') return 2_100_000;
@@ -591,8 +591,9 @@ export function runSuite(input: {
     }
     const first = input.attempt(file, 1);
     let passed = first === true;
-    // A second try could turn a crash of the app into a pass.
-    if (first === false && input.retry === 1 && input.timeIsUp?.() !== true) {
+    // A second try could turn a crash of the app, or a sheet that vanished (sheets/, ADR 0036), into a pass.
+    const again = input.retry === 1 && !file.startsWith('sheets/');
+    if (first === false && again && input.timeIsUp?.() !== true) {
       passed = input.attempt(file, 2) === true;
       if (passed) outcome.flaky.push(file);
     }
