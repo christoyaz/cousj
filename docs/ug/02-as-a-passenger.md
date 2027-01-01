@@ -1,6 +1,6 @@
 # 02 · As a passenger
 
-> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Wed 23 Dec 2026. Screenshots without a map are in (09 §9.3); the ones with a map are to come. Written at: B52 (core draft), B109 (complete).
 
 CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver already makes. Nobody is sent to fetch you. A trip always has one campus and one direction: **to** a campus or **from** it.
 

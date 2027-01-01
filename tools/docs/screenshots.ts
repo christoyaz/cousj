@@ -95,9 +95,12 @@ function screenPixels(bytes: Buffer, shot: string): Buffer {
   }
   const data = inflateSync(Buffer.concat(parts));
   const line = SCREEN.width * 3;
+  const damaged = new Error(`docs screenshots: ${shot} is damaged: its pixel data is not whole`);
+  if (data.length !== (line + 1) * SCREEN.height) throw damaged;
   const raw = Buffer.alloc(line * SCREEN.height);
   for (let y = 0; y < SCREEN.height; y += 1) {
     const filter = data[y * (line + 1)] ?? 0;
+    if (filter > 4) throw damaged;
     for (let i = 0; i < line; i += 1) {
       const a = i >= 3 ? (raw[y * line + i - 3] ?? 0) : 0;
       const b = y > 0 ? (raw[(y - 1) * line + i] ?? 0) : 0;
@@ -182,7 +185,8 @@ function pngs(dir: string): string[] {
   });
 }
 
-// A run keeps one folder per attempt of a flow (`look-search-1`, `look-search-2`): only the last one passed.
+// A run keeps one folder per attempt of a flow (`look-search-1`, `look-search-2`): of the attempts that hold a
+// picture, the last one is taken.
 const ATTEMPT = /^(.*)-(\d+)$/;
 
 function lastAttempts(paths: string[]): string[] {

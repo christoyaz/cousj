@@ -1,6 +1,6 @@
 # 05 · Safety and privacy
 
-> Sources: 09 §9.2 (User guide, chapter 05); 05 (M09, M35, M58 to M63, M50, M64); 08 §20 (consents and retention); the app on `main` on Wed 23 Dec 2026, read in the code and its English strings. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), X5's mini-gate B80 (the Emergency part, if X5 ships), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 05); 05 (M09, M35, M58 to M63, M50, M64); 08 §20 (consents and retention); the app on `main` on Wed 23 Dec 2026, read in the code and its English strings. Screenshots come from the Maestro flows (09 §9.3). Written at: B52 (core draft), X5's mini-gate B80 (the Emergency part, if X5 ships), B109 (complete).
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
@@ -26,7 +26,7 @@ CoUSJ uses your position in three places.
 
 CoUSJ asks for no background location permission. While a trip is being shared, sharing continues with a visible notification; otherwise nothing is read when you leave the app.
 
-> **Built on `main`:** all three, and the consent records. Not seen on a phone.
+> **Built on `main`:** all three, and the consent records. Their behaviour was not checked on a phone.
 
 ### Consents: see them, withdraw them
 
@@ -35,7 +35,7 @@ Open **Profile**, then **Privacy centre**, then **Consents**. Each purpose is on
 | Row                   | What it shows                                                                                                           | What a tap does                                                                           |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Community charter     | "Accepted v1 · date"                                                                                                    | Opens the charter                                                                         |
-| Privacy notice        | "Read v1 · date"                                                                                                        | Opens the notice                                                                          |
+| Privacy notice        | "Read v<n> · date"                                                                                                      | Opens the notice                                                                          |
 | Location for pins     | Given, withdrawn or not given                                                                                           | Given: a sheet to **Withdraw**; otherwise opens your phone's settings                     |
 | Live location sharing | "Needed to offer rides", with the date it was given or withdrawn; "asked when you offer one" if you have never given it | Given: a sheet to **Stop sharing**; otherwise nothing (it is asked when you offer a ride) |
 | Notifications         | Given, withdrawn or not given                                                                                           | Opens your phone's settings                                                               |
@@ -123,7 +123,7 @@ Instead of the app you see **Account suspended** with the end date ("Until 12 De
 ## 5.7 Settings, help and contact
 
 - **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English · More languages later" under the word "Language"; **Privacy notice**; **About** (version, build, commit and environment, the map credits and the open-source licences).
-- **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address; if the address could not be read, the page offers **Try again**. Help and About also say where to report a problem or a person: the demo address privacy@demo.usj.test, answered within 2 working days. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
+- **Help & contact** (Profile; the welcome page has a **Help** link, and **Get help** when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address; if the address could not be read, the page offers **Try again**. Help and About also say where to report a problem or a person: the demo address privacy@demo.usj.test, answered within 2 working days. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
 - The **Community charter** is on Profile, and you accept it on your first run.
 
 ![The Settings page](img/05-settings.png)

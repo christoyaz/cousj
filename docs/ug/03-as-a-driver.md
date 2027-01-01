@@ -1,6 +1,6 @@
 # 03 · As a driver
 
-> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Wed 23 Dec 2026. Screenshots without a map are in (09 §9.3); the ones with a map are to come. Written at: B52 (core draft), B109 (complete).
 
 You offer a trip you already make: from your area to a USJ campus, or from a campus back. Passengers ask to join; you decide. The app never sends you somewhere you did not offer to go. The examples use **Karim**, who drives to a campus, and **Maya**, who asks for a seat.
 

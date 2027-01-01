@@ -13,4 +13,4 @@ User guide: the first phone pictures (issue 1476, lane 5).
 
 | Date           | Step | What was done                                                           |
 | -------------- | ---- | ----------------------------------------------------------------------- |
-| Sat 2 Jan 2027 | B52  | Cloud thread (Claude Sonnet): user guide pictures and their crop rules. |
+| Fri 1 Jan 2027 | B52  | Cloud thread (Claude Sonnet): user guide pictures and their crop rules. |
