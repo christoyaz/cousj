@@ -45,25 +45,26 @@ The default is the dedicated PostgreSQL shipped in the compose stack. An externa
 
 ## Schema
 
-The generated [entity-relationship diagram](../generated/erd.md) lists every column: 65 tables (43 in `public`, 18 in `private`, 4 in `wallet`) and 117 foreign keys on Mon 28 Dec 2026. The `wallet` schema holds extra 6's accounts, journals, ledger lines and holds of test money, and the API does not expose it ([SD 11](../sd/11-money.md)). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`).
+The generated [entity-relationship diagram](../generated/erd.md) lists every column: 66 tables (43 in `public`, 19 in `private`, 4 in `wallet`) and 117 foreign keys on Fri 1 Jan 2027. The `wallet` schema holds extra 6's accounts, journals, ledger lines and holds of test money, and the API does not expose it ([SD 11](../sd/11-money.md)). Each column's purpose and classification is in [data-inventory.yaml](../data-inventory.yaml), and as generated tables in [the data inventory](../generated/data-inventory.md) (`tools/docs/inventory.ts`), which serves as the table catalogue.
 
-| Group                         | Tables (`public` unless noted)                                                                                                                                                    |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identity                      | `profiles`, `profile_private`, `user_roles`, `attestations`, `consents`, `legal_documents`, `push_tokens`; `private.identity_links`, `private.session_sso`, `private.home_points` |
-| Reference                     | `campuses`, `faculties`, `places`, `holidays`, `app_settings`                                                                                                                     |
-| Trips                         | `trips`, `trip_stops`, `trip_series`, `trip_series_exceptions`, `trip_changes`; `private.route_quotes`, `private.route_cache`, `private.series_trip_times`                        |
-| Matching                      | `ride_requests`, `passenger_requests`, `bookings`, `series_bookings`; `private.pickup_codes`                                                                                      |
-| Trip day                      | `arrival_events`, `live_sessions`, `reliability_events`, `disputes`, `ratings`                                                                                                    |
-| Messages                      | `conversations`, `messages`, `notifications`; `private.notification_outbox`                                                                                                       |
-| Safety                        | `blocks`, `reports`, `moderation_actions`; `private.banned_subjects`                                                                                                              |
-| Operations                    | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`                                                                |
-| Extras (cars, prices, Impact) | `vehicle_models`, `vehicles`, `fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`, `impact_records`; `private.impact_steps`                                       |
+| Group                         | Tables (`public` unless noted)                                                                                                                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity                      | `profiles`, `profile_private`, `user_roles`, `attestations`, `consents`, `legal_documents`, `push_tokens`; `private.identity_links`, `private.session_sso`, `private.home_points`                                            |
+| Reference                     | `campuses`, `faculties`, `places`, `holidays`, `app_settings`                                                                                                                                                                |
+| Trips                         | `trips`, `trip_stops`, `trip_series`, `trip_series_exceptions`, `trip_changes`; `private.route_quotes`, `private.route_cache`, `private.series_trip_times`                                                                   |
+| Matching                      | `ride_requests`, `passenger_requests`, `bookings`, `series_bookings`; `private.pickup_codes`                                                                                                                                 |
+| Trip day                      | `arrival_events`, `live_sessions`, `reliability_events`, `disputes`, `ratings`                                                                                                                                               |
+| Messages                      | `conversations`, `messages`, `notifications`; `private.notification_outbox`; `conversation_members`                                                                                                                          |
+| Safety                        | `blocks`, `reports`, `moderation_actions`; `private.banned_subjects`                                                                                                                                                         |
+| Operations                    | `data_exports`; `private.audit_log`, `private.job_runs`, `private.idempotency_keys`, `private.rate_limit_counters`; `private.audit_checkpoints`, `private.audit_bridges`, `private.host_status`, `private.storage_deletions` |
+| Extras (cars, prices, Impact) | `vehicle_models`, `vehicles`, `fuel_prices`, `electricity_prices`, `fx_rates`, `pricing_settings`, `impact_records`; `private.impact_steps`                                                                                  |
+| Extras (comforts)             | `notification_preferences`, `saved_searches`; `private.place_names`                                                                                                                                                          |
 
 Conventions: ids are random UUIDs; instants are `timestamptz`; distances are metres and durations seconds; points are `geography(Point,4326)`; closed sets are enum types. The migrations create three private storage buckets: `exports` (ZIP, at most 20 MB), `avatars` (profile photos, extra X1) and `fuel-snapshots` (copies of the fetched price pages, at most 2 MB).
 
 ## Enum types
 
-59 enum types are defined in `public` by the migrations. The state-bearing ones:
+66 enum types are defined in `public` by the migrations. The state-bearing ones:
 
 | Type                       | Values                                                                                                                             |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

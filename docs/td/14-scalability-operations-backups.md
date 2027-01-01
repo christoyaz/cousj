@@ -34,15 +34,15 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 - Staging is deployed automatically after each change on main (`deploy-staging`, on when the repository variable `STAGING_DEPLOY` is `on`), with a preflight, a smoke test and a rollback (`infra/scripts/deploy.sh`, `smoke.sh`). The repository records that staging was deployed (row counts read there on 22 Dec, step B23).
 - Scheduled database jobs (`pg_cron`):
 
-| Job                                                                    | Schedule (cron, database time) |
-| ---------------------------------------------------------------------- | ------------------------------ |
-| `trip-tick`, `outbox-sweep`                                            | every minute                   |
-| `auto-close`, `moderation-expiry`, `ratings-prompt`                    | every 5 minutes                |
-| `push-receipts`                                                        | every 15 minutes               |
-| `route-retry`, `complete-deletions`                                    | every 10 minutes               |
-| `media-sweep`                                                          | every 5 minutes                |
-| `materialise-series`, `export-sweep`, `fuel-price-fetch`               | hourly                         |
-| `privacy-retention`, `core-invariants`, `dst-reanchor`, `impact-steps` | daily                          |
+| Job                                                                                         | Schedule (cron, database time) |
+| ------------------------------------------------------------------------------------------- | ------------------------------ |
+| `trip-tick`, `outbox-sweep`, `release-due`                                                  | every minute                   |
+| `auto-close`, `moderation-expiry`, `ratings-prompt`, `saved-search-match`                   | every 5 minutes                |
+| `push-receipts`                                                                             | every 15 minutes               |
+| `route-retry`, `complete-deletions`                                                         | every 10 minutes               |
+| `media-sweep`                                                                               | every 5 minutes                |
+| `materialise-series`, `export-sweep`, `fuel-price-fetch`                                    | hourly                         |
+| `privacy-retention`, `core-invariants`, `dst-reanchor`, `impact-steps`, `wallet-invariants` | daily                          |
 
 ## Observability
 
