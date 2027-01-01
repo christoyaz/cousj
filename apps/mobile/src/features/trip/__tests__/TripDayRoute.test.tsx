@@ -1459,7 +1459,7 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
     expect(under).toBe(without - 72);
   });
 
-  it('leaves the contest for the result on the back button, and bounds its height', async () => {
+  it('leaves the contest for the result on the back button, then the result as Done does, and bounds its height', async () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp([MARKED])) });
     const handlers: ((event: {
@@ -1481,12 +1481,19 @@ describe('TripDayRoute: contesting a no-show from the wrap-up (M41, S0-116)', ()
       const style = screen.getByTestId('contest.sheet').props.style as { maxHeight?: number };
       expect(style.maxHeight).toBeGreaterThan(0);
       expect(style.maxHeight).toBeLessThan(Dimensions.get('window').height);
-      let handled: boolean | null | undefined;
-      await act(() => {
-        handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
-      });
-      expect(handled).toBe(true);
+      const back = async () => {
+        let handled: boolean | null | undefined;
+        await act(() => {
+          handled = handlers[handlers.length - 1]?.({ type: 'hardwareBackPress', timeStamp: 0 });
+        });
+        return handled;
+      };
+      expect(await back()).toBe(true);
       expect(await screen.findByTestId('wrapup.seat')).toBeOnTheScreen();
+      // back again, on the result, does what Done does: the sheet goes and the trip day stays
+      expect(await back()).toBe(true);
+      await waitFor(() => expect(screen.queryByTestId('wrapup.seat')).toBeNull());
+      expect(screen.getByTestId('tripday.sheet')).toBeOnTheScreen();
     } finally {
       add.mockRestore();
     }

@@ -1,6 +1,6 @@
 // MandatorySheet (05 M11 S0-88; 07 §5.10's sheet; ADR 0013): a modal sheet from the bottom that only its own
-// content closes. The scrim, the Android back button and a swipe down do nothing (S0-88: "only Got it closes
-// it"); the library's sheet, handle and background are not read (a11y-annotations P9); onOpen runs once it is
+// content closes. The scrim, the Android back button (without onBack) and a swipe down do nothing (S0-88: "only Got
+// it closes it"); the library's sheet, handle and background are not read (a11y-annotations P9); onOpen runs once it is
 // open, so the screen can move focus into it. The library's sheet is replaced by a mock that records its props.
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import {
@@ -118,6 +118,33 @@ describe('MandatorySheet (05 M11 S0-88)', () => {
     const handler = add.mock.lastCall?.[1];
     expect(handler?.({} as Parameters<NonNullable<typeof handler>>[0])).toBe(true);
     expect(mockSheet.dismiss).not.toHaveBeenCalled();
+    add.mockRestore();
+  });
+
+  it('with onBack, the Android back button runs it, always the newest one, and keeps its place in the order', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    const first = jest.fn();
+    const second = jest.fn();
+    let swap = (): void => {};
+    function Page() {
+      const [onBack, setOnBack] = useState(() => first);
+      swap = () => setOnBack(() => second);
+      return (
+        <MandatorySheet visible onBack={onBack}>
+          <Text>Inside</Text>
+        </MandatorySheet>
+      );
+    }
+    await renderWithI18n(<Page />);
+    const listening = add.mock.calls.length;
+    await act(() => Promise.resolve(swap()));
+    // listened to once: a second listener would answer before one the content added since (M41 inside M40)
+    expect(add.mock.calls).toHaveLength(listening);
+    const handler = add.mock.lastCall?.[1];
+    expect(handler?.({} as Parameters<NonNullable<typeof handler>>[0])).toBe(true);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(mockSheet.backdrop.mock.lastCall?.[0]).toMatchObject({ pressBehavior: 'none' });
     add.mockRestore();
   });
 
