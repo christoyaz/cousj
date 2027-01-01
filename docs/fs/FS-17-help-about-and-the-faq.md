@@ -19,7 +19,7 @@
 
 <!-- hand:preconditions -->
 
-Drafted Wed 23 Dec 2026 from main at c746a93.
+Drafted Wed 23 Dec 2026 from main at c746a93. About (flow 4) updated Thu 31 Dec 2026 from main at 6ca602d.
 
 - Help and the legal reader are public routes (`apps/mobile/src/app/(public)/`): no sign-in needed. (`legal-route.test.tsx`)
 - Settings and About are for signed-in members. (`SettingsRoute.test.tsx`)
@@ -36,15 +36,13 @@ Citations: `NN-name` is `supabase/tests/database/NN-name.test.sql`; a file name 
 1. Help (`/help`): six bundled questions and answers (`apps/mobile/src/features/help/faq.ts`), "Contact support" and "Report a problem with the app". (`HelpScreen.test.tsx`)
 2. Both buttons open the mail app with the app version, build and a support code (environment, platform, short commit). No member data is prefilled (`support-mail.ts`). With no address set, contact is unavailable. (`HelpRoute.test.tsx`, `support-mail.test.ts`)
 3. Settings: rows that open the phone's notification and location settings, the navigation-app choice, the privacy notice and About. (`SettingsScreen.test.tsx`, `SettingsRoute.test.tsx`)
-4. About: version, build, commit, environment only. (`AboutScreen.test.tsx`)
+4. About: version, build, commit and environment; map credits (the map's attribution, which links to OpenStreetMap's copyright page, and the map style's source); the car-data credit (ADEME, Licence Ouverte 2.0); **Open-source licences**, which opens in place the list of libraries with their licences and the map style notices; the authors, only when the build names them; the AI-use line; and the reports contact line. (`AboutScreen.test.tsx`, `AttributionControl.test.tsx`)
 5. Legal reader (`/legal/[doc]`): `charter`, `privacy_notice`, `licences`, read with `get_legal_document`. (`legal-route.test.tsx`)
 
 Not built yet:
 
-- About has no licences list, map credits or authors' credit (row M-07 of this card) (B26). (no test)
+- The full USJ logo on About waits for USJ's files (07 B-3). (no test)
 - A migration (`20261223137000_b45_demo_legal_texts.sql`) publishes demo drafts only on a database whose `app.env` was already `staging` or `local` when it ran; USJ has not approved them. The normal local stack gets only a placeholder live-location notice (`supabase/seed/local-placeholders.sql`).
-
-TODO(docs): the About page's licences and credits, B26.
 
 <!-- /hand:flows -->
 
@@ -71,11 +69,42 @@ No state machine.
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.legal_documents` | `published` (`published_at is not null and published_at <= now()`): members; `draft` (`published_at is null`): nobody; `scheduled` (`published_at > now()`): nobody | `created_by`: nobody |
+| `public.app_settings` | `public_or_member_row` (`visibility in ('public', 'member')`): members; `staff_row` (`visibility = 'staff'`): nobody | `updated_by`: nobody; `reason`: nobody |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_public_config` | anon, members | `42501`: svc | `42501` |
+| `get_legal_document` | members | `42501`: anon, svc | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.legal_documents` | `id`, `kind`, `version`, `title`, `body_md`, `requires_reacceptance`, `published_at`, `created_at` | R | indefinite (proof of what was accepted) |
+| `public.legal_documents` | `created_by` | X | indefinite; set null when the account goes |
+| `public.app_settings` | `key`, `value_schema`, `visibility`, `editable`, `setting_group`, `phase`, `description_key`, `version`, `updated_at` | R | while the setting exists |
+| `public.app_settings` | `value` | R | the current value only; the history is in audit_log |
+| `public.app_settings` | `updated_by` | P | until the next change, or the admin's account deletion; the history is in audit_log |
+| `public.app_settings` | `reason` | R | until the next change; the history is in audit_log |
 
 ## Errors and rate limits
 

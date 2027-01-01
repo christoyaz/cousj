@@ -92,11 +92,62 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
+| `private.identity_links` | nobody (no client grant) | — |
+| `private.session_sso` | nobody (no client grant) | — |
+| `private.banned_subjects` | nobody (no client grant) | — |
+| `public.user_roles` | `own_rows` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `granted_by`: nobody; `reason`: nobody |
+| `public.moderation_actions` | `ma1` (`id = 'a4000000-0000-4000-8000-000000000001'`): U-SUS; `ma2` (`id = 'a4000000-0000-4000-8000-000000000002'`): U-BAN | `moderator_id`: nobody; `content_ref`: nobody; `trip_id`: nobody; `report_ids`: nobody; `reason`: nobody; `client_request_id`: nobody |
+| `public.attestations` | `own_rows` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | — |
+| `public.consents` | `own_rows` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_public_config` | anon, members | `42501`: svc | `42501` |
+| `get_my_account_state` | members | `42501`: anon, svc | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.profile_private` | `user_id`, `account_status`, `status_changed_at`, `badge_source`, `onboarded_at`, `locale`, `accept_invites`, `deletion_requested_at`, `created_at`, `updated_at`, `commute_counterfactual` | P | account lifetime |
+| `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
+| `private.identity_links` | `user_id`, `provider`, `issuer`, `tid`, `oid`, `email`, `email_domain`, `first_seen_at`, `last_sso_at` | P | account lifetime |
+| `private.session_sso` | `session_id`, `user_id`, `sso_at` | X | until the session ends (the cleanup joins auth.sessions) |
+| `private.banned_subjects` | `subject_hash`, `action_id`, `banned_at` | S | deleted when the ban is lifted; otherwise kept while the ban stands (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `until` | S | a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `report_ids` | S | each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `decided_report_ids` | S | kept with the ban's code, deleted with it when the ban is lifted (B43 part 5d); a ban's code has no end (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `underlying_action_id` | S | kept with the ban's code, until the decision is lifted or the ordinary ban is lifted and then the decision (B43 part 5d) |
+| `private.banned_subjects` | `kind` | S | a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11 |
+| `public.user_roles` | `user_id`, `role`, `granted_by`, `granted_at`, `reason` | X | while granted; the history is in audit_log |
+| `public.moderation_actions` | `id`, `client_request_id` | X | 12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7) |
+| `public.moderation_actions` | `target_user_id`, `moderator_id`, `action`, `suspend_days`, `starts_at`, `ends_at`, `lifts_action_id`, `content_kind`, `content_ref`, `trip_id`, `report_ids`, `reason`, `user_message`, `reason_code`, `created_at` | S | 12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7) |
+| `public.attestations` | `id`, `user_id`, `kind`, `text_version`, `attested_at`, `valid_until`, `withdrawn_at` | P | account lifetime |
+| `public.consents` | `id`, `user_id`, `purpose`, `action`, `text_version`, `source`, `created_at` | P | account lifetime + 12 months (a withdraw row for each purpose still granted is written at deletion) |
 
 ## Errors and rate limits
 

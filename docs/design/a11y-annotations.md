@@ -113,7 +113,7 @@ Each screen: headings (in order), focus order, the controls that need more than 
 
 ### M15 · Profile (S11-Profile#0, #1)
 - Headings: "Profile" (1) → "Your rides", "Privacy and safety", "App" (2) [P].
-- Focus order: P1 → title → photo (hidden) → "Maya Khoury, Verified" (`text`) → faculty (`text`) → Edit profile → rows (P20: My cars, Ratings & reliability, Wallet, Privacy centre, Blocked members, My reports, Settings, Help & contact, Community charter) → Sign out → P2.
+- Focus order: P1 → title → Notifications (the bell) → photo (hidden) → "Maya Khoury, Verified" (`text`) → faculty (`text`) → Edit profile → rows (P20: My cars, Ratings & reliability, Wallet, Privacy centre, Blocked members, My reports, Settings, Help & contact, Community charter) → Sign out → P2.
 - Edit profile: 40 dp tall, hit slop 4 dp above and below.
 
 ### M44 · Edit profile (S11-Profile#2, #3)

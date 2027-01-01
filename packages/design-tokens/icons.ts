@@ -71,6 +71,12 @@ export const icons = {
   clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
   'pin.driver': { mdi: 'car', lucide: 'car', mirrorInRtl: false },
   'pin.mine': { mdi: 'account', lucide: 'user', mirrorInRtl: false },
+  // M32's pickup row: the outline pin with a person.
+  'pin.account': {
+    mdi: 'map-marker-account-outline',
+    lucide: 'map-pin-house',
+    mirrorInRtl: false,
+  },
   'pin.other': { mdi: 'account-clock-outline', lucide: 'user-round', mirrorInRtl: false },
   stops: { mdi: 'map-marker-path', lucide: 'route', mirrorInRtl: false },
   'nav.google': { mdi: 'map-marker-radius-outline', lucide: null, mirrorInRtl: false },
@@ -94,6 +100,9 @@ export const icons = {
   'promise.risk': { mdi: 'clock-alert-outline', lucide: 'clock-alert', mirrorInRtl: false },
   seats: { mdi: 'seat-passenger', lucide: 'armchair', mirrorInRtl: false },
   repeat: { mdi: 'repeat', lucide: 'repeat', mirrorInRtl: false },
+  // M29's two lines on a request (issue 1418): the person's stop, and what it adds to the drive.
+  'request.stop': { mdi: 'map-marker-account-outline', lucide: null, mirrorInRtl: false },
+  'request.adds': { mdi: 'car-clock', lucide: null, mirrorInRtl: false },
   detour: { mdi: 'map-marker-distance', lucide: 'milestone', mirrorInRtl: false },
   note: { mdi: 'note-text-outline', lucide: 'notepad-text', mirrorInRtl: false },
   quickReply: { mdi: 'message-reply-text-outline', lucide: 'reply', mirrorInRtl: true },
@@ -156,6 +165,7 @@ export const icons = {
   overflow: { mdi: 'dots-vertical', lucide: 'ellipsis-vertical', mirrorInRtl: false },
   'chevron.next': { mdi: 'chevron-right', lucide: 'chevron-right', mirrorInRtl: true },
   'chevron.expand': { mdi: 'chevron-down', lucide: 'chevron-down', mirrorInRtl: false },
+  'field.dropdown': { mdi: 'menu-down', lucide: 'chevron-down', mirrorInRtl: false },
   live: { mdi: 'access-point', lucide: 'radio', mirrorInRtl: false },
   // The extras (X1, X3, X4, X6), behind their flags.
   'car.details': { mdi: 'car-info', lucide: 'car-front', mirrorInRtl: false },

@@ -59,6 +59,8 @@ tags:
 - tapOn:
     id: 'chat-composer-field'
 - inputText: 'Hi, I will be at the pickup point'
+# The keyboard lies over the Send button on a small screen at large text.
+- hideKeyboard
 - tapOn:
     id: 'chat-composer-send'
 - extendedWaitUntil:
@@ -68,6 +70,8 @@ tags:
 - tapOn:
     id: 'chat-composer-field'
 - inputText: '<b>bold</b>'
+# The keyboard lies over the Send button on a small screen at large text.
+- hideKeyboard
 - tapOn:
     id: 'chat-composer-send'
 - extendedWaitUntil:

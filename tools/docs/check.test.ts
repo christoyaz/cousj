@@ -71,7 +71,19 @@ describe('checkFeatures', () => {
     flows: [],
     rcm: ['F-01'],
     status: 'designed',
+    tables: [],
+    rpcs: [],
   };
+
+  it('refuses a feature without its tables and rpcs lists (B105)', () => {
+    const feature: Record<string, unknown> = { ...good };
+    delete feature['tables'];
+    delete feature['rpcs'];
+    expect(checkFeatures({ version: 1, features: [feature] })).toEqual([
+      'FS-01: tables must be a list of strings',
+      'FS-01: rpcs must be a list of strings',
+    ]);
+  });
 
   it('accepts a well-formed file', () => {
     expect(checkFeatures({ version: 1, features: [good] })).toEqual([]);

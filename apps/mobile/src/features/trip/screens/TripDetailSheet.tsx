@@ -60,6 +60,9 @@ export type TripDetailViewer =
       change?: { moved: { old: Date; new: Date } | null; onReview: () => void };
     };
 
+/** The title line's height until it is measured: the card title's 22 dp line. */
+const TITLE_HEIGHT = 22;
+
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
   trip: WithoutHandlers<TripCardProps> & { departureAt: Date };
@@ -134,21 +137,33 @@ export function TripDetailSheet({
           : viewer.status === 'completed'
             ? t('trip.state.completed')
             : undefined;
+  // The boards draw the day and the campus at the peek height only (issue 1418 list C).
+  const lead = (
+    <View style={{ paddingHorizontal: tokens.layout.gutter }}>
+      <AppText
+        role="cardTitle"
+        accessibilityRole="header"
+        accessibilityLabel={titleOf(tripDay(t, trip.departureAt, now, true))}
+      >
+        {titleOf(tripDay(t, trip.departureAt, now))}
+      </AppText>
+    </View>
+  );
+  const underTitle =
+    notice !== undefined ||
+    offline ||
+    viewer.role === 'requested' ||
+    bookedStrip !== undefined ||
+    change !== undefined;
   const peek = (
     <View>
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
+          paddingTop: underTitle ? theme.space['3'] : 0,
           gap: theme.space['3'],
         }}
       >
-        <AppText
-          role="cardTitle"
-          accessibilityRole="header"
-          accessibilityLabel={titleOf(tripDay(t, trip.departureAt, now, true))}
-        >
-          {titleOf(tripDay(t, trip.departureAt, now))}
-        </AppText>
         {notice}
         <OfflineNotice loaded />
         {viewer.role === 'requested' ? <OfflineReason /> : null}
@@ -184,6 +199,7 @@ export function TripDetailSheet({
     <AppBottomSheet
       testID="trip.sheet"
       name={t('sheet.name.trip.a11y')}
+      peekLead={{ node: lead, height: TITLE_HEIGHT }}
       peek={peek}
       onIndexChange={(_index, height) => onSheetHeight?.(height)}
       bar={

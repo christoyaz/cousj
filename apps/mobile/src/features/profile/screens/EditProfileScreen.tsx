@@ -3,11 +3,11 @@
 // screen reader skips and read as one text ("Full name, Maya Khoury"); "Your rides · only you see these",
 // the Home row, its label over the place (→ M17). No role field (S0-19) and no Verified line (S0-35: earned, never edited). The title
 // and back arrow are the route's top bar, and Save its action bar; the route reads `get_my_profile` and passes
-// the data in. Faculty (S0-36; required, 02 S0-124b, so there is no None) is a group of radio chips, in place of the
-// dropdown 05 M44 draws (no dropdown or list sheet in `src/ui`; decisions log, B26): the member's own choice,
+// the data in. Faculty (S0-36; required, 02 S0-124b, so there is no None) is a drop-down field (S0-141;
+// DropdownField): the member's own choice,
 // shown on the profile and the person card only. The Home row and its heading are drawn only when the caller
 // gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus is the same kind of
-// group (required too; only the member sees it). The Car row
+// field (required too; only the member sees it). The Car row
 // (X1, S0-129) is drawn only with `onEditCar`; Change photo waits (decisions log, B26).
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
@@ -18,10 +18,10 @@ import {
   AppIcon,
   AppText,
   Avatar,
+  DropdownField,
   ErrorState,
   ListRow,
   Skeleton,
-  ToggleChip,
 } from '../../../ui';
 
 /** M44's Faculty and Campus: not loaded yet, failed to load, or ready to choose from. */
@@ -119,23 +119,48 @@ function ChoiceSection({
   choice,
   title,
   hint,
+  placeholder,
   loading,
   testID,
 }: {
   choice: FacultyChoice;
   title: string;
+  placeholder: string;
   hint: string;
   loading: string;
   testID: string;
 }) {
   const theme = useAppTheme();
+  if (choice.status === 'ready') {
+    return (
+      <View
+        style={{
+          paddingHorizontal: tokens.layout.gutter,
+          paddingTop: theme.space['2'],
+          gap: theme.space['1'],
+        }}
+      >
+        <DropdownField
+          label={title}
+          placeholder={placeholder}
+          options={choice.options.map((option) => ({ value: option.code, label: option.name }))}
+          selected={choice.selected}
+          onSelect={choice.onSelect}
+          testID={testID}
+        />
+        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+          {hint}
+        </AppText>
+      </View>
+    );
+  }
   return (
     <>
       <SectionTitle title={title} />
       <View style={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}>
         {choice.status === 'loading' ? (
           <Skeleton screen={loading} rows={1} testID={`${testID}-loading`} />
-        ) : choice.status === 'error' ? (
+        ) : (
           <ErrorState
             text={choice.text}
             onRetry={choice.onRetry}
@@ -143,38 +168,6 @@ function ChoiceSection({
             retrying={choice.retrying}
             testID={`${testID}-error`}
           />
-        ) : (
-          <>
-            <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-              {hint}
-            </AppText>
-            <View
-              accessibilityRole="radiogroup"
-              accessibilityLabel={title}
-              testID={`${testID}-group`}
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                columnGap: theme.space['2'],
-                // 8 dp around and 16 dp between rows: each 32 dp chip has its 48 dp of touch.
-                rowGap: theme.space['4'],
-                paddingVertical: theme.space['2'],
-              }}
-            >
-              {choice.options.map((option) => (
-                <ToggleChip
-                  key={option.code}
-                  kind="radio"
-                  label={option.name}
-                  checked={choice.selected === option.code}
-                  onChange={(on) => {
-                    if (on) choice.onSelect(option.code);
-                  }}
-                  testID={`${testID}-${option.code}`}
-                />
-              ))}
-            </View>
-          </>
         )}
       </View>
     </>
@@ -206,6 +199,7 @@ export function EditProfileScreen({
         <ChoiceSection
           choice={faculty}
           title={t('profile.edit.faculty.title')}
+          placeholder={t('profile.edit.field.faculty.placeholder')}
           hint={t('profile.edit.faculty.hint')}
           loading={t('profile.edit.faculty.loading.screen')}
           testID="profile-edit-faculty"
@@ -215,6 +209,7 @@ export function EditProfileScreen({
         <ChoiceSection
           choice={campus}
           title={t('profile.edit.campus.title')}
+          placeholder={t('profile.edit.field.campus.placeholder')}
           hint={t('profile.edit.campus.hint')}
           loading={t('profile.edit.campus.loading.screen')}
           testID="profile-edit-campus"

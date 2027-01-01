@@ -14,7 +14,7 @@
 | Docker Engine                                                  | a running engine; no version is pinned                       | design 01 §5.2.1                                                                        | yes (the engine answers)     |
 | Supabase CLI                                                   | 3.4.0                                                        | an exact devDependency, installed by `pnpm install`; you run it as `pnpm exec supabase` | yes                          |
 | gitleaks                                                       | 8.30.1                                                       | `tools/ci/versions.json`                                                                | yes (twice, see section 1.4) |
-| actionlint, zizmor, osv-scanner, Deno                          | 1.7.12, 1.30.1, 2.6.0, 2.1.4                                 | `tools/ci/versions.json`; `pnpm setup:tools` installs them once per user                | yes (the shared folder)      |
+| actionlint, zizmor, Trivy, osv-scanner, Deno                   | 1.7.12, 1.30.1, 0.77.0, 2.6.0, 2.1.4                         | `tools/ci/versions.json`; `pnpm setup:tools` installs them once per user                | yes (the shared folder)      |
 | JDK 17, Android SDK, emulator images, EAS CLI, Maestro, scrcpy | design 01 §5.2.1 lists them                                  | design 01 §5.2.1 only                                                                   | no (see below)               |
 
 You need the first five to run the backend (chapter 04). `pnpm verify`, the whole suite, also needs JDK 17, the Android SDK (with `ANDROID_HOME` set on Linux) and access to Google's Maven repository (chapter 08, section 8.6). The tools of the last two rows belong to the app and its tests (chapters 06 and 08): the Android SDK platform 36, emulator images for API 26, 34 and 36, JDK 17, EAS CLI, Maestro and scrcpy. **The doctor does not check them yet**: its own header says it is a stub that later steps extend with the Android SDK, Maestro and the ports. Chapter 06 gives the Android versions (section 6.1).
@@ -28,7 +28,7 @@ The design's reference machine is Windows 11 with WSL2 and Ubuntu 24.04 as Docke
 - **Where the repository lives.** The design puts it at `C:\dev\cousj`, and the doctor's third check expects that exact path (`C:/dev/cousj`, or a git worktree of it). Windows-mounted folders can make Docker bind mounts slow (design 01 §5.2.1, `[I]`); the design set a limit for a `supabase db reset` (90 s) and for an Edge Function reload (5 s) and kept `C:\dev\cousj` after measuring the reload at 2.9 to 3.1 s over five edits (Fri 13 Nov 2026); it records no `db reset` figure.
 - **`%UserProfile%\.wslconfig`.** The doctor fails when this file does not exist. The design's values are `memory=8GB`, `processors=4`, `swap=4GB`. The repository's own working rule on the student's PC is a 4 GB cap (`CLAUDE.md`, Environment); 8 GB is the design's figure for a machine that also runs the emulator. Pick one and keep the file.
 - **Git Bash or PowerShell.** Both work: the repository's scripts under `tools/` are Node TypeScript run with plain `node`. Bash scripts exist only under `infra/scripts/` and run on Linux hosts.
-- **gitleaks on Windows.** `pnpm setup:tools` installs osv-scanner and Deno there, but `tools/ci/versions.json` pins gitleaks 8.30.1 (and actionlint and zizmor) for `linux-x64` only. The `pre-commit` hook needs `gitleaks` on the `PATH` and the doctor expects exactly 8.30.1, yet no repository file says how to get a Windows build. Take the 8.30.1 release from the project's GitHub releases page (https://github.com/gitleaks/gitleaks) and put it on the `PATH`. A gap to close at B107.
+- **gitleaks on Windows.** `pnpm setup:tools` installs osv-scanner and Deno there, but `tools/ci/versions.json` pins gitleaks 8.30.1 (and actionlint, zizmor and Trivy) for `linux-x64` only. The `pre-commit` hook needs `gitleaks` on the `PATH` and the doctor expects exactly 8.30.1, yet no repository file says how to get a Windows build. Take the 8.30.1 release from the project's GitHub releases page (https://github.com/gitleaks/gitleaks) and put it on the `PATH`. A gap to close at B107.
 - **Line endings.** `.gitattributes` sets `* text=auto eol=lf`, so a checkout gives LF files whatever your Git setting. Leave it alone.
 
 ## 1.3 Docker: Engine first, Desktop only after a licence check
@@ -57,7 +57,7 @@ FAIL  .wslconfig present       missing (design 01 §5.2.1: memory=8GB, processor
 FAIL  Docker engine running    not running (start Docker Desktop, WSL2 backend; design 01 §5.2.1)
 ok    Supabase CLI 3.4.0       3.4.0
 FAIL  gitleaks 8.30.1 (shared) not in /root/.cache/cousj-tools/gitleaks/8.30.1 (run pnpm setup:tools)
-...  (the same line for actionlint, zizmor, osv-scanner and deno)
+...  (the same line for actionlint, zizmor, osv-scanner and deno; today's doctor also prints one for trivy)
 info  free memory              15.0 GB of 15.7 GB is free
 ```
 

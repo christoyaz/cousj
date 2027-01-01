@@ -97,11 +97,75 @@ A sanction is one row in `moderation_actions`; a lift is a second row that point
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.reports` | `rp1` (`id = 'a3900000-0000-4000-8000-000000000001'`): U-ACC | `target_user_id`: nobody; `trip_id`: nobody; `booking_id`: nobody; `conversation_id`: nobody; `message_id`: nobody; `note`: nobody; `evidence`: nobody; `assigned_to`: nobody; `resolution_reason`: nobody; `closed_by`: nobody; `updated_at`: nobody |
+| `public.moderation_actions` | `ma1` (`id = 'a4000000-0000-4000-8000-000000000001'`): U-SUS; `ma2` (`id = 'a4000000-0000-4000-8000-000000000002'`): U-BAN | `moderator_id`: nobody; `content_ref`: nobody; `trip_id`: nobody; `report_ids`: nobody; `reason`: nobody; `client_request_id`: nobody |
+| `private.banned_subjects` | nobody (no client grant) | — |
+| `public.messages` | `m1` (`conversation_id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `mcx` (`conversation_id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `mblk` (`conversation_id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `mg1` (`conversation_id = 'a3500000-0000-4000-8000-000000000004'`): nobody | — |
+| `public.conversations` | `c1` (`id = 'a3500000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `ccx` (`id = 'a3500000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `cblk` (`id = 'a3500000-0000-4000-8000-000000000003'`): nobody; `g1` (`id = 'a3500000-0000-4000-8000-000000000004'`): U-DRV, U-ACC, U-BLK | `closed_reason`: nobody; `legal_hold`: nobody |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `private.audit_log` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `admin_list_reports` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_get_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_get_report_photo` | none on the fixtures | `invalid_input`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_assign_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_dismiss_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_escalate_report` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_reopen_report` | none on the fixtures | `42501`: anon, svc; `forbidden`: U-SUS, MOD, MOD_aal1; `invalid_state`: ADM; `mfa_required`: ADM_aal1 | `forbidden` |
+| `admin_get_report_conversation` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_remove_message` | none on the fixtures | `not_found`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_remove_content` | none on the fixtures | `invalid_state`: MOD, ADM; `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_security_cancel` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_preview_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_apply_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_lift_sanction` | MOD, ADM | `42501`: anon, svc; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_sanction_departed` | none on the fixtures | `42501`: anon, svc; `invalid_input`: MOD, ADM; `forbidden`: U-SUS; `mfa_required`: MOD_aal1, ADM_aal1 | `forbidden` |
+| `admin_lift_departed_ban` | none on the fixtures | `42501`: anon, svc; `forbidden`: MOD, U-SUS, MOD_aal1; `invalid_state`: ADM; `mfa_required`: ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.reports` | `id`, `reporter_id`, `target_kind`, `target_user_id`, `trip_id`, `booking_id`, `conversation_id`, `message_id`, `category`, `source`, `note`, `evidence`, `status`, `assigned_to`, `resolution_reason`, `closed_by`, `created_at`, `updated_at`, `closed_at` | S | deleted 12 months after closed_at, evidence with it; open, in_review and escalated reports are never purged (02 §6.7.2, §10.1; 08 §20.7) |
+| `public.moderation_actions` | `id`, `client_request_id` | X | 12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7) |
+| `public.moderation_actions` | `target_user_id`, `moderator_id`, `action`, `suspend_days`, `starts_at`, `ends_at`, `lifts_action_id`, `content_kind`, `content_ref`, `trip_id`, `report_ids`, `reason`, `user_message`, `reason_code`, `created_at` | S | 12 months after the sanction ends, after creation for warn, remove_content and security_cancel; a ban row is kept while the ban stands (02 §6.7.3, §10.1; 08 §20.7) |
+| `private.banned_subjects` | `subject_hash`, `action_id`, `banned_at` | S | deleted when the ban is lifted; otherwise kept while the ban stands (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `until` | S | a row with a date is deleted by the deletion job (every ten minutes) once the date has passed (B43 part 6); a ban row has none (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `report_ids` | S | each id leaves when its report is closed (trigger on reports, B43 part 5c); empty for a ban's code (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `decided_report_ids` | S | kept with the ban's code, deleted with it when the ban is lifted (B43 part 5d); a ban's code has no end (02 §6.1.11; 08 §13.3) |
+| `private.banned_subjects` | `underlying_action_id` | S | kept with the ban's code, until the decision is lifted or the ordinary ban is lifted and then the decision (B43 part 5d) |
+| `private.banned_subjects` | `kind` | S | a kept code goes when its suspension has ended and its reports are closed (B43 parts 5b, 5c, 6); a ban's code as 02 §6.1.11 |
+| `public.messages` | `id`, `conversation_id`, `sender_id`, `kind`, `body`, `quick_reply_code`, `client_msg_id`, `hidden_at`, `created_at` | P | read-only with its conversation a week (168 h) after the trip window ends; deleted with it at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.conversations` | `kind`, `topic_key` | P | as public.conversations: deleted with its thread at purge_after (02 §6.5.1; 08 §20.7) |
+| `public.conversations` | `id`, `trip_id`, `booking_id`, `driver_id`, `passenger_id`, `opened_at`, `read_only_at`, `purge_after`, `closed_reason`, `legal_hold`, `last_message_at`, `driver_read_at`, `passenger_read_at`, `created_at`, `updated_at` | P | read-only a week (168 h) after the trip window ends; deleted with its messages at purge_after (trip end + 30 days) unless legal_hold (an open report or dispute); a held thread 30 days after its last report closes (02 §6.5.1, §10.1; 03 §3.15; 08 §20.7) |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `private.audit_log` | `id`, `at`, `actor_id`, `actor_kind`, `action`, `entity`, `entity_id`, `diff`, `reason`, `request_id`, `prev_hash`, `row_hash` | X | 12 months, money actions longer (08 §20.4); deleted after a checkpoint hash |
 
 ## Errors and rate limits
 

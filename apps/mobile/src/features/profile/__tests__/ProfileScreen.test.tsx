@@ -71,6 +71,15 @@ describe('ProfileScreen (M15)', () => {
     expect(screen.queryByText('Your rides')).toBeNull();
   });
 
+  it('draws the 80 dp avatar and a divider under each row, as the M15 board', async () => {
+    await renderWithI18n(<ProfileScreen {...MAYA} />);
+    expect(screen.getByTestId('avatar', { includeHiddenElements: true })).toHaveStyle({
+      width: 80,
+      height: 80,
+    });
+    expect(screen.getByTestId('profile-row-settings')).toHaveStyle({ borderBottomWidth: 1 });
+  });
+
   it.each(ROWS)('"%s" opens its page (%s)', async (name, destination) => {
     const onOpen = jest.fn();
     await renderWithI18n(<ProfileScreen {...MAYA} onOpen={onOpen} />);
@@ -139,7 +148,7 @@ describe('ProfileScreen (M15)', () => {
 });
 
 describe('ProfileScreen: "Your impact" under Your rides (S0-130, X3)', () => {
-  it('is not there, nor its group, with features.pricing off', async () => {
+  it('is not there, nor its group, with features.impact off', async () => {
     await renderWithI18n(<ProfileScreen {...MAYA} />);
     expect(screen.queryByText('Your rides')).toBeNull();
     expect(screen.queryByText('Your impact')).toBeNull();
