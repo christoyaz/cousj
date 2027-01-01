@@ -56,7 +56,7 @@ Define it in the root shell before the steps that use it. It serves to look, to 
 
 The calendar is repeated in `docs/handover/first-week-for-sti.md` (design 09 §9.2).
 
-## Open items
+## Decided
 
-- TODO(docs): BUILD-STEPS B16 has the student write "the Docker install runbook", which design 09 §9.2 does not list: decide whether it is a runbook here or part of DG 02.
-- TODO(docs): design 06 §13.5 asks every console step to update a "kill switch" runbook, which design 09 §9.2 does not list (RB-IR's containment uses the wallet kill switch, 08 §19.5).
+- The Docker install that BUILD-STEPS B16 calls a runbook is part of [deployment guide chapter 02](../dg/02-server-preparation.md) (`bootstrap-host.sh`), not a file here.
+- The "kill switch" runbook of design 06 §13.5 is not a file of its own: the levers are in [DG 13, "Contain"](../dg/13-incident-response.md#2-contain), which [RB-IR](incident.md) uses. That includes the wallet's off switch (design 08 §19.5).
