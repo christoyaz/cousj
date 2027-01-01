@@ -1,7 +1,8 @@
 # b05b-trip-maps
 
 Left from find-16: the "My location" button on these maps. It needs the location explainer, the refused and
-services-off messages and their places on four pages, which is more than a look fix.
+services-off messages and their places on four pages, which is more than a look fix. Still to see on an Android
+phone: that the app's own camera moves are not reported as the member's, which would stop the reframing.
 
 ## CHANGELOG
 
