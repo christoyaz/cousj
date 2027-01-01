@@ -53,16 +53,17 @@ pnpm demo:reset --target local
 
 **Staging** has the same data through `sudo /opt/cousj/bin/demo-reset.sh` (`check` first, then `reset`): it wipes the members' data and reloads the demo layer in one transaction, stops the sign-in and API services while it does, and empties the export files (`infra/scripts/demo-reset.sh`; steps in `docs/runbooks/demo-reset.md`, which records no run on the host yet). It refuses any host whose `APP_ENV` is not `staging`.
 
-The script does four things in order and stops at the first failure, each step with a time limit (5 minutes for the database reset, 3 for each of the two set-up steps, 2 for the demo load):
+The script does five things in order and stops at the first failure, each step with a time limit (5 minutes for the database reset, 3 for each of the two set-up steps, 1 for the legal texts, 2 for the demo load):
 
 1. `supabase db reset --local`: **drops the local database and rebuilds it** from the migrations, then loads the reference layer of section 5.1. Everything you had in the local database is gone, including accounts made by signing in.
 2. `tools/keycloak/auth-gucs.ts`: puts back the sign-in allow-lists a reset drops (chapter 04).
 3. `tools/realtime/tenant.ts`: puts back the Realtime tenant settings.
-4. Loads the demo layer: one SQL script, built by `tools/seed/seed.ts`, run in one transaction inside the stack's database container.
+4. Publishes the demo charter and privacy notice on the local database (without them a new member cannot finish the first run).
+5. Loads the demo layer: one SQL script, built by `tools/seed/seed.ts`, run in one transaction inside the stack's database container.
 
-Because steps 2 and 3 are in it, you do not need `pnpm dev:up` again afterwards. It prints `demo:reset: <step> done` for each of the first three and `the demo seed is loaded, dated from <instant>` at the end. It took about 64 s on the cloud machine of the run of Wed 23 Dec 2026, over the goal of under 30 seconds that design 02 §14.2 sets; no PC figure exists.
+Because steps 2 and 3 are in it, you do not need `pnpm dev:up` again afterwards. It prints `demo:reset: <step> done` for each of the first three, then `demo:reset: the demo charter and privacy notice are published`, and `the demo seed is loaded, dated from <instant>` at the end. It took about 65 s on the cloud machine of the runs of Wed 23 and Thu 31 Dec 2026, over the goal of under 30 seconds that design 02 §14.2 sets; no PC figure exists.
 
-If step 4 says `the database already holds an account`, the seed refuses on purpose (it only runs on a database right after a reset): run the command again, which resets first.
+If step 5 says `the database already holds an account`, the seed refuses on purpose (it only runs on a database right after a reset): run the command again, which resets first.
 
 To read the SQL without running it: `node tools/seed/seed.ts --now 2027-01-18T06:00:00Z` prints the script for that instant. It touches no database.
 
