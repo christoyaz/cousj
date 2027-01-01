@@ -2,7 +2,7 @@
 
 > Sources: 09 §9.2 (AG, chapter 07); 06 §9.9–§9.10; the generated settings reference (09 §9.3); screenshots from the console Playwright specs (09 §9.3). Written at: B52 (draft), B109 (complete). Checked against the code on Wed 23 Dec 2026: `apps/console/src/pages/settings/`, `components/VersionedSettingsForm.tsx`, `packages/i18n/en.json` (`console.settings.*`), migrations `b45_*`, `b11b_private_helpers`, `b38a_live_switch_on`.
 
-**Draft status.** The **Rules** and **App settings** pages are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. No screenshots yet. Both are in the menu (**App settings** for admins only), at `/rules` and `/settings`.
+**Draft status.** The **Rules** and **App settings** pages are built. **Console sign-in has been run only on a local stack** (chapter 02), so none of the screens below has been used with a real staff account. It is written from the code. Both are in the menu (**App settings** for admins only), at `/rules` and `/settings`.
 
 ## The two pages
 
@@ -10,6 +10,14 @@
 | ---------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Rules**        | admins change; moderators read | Cancellations, No-shows, Contests, Requests, Invites, Trips, Matching, Chat, Reliability, Moderation, Late arrival, Arrival, Releases, Repeating trips |
 | **App settings** | admins only                    | every other group, such as Public app config, Support contact, System and the feature flags                                                            |
+
+![Rules page as a moderator reads it](img/07-rules.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+
+![App settings with the feature switches](img/07-app-settings.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as an admin._
 
 ## Faculties and legal texts
 

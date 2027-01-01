@@ -81,6 +81,10 @@ If the reported member deleted their account, the page shows **Deleted member** 
 
 This needs profile photos (`features.photos`), which cannot be turned on from the console yet, so today no report shows it. With it on, and while the report is not closed, **Show photo** shows the photo as the report kept it; each look is recorded. **Remove photo** (in review, or escalated for an admin) asks for a reason and an optional message. It removes the member's **current** photo, which may not be the one kept, tells the member, and cannot be undone.
 
+![Sanctions page with the member search](img/03-sanctions.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data, signed in as a moderator._
+
 ## When the server refuses you
 
 - You are the reported member, the reporter, or on the report's trip: another person handles the report.

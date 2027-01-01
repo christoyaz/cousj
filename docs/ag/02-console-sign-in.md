@@ -4,6 +4,10 @@
 
 **Draft status. Sign-in has been run only on a local stack with a demo staff account, never on a server.** The sign-in page (`/login`), the return page (`/auth/callback`), the "No access" page (`/no-access`) and the second-factor page (`/mfa`) are built. The server side of the rules is built.
 
+![The console sign-in page with one button](img/02-sign-in.png)
+
+_Made by `pnpm docs:screenshots` from a local stack with the fictitious demo data._
+
 ## Sign out and the time limits
 
 A signed-out visitor who asks for any other page is sent to `/login`. Your name and role and the **Sign out** button (an icon) are at the foot of the sidebar (in the top bar on a narrow window). You are signed out after 15 minutes without a click or a key press (a warning comes at 13), and 8 hours after you signed in to the console.
