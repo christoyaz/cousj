@@ -3,7 +3,7 @@
 import { useSmallBarMinHeight } from '../../../ui';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildInfo } from '../../../lib/buildInfo';
@@ -43,7 +43,10 @@ export function AboutScreen() {
       {/* The page ends above the navigation bar, as the other pages of Settings and Help do. */}
       <View style={{ paddingBottom: bottom }}>
         <View
+          testID="about-bar"
           style={{
+            // Android's bar starts 4 dp from the screen's edge, as on the other pages.
+            marginStart: Platform.OS === 'ios' ? 0 : theme.space['1'] - theme.space['4'],
             paddingTop: top,
             minHeight: barMinHeight,
             flexDirection: 'row',

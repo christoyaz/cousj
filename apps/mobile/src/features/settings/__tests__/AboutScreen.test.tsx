@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -50,6 +51,16 @@ describe('AboutScreen (M66b): version, build, commit, environment, map credits, 
       environment: 'development',
     });
     delete process.env.EXPO_PUBLIC_AUTHORS;
+  });
+
+  it.each([
+    ['android', -12],
+    ['ios', 0],
+  ] as const)('on %s starts the bar %i dp from the page padding (find-6)', async (os, start) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    await renderWithI18n(<AboutScreen />);
+    expect(screen.getByTestId('about-bar')).toHaveStyle({ marginStart: start });
+    jest.restoreAllMocks();
   });
 
   it('has a Back button that goes back, or to the start when opened first (07 §5.12)', async () => {
