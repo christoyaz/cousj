@@ -72,6 +72,17 @@ describe('DropdownField', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  // A long list scrolls: Close stands with the title, above the options, so it shows as the sheet opens.
+  it('keeps Close above the options', async () => {
+    await renderWithI18n(<DropdownField {...PROPS} />);
+    await open();
+    const order = screen
+      .getAllByRole(/^(button|radio)$/u)
+      .map((control) => control.props.accessibilityLabel as string);
+    expect(order.indexOf('Close')).toBeLessThan(order.indexOf('Faculty of Testing'));
+    expectTouchTarget(screen.getByRole('button', { name: 'Close' }));
+  });
+
   it('does not open while disabled', async () => {
     await renderWithI18n(<DropdownField {...PROPS} disabled />);
     await open();

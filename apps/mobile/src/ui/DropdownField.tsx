@@ -1,6 +1,6 @@
 // DropdownField (05 M44 and M06b, S0-141; the boards' outlined field with its label on the edge): one choice
 // from a list. The field is a button named by its label and what it holds; it opens a sheet of radios, one per
-// option, with Close (WCAG 2.5.7). Choosing closes the sheet; the checked one is not chosen again. The rows
+// option, with Close beside the title (WCAG 2.5.7). Choosing closes the sheet; the checked one is not chosen again. The rows
 // are `<testID>-<value>`, the field `<testID>-field`.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -110,7 +110,11 @@ export function DropdownField({
         </AppText>
       </View>
       <ModalSheet visible={open} onDismiss={close} testID={`${testID}-sheet`}>
-        <SheetTitle title={label} style={{ paddingHorizontal: theme.space['4'] }} />
+        {/* Close stands with the title: a long list would push it off the sheet. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingEnd: theme.space['2'] }}>
+          <SheetTitle title={label} style={{ flex: 1, paddingHorizontal: theme.space['4'] }} />
+          <AppButton variant="text" label={t('common.close')} onPress={close} />
+        </View>
         <View accessibilityRole="radiogroup" accessibilityLabel={label} testID={`${testID}-group`}>
           {options.map((option) => (
             <RadioRow
@@ -125,7 +129,6 @@ export function DropdownField({
             />
           ))}
         </View>
-        <AppButton variant="text" label={t('common.close')} onPress={close} />
       </ModalSheet>
     </View>
   );
