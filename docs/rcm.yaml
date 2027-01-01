@@ -59,7 +59,7 @@ rows:
     source: brief
     text: "« …avec une architecture pensant déjà au passage à l'échelle… » — the architecture must already be designed to scale"
     status: done
-    # read 1 Jan 2027: Scaling design written (TD 14, DG 01), load runs and query plan now on file; capacity itself is not proven.
+    # read 1 Jan 2027: Scaling design written (TD 14, DG 01), with load runs and a query plan on file. The row asks for the design; proven capacity is row J-05.
     steps: [B101] # index §8 MVP line: the load test
     evidence:
       - docs/td/14-scalability-operations-backups.md
@@ -192,7 +192,7 @@ rows:
     source: brief
     text: '« la gestion des demandes de participation à un trajet » (c) — the request lifecycle'
     status: done
-    # read 1 Jan 2027: Lifecycle covered by database and component tests; flows now exist and 35/35 core flows passed 31 Dec (brief-coverage).
+    # read 1 Jan 2027: Lifecycle shown by database and component tests; auto-withdraw passed on the emulator (run 52198348755, G-C 5a). No recorded run of the withdrawn or expired flows.
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): no flow covers withdrawal, expiry or automatic withdrawal
     steps: [B31, B33] # index §8 F4: withdrawal and expiry (B31), the other requests auto-withdrawn (B33)
     evidence:
@@ -201,10 +201,11 @@ rows:
       - supabase/tests/database/29-decline.test.sql
       - apps/mobile/src/features/requests/__tests__/offline-withdraw.test.tsx
       - docs/gates/G-Q.md
-      - docs/presentation/deck/brief-coverage.md
       - e2e/maestro/requests/withdrawn.yaml
       - e2e/maestro/requests/expired.yaml
       - e2e/maestro/requests/auto-withdraw.yaml
+      - supabase/tests/database/24-request-rpcs.test.sql
+      - docs/gates/G-C.md
   - id: F-10
     source: brief
     text: '« la communication entre conducteurs et passagers » — drivers and passengers can communicate'
@@ -264,7 +265,6 @@ rows:
     evidence:
       - supabase/tests/database/32-profile.test.sql
       - apps/mobile/src/features/trip/__tests__/TripDetailSheet.test.tsx
-      - docs/gates/G-Q.md
       - apps/mobile/src/features/profile/__tests__/ProfileScreen.test.tsx
       - apps/mobile/src/features/profile/__tests__/EditProfileScreen.test.tsx
       - apps/mobile/src/features/profile/__tests__/PersonCardScreen.test.tsx
@@ -321,7 +321,7 @@ rows:
       - supabase/tests/database/40-block.test.sql
       - apps/mobile/src/features/safety/__tests__/ReportSheet.test.tsx
       - e2e/maestro/safety/report-block.yaml
-      - docs/gates/G-Q.md
+      - docs/gates/G-C.md
   - id: O-07
     source: brief
     text: '« un mécanisme de …/modération… » — moderation'
@@ -401,8 +401,7 @@ rows:
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
     status: done
-    # read 1 Jan 2027: two-campuses and csh-wednesday passed, run 52155623892 (G-Q line 10);
-    # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): home/where-to-campus and find/csh-wednesday passed; find/two-campuses is outside the core suite and proves nothing as written
+    # read 1 Jan 2027: two-campuses and csh-wednesday passed (G-Q line 10) in run 52155623892, which failed overall on other flows.
     steps: [B11, B23, B44, B47] # index §8 multi-campus line
     evidence:
       - supabase/migrations/20261222160000_b23_reference_rows.sql
@@ -601,9 +600,8 @@ rows:
   - id: S-08
     source: brief
     text: '« …identifiants… » — identifiers protected'
-    status: done
-    # read 1 Jan 2027: PT-BOPLA-03 and -05 now proven, RLS profile tests;
-    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    status: in-progress
+    # read 1 Jan 2027: PT-BOPLA-03 and -05 proven (nightly 53087058447, 1 Jan), though refusals a member meets on their own rides are not scanned; open: PT-LOG-01 partial (route server, proxy and WAF logs not searched).
     steps: [B09, B26] # 08 BR-05.2: identity_links and in_ride_context (B09), get_person_card (B26)
     evidence:
       - tools/pentest/bopla/pt-bopla.int.test.ts
@@ -722,15 +720,16 @@ rows:
   - id: S-17
     source: brief
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
-    status: done
-    # read 1 Jan 2027: All PT-INJ rows proven in pt-coverage with tests; no external assessment.
-    # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
+    status: in-progress
+    # read 1 Jan 2027: PT-INJ rows proven in pt-coverage (pr-suite integration green, nightly 53087058447, 1 Jan); open: the self-pentest (B99).
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/inj/pt-inj.int.test.ts
       - tools/checks/sql-conventions.ts
       - security/pt-coverage.yaml
       - tools/pentest/inj/pt-inj-04.int.test.ts
+      - tools/pentest/inj/pt-inj-state.int.test.ts
+      - tools/pentest/inj/pt-inj-staff.int.test.ts
   - id: S-18
     source: brief
     text: '« …XSS, … » — protect against XSS'
@@ -747,8 +746,8 @@ rows:
   - id: S-19
     source: brief
     text: "« …contrôle d'accès défaillant, … » — protect against broken access control"
-    status: done
-    # read 1 Jan 2027: All access-control pentest rows proven, RLS matrix covered; no external assessment.
+    status: in-progress
+    # read 1 Jan 2027: Role matrices 100% covered (G-C 5b); open: the self-pentest (B99).
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
     steps: [B10, B50, B99] # index §8 S10; 08 BR-10.3: the persona matrix (B10)
     evidence:
@@ -756,6 +755,8 @@ rows:
       - supabase/tests/rls/public.profiles.test.sql
       - tools/security/canary.ts
       - security/pt-coverage.yaml
+      - docs/gates/G-C.md
+      - security/matrix-coverage.ts
   - id: S-20
     source: brief
     text: '« …exposition de données sensibles, … » — protect against sensitive-data exposure'
@@ -906,8 +907,8 @@ rows:
   - id: M-05
     source: brief
     text: "« Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact"
-    status: n/a
-    # read 1 Jan 2027: Contest information (contact, prize or certificate), nothing the project can deliver.
+    status: planned
+    # read 1 Jan 2027: Open: a dated record of the e-mail of Mon 28 Sep 2026, or the student sets the row n/a.
     steps: [B00] # B00 scope (4): the e-mail sent on Mon 28 Sep 2026
     evidence: []
   - id: M-06
@@ -1324,7 +1325,7 @@ rows:
     source: addendum
     text: 'Deployment procedures'
     status: in-progress
-    # read 1 Jan 2027: release.yml exists (DG 06b still says it does not: fix); missing: release run, fresh-VM rehearsal, rollback rehearsal, UNVERIFIED lines.
+    # read 1 Jan 2027: DG chapters and release.yml exist; the release workflow has never run (DG 06b), and the VM rehearsal (B108) is not done.
     steps: [B52, B108]
     # 09 §9.2: DG 06a, 06b, 06c; DG 07, 08, 12, 14; docs/runbooks/release.md.
     evidence:

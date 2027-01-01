@@ -1,5 +1,5 @@
 // The requirements coverage matrix as pages (design 09 §9.5): docs/generated/rcm.md from docs/rcm.yaml, and the
-// French « Synthèse » its PDF opens with (09 §9.4). pnpm docs:gen writes both; rcm.test.ts fails when they drift.
+// French « Synthèse » its PDF opens with (09 §9.4). pnpm docs:gen writes both; rcm.test.ts (the unit job), not docs:check, fails when they drift.
 // rcm-check (tools/checks/rcm-check.ts) checks the rows themselves.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -24,7 +24,7 @@ const STATUSES = [
 ] as const;
 
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
-const link = (path: string): string => `[${path}](${posix.relative('docs/generated', path)})`;
+const link = (path: string): string => `[\`${path}\`](${posix.relative('docs/generated', path)})`;
 const list = (items: string[]): string => (items.length === 0 ? '—' : items.join(', '));
 
 const table = (rows: RcmRow[]): string =>
@@ -45,7 +45,8 @@ export function generateRcm(rows: RcmRow[]): string {
     '',
     'Source: `docs/rcm.yaml` (design 09 §9.5). One row for each requirement of the brief and of the addendum of',
     'Wed 7 Oct 2026. **done** means the evidence listed shows the requirement met; **in-progress** means part of it is',
-    'built or shown; **planned** means nothing shows it yet.',
+    'built or shown; **planned** means nothing shows it yet; **n/a** means there is nothing for the project to',
+    'build or deliver.',
     '',
     '## The brief',
     '',
