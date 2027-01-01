@@ -314,6 +314,24 @@ describe('HomeScreen (M11)', () => {
   });
   /* eslint-enable no-restricted-syntax */
 
+  // Run 53022163681 (360x640, font 2.0): the next-ride card grew up over the bell, which then took no tap.
+  it('keeps a tall card below the bell, its upper part scrolling', async () => {
+    mockQuery = { status: 'ready', home: riding, readAt: NOW };
+    await renderWithI18n(
+      <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: 0, left: 0, right: 0 }}>
+        <HomeScreen now={NOW} />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await fireEvent(screen.getByTestId('home-page'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 576 } },
+    });
+    // Less the status bar, the bell with 8 dp on each side, and the credit line above the card.
+    expect(screen.getByTestId('home.card')).toHaveStyle({ maxHeight: 576 - 24 - 64 - 32 });
+    expect(screen.getByTestId('home.card.scroll')).toContainElement(
+      screen.getByRole('button', { name: 'Where to?' }),
+    );
+  });
+
   it('says "Map unavailable" where the points cannot be read or there is no campus, with the card working', async () => {
     await render();
     expect(screen.queryByText('Map unavailable')).toBeNull(); // still reading the points
