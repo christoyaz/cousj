@@ -545,6 +545,7 @@ export const tokens = {
     "listRowTwoLine": 72,
     "maxContentWidth": 600,
     "envRibbonHeight": 24,
+    "topBarSmall": 64,
     "tabBarHeight": 80
   },
   "size": {

@@ -230,7 +230,11 @@ export function CampusPicker({
   return (
     // Room to scroll the last rows above the keyboard: an edge-to-edge window does not resize (B06).
     <View testID={testID} style={{ paddingBottom: room }}>
-      <View style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['2'] }}>
+      <View
+        testID={`${testID}-search-box`}
+        // 12 dp under the small top bar (issue 1418, find-6).
+        style={{ paddingHorizontal: theme.space['4'], paddingTop: theme.space['3'] }}
+      >
         <TextInput
           mode="outlined"
           value={query}

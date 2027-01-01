@@ -1,11 +1,9 @@
 // M70 wired: what `(app)/offline-card` shows.
-import { tokens } from '@cousj/design-tokens';
 import { useRouter } from 'expo-router';
 import { Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { AppIconButton, AppText, TopBarFrame } from '../../../ui';
 import { useTranslation } from 'react-i18next';
 import { useNextCard } from '../useNextCard';
 import { OfflineCardScreen } from './OfflineCardScreen';
@@ -15,21 +13,9 @@ import { OfflineCardScreen } from './OfflineCardScreen';
 function TopBar({ onBack, title }: { onBack: () => void; title: string }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.space['2'],
-        paddingTop: top,
-        paddingStart: ios ? tokens.layout.gutter : theme.space['1'],
-        paddingEnd: tokens.layout.gutter,
-        minHeight: top + theme.size.touchMin,
-        backgroundColor: theme.colors.surface,
-      }}
-    >
+    <TopBarFrame filled>
       <AppIconButton
         icon="back"
         color={ios ? 'onSurface' : 'primary'}
@@ -51,7 +37,7 @@ function TopBar({ onBack, title }: { onBack: () => void; title: string }) {
       </AppText>
       {/* Keeps the iPhone's title centred: as wide as the back button. */}
       {ios ? <View style={{ width: theme.size.touchMin }} /> : null}
-    </View>
+    </TopBarFrame>
   );
 }
 

@@ -59,6 +59,11 @@ const radios = () =>
 const search = () => screen.getByRole('search', { name: 'Search a campus' });
 
 describe('CampusPicker: the list (07 §5.2, 05 M22)', () => {
+  it('starts the search field 12 dp under the top bar (find-6)', async () => {
+    await renderWithI18n(<CampusPicker campuses={ROWS} onSelect={jest.fn()} testID="p" />);
+    expect(screen.getByTestId('p-search-box')).toHaveStyle({ paddingTop: 12 });
+  });
+
   it('lists every campus it is given under "All campuses", ordered by sort', async () => {
     await renderWithI18n(<Picker />);
     expect(screen.getByRole('header', { name: 'All campuses' })).toBeOnTheScreen();

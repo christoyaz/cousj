@@ -39,6 +39,7 @@ import {
   SEATS_MIN,
   StatusStrip,
   TimeField,
+  TopBarFrame,
 } from '../../../ui';
 import { useTopOffset } from '../../../ui/RibbonFrame';
 import { hiddenFromAccessibility } from '../../../ui/state';
@@ -180,21 +181,10 @@ function lateRiskOf(
 function TopBar({ onBack }: { onBack: () => void }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
   // As the publish steps' top bar draws it (PublishTopBar; 07's AppTopBar is not built yet).
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.space['2'],
-        paddingTop: top,
-        paddingStart: ios ? tokens.layout.gutter : theme.space['1'],
-        paddingEnd: tokens.layout.gutter,
-        minHeight: top + theme.size.touchMin,
-      }}
-    >
+    <TopBarFrame>
       <AppIconButton
         icon="back"
         color={ios ? 'onSurface' : 'primary'}
@@ -214,7 +204,7 @@ function TopBar({ onBack }: { onBack: () => void }) {
       >
         {t('trip.edit.title')}
       </AppText>
-    </View>
+    </TopBarFrame>
   );
 }
 

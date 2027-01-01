@@ -5,12 +5,10 @@
 // in the label colour, not navy. 07's `AppTopBar` is not built yet; this holds only what the publish boards
 // draw. Waiting for the student: the iPhone's back chevron has no icon name in the map (07 §4's `back` is the
 // arrow), so the round button holds the arrow until one is added (decisions log, Sat 28 Nov 2026).
-import { tokens } from '@cousj/design-tokens';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { AppIconButton, AppText, TopBarFrame } from '../../../ui';
 
 /** Publishing takes 3 steps: M16, M19, M20 (S0-100). */
 export const PUBLISH_STEPS = 3;
@@ -23,20 +21,9 @@ export interface PublishTopBarProps {
 export function PublishTopBar({ step, onBack }: PublishTopBarProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
   const ios = Platform.OS === 'ios';
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.space['2'],
-        paddingTop: top,
-        paddingStart: ios ? tokens.layout.gutter : theme.space['1'],
-        paddingEnd: tokens.layout.gutter,
-        minHeight: top + theme.size.touchMin,
-      }}
-    >
+    <TopBarFrame>
       <AppIconButton
         icon="back"
         color={ios ? 'onSurface' : 'primary'}
@@ -58,6 +45,6 @@ export function PublishTopBar({ step, onBack }: PublishTopBarProps) {
       <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
         {t('publish.step', { step, total: PUBLISH_STEPS })}
       </AppText>
-    </View>
+    </TopBarFrame>
   );
 }

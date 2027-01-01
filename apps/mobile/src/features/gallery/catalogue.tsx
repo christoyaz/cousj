@@ -615,6 +615,13 @@ export const catalogue: Record<string, ComponentType> = {
       </Stack>
     );
   },
+  TopBarFrame: () => (
+    <Stack>
+      <ui.TopBarFrame filled>
+        <ui.AppIconButton icon="back" accessibilityLabel={S.publishTrip} onPress={noop} />
+      </ui.TopBarFrame>
+    </Stack>
+  ),
   TripCard: () => (
     <Stack>
       <ui.TripCard

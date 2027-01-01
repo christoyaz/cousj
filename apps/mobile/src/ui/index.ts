@@ -71,3 +71,4 @@ export { StarPicker, type StarPickerProps } from './StarPicker';
 export { useAnnounce } from './useAnnounce';
 export { RadioRow, type RadioRowProps } from './RadioRow';
 export { DropdownField, type DropdownFieldProps } from './DropdownField';
+export { TopBarFrame } from './TopBarFrame';
