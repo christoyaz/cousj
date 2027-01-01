@@ -30,7 +30,7 @@ The chapters were drafted on Fri 18 Dec 2026 and brought up to date with `main` 
 
 ## Screenshots
 
-Screenshots live in `docs/ug/img/` and are never edited by hand. They are pictures the Maestro flows take (`takeScreenshot`, English, demo data, fictitious personas). To make or retake them, download the `android-e2e-…` artifact of a green run, unzip it in an empty folder and run `node tools/docs/screenshots.ts <that folder>`. The tool's list says which picture each chapter uses; it writes nothing unless the folder holds all of them. None has been collected yet, so the chapters show none.
+Screenshots live in `docs/ug/img/` and are never edited by hand. They are pictures the Maestro flows take (`takeScreenshot`, English, demo data, student personas only: index S0-18). To make or retake them, run the `android-e2e` workflow with the suite `look`, download both of its `android-e2e-…` artifacts (parts 1 and 2), unzip them side by side under one empty folder and run `node tools/docs/screenshots.ts <that folder>`. The tool's list says which picture each chapter uses; it writes nothing unless the folder holds all of them. None has been collected yet, so the chapters show none.
 
 ## Sign-off
 

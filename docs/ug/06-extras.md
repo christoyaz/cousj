@@ -29,7 +29,7 @@ Not switched on, and not tried on a phone. Written on Mon 28 Dec 2026 from the c
 
 Not switched on, and not tried on a phone. Written on Fri 1 Jan 2027 from the code and its English strings.
 
-On the trip day, **See live traffic** sits under "Estimate without live traffic", for the driver and the passenger. It opens Google Maps with its traffic layer on the trip's campus, outside CoUSJ. CoUSJ's own map shows no traffic, and no time shown in CoUSJ changes.
+On the trip day, **See live traffic** sits under "Estimate without live traffic", for the driver and the passenger, while that line shows (a passenger whose times include traffic does not see it). It opens Google Maps with its traffic layer on the trip's campus, outside CoUSJ. CoUSJ's own map shows no traffic, and no time shown in CoUSJ changes.
 
 ## 6.3 Cost share and Your impact (switched off)
 
