@@ -19,9 +19,14 @@ minimumReleaseAge: 10080
 # regression that broke npm and npx (published 29 Nov 2026, the same maintainer; files match tag v7.1.2).
 # node-forge 1.5.0 fixes GHSA-4f24-j528-49r3 and the other advisories of 27 Dec 2026 (published that day, the
 # same maintainer; its sources match tag v1.5.0).
+# 31 Dec 2026: glob 15.0.14, minimatch 11.0.26 and @isaacs/nonrecursive-glob-match 1.1.13 (published 25 Dec, the
+# same maintainer, npm provenance, no install script) fix that week's advisories.
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
   - node-forge@1.5.0
+  - glob@15.0.14
+  - minimatch@11.0.26
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
 
 # Unreviewed dependency build scripts fail the install; each entry is reviewed in the PR that adds it.
 strictDepBuilds: true
@@ -85,10 +90,18 @@ overrides:
   # their glob-7 calls (glob.default.sync, promisify(glob)) into glob 14's sync() and glob(); jest-config is
   # left as it is: its glob.sync() serves only Jest's `projects` option, which no config here sets.
   # Development and CI only, never in the app.
-  '@expo/fingerprint>glob': 14.0.6
-  'glob@7': 14.0.6
-  'minimatch@10': 11.0.10
-  'minimatch@11': 11.0.10
+  # 31 Dec 2026: glob 14 has no release free of GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3, so glob moves to
+  # 15.0.14 (same glob() and sync()), and minimatch to 11.0.26, for that week's advisories.
+  '@expo/fingerprint>glob': 15.0.14
+  'glob@7': 15.0.14
+  'glob@14': 15.0.14
+  'minimatch@10': 11.0.26
+  'minimatch@11': 11.0.26
+  # The same day's ws and js-yaml advisories, fixed in each line (both past the 7-day rule).
+  'ws@7': 7.5.16
+  'ws@8': 8.23.4
+  'js-yaml@3': 3.15.3
+  'js-yaml@4': 4.3.3
   # @react-native/debugger-shell, @expo/spawn-async, ESLint and execa ask for ^7.0.6; the 7-day rule held them
   # at 7.0.6. 7.1.2 fixes the December advisories (see minimumReleaseAgeExclude above).
   # Development tooling only, never in the app.

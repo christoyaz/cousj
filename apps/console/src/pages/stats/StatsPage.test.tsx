@@ -211,7 +211,7 @@ describe('StatsPage', () => {
     expect(block.textContent).not.toContain('Published up to');
   });
 
-  it('has no impact block while pricing is off', async () => {
+  it('has no impact block while impact is off', async () => {
     setup(() => ok(stats({ impact: null })));
     await screen.findByRole('table', { name: 'By campus' });
     expect(screen.queryByRole('region', { name: /Impact USJ/ })).toBeNull();

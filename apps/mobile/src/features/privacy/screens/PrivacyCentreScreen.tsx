@@ -48,6 +48,7 @@ export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreSc
   ];
   const row = ({ destination, title, icon }: Row) => (
     <ListRow
+      divider
       key={destination}
       title={title}
       leading={<AppIcon name={icon} testID={`privacy-icon-${destination}`} />}
@@ -79,6 +80,7 @@ export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreSc
         {choices.map(row)}
         <View style={{ paddingTop: theme.space['3'] }}>
           <ListRow
+            divider
             title={t('privacy.row.deleteAccount')}
             leading={<AppIcon name="delete" color="error" testID="privacy-icon-delete" />}
             destructive

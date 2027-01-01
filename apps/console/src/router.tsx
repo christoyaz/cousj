@@ -119,6 +119,12 @@ export function createRoutes(
           }),
         },
         {
+          path: 'search-flags',
+          lazy: async () => ({
+            Component: (await import('./pages/search-flags/SearchFlagsPage')).SearchFlagsPage,
+          }),
+        },
+        {
           path: 'sanctions',
           lazy: async () => ({
             Component: (await import('./pages/sanctions/SanctionsPage')).SanctionsPage,

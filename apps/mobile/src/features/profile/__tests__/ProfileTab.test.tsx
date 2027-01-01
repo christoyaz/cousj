@@ -39,6 +39,7 @@ jest.mock('../../ratings/useRatingSummary', () => ({
 let mockImpact: { co2G?: number | null } | null = null;
 jest.mock('../../impact/queries', () => ({ useImpactRow: () => mockImpact }));
 
+jest.mock('../../home/home-queries', () => ({ useHomeBell: () => 2 }));
 let mockSignOut = jest.fn<Promise<void>, []>();
 let mockWallet: { balanceMinor: number } | null = null;
 jest.mock('../../wallet/queries', () => ({ useWalletRow: () => mockWallet }));
@@ -70,6 +71,7 @@ const ROUTES = {
   'profile/reports': Stub,
   'profile/vehicles': Stub,
   'profile/ratings': Stub,
+  notifications: Stub,
   privacy: Stub,
   settings: Stub,
   help: Stub,
@@ -107,6 +109,12 @@ describe("ProfileTab: M15 with the member's own profile", () => {
     expect(screen.getByLabelText('Maya Khoury, Verified')).toBeOnTheScreen();
     expect(screen.getByText('Faculty of Testing')).toBeOnTheScreen();
     expect(screen.queryByText(/maya\.khoury@/u)).toBeNull();
+  });
+
+  it('holds the bell in its header, which opens the notifications (M15 board)', async () => {
+    const view = await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(view.getPathname()).toBe('/notifications');
   });
 
   it('shows no Verified and no faculty line when the profile has neither', async () => {
@@ -251,7 +259,7 @@ describe('ProfileTab: My cars (X1)', () => {
 });
 
 describe('ProfileTab: "Your impact" (S0-130, X3)', () => {
-  it('no row without features.pricing', async () => {
+  it('no row without features.impact', async () => {
     await open();
     expect(screen.queryByRole('button', { name: /Your impact/u })).toBeNull();
   });

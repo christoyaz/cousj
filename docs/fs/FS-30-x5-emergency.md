@@ -60,7 +60,7 @@ Off (nothing shows) → on (flag read, kept on the phone). The share card has no
 
 ### Permissions and data, written by hand
 
-Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The two headings below are still the generator's placeholders.
+Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The generated "Permissions" and "Data collected" sections follow below.
 
 | Call or table | Who may | Refused |
 | --- | --- | --- |
@@ -74,11 +74,53 @@ Data: X5 adds no table and no column. `app_settings` holds the flag and the numb
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.app_settings` | `public_or_member_row` (`visibility in ('public', 'member')`): members; `staff_row` (`visibility = 'staff'`): nobody | `updated_by`: nobody; `reason`: nobody |
+| `public.trips` | `t1` (`id = 'a2800000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `t2` (`id = 'a2800000-0000-4000-8000-000000000002'`): U-DRV | `route_line`: nobody; `cancel_reason_code`: nobody; `price_mode`: nobody; `price_cap_minor`: nobody; `instant_booking`: nobody; `peak_applied`: nobody; `final_paid_seats`: nobody; `settle_l_per_100km`: nobody; `settle_kwh_per_100km`: nobody; `settle_pending_review`: nobody |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `public.campuses` | `active_campus` (`active`): members; `inactive_campus` (`not active`): members | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_trip_share_card` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN; `invalid_input`: U-DRV, U-ACC | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.app_settings` | `key`, `value_schema`, `visibility`, `editable`, `setting_group`, `phase`, `description_key`, `version`, `updated_at` | R | while the setting exists |
+| `public.app_settings` | `value` | R | the current value only; the history is in audit_log |
+| `public.app_settings` | `updated_by` | P | until the next change, or the admin's account deletion; the history is in audit_log |
+| `public.app_settings` | `reason` | R | until the next change; the history is in audit_log |
+| `public.trips` | `series_id` | M | nulled at the 12-month pseudonymisation, since its series names the driver (02 §10.1) |
+| `public.trips` | `detached`, `id`, `occurrence_date`, `campus_id`, `direction`, `home_label`, `departure_at`, `latest_arrival_at`, `planned_arrival_at`, `window_end_at`, `seats_total`, `seats_booked`, `is_full`, `status`, `route_distance_m`, `route_duration_s`, `base_distance_m`, `base_duration_s`, `route_version`, `route_status`, `osrm_dataset_version`, `edit_seq`, `notes`, `created_at`, `updated_at`, `boarding_at`, `started_at`, `driver_started_at`, `arrived_at`, `completed_at`, `arrival_source`, `late_status`, `late_by_s`, `cancelled_at`, `cancelled_by`, `cancel_reason_code`, `cancel_reason_text`, `late_cancel` | M | with the trip; the row stays for Impact USJ after the 12-month pseudonymisation (02 §6.3.3) |
+| `public.trips` | `driver_id` | M | with the trip; set null 12 months after the trip ends (the pseudonymisation, 02 §6.3.3) |
+| `public.trips` | `home_pin`, `route_line` | L | nulled 30 days after the trip ends (02 §6.3.3, 08 §20.7) |
+| `public.trips` | `payment_mode` | R | with the trip (02 §6.3.3) |
+| `public.trips` | `vehicle_id` | M | as the row, or until the car is deleted |
+| `public.trips` | `price_mode`, `instant_booking`, `price_cap_minor`, `peak_applied`, `final_paid_seats`, `settle_l_per_100km`, `settle_kwh_per_100km`, `settle_pending_review` | M | kept with the trip (02 §6.3.3) |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `public.campuses` | `id`, `code`, `name`, `short_name`, `aliases`, `address`, `location`, `geofence`, `timezone`, `active`, `sort`, `updated_at` | R | while the campus is listed |
 
 ## Errors and rate limits
 

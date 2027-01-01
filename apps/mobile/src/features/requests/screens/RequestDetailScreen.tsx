@@ -154,7 +154,7 @@ export function RequestDetailScreen({
 
   const lines: { icon: AppIconName; text: string; label?: string; late?: boolean }[] = [];
   if (detail.kind === 'request') {
-    lines.push({ icon: 'pickup', text: detail.stopLabel });
+    lines.push({ icon: 'request.stop', text: detail.stopLabel });
     // Accepting a weekly request makes a standing seat, so the driver is told before answering.
     if (detail.weekly) {
       const weekday = formatWeekday(new Date(trip.departureAt), 'long');
@@ -169,7 +169,7 @@ export function RequestDetailScreen({
       };
       // As drawn: the late frame writes the arrival as an estimate and no promise on this line.
       lines.push({
-        icon: 'detour',
+        icon: 'request.adds',
         text:
           lateMinutes === undefined
             ? t('request.detail.effect', values)
@@ -259,7 +259,9 @@ export function RequestDetailScreen({
             style={{ flexGrow: mapped ? 0 : 1 }}
             contentContainerStyle={{
               paddingHorizontal: tokens.layout.gutter,
-              paddingVertical: theme.space['4'],
+              // Under the grabber the name's own 48 dp box is room enough (M29).
+              paddingTop: mapped ? 0 : theme.space['4'],
+              paddingBottom: theme.space['4'],
               gap: theme.space['3'],
             }}
           >

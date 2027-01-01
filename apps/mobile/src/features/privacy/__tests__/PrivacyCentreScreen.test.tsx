@@ -54,6 +54,11 @@ describe('PrivacyCentreScreen (M58)', () => {
     expect(screen.getByRole('button', { name: 'Delete my account' })).toBeOnTheScreen();
   });
 
+  it('draws a line under each row, as the board does (issue 1418, day-safety-22)', async () => {
+    await renderWithI18n(<PrivacyCentreScreen contact onOpen={jest.fn()} onBack={jest.fn()} />);
+    expect(screen.getByTestId('privacy-row-delete')).toHaveStyle({ borderBottomWidth: 1 });
+  });
+
   it('Back goes back', async () => {
     const onBack = jest.fn();
     await renderWithI18n(<PrivacyCentreScreen contact onOpen={jest.fn()} onBack={onBack} />);

@@ -21,7 +21,9 @@ tags:
 - extendedWaitUntil:
     visible: 'Léa Azar, Verified, Asks for a seat.*'
     timeout: 30000
-- assertVisible: 'Jad Tannous, Asks for a seat.*'
+- scrollUntilVisible:
+    element: 'Jad Tannous, Asks for a seat.*'
+    timeout: 60000
 - takeScreenshot: req-01-list
 # Jad first: no mark on M29 nor on the person card.
 - tapOn: 'Jad Tannous, Asks for a seat.*'

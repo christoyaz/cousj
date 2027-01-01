@@ -45,7 +45,7 @@ begin
   return v_id;
 end;
 $$;
-update public.app_settings set value = 'true' where key = 'features.pricing';
+update public.app_settings set value = 'true' where key = 'features.impact';
 set local session_replication_role = replica;
 delete from public.impact_records;
 set local session_replication_role = origin;

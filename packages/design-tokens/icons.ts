@@ -51,9 +51,9 @@ export const icons = {
   'action.find': { mdi: 'magnify', lucide: 'search', mirrorInRtl: false },
   // The buttons of the publish and find-passengers boards (issue 1418, publish-pin-11).
   'action.next': { mdi: 'arrow-right', lucide: null, mirrorInRtl: true },
-  'action.confirmPoint': { mdi: 'map-marker-check', lucide: null, mirrorInRtl: false },
+  'action.confirmPoint': { mdi: 'map-marker-check-outline', lucide: null, mirrorInRtl: false },
   'action.publish': { mdi: 'check', lucide: null, mirrorInRtl: false },
-  'action.findPassengers': { mdi: 'account-search', lucide: null, mirrorInRtl: false },
+  'action.findPassengers': { mdi: 'account-search-outline', lucide: null, mirrorInRtl: false },
   'action.invite': { mdi: 'account-plus', lucide: null, mirrorInRtl: false },
   'action.offer': { mdi: 'car-outline', mdiSelected: 'car', lucide: 'car', mirrorInRtl: false },
   inbox: { mdi: 'bell-outline', lucide: 'bell', mirrorInRtl: false },
@@ -71,6 +71,12 @@ export const icons = {
   clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
   'pin.driver': { mdi: 'car', lucide: 'car', mirrorInRtl: false },
   'pin.mine': { mdi: 'account', lucide: 'user', mirrorInRtl: false },
+  // M32's pickup row: the outline pin with a person.
+  'pin.account': {
+    mdi: 'map-marker-account-outline',
+    lucide: 'map-pin-house',
+    mirrorInRtl: false,
+  },
   'pin.other': { mdi: 'account-clock-outline', lucide: 'user-round', mirrorInRtl: false },
   stops: { mdi: 'map-marker-path', lucide: 'route', mirrorInRtl: false },
   navigate: { mdi: 'navigation-variant-outline', lucide: 'navigation', mirrorInRtl: false },
@@ -90,6 +96,9 @@ export const icons = {
   'promise.risk': { mdi: 'clock-alert-outline', lucide: 'clock-alert', mirrorInRtl: false },
   seats: { mdi: 'seat-passenger', lucide: 'armchair', mirrorInRtl: false },
   repeat: { mdi: 'repeat', lucide: 'repeat', mirrorInRtl: false },
+  // M29's two lines on a request (issue 1418): the person's stop, and what it adds to the drive.
+  'request.stop': { mdi: 'map-marker-account-outline', lucide: null, mirrorInRtl: false },
+  'request.adds': { mdi: 'car-clock', lucide: null, mirrorInRtl: false },
   detour: { mdi: 'map-marker-distance', lucide: 'milestone', mirrorInRtl: false },
   note: { mdi: 'note-text-outline', lucide: 'notepad-text', mirrorInRtl: false },
   quickReply: { mdi: 'message-reply-text-outline', lucide: 'reply', mirrorInRtl: true },
@@ -144,6 +153,8 @@ export const icons = {
   'status.ok': { mdi: 'check-circle-outline', lucide: 'circle-check', mirrorInRtl: false },
   'status.error': { mdi: 'alert-circle-outline', lucide: 'circle-alert', mirrorInRtl: false },
   'status.warning': { mdi: 'alert-outline', lucide: 'triangle-alert', mirrorInRtl: false },
+  language: { mdi: 'translate', lucide: 'languages', mirrorInRtl: false },
+  document: { mdi: 'file-document-outline', lucide: 'file-text', mirrorInRtl: false },
   'status.info': { mdi: 'information-outline', lucide: 'info', mirrorInRtl: false },
   offline: { mdi: 'cloud-off-outline', lucide: 'cloud-off', mirrorInRtl: false },
   refresh: { mdi: 'refresh', lucide: 'refresh-cw', mirrorInRtl: false },
@@ -155,6 +166,7 @@ export const icons = {
   overflow: { mdi: 'dots-vertical', lucide: 'ellipsis-vertical', mirrorInRtl: false },
   'chevron.next': { mdi: 'chevron-right', lucide: 'chevron-right', mirrorInRtl: true },
   'chevron.expand': { mdi: 'chevron-down', lucide: 'chevron-down', mirrorInRtl: false },
+  'field.dropdown': { mdi: 'menu-down', lucide: 'chevron-down', mirrorInRtl: false },
   live: { mdi: 'access-point', lucide: 'radio', mirrorInRtl: false },
   // The extras (X1, X3, X4, X6), behind their flags.
   'car.details': { mdi: 'car-info', lucide: 'car-front', mirrorInRtl: false },

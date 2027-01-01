@@ -208,6 +208,7 @@ export function ConsentsScreen({
               return (
                 <ListRow
                   key={c.purpose}
+                  divider
                   title={t(TITLES[c.purpose])}
                   supporting={supporting(c)}
                   leading={
