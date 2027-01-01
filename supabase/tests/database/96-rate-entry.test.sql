@@ -51,22 +51,22 @@ language sql immutable as $$
 $$;
 
 -- Electricity.
-select is(pg_temp.power(pg_temp.m(-30), 20000) ? 'id', true, 'an admin enters a month');
+select is(pg_temp.power(pg_temp.m(-3), 20000) ? 'id', true, 'an admin enters a month');
 select results_eq($$select tier::text, price_lbp_per_kwh, status::text, reason,
     decided_by = (select user_id from tests.personas where code = 'ADM')
-    from public.electricity_prices where period_month = pg_temp.m(-30)$$,
+    from public.electricity_prices where period_month = pg_temp.m(-3)$$,
   $$values ('urban_below_700m', 20000::bigint, 'approved', 'The month was published', true)$$,
   'approved at once, under the admin''s name');
-select pg_temp.power(pg_temp.m(-30), 21000);
+select pg_temp.power(pg_temp.m(-3), 21000);
 select results_eq($$select price_lbp_per_kwh, status::text from public.electricity_prices
-    where period_month = pg_temp.m(-30) order by id$$,
+    where period_month = pg_temp.m(-3) order by id$$,
   $$values (20000::bigint, 'superseded'), (21000, 'approved')$$, 'a correction supersedes that month and tier');
-select is(pg_temp.power(pg_temp.m(-30), 25000, 'rural_above_700m') ? 'id', true, 'the other tier is its own row');
+select is(pg_temp.power(pg_temp.m(-3), 25000, 'rural_above_700m') ? 'id', true, 'the other tier is its own row');
 select is((select count(*)::int from public.electricity_prices
-    where period_month = pg_temp.m(-30) and status = 'approved'), 2, 'and leaves the first tier''s in force');
+    where period_month = pg_temp.m(-3) and status = 'approved'), 2, 'and leaves the first tier''s in force');
 select is(pg_temp.power(pg_temp.m(0), 22000) ? 'id', true, 'the current month is accepted');
 select is(pg_temp.why(pg_temp.power(pg_temp.m(1), 22000)), 'invalid_input:period_month', 'next month is refused');
-select is(pg_temp.why(pg_temp.power(pg_temp.m(-30) + 1, 22000)), 'invalid_input:period_month', 'not a first day');
+select is(pg_temp.why(pg_temp.power(pg_temp.m(-3) + 1, 22000)), 'invalid_input:period_month', 'not a first day');
 select is(pg_temp.why(pg_temp.power(date '2019-12-01', 22000)), 'invalid_input:period_month', 'long past');
 select is(pg_temp.why(pg_temp.power(pg_temp.m(-1), 999)), 'invalid_input:price_lbp_per_kwh', 'too low');
 select is(pg_temp.why(pg_temp.power(pg_temp.m(-1), 500001)), 'invalid_input:price_lbp_per_kwh', 'too high');
@@ -80,7 +80,7 @@ select results_eq($$select diff ->> 'tier', diff ->> 'price_lbp_per_kwh' from pr
   $$values ('urban_below_700m', '22000')$$, 'what was entered');
 
 -- A correction touches its own period only, and a tier is needed.
-select pg_temp.power(pg_temp.m(-31), 19000);
+select pg_temp.power(pg_temp.m(-4), 19000);
 select is((select status::text from public.electricity_prices
     where period_month = pg_temp.m(0) and tier = 'urban_below_700m'), 'approved',
   'a late entry of an older month leaves the newer one in force');
@@ -100,10 +100,10 @@ select ok((select (answer #> '{rows,0}') ?& array['id', 'tier', 'period_month', 
 select isnt((select answer #>> '{rows,0,decided_by_name}' from listed), null, 'the decider by name');
 
 -- Exchange rate.
-select is(pg_temp.fx(89500, pg_temp.d(-700)) ? 'id', true, 'an admin enters a rate');
-select pg_temp.fx(89750.25, pg_temp.d(-700));
+select is(pg_temp.fx(89500, pg_temp.d(-30)) ? 'id', true, 'an admin enters a rate');
+select pg_temp.fx(89750.25, pg_temp.d(-30));
 select results_eq($$select rate_lbp_per_usd, status::text from public.fx_rates
-    where effective_on = pg_temp.d(-700) order by id$$,
+    where effective_on = pg_temp.d(-30) order by id$$,
   $$values (89500.00::numeric(12,2), 'superseded'), (89750.25, 'approved')$$, 'a correction supersedes that day');
 select is(pg_temp.fx(90000, pg_temp.d(0)) ? 'id', true, 'today is accepted');
 select is(pg_temp.why(pg_temp.fx(90000, pg_temp.d(1))), 'invalid_input:effective_on', 'tomorrow is refused');
@@ -116,7 +116,7 @@ select is(pg_temp.why(pg_temp.fx(90000, pg_temp.d(-1), 'https://a@rates.example.
   'invalid_input:source_url', 'no user name in the address');
 select is((select count(*)::int from private.audit_log where action = 'fx_rate.set'), 3,
   'one audit row for each entry, none for a refusal');
-select pg_temp.fx(88000, pg_temp.d(-701));
+select pg_temp.fx(88000, pg_temp.d(-31));
 select is((select status::text from public.fx_rates where effective_on = pg_temp.d(0)), 'approved',
   'a late entry of an older day leaves the newer rate in force');
 select is(pg_temp.run_as('ADM', 'select public.admin_list_fx_rates()') #>> '{rows,0,effective_on}',
