@@ -27,22 +27,22 @@ From the Trips tab, open each upcoming trip and cancel it on its page. For a rep
 > **Cancel trip** on a repeating trip asks whether to cancel only that date or every week from now on (chapter 03). **Not built yet:** pausing a repeating trip.
 
 **What is the Verified mark?**
-It means a member has completed a ride, as a passenger or as a driver with someone on board. It stays for good. It is not a score or a USJ badge, and a member without it shows nothing.
+It means a member has completed a ride that started with the pickup code, as a passenger or as a driver with someone on board. It stays for good. It is not a score or a USJ badge, and a member without it shows nothing.
 
 **Can others see my phone number?**
 No. Phone numbers and e-mail addresses are never shown to other members. To talk, use the chat.
 
 **Does CoUSJ follow my location?**
-CoUSJ reads it to place your pin when you ask, on Home if you already allowed it (neither stored nor sent), and while a driver shares a trip with its booked passengers. It keeps no history of positions and asks for no background location permission. A shared trip shows a notification.
+CoUSJ reads it only if you allow it: to help you place a pin, on Home (neither stored nor sent), and while a driver shares a trip with its booked passengers. It keeps no history of positions and asks for no background location permission. You can withdraw consent on your Profile, under Privacy centre, then Consents.
 
 **What if I am in danger?**
 CoUSJ does not monitor trips and calls nobody for you. If you feel unsafe, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). Once you are safe, report the member.
 
 **How do I block or report someone?**
-Open their person card and tap Block or Report. A chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.
+The person card of someone you have asked for a ride, who has asked you, or who shares a trip with you has Block and Report. A one-to-one chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.
 
 **How do I get my data or delete my account?**
-On your Profile, open Privacy centre. Download my data gives you a file, once a day. Delete my account deletes your account between the seventh and the tenth day, or later while a trip, a disputed seat or a mark that can still be contested is not over.
+On your Profile, open Privacy centre. Download my data gives you a file, once a day. Delete my account deletes your account between the seventh and the tenth day, or later while a trip, a disputed seat, or a late arrival or no-show that can still be contested is not over.
 
 ## Part B. More questions this guide answers
 

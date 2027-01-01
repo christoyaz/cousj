@@ -262,11 +262,10 @@ describe('HelpScreen', () => {
   });
 });
 
-// The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
 // The user guide's own questions that the help page answers too (docs/ug/09-faq.md, Part A).
 describe('HelpScreen: the questions after the board’s six', () => {
   it.each([
-    ['What is the Verified mark?', /completed a ride/],
+    ['What is the Verified mark?', /completed a ride that started with the pickup code/],
     ['Can others see my phone number?', /use the chat/],
     ['Does CoUSJ follow my location?', /no background location permission/],
     ['What if I am in danger?', /call 112 \(police\), 140 \(Red Cross\) or 125 \(Civil Defence\)/],
@@ -280,6 +279,7 @@ describe('HelpScreen: the questions after the board’s six', () => {
   });
 });
 
+// The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
 // It ends with 05 M49's line, which the Help FAQ holds (S0-131).
 describe('the answer about a driver who did not come', () => {
   it.each([
