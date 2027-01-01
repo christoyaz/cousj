@@ -38,7 +38,7 @@ The ERD needs the local database, so `pnpm docs:gen` and `docs:check` (which run
 
 At B16, `tools/docs/config.ts` reads the `.env.example` files, the GUCs in `deploy.sh`, the compose profiles, the Caddyfile variables and the EAS build profiles (not yet the `app_settings` defaults, the `features.*` defaults or the EAS identifiers), and `tools/docs/features.ts` builds the FS card skeletons from `docs/features.yaml` (`BUILD-STEPS.md` B01).
 
-The files in this folder today, each with the script that writes it (the other rows above are not generated into this folder):
+The files in this folder today, each with the script that writes it (any other output named in the table above has no script here yet, or is written elsewhere):
 
 | File                  | Written by                    |
 | --------------------- | ----------------------------- |
