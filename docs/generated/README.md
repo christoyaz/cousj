@@ -38,4 +38,15 @@ The ERD needs the local database, so `pnpm docs:gen` and `docs:check` (which run
 
 At B16, `tools/docs/config.ts` reads the `.env.example` files, the GUCs in `deploy.sh`, the compose profiles, the Caddyfile variables and the EAS build profiles (not yet the `app_settings` defaults, the `features.*` defaults or the EAS identifiers), and `tools/docs/features.ts` builds the FS card skeletons from `docs/features.yaml` (`BUILD-STEPS.md` B01).
 
-TODO(docs): the step that adds each of the other generators, and the file name of each output in this folder (09 §9.3 names only `config-reference.md`).
+The files in this folder today, each with the script that writes it (the other rows above are not generated into this folder):
+
+| File                  | Written by                    |
+| --------------------- | ----------------------------- |
+| `config-reference.md` | `tools/docs/config.ts`        |
+| `data-inventory.md`   | `tools/docs/inventory.ts`     |
+| `erd.md`              | `tools/docs/erd.ts`           |
+| `licences.md`         | `tools/docs/licences.ts`      |
+| `notifications.md`    | `tools/docs/notifications.ts` |
+| `rls-matrix.md`       | `tools/docs/rls.ts`           |
+| `rpc-catalogue.md`    | `tools/docs/rpc.ts`           |
+| `settings.md`         | `tools/docs/settings.ts`      |
