@@ -3,7 +3,8 @@
 // under the sheet, and is hidden from screen readers like every map.
 import { tokens } from '@cousj/design-tokens';
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapControls } from '../ui/MapControls';
 import type { CousjMapHandle } from './CousjMap';
 import { frame, useFramePadding } from './frame-padding';
@@ -13,8 +14,6 @@ import type { TripMapData } from './trip-map';
 
 const FILL = { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 } as const;
 
-/** The credit's line and the gaps around it, above the sheet: the buttons stand over it (05 §4.9). */
-const ABOVE_CREDIT = tokens.space['2'] + tokens.space['6'] + tokens.space['2'];
 /** Three 48 dp buttons and two gaps. */
 const BUTTONS = 3 * tokens.size.touchMin + 2 * tokens.space['2'];
 
@@ -40,7 +39,13 @@ export function TripRouteMap({
   const map = useRef<CousjMapHandle>(null);
   const [height, setHeight] = useState(0);
   // Hidden when the sheet leaves no room for them, which is the full sheet (05 §4.9).
-  const room = height - topCover - sheetHeight - tokens.space['2'] - ABOVE_CREDIT;
+  // The page's own top row (Back, Emergency) is kept clear too, and the credit wraps at large text.
+  const { fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const top = Math.max(topCover, insets.top + tokens.space['2'] + tokens.size.touchMin);
+  const credit = tokens.space['6'] * fontScale * (fontScale >= 1.3 ? 2 : 1);
+  const aboveCredit = tokens.space['2'] + credit + tokens.space['2'];
+  const room = height - top - sheetHeight - tokens.space['2'] - aboveCredit;
   return (
     <View
       style={FILL}
@@ -69,7 +74,7 @@ export function TripRouteMap({
           style={{
             position: 'absolute',
             end: tokens.space['2'],
-            bottom: sheetHeight + tokens.space['2'] + ABOVE_CREDIT,
+            bottom: sheetHeight + tokens.space['2'] + aboveCredit,
           }}
           pointerEvents="box-none"
         >
