@@ -13,7 +13,7 @@
 | Notifications | staff.admin_granted |
 | Test flows | users-staff.spec |
 | Brief and addendum rows | S-03, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

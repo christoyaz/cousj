@@ -13,7 +13,7 @@
 | Notifications | trip.holiday_prompt |
 | Test flows | config.spec |
 | Brief and addendum rows | O-12, O-13, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

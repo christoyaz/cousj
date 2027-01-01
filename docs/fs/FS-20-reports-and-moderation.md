@@ -13,7 +13,7 @@
 | Notifications | staff.report_new, staff.report_escalated, moderation.warned, moderation.suspended, moderation.banned, moderation.lifted, content.removed, trip.security_cancelled, report.closed |
 | Test flows | moderation.spec |
 | Brief and addendum rows | O-06, O-07, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

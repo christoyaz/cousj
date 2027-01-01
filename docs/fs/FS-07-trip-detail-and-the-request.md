@@ -13,7 +13,7 @@
 | Notifications | request.created, request.withdrawn, request.expired |
 | Test flows | find-01, map-01 |
 | Brief and addendum rows | F-05, F-06, F-07, F-08, F-09, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

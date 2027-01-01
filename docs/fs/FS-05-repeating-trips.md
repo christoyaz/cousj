@@ -13,7 +13,7 @@
 | Notifications | trip.materialised, series.holiday_skipped, series.conflict_skipped |
 | Test flows | pub-02 |
 | Brief and addendum rows | F-02, F-03, F-04, O-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

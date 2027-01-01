@@ -89,6 +89,21 @@ describe('checkFeatures', () => {
     expect(checkFeatures({ version: 1, features: [good] })).toEqual([]);
   });
 
+  it("accepts the card template's statuses for a shipped feature and a switched-off one", () => {
+    for (const feature of [
+      { ...good, status: 'shipped' },
+      { ...good, group: 'extras', status: 'designed, behind a flag, not enabled' },
+    ])
+      expect(checkFeatures({ version: 1, features: [feature] })).toEqual([]);
+  });
+
+  it('refuses the switched-off status on a card that is not an extra', () => {
+    const status = 'designed, behind a flag, not enabled';
+    expect(checkFeatures({ version: 1, features: [{ ...good, status }] })).toEqual([
+      `FS-01: status '${status}' is for the extras only`,
+    ]);
+  });
+
   it('refuses a missing field, a malformed id or slug, an unknown group or status', () => {
     expect(checkFeatures({ version: 1, features: [{ ...good, slug: undefined }] })).toEqual([
       'FS-01: slug must be kebab-case',
@@ -102,7 +117,7 @@ describe('checkFeatures', () => {
       'F-1: id must be FS-nn',
       'F-1: group must be members-core, console-core or extras',
       'F-1: screens must be a list of strings',
-      'F-1: status must be designed or shipped',
+      "F-1: status must be designed, shipped or 'designed, behind a flag, not enabled'",
     ]);
   });
 

@@ -13,7 +13,7 @@
 | Notifications | saved_search.match |
 | Test flows | e7-01, e7-02, e7-03, config.spec, stats.spec |
 | Brief and addendum rows | F-05, F-11, O-00, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

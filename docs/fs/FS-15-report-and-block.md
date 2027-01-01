@@ -13,7 +13,7 @@
 | Notifications | report.received |
 | Test flows | safe-01 |
 | Brief and addendum rows | O-06, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

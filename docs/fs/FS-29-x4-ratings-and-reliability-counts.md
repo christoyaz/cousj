@@ -13,7 +13,7 @@
 | Notifications | rating.requested, rating.revealed |
 | Test flows | e4-01 |
 | Brief and addendum rows | O-04, O-05, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

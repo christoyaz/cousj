@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | auth.spec |
 | Brief and addendum rows | O-07, ADD-AUTH, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

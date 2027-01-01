@@ -13,7 +13,7 @@
 | Notifications | request.accepted, request.declined, request.auto_withdrawn, invite.accepted, invite.declined |
 | Test flows | req-01, req-02 |
 | Brief and addendum rows | F-07, F-08, F-09, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
