@@ -39,7 +39,7 @@ CoUSJ reads it only if you allow it: to help you place a pin, on Home (neither s
 CoUSJ does not monitor trips and calls nobody for you. If you feel unsafe, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). Once you are safe, report the member.
 
 **How do I block or report someone?**
-The person card of someone you have asked for a ride, who has asked you, or who shares a trip with you has Block and Report. A one-to-one chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.
+The person card of your driver or your passenger, or of someone you have asked or who has asked you for a ride, has Block and Report. A one-to-one chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.
 
 **How do I get my data or delete my account?**
 On your Profile, open Privacy centre. Download my data gives you a file, once a day. Delete my account deletes your account between the seventh and the tenth day, or later while a trip, a disputed seat, or a late arrival or no-show that can still be contested is not over.
