@@ -698,7 +698,7 @@ features:
     console: []
     settings: [support.contact_email]
     notifications: [] # none in 03 §3.20
-    flows: [ios-about] # opens About (B06); no flow covers settings, help or the FAQ, and 05 §19.2 names none
+    flows: [ios-about] # opens About (B06); only the look picture flow opens Settings and Help, and 05 §19.2 names none
     # M-07: research 01 §1.8 gives the app's About screen (M66b) as the evidence for the authors' credit.
     rcm: [M-07, ADD-DOC-FEAT]
     tables: [public.legal_documents, public.app_settings]
@@ -1014,7 +1014,6 @@ features:
     # is only the See live traffic button (05 M36).
     settings: [traffic.provider, traffic.monthly_cap, features.live_traffic]
     notifications: [] # none in 03 §3.20 or 06 §12
-    # config.spec covers 06 §9.10, which holds the traffic provider group.
     flows: [] # none: no flow or spec covers X2; LiveTrafficLink.test.tsx tests the button
     rcm: [O-00, C-08, C-09, ADD-DOC-FEAT]
     tables: [public.trips, public.trip_stops, private.route_quotes, private.route_cache]
@@ -1118,7 +1117,6 @@ features:
     console: [C03, C10]
     settings: [features.urgence, urgence.numbers]
     notifications: [] # none in 03 §3.20 or 06 §12
-    # config.spec covers 06 §9.10, which holds the emergency numbers group.
     flows: [e5-01]
     rcm: [O-00, ADD-DOC-FEAT]
     tables: [public.app_settings, public.trips, public.bookings, public.campuses]
@@ -1218,7 +1216,7 @@ features:
       - features.offline_card
       - features.admin_stats
     notifications: [saved_search.match]
-    # config.spec covers 06 §9.7 and §9.10 (landmarks, the comfort flags); stats.spec covers C14.
+    # stats.spec covers C14.
     flows: [e7-01, stats.spec] # no flow on main covers the other comforts
     # F-05 (saved searches) and F-11 (choosing which notifications) from research 01 §1.3's text.
     rcm: [F-05, F-11, O-00, ADD-DOC-FEAT]

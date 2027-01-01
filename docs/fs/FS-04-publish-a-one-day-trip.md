@@ -45,7 +45,7 @@ Alternative flows:
 - `quote_expired`: the app asks a new quote and retries once. (`publish/__tests__/publish-flow.test.ts`)
 - The routing server is unreachable: the quote is a straight-line estimate and the trip's route status is `estimated`. (`functions/trip-quote/quote.test.ts`, `database/19-publish-trip.test.sql`)
 
-Prices and cars are built but switched off ([FS-28](FS-28-x3-fair-pricing-and-impact-usj.md), [FS-26](FS-26-x1-profile-photo-and-car-details.md)). Instant booking is not built: only the driver's choice is stored ([FS-32](FS-32-x7-comforts.md)). While the switches are off the RPC refuses those arguments with `not_available`. The "Find passengers now" path and any phone run of this flow are not claimed here. (`database/19-publish-trip.test.sql` for the refusals)
+Prices and cars are built but switched off ([FS-28](FS-28-x3-fair-pricing-and-impact-usj.md), [FS-26](FS-26-x1-profile-photo-and-car-details.md)). Instant booking is not finished: the driver's choice and the server quote exist, but nothing books by it ([FS-32](FS-32-x7-comforts.md)). While the switches are off the RPC refuses those arguments with `not_available`. The "Find passengers now" path and any phone run of this flow are not claimed here. (`database/19-publish-trip.test.sql` for the refusals)
 
 <!-- /hand:flows -->
 
