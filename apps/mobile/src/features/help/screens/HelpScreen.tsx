@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE } from '../../../ui/state';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { ActionBar, AppButton, AppIcon, AppIconButton, AppText } from '../../../ui';
 import { FAQ } from '../faq';
 import { useContestWindowText } from '../../trip/useContestWindowText';
@@ -101,7 +102,7 @@ export function HelpScreen(props: HelpScreenProps) {
         {FAQ.map(({ id, question, answer }) => {
           const expanded = open.has(id);
           return (
-            <View key={id}>
+            <View key={id} testID={`help.group.${id}`}>
               <Pressable
                 testID={`help.faq.${id}`}
                 accessibilityRole="button"
@@ -143,6 +144,16 @@ export function HelpScreen(props: HelpScreenProps) {
                     : t(answer)}
                 </AppText>
               ) : null}
+              <View
+                testID={`help.faq.${id}-line`}
+                {...hiddenFromAccessibility}
+                style={{
+                  marginStart: gutter,
+                  marginEnd: gutter,
+                  height: 1,
+                  backgroundColor: theme.colors.chatBubbleTheirs,
+                }}
+              />
             </View>
           );
         })}

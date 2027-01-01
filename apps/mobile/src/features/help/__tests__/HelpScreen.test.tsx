@@ -46,6 +46,31 @@ describe('HelpScreen', () => {
     jest.useRealTimers();
   });
 
+  // M67's board: a hairline under each question and its answer, inside the page's 16 dp.
+  it('draws a line under each question, below its answer when open', async () => {
+    await renderWithI18n(<HelpScreen {...props()} />);
+    const hidden = { includeHiddenElements: true } as const;
+    for (const { id } of FAQ) {
+      expect(screen.getByTestId(`help.faq.${id}-line`, hidden)).toHaveStyle({
+        marginStart: 16,
+        marginEnd: 16,
+        height: 1,
+      });
+    }
+    const [first] = FAQ;
+    await fireEvent.press(screen.getByRole('button', { name: FIRST_Q }));
+    const group = screen.getByTestId(`help.group.${String(first?.id)}`);
+    expect(
+      group.children.map((child) =>
+        typeof child === 'string' ? child : (child.props['testID'] as string),
+      ),
+    ).toEqual([
+      `help.faq.${String(first?.id)}`,
+      `help.answer.${String(first?.id)}`,
+      `help.faq.${String(first?.id)}-line`,
+    ]);
+  });
+
   it('shows the title as a header and a Back button that goes back', async () => {
     const p = props();
     await renderWithI18n(<HelpScreen {...p} />);
