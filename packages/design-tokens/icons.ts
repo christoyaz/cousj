@@ -71,6 +71,12 @@ export const icons = {
   clearText: { mdi: 'close', lucide: 'x', mirrorInRtl: false },
   'pin.driver': { mdi: 'car', lucide: 'car', mirrorInRtl: false },
   'pin.mine': { mdi: 'account', lucide: 'user', mirrorInRtl: false },
+  // M32's pickup row: the outline pin with a person.
+  'pin.account': {
+    mdi: 'map-marker-account-outline',
+    lucide: 'map-pin-house',
+    mirrorInRtl: false,
+  },
   'pin.other': { mdi: 'account-clock-outline', lucide: 'user-round', mirrorInRtl: false },
   stops: { mdi: 'map-marker-path', lucide: 'route', mirrorInRtl: false },
   navigate: { mdi: 'navigation-variant-outline', lucide: 'navigation', mirrorInRtl: false },
