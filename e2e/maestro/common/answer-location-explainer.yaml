@@ -4,7 +4,7 @@
 appId: app.cousj.dev
 ---
 - repeat:
-    times: 4
+    times: 10
     while:
       notVisible: ${BUTTON}
     commands:
