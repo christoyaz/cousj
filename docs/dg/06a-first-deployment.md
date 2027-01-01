@@ -179,11 +179,11 @@ A deployment brings no map: the app draws none until the map files are on the ho
 
    `map.tiles_source` stays `self`.
 
-5. **Check.** `/opt/cousj/mapdata.log` has a line for each; `curl -sI -H 'Range: bytes=0-6' https://tiles.<domain>/lebanon-<date>.pmtiles` answers 206; `ops-health` shows `osrm: true` (chapter 10); a phone draws the map.
+5. **Check.** `/opt/cousj/mapdata.log` has a line for each; `curl -sI -H 'Range: bytes=0-6' https://tiles.<domain>/lebanon-<date>.pmtiles` answers 206; `ops-health` shows `osrm: true` (chapter 10); a phone with an app built for this host draws the map.
 
 ## The support address
 
-`support.contact_email` ships **empty**, and while it is empty the app's Help page shows neither "Contact support" nor "Report a problem with the app", only a line saying there is no address. As an administrator, with a reason, set it in the console's **App settings** page to the address USJ chooses (chapter 12, row 4.7). Nothing refuses a host that never saved one; only a later save of an empty value is refused in production. No console sign-in has been run on a host (UNVERIFIED). Check: the Help page in the app shows "Contact support". Do not write the address in the repository.
+`support.contact_email` ships **empty**, and while it is empty the app's Help page shows neither "Contact support" nor "Report a problem with the app", only the line "The support contact isn't available right now. Please try again later." As an administrator, with a reason, set it in the console's **App settings** page to the address USJ chooses (chapter 12, row 4.7). Use a plain address (letters, digits and `. _ + -` before the `@`, at most 64 of them): the console saves others that the app then ignores. Nothing refuses a host that never saved one; only a later save of an empty value is refused in production. No console sign-in has been run on a host (UNVERIFIED). Check: the Help page, in an app built for this host, shows "Contact support" (the app's server address is fixed at build time, chapter 08). Do not write the address in the repository.
 
 ## Verification
 
