@@ -63,3 +63,6 @@ appId: app.cousj.dev
 - extendedWaitUntil:
     notVisible: 'Start trip'
     timeout: 30000
+# A notice that opened late fails here, not at a later step.
+- assertNotVisible:
+    id: 'live-consent'

@@ -86,6 +86,11 @@ export interface ConfirmSheetProps {
   body?: string;
   /** Drawn under the body: what a plain sentence cannot hold (M38's scrolling notice). */
   content?: ReactNode;
+  /**
+   * The content holds its own scroll box: a drag on the sheet's content then scrolls, it does not drag the sheet
+   * (the handle, the scrim and back still close it).
+   */
+  scrollingContent?: boolean;
   confirm: SheetAction;
   cancelLabel: string;
   /** Cancel, the scrim, back and a swipe down. */
@@ -98,6 +103,7 @@ export function ConfirmSheet({
   title,
   body,
   content,
+  scrollingContent = false,
   confirm,
   cancelLabel,
   onCancel,
@@ -184,6 +190,7 @@ export function ConfirmSheet({
         if (index >= 0) focusTitle();
       }}
       enablePanDownToClose={!busy}
+      enableContentPanningGesture={!scrollingContent}
       // Not one "Bottom Sheet, adjustable" element (the library's default): its content is read instead.
       // No role and no label (null removes the library's defaults): on Android a View with a role and no
       // label is named with its children's words, so the body was read twice (device, Tue 1 Dec).
