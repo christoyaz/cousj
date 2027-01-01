@@ -257,6 +257,23 @@ describe('HelpScreen', () => {
 });
 
 // The contest window is a server setting (contest.window; 3 minutes in the demo): the answer says the real one.
+// The user guide's own questions that the help page answers too (docs/ug/09-faq.md, Part A).
+describe('HelpScreen: the questions after the board’s six', () => {
+  it.each([
+    ['What is the Verified mark?', /completed a ride/],
+    ['Can others see my phone number?', /use the chat/],
+    ['Does CoUSJ follow my location?', /no background location permission/],
+    ['What if I am in danger?', /call 112 \(police\), 140 \(Red Cross\) or 125 \(Civil Defence\)/],
+    ['How do I block or report someone?', /person card/],
+    ['How do I get my data or delete my account?', /Privacy centre/],
+  ])('answers "%s"', async (question, answer) => {
+    await renderWithI18n(<HelpScreen {...props()} />);
+    expect(screen.queryByText(answer)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: question }));
+    expect(screen.getByText(answer)).toBeTruthy();
+  });
+});
+
 // It ends with 05 M49's line, which the Help FAQ holds (S0-131).
 describe('the answer about a driver who did not come', () => {
   it.each([
