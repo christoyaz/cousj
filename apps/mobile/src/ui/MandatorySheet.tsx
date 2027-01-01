@@ -1,6 +1,7 @@
 // MandatorySheet (05 M11 S0-88; 07 §5.10's sheet; ADR 0013): a modal sheet from the bottom that only its own
 // content closes, for "How CoUSJ works": the scrim, the Android back button and a swipe down do nothing, so
-// the caller hides it (visible false) from a button inside. ConfirmSheet's frame: white, the top corners
+// the caller hides it (visible false) from a button inside. The wrap-up (M40) gives `onBack`: there Android's Back
+// closes it as its own Done does, so a member is never stuck under the scrim (ADR 0036). ConfirmSheet's frame: white, the top corners
 // `radius.xl`, a handle that is drawn only, over the `backdrop` scrim. For the screen reader (a11y-annotations
 // P9): the library's sheet, background, handle and scrim are not read; the sheet is drawn in a full-screen
 // layer marked modal for iOS; onOpen runs once it is open, so the caller moves focus to its title. Hiding the
@@ -45,6 +46,8 @@ export interface MandatorySheetProps {
   children: ReactNode;
   /** Runs once the sheet is open: move focus to its title. */
   onOpen?: () => void;
+  /** What Android's Back does; without it Back does nothing. */
+  onBack?: (() => void) | undefined;
   testID?: string;
 }
 
@@ -52,6 +55,7 @@ export function MandatorySheet({
   visible,
   children,
   onOpen,
+  onBack,
   testID = 'mandatory-sheet',
 }: MandatorySheetProps) {
   const theme = useAppTheme();
@@ -59,10 +63,10 @@ export function MandatorySheet({
   const bottom = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
   const [mounted, setMounted] = useState(visible);
-  const latest = useRef({ visible, onOpen });
+  const latest = useRef({ visible, onOpen, onBack });
   useEffect(() => {
-    latest.current = { visible, onOpen };
-  }, [visible, onOpen]);
+    latest.current = { visible, onOpen, onBack };
+  }, [visible, onOpen, onBack]);
 
   if (visible && !mounted) setMounted(true);
 
@@ -74,10 +78,15 @@ export function MandatorySheet({
     } else sheet.current?.dismiss();
   }, [mounted, visible]);
 
-  // Back does nothing while the sheet is up: only its own button closes it (S0-88).
+  // Back never leaves the page while the sheet is up: it does nothing (S0-88: only its own button closes it), or what
+  // the caller says. Read at the press, not listened to again: the newest listener answers first, and that must stay
+  // one the content added later (the contest, M41).
   useEffect(() => {
     if (!visible) return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      latest.current.onBack?.();
+      return true;
+    });
     return () => subscription.remove();
   }, [visible]);
 
