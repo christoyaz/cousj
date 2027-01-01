@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
+import { useFramePadding } from '../../../map/frame-padding';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -140,6 +141,8 @@ function TripDayView({
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
+  // Below the floating Back, above the sheet as first measured.
+  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
@@ -278,6 +281,7 @@ function TripDayView({
           stops={stops}
           chips={chips}
           campus={{ at: campusAt, code: trip.campus.code }}
+          padding={padding}
           attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />

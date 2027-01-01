@@ -113,6 +113,7 @@ export function CampusesMap({
     () => ({
       easeTo: (center, zoom) => camera.current?.easeTo(center, zoom),
       zoomBy: (delta) => camera.current?.zoomBy(delta),
+      fitRoute: (around) => camera.current?.fitRoute(around),
       locate: () => camera.current?.locate() ?? Promise.resolve({ kind: 'declined' } as const),
     }),
     [],
