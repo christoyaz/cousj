@@ -79,7 +79,7 @@
 ### 1.4 ASVS 5.0 requirement IDs used (all [V] from the 5.0 chapter files)
 | Chapter | IDs and where they are met |
 |---|---|
-| V2 Validation & Business Logic | 2.1.1, 2.2.1, 2.2.2 (§15); 2.3.1 sequential flows (state machines in `03-domain-logic.md` §3); **2.3.3** transactions, **2.3.4** locking against double-booking (§10.4); **2.4.1** anti-automation (§14); **2.3.5 (L3)** multi-user approval for wallet adjustments above a threshold (§10.8) *(status Fri 1 Jan 2027: not met. Neither these adjustments nor their second approval is built. The one staff action that moves held test money, turning paid rides off, which returns every held share, needs one admin)* |
+| V2 Validation & Business Logic | 2.1.1, 2.2.1, 2.2.2 (§15); 2.3.1 sequential flows (state machines in `03-domain-logic.md` §3); **2.3.3** transactions, **2.3.4** locking against double-booking (§10.4); **2.4.1** anti-automation (§14); **2.3.5 (L3)** multi-user approval for wallet adjustments above a threshold (§10.8) *(status Fri 1 Jan 2027: not met. Neither these adjustments nor their second approval is built. No staff action that affects held test money needs a second person: for example, one admin can turn paid rides off, which returns every held share)* |
 | V3 Web Frontend (console) | 3.4.1–3.4.6 headers, CSP, `frame-ancestors` (§16.3) |
 | V4 API & Web Service | 4.1.1 content types; **4.4.1** WSS only (§16.1) |
 | V6 Authentication (L2) | 6.1.1, 6.3.1 (rate limits documented, §14); 6.3.2 no default accounts (Keycloak and console bootstrap, §5.1); 6.3.3 MFA delegated to USJ's Entra policy [U]; **6.3.4** one control set on every pathway (§5.6); **6.8.1** `tid`+`oid` namespace (§5.2); **6.8.2** signature validation by Supabase Auth; 6.8.4 assume minimum strength (§5.9) |
