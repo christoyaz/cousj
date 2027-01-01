@@ -141,7 +141,7 @@ export function HomeScreen({ now: fixed }: HomeScreenProps = {}) {
           onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}
         >
           <WhereToCard
-            {...(cardRoom > 0 ? { maxHeight: cardRoom } : {})}
+            {...(cardRoom >= theme.size.touchMin * 4 ? { maxHeight: cardRoom } : {})}
             onWhereTo={() => router.push('/find')}
             onOffer={() => router.push('/publish')}
           >

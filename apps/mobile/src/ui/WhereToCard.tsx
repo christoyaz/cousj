@@ -41,7 +41,11 @@ export function WhereToCard({
   const whereTo = t('home.whereTo.title');
   const offer = t('home.offerRide');
   const scroll = useRef<ScrollView>(null);
-  const toFoot = () => scroll.current?.scrollToEnd({ animated: false });
+  // Until the member scrolls up: a later change of height (a new line on the next ride) leaves them where they are.
+  const atFoot = useRef(true);
+  const toFoot = () => {
+    if (atFoot.current) scroll.current?.scrollToEnd({ animated: false });
+  };
   return (
     <View
       testID={testID}
@@ -61,6 +65,11 @@ export function WhereToCard({
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={toFoot}
         onLayout={toFoot}
+        alwaysBounceVertical={false} // iOS would else drag a card that fits
+        scrollEventThrottle={16}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          atFoot.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 1;
+        }}
       >
         {children}
         <TouchableRipple
