@@ -155,6 +155,7 @@ export const icons = {
   overflow: { mdi: 'dots-vertical', lucide: 'ellipsis-vertical', mirrorInRtl: false },
   'chevron.next': { mdi: 'chevron-right', lucide: 'chevron-right', mirrorInRtl: true },
   'chevron.expand': { mdi: 'chevron-down', lucide: 'chevron-down', mirrorInRtl: false },
+  'field.dropdown': { mdi: 'menu-down', lucide: 'chevron-down', mirrorInRtl: false },
   live: { mdi: 'access-point', lucide: 'radio', mirrorInRtl: false },
   // The extras (X1, X3, X4, X6), behind their flags.
   'car.details': { mdi: 'car-info', lucide: 'car-front', mirrorInRtl: false },
