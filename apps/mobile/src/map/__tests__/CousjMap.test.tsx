@@ -340,3 +340,40 @@ describe('CousjMap locate: one explainer for both asks', () => {
     expect(outcome).toEqual({ kind: 'declined' });
   });
 });
+
+// Large text on a small phone (run 53022163681): the card grew past the room above the sheet, so its buttons
+// were under it. The card now stops above what covers the map; the words scroll and the buttons stay.
+describe('CousjMap location explainer at large text', () => {
+  async function card(height: number) {
+    await renderWithI18n(
+      <CousjMap
+        center={CENTER}
+        urls={URLS}
+        locationPorts={fakePorts(false).ports}
+        askLocation
+        explainerTop={88}
+        attributionBottom={280}
+      />,
+    );
+    await settle();
+    await fireEvent(screen.getByTestId('cousj-map'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+    });
+    return screen.getByTestId('map-location-explainer');
+  }
+
+  it('ends above the credit and the sheet, with the words scrolling', async () => {
+    const box = await card(640);
+    // 640 high, less the card's top, what the sheet covers, the credit (24) and an 8 dp gap.
+    expect(box).toHaveStyle({ maxHeight: 640 - 88 - 280 - 24 - 8 });
+    const words = screen.getByTestId('map-location-explainer-words');
+    expect(words).toContainElement(screen.getByText(EXPLAINER));
+    expect(words).not.toContainElement(screen.getByRole('button', { name: CONTINUE }));
+    expect(words).not.toContainElement(screen.getByRole('button', { name: NOT_NOW }));
+  });
+
+  it('is left as it is where there is no room to bound it (a full sheet)', async () => {
+    const box = await card(420);
+    expect(StyleSheet.flatten(box.props['style'] as ViewStyle).maxHeight).toBeUndefined();
+  });
+});
