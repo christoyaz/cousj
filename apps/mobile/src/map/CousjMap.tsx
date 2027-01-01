@@ -30,7 +30,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { type NativeSyntheticEvent, StyleSheet, View } from 'react-native';
+import { type NativeSyntheticEvent, ScrollView, StyleSheet, View } from 'react-native';
 import style from '../../assets/map/cousj-light.json';
 import { useAppTheme } from '../theme/theme';
 import { useTranslation } from 'react-i18next';
@@ -242,8 +242,27 @@ export function CousjMap({
   }, [mapStyle, askLocation, locationPorts, showExplainer, answerExplainer]);
 
   const edge = theme.space['2'];
+  // At large text the explainer can be taller than what the screen leaves free, so it stops at whatever covers
+  // the map. With room to spare its words scroll and its buttons stay; with less, all of it scrolls. With no room
+  // for even one button (a full sheet) it is left as it is.
+  const [height, setHeight] = useState(0);
+  const room = height - (explainerTop ?? edge * 2) - (attributionBottom ?? edge);
+  const capped = height > 0 && room >= theme.size.touchMin;
+  // Both buttons on their own rows and two lines of words at font 2.0.
+  const buttonsStay = !capped || room >= theme.size.touchMin * 5;
+  const words = <AppText role="body">{t('pin.location_explainer')}</AppText>;
+  const answers = explainer !== null && (
+    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
+      <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
+      <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
+    </View>
+  );
   return (
-    <View style={StyleSheet.absoluteFill} testID={testID}>
+    <View
+      style={StyleSheet.absoluteFill}
+      testID={testID}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+    >
       {mapStyle !== null && (
         <Map
           style={StyleSheet.absoluteFill}
@@ -305,6 +324,7 @@ export function CousjMap({
             start: edge * 2,
             end: edge * 2,
             top: explainerTop ?? edge * 2,
+            ...(capped ? { maxHeight: room } : {}),
             // Tight, with the buttons side by side, so that the card ends above a half-open sheet.
             padding: edge,
             gap: edge,
@@ -312,11 +332,28 @@ export function CousjMap({
             backgroundColor: theme.colors.surface,
           }}
         >
-          <AppText role="body">{t('pin.location_explainer')}</AppText>
-          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
-            <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
-            <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
-          </View>
+          {buttonsStay ? (
+            <>
+              <ScrollView
+                testID="map-location-explainer-scroll"
+                persistentScrollbar
+                style={{ flexGrow: 0, flexShrink: 1 }}
+              >
+                {words}
+              </ScrollView>
+              {answers}
+            </>
+          ) : (
+            <ScrollView
+              testID="map-location-explainer-scroll"
+              persistentScrollbar
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={{ gap: edge }}
+            >
+              {words}
+              {answers}
+            </ScrollView>
+          )}
         </View>
       )}
     </View>

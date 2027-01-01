@@ -3,7 +3,7 @@
 // chevron, S0-93), so the sheet is resized with a single tap and never needs a drag (WCAG 2.5.7).
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Keyboard, Platform, ScrollView, Text } from 'react-native';
+import { Dimensions, AccessibilityInfo, Keyboard, Platform, ScrollView, Text } from 'react-native';
 import { expectTouchTarget } from '../test/touch-target';
 import { renderWithI18n } from '../test/render';
 import { AppBottomSheet, SheetFlatList, sheetSnapPoints } from './AppBottomSheet';
@@ -46,6 +46,35 @@ describe('sheetSnapPoints', () => {
     expect(peek).toBeLessThan(half);
     expect(half).toBeLessThan(full);
     expect(full).toBeLessThanOrEqual(640);
+  });
+
+  // Run 53022163681 (320 x 569, text at 200 %): the trip's summary pushed all three heights to the whole page.
+  it('caps a summary that would take the whole page: the map stays, the heights stay apart', () => {
+    expect(
+      sheetSnapPoints({ screen: 473, head: 96, insetTop: 0, bar: 185, peek: 414, cap: true }),
+    ).toEqual([
+      285, // mid-screen: the summary scrolls from full
+      331, // halfway between the two
+      377, // under the back button and the attribution
+    ]);
+  });
+
+  it('caps only where asked: other sheets keep their heights (the trip day keeps its code in view)', () => {
+    expect(sheetSnapPoints({ screen: 473, head: 96, insetTop: 0, bar: 185, peek: 414 })).toEqual([
+      471, 472, 473,
+    ]);
+  });
+
+  it('does not cap where full would leave under two targets of scroll (landscape)', () => {
+    expect(sheetSnapPoints({ screen: 360, insetTop: 24, bar: 185, peek: 250, cap: true })).toEqual([
+      358, 359, 360,
+    ]);
+  });
+
+  it('leaves a summary that fits under full as it was', () => {
+    expect(sheetSnapPoints({ screen: 640, insetTop: 24, bar: 104, peek: 250, cap: true })).toEqual([
+      402, 403, 520,
+    ]);
   });
 });
 
@@ -206,6 +235,25 @@ describe('AppBottomSheet', () => {
     await act(() => sheet.onChange(1));
     expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
     scrollTo.mockRestore();
+  });
+
+  // The cap is for large text only (from ActionBar's 1.6): at normal size every sheet keeps its heights.
+  it.each([
+    [1, 638],
+    [2, 320],
+  ])('at text size %s, a tall summary asked to cap peeks at %s', async (fontScale, expected) => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { ...before, width: 360, height: 640, fontScale } });
+    await renderWithI18n(
+      <AppBottomSheet capPeek peek={<Text>{PEEK}</Text>} bar={<Text>{BAR}</Text>}>
+        <Text>{LIST}</Text>
+      </AppBottomSheet>,
+    );
+    await fireEvent(screen.getByTestId('app-bottom-sheet-peek'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 500 } },
+    });
+    expect((lastSheet(draw) as unknown as { snapPoints: number[] }).snapPoints[0]).toBe(expected);
+    await act(() => Dimensions.set({ window: before }));
   });
 
   it('lets a screen bring its own virtualised list (05 §16), padded so its last row clears the bar', async () => {

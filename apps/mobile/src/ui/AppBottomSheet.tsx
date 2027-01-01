@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { UP_SHADOW } from './up-shadow';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
+import { STACK_AT } from './TripCard';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -70,13 +71,17 @@ export interface SnapInput {
   bar: number;
   /** The peek content's height, under the handle row. */
   peek: number;
+  /** Caps a summary that full cannot hold; only for one that scrolls. */
+  cap?: boolean;
 }
 
 /**
  * The sheet's three heights, from the bottom of the screen (the bar is under the sheet's lower part): the
  * fitted peek; the half, its top at mid-screen; the full, its top under the 48 dp back button and the
  * attribution line (the status bar + 8 + 48 + 8 + 24 + 8 = 96: 120 of 800 on Android, as drawn). They stay in
- * order when the peek is tall (large text).
+ * order when the peek is tall (large text). With `cap`, a summary too tall even for the full height is capped:
+ * the peek goes to mid-screen (never less than one target of summary over the bar), the half halfway to full, and
+ * the rest of the summary scrolls at full, where two targets of room must be left for that.
  */
 export function sheetSnapPoints({
   screen,
@@ -84,8 +89,16 @@ export function sheetSnapPoints({
   bar,
   peek,
   head = 0,
+  cap = false,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
+  const under = Math.round(screen - insetTop - 96);
+  const mid = Math.round((screen + head) / 2);
+  const capped = Math.max(mid, Math.round(HANDLE_ROW + bar) + HANDLE_ROW);
+  const room = under - HANDLE_ROW - bar;
+  if (cap && peekHeight > under - 2 && capped < under - 2 && room >= HANDLE_ROW * 2) {
+    return [capped, Math.round((capped + under) / 2), under];
+  }
   const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
   const small = Math.min(peekHeight, full - 2);
   const half = Math.min(Math.max(Math.round((screen + head) / 2), small + 1), full - 1);
@@ -113,6 +126,11 @@ export interface AppBottomSheetProps {
   children?: ReactNode;
   /** False when the children are one `SheetFlatList`, which scrolls itself; the sheet then adds no scroll view. */
   scrolls?: boolean;
+  /**
+   * At large text, caps a summary that would take the whole page (the trip sheet). Not for a sheet whose summary
+   * must be in view as it opens (the trip day's pick-up code and buttons).
+   */
+  capPeek?: boolean;
   /** The height it opens at: peek, or full when the map cannot load (M17 States). */
   initialIndex?: SheetIndex;
   /** The height it settled on, with that height in dp: the screen hides its map buttons at full. */
@@ -127,13 +145,14 @@ export function AppBottomSheet({
   bar,
   children,
   scrolls = true,
+  capPeek = false,
   initialIndex = 0,
   onIndexChange,
   testID = 'app-bottom-sheet',
 }: AppBottomSheetProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { height: window } = useWindowDimensions();
+  const { height: window, fontScale } = useWindowDimensions();
   const head = useTopOffset();
   const screen = window - head; // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
@@ -150,6 +169,7 @@ export function AppBottomSheet({
     insetTop: insets.top,
     bar: barHeight,
     peek: peekHeight + (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)),
+    cap: capPeek && scrolls && fontScale >= STACK_AT,
   });
 
   // The screen hears the height the sheet rests at, again when a measure changes it.

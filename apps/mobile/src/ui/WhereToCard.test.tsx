@@ -2,7 +2,7 @@
 // Offer a ride row, each one button with its name, each at least 48 dp high.
 import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { WhereToCard } from './WhereToCard';
 
@@ -45,5 +45,32 @@ describe('WhereToCard (M11 at rest)', () => {
       .getAllByTestId(/^(on-top|home\.whereTo)$/)
       .map((n) => n.props.testID as unknown);
     expect(ids).toEqual(['on-top', 'home.whereTo']);
+  });
+
+  // Review: the card opens at its foot, and a later change of height must not pull a reader back down.
+  it('opens at its foot, and leaves a member who scrolled up where they are', async () => {
+    const proto = ScrollView.prototype as unknown as { scrollToEnd: () => void };
+    const toEnd = jest.spyOn(proto, 'scrollToEnd');
+    await renderWithI18n(<WhereToCard onWhereTo={jest.fn()} onOffer={jest.fn()} maxHeight={200} />);
+    const card = screen.getByTestId('home.card.scroll');
+    await fireEvent(card, 'contentSizeChange', 360, 400);
+    expect(toEnd).toHaveBeenCalled();
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(card, {
+        nativeEvent: {
+          contentOffset: { x: 0, y },
+          contentSize: { width: 360, height: 400 },
+          layoutMeasurement: { width: 360, height: 200 },
+        },
+      });
+    await scrollTo(0);
+    toEnd.mockClear();
+    await fireEvent(card, 'contentSizeChange', 360, 420);
+    expect(toEnd).not.toHaveBeenCalled();
+    await scrollTo(220);
+    await fireEvent(card, 'contentSizeChange', 360, 440);
+    expect(toEnd).toHaveBeenCalled();
+    expect(card.props['alwaysBounceVertical']).toBe(false);
+    toEnd.mockRestore();
   });
 });

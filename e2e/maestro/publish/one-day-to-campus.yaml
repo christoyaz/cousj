@@ -58,7 +58,10 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
-      - tapOn: 'Not now'
+      - runFlow:
+          file: ../common/answer-location-explainer.yaml
+          env:
+            BUTTON: 'Not now'
 - tapOn:
     point: '50%,30%'
 # Confirm is inactive while the point is checked: try again until the trip step is back.

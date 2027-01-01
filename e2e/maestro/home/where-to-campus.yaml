@@ -62,7 +62,10 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
-      - tapOn: 'Not now'
+      - runFlow:
+          file: ../common/answer-location-explainer.yaml
+          env:
+            BUTTON: 'Not now'
 - tapOn:
     point: '50%,30%'
 # Confirm is inactive while the point is checked (a short wait, then the check): try again until M22 is back.

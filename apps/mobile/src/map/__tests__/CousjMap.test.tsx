@@ -340,3 +340,48 @@ describe('CousjMap locate: one explainer for both asks', () => {
     expect(outcome).toEqual({ kind: 'declined' });
   });
 });
+
+// Large text on a small phone (run 53022163681): the card grew past the room above the sheet, so its buttons
+// were under it. The card now stops at the sheet and scrolls.
+describe('CousjMap location explainer at large text', () => {
+  async function card(height: number, explainerTop: number, covered: number) {
+    await renderWithI18n(
+      <CousjMap
+        center={CENTER}
+        urls={URLS}
+        locationPorts={fakePorts(false).ports}
+        askLocation
+        explainerTop={explainerTop}
+        attributionBottom={covered}
+      />,
+    );
+    await settle();
+    await fireEvent(screen.getByTestId('cousj-map'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+    });
+    return screen.getByTestId('map-location-explainer');
+  }
+  const maxHeight = (box: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(box.props.style as ViewStyle).maxHeight;
+  const scrolled = () => screen.getByTestId('map-location-explainer-scroll');
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('ends at the sheet, with the words scrolling and the buttons staying', async () => {
+    expect(maxHeight(await card(640, 88, 280))).toBe(640 - 88 - 280);
+    expect(scrolled()).toContainElement(screen.getByText(EXPLAINER));
+    expect(scrolled()).not.toContainElement(button(CONTINUE));
+    expect(scrolled()).not.toContainElement(button(NOT_NOW));
+  });
+
+  // 320x569 with the test ribbon and a peek sheet of 309 at font 2.0.
+  it('with little room, scrolls the buttons with the words, so that all can be reached', async () => {
+    expect(maxHeight(await card(505, 64, 317))).toBe(505 - 64 - 317);
+    expect(scrolled()).toContainElement(screen.getByText(EXPLAINER));
+    expect(scrolled()).toContainElement(button(CONTINUE));
+    expect(scrolled()).toContainElement(button(NOT_NOW));
+  });
+
+  it('is left as it is under a full sheet, which covers it', async () => {
+    expect(maxHeight(await card(640, 88, 552))).toBeUndefined();
+  });
+});

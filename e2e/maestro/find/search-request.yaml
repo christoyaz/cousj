@@ -157,8 +157,35 @@ tags:
     visible:
       id: 'trip.sheet'
     timeout: 30000
+# At large text on a small phone the trip sheet's peek does not reach the driver's row: go to full and scroll to it; after
+# the check the handle steps full to peek, so that the request's strip is in view later.
+- runFlow:
+    when:
+      notVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
+    commands:
+      - tapOn:
+          id: 'trip.sheet-handle'
+      - tapOn:
+          id: 'trip.sheet-handle'
+      - extendedWaitUntil:
+          visible:
+            id: 'trip.sheet-handle'
+            text: 'Show less'
+          timeout: 30000
+      - scrollUntilVisible:
+          element: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
+          centerElement: true
+          timeout: 60000
 - assertVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'
 - takeScreenshot: find-01-trip
+- runFlow:
+    when:
+      visible:
+        id: 'trip.sheet-handle'
+        text: 'Show less'
+    commands:
+      - tapOn:
+          id: 'trip.sheet-handle'
 # Ask for a seat with a note (M27). The note's keyboard hides with Back, which only closes the keyboard while it is up.
 - tapOn:
     id: 'trip.action'

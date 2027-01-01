@@ -1,5 +1,5 @@
 # pin-01 (05 §19.2, M17; demo scene DS-11): location is denied, the pin is placed by a tap on the map and not
-# dragged, the hint is readable, and no nudge buttons exist (S0-92). The file has no `swipe` command. UNVERIFIED:
+# dragged, the hint is readable, and no nudge buttons exist (S0-92). The file has no `swipe` command; the explainer's sub-flow swipes only inside that card, at large text. UNVERIFIED:
 # never run on a device; the permission dialog differs by Android version. Not covered: the design's "common spot"
 # step: the seed holds no `places` rows (list_places reads public.places, which only the tests fill), so the list
 # is empty and its rows cannot be tapped; the tap on the map covers "pin placed by tap". The check of the point
@@ -57,7 +57,10 @@ tags:
       visible:
         id: 'map-location-explainer'
     commands:
-      - tapOn: 'Continue'
+      - runFlow:
+          file: ../common/answer-location-explainer.yaml
+          env:
+            BUTTON: 'Continue'
 - runFlow:
     when:
       visible: 'Don.t allow|Deny'
