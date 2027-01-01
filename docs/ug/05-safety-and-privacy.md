@@ -4,7 +4,7 @@
 
 This chapter says what CoUSJ does with your information, what you can control, and what to do when something goes wrong. It starts with what the app shows today and says, section by section, what is not connected yet.
 
-> **Status.** Read in the code on `main`, not run on a phone. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Delete my account**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Built, switched off:** the Emergency screen. This chapter is checked again against the app at B109.
+> **Status.** Read in the code on `main`. The pictures show some screens on a test phone; no other behaviour was checked on a device. **Built:** the Privacy centre, "What CoUSJ keeps about you", Consents, **Download my data**, **Delete my account**, **Report**, **Block**, **Blocked members**, **My reports**, the person card, Settings, Help & contact, and the suspended or closed account page. **Built, switched off:** the Emergency screen. This chapter is checked again against the app at B109.
 
 ## 5.1 What others see about you
 
@@ -35,7 +35,7 @@ Open **Profile**, then **Privacy centre**, then **Consents**. Each purpose is on
 | Row                   | What it shows                                                                                                           | What a tap does                                                                           |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Community charter     | "Accepted v1 · date"                                                                                                    | Opens the charter                                                                         |
-| Privacy notice        | "Read v<n> · date"                                                                                                      | Opens the notice                                                                          |
+| Privacy notice        | "Read v\<n> · date"                                                                                                     | Opens the notice                                                                          |
 | Location for pins     | Given, withdrawn or not given                                                                                           | Given: a sheet to **Withdraw**; otherwise opens your phone's settings                     |
 | Live location sharing | "Needed to offer rides", with the date it was given or withdrawn; "asked when you offer one" if you have never given it | Given: a sheet to **Stop sharing**; otherwise nothing (it is asked when you offer a ride) |
 | Notifications         | Given, withdrawn or not given                                                                                           | Opens your phone's settings                                                               |

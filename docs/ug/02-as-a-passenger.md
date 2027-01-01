@@ -4,7 +4,7 @@
 
 CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver already makes. Nobody is sent to fetch you. A trip always has one campus and one direction: **to** a campus or **from** it.
 
-> **Status.** Everything below the line "Built on `main`" in each box was read in the code, not run on a phone. A sentence marked **Not built yet** describes the design only.
+> **Status.** Everything below the line "Built on `main`" in each box was read in the code. The pictures show some screens on a test phone; no other behaviour was checked on a device. A sentence marked **Not built yet** describes the design only.
 
 ## 2.1 Find a ride
 

@@ -4,7 +4,7 @@
 
 You offer a trip you already make: from your area to a USJ campus, or from a campus back. Passengers ask to join; you decide. The app never sends you somewhere you did not offer to go. The examples use **Karim**, who drives to a campus, and **Maya**, who asks for a seat.
 
-> **Status.** Read in the code on `main`, not run on a phone. Parts marked **Not built yet** are designed only. First time here? Chapter 01 covers "Before you drive" and the live-location consent.
+> **Status.** Read in the code on `main`. The pictures show some screens on a test phone; no other behaviour was checked on a device. Parts marked **Not built yet** are designed only. First time here? Chapter 01 covers "Before you drive" and the live-location consent.
 
 ## 3.1 Offer a ride
 
