@@ -64,10 +64,11 @@ describe('the demo seed’s Impact records', () => {
       seeded(
         `select json_build_object(
         'totals', (private.impact_community(${instant(now)}) ->> 'money_minor')::bigint > 0,
-        'pricing_on', private.setting('features.pricing')::text)`,
+        'pricing_on', private.setting('features.pricing')::text,
+        'impact_on', private.setting('features.impact')::text)`,
         now,
       ),
-    ).toEqual({ totals: true, pricing_on: 'false' });
+    ).toEqual({ totals: true, pricing_on: 'false', impact_on: 'false' });
   });
 
   // Too few rides are in a semester on its first day: the floor of 5 keeps USJ's totals hidden.

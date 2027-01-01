@@ -7,7 +7,7 @@ index 48ba4feb38349cb1a5671635ebf5841bbf5c31fa..9bfcbb47fd1b9918a0ce0c575bf44de5
                if (filesByGlob[absoluteThresholdGroup] === undefined) {
                  filesByGlob[absoluteThresholdGroup] = _glob()
 -                  .default.sync(absoluteThresholdGroup)
-+                  .sync(absoluteThresholdGroup, {windowsPathsNoEscape: true}) // Patched (CoUSJ): glob 14, no default export
++                  .default.sync(absoluteThresholdGroup, {windowsPathsNoEscape: true}) // Patched (CoUSJ): glob 15, ESM, so interop gives .default
                    .map(filePath => path().resolve(filePath));
                }
                if (filesByGlob[absoluteThresholdGroup].indexOf(file) > -1) {

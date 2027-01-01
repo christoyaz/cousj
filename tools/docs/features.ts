@@ -3,6 +3,18 @@
 // kept when the card is regenerated.
 import { parse } from 'yaml';
 import { exists, read } from '../checks/lib/repo.ts';
+import { INVENTORY_FILE } from '../security/inventory-check.ts';
+import {
+  loadRls,
+  loadRpc,
+  RLS_MATRIX,
+  RPC_MATRIX,
+  type RlsMatrix,
+  type RpcMatrix,
+} from '../security/matrix.ts';
+import { cell } from './markdown.ts';
+import { narrowed, reads } from './rls.ts';
+import { refusals } from './rpc.ts';
 
 export interface Feature {
   id: string;
@@ -18,11 +30,22 @@ export interface Feature {
   flows: string[];
   rcm: string[];
   status: string;
+  /** The schema.table names the feature reads or writes (B105). */
+  tables: string[];
+  /** The functions it calls, as security/rpc-matrix.yaml names them. */
+  rpcs: string[];
+}
+
+/** What the generated sections are read from. */
+export interface CardSources {
+  rls: RlsMatrix;
+  rpc: RpcMatrix;
+  inventory: unknown;
 }
 
 // Written by hand: the flows, rules and errors (09 §9.2), and the preconditions and states, which no
 // catalogue holds. The permissions and the data collected are generated from the matrices and the data
-// inventory (09 §9.3) once those exist.
+// inventory (09 §9.3).
 export const HAND_SECTIONS = ['preconditions', 'flows', 'rules', 'states', 'errors'] as const;
 
 type Section = (typeof HAND_SECTIONS)[number] | 'permissions' | 'data';
@@ -36,12 +59,6 @@ const SECTIONS: { id: Section; heading: string }[] = [
   { id: 'data', heading: 'Data collected' },
   { id: 'errors', heading: 'Errors and rate limits' },
 ];
-
-const GENERATED_STUBS: Record<'permissions' | 'data', string> = {
-  permissions:
-    'TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).',
-  data: "TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).",
-};
 
 const STUB = "TODO(docs): written in the feature's own pull request (design 09 §3.6).";
 
@@ -85,7 +102,111 @@ function handPart(existing: string | undefined, section: string): string {
   return part === '' ? STUB : part;
 }
 
-export function renderCard(feature: Feature, existing?: string): string {
+let repoSources: CardSources | undefined;
+const loadSources = (): CardSources =>
+  (repoSources ??= { rls: loadRls(), rpc: loadRpc(), inventory: parse(read(INVENTORY_FILE)) });
+
+interface Column {
+  table: string;
+  column: string;
+  sensitivity: string;
+  retention: string;
+}
+
+const columnsOf = (inventory: unknown): Column[] => (inventory as { entries: Column[] }).entries;
+
+/** A listed table must be in both the RLS matrix and the inventory, so that neither section is silently short. */
+function tableSections(feature: Feature, sources: CardSources): [string[], string[]] {
+  const access: string[] = [];
+  const data: string[] = [];
+  for (const name of feature.tables) {
+    const columns = columnsOf(sources.inventory).filter((entry) => entry.table === name);
+    const row = Object.hasOwn(sources.rls.tables, name) ? sources.rls.tables[name] : undefined;
+    if (row === undefined || columns.length === 0)
+      throw new Error(
+        `docs/features.yaml ${feature.id}: unknown table ${name} (it must be in ${RLS_MATRIX} and ${INVENTORY_FILE})`,
+      );
+    access.push(`| \`${name}\` | ${reads(row) || '—'} | ${narrowed(row) || '—'} |`);
+    const groups = new Map<string, string[]>();
+    for (const { column, sensitivity, retention } of columns) {
+      const key = `${cell(sensitivity)} | ${cell(retention)}`;
+      groups.set(key, [...(groups.get(key) ?? []), `\`${column}\``]);
+    }
+    for (const [key, names] of groups) data.push(`| \`${name}\` | ${names.join(', ')} | ${key} |`);
+  }
+  return [access, data];
+}
+
+function rpcRows(feature: Feature, sources: CardSources): string[] {
+  return feature.rpcs.map((name) => {
+    const rpc = Object.hasOwn(sources.rpc.rpcs, name) ? sources.rpc.rpcs[name] : undefined;
+    if (rpc === undefined)
+      throw new Error(
+        `docs/features.yaml ${feature.id}: unknown function ${name} (not in ${RPC_MATRIX})`,
+      );
+    const allow = rpc.allow.length === 0 ? 'none on the fixtures' : rpc.allow.join(', ');
+    return `| \`${name}\` | ${cell(allow)} | ${cell(refusals(rpc.deny ?? {}))} | ${cell(`\`${rpc.others}\``)} |`;
+  });
+}
+
+function generatedSections(
+  feature: Feature,
+  sources: CardSources,
+): Record<'permissions' | 'data', string> {
+  const [access, data] = tableSections(feature, sources);
+  const calls = rpcRows(feature, sources);
+  const permissions: string[] = [];
+  if (access.length > 0)
+    permissions.push(
+      [
+        `Tables, as \`${RLS_MATRIX}\` expects them ([permission matrix](../generated/rls-matrix.md)). No client`,
+        'writes to any of them.',
+        'Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen',
+        'one (with `features.group_chat` on, a member also reads the messages of their group chats). The table',
+        'shows direct reads only: the functions below run with their own rights and can return more, to members',
+        'and to staff.',
+        '',
+        '| Table | Who reads which rows directly | Columns with their own rule |',
+        '| --- | --- | --- |',
+        ...access,
+      ].join('\n'),
+    );
+  if (calls.length > 0)
+    permissions.push(
+      [
+        `Functions, as the test call of \`${RPC_MATRIX}\` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).`,
+        'This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,',
+        "for instance because the fixtures' state or the call's arguments stop it.",
+        '',
+        '| Function | Succeeds in the matrix call | Gets instead | Everyone else |',
+        '| --- | --- | --- | --- |',
+        ...calls,
+      ].join('\n'),
+    );
+  return {
+    permissions: permissions.join('\n\n') || 'This feature lists no table and no function.',
+    data:
+      data.length === 0
+        ? 'This feature lists no table.'
+        : [
+            'The main tables of this feature, picked by hand: the list is not proven complete.',
+            '',
+            'Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can',
+            'serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).',
+            '',
+            '| Table | Columns | Class | Retention |',
+            '| --- | --- | --- | --- |',
+            ...data,
+          ].join('\n'),
+  };
+}
+
+export function renderCard(
+  feature: Feature,
+  existing?: string,
+  sources: CardSources = loadSources(),
+): string {
+  const generated = generatedSections(feature, sources);
   const lines = [
     '<!-- GENERATED by tools/docs/features.ts from docs/features.yaml: edit only between the hand markers -->',
     '',
@@ -109,7 +230,7 @@ export function renderCard(feature: Feature, existing?: string): string {
     if (isHand(id)) {
       lines.push(`<!-- hand:${id} -->`, '', handPart(existing, id), '', `<!-- /hand:${id} -->`);
     } else {
-      lines.push(GENERATED_STUBS[id]);
+      lines.push(generated[id]);
     }
   }
   return lines.join('\n') + '\n';

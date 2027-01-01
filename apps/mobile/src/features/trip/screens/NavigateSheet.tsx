@@ -60,6 +60,7 @@ export function NavigateSheet({
       {failed ? <StatusStrip kind="error" text={t('tripday.navigate.failed')} /> : null}
       <View>
         <ListRow
+          divider
           title={t('tripday.navigate.google')}
           supporting={googleDetail}
           leading={<AppIcon name="navigate" />}
@@ -70,6 +71,7 @@ export function NavigateSheet({
           testID="tripday.navigate.google"
         />
         <ListRow
+          divider
           title={t('tripday.navigate.waze')}
           supporting={nextOnly}
           leading={<AppIcon name="navigate" />}
@@ -81,6 +83,7 @@ export function NavigateSheet({
         />
         {android ? (
           <ListRow
+            divider
             title={t('tripday.navigate.other')}
             supporting={nextOnly}
             leading={<AppIcon name="navigate" />}

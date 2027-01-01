@@ -2,6 +2,7 @@
 // before (Q8b); with location refused it still shows the map and a tap still places the pin by hand.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { createRef, type Ref } from 'react';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { renderWithI18n } from '../../test/render';
 import { CousjMap, type CousjMapHandle } from '../CousjMap';
 import type { LocateOutcome, MapLocationPorts } from '../map-location';
@@ -167,6 +168,16 @@ describe('CousjMap', () => {
     expect(map).not.toHaveProp('compass', false);
     expect(JSON.stringify(map.props.mapStyle)).toContain(URLS.tilesUrl);
     expect(screen.getByText(CREDIT)).toBeOnTheScreen();
+  });
+
+  it('holds the credit off both edges, so a wrapped one clears a rounded corner', async () => {
+    await open(false);
+    const row = screen.getByTestId('map-attribution-row', HIDDEN);
+    expect(StyleSheet.flatten(row.props['style'] as ViewStyle)).toMatchObject({
+      start: 8,
+      end: 8,
+      justifyContent: 'flex-end',
+    });
   });
 
   it('opens on its centre, or frames the bounds a screen gives, inside its padding (B14b part D)', async () => {

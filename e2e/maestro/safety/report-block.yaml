@@ -26,6 +26,11 @@ tags:
     timeout: 30000
 - assertNotVisible:
     id: 'chats.empty'
+# A past chat is below the open ones, under the fold on a small screen or at large text.
+- scrollUntilVisible:
+    element:
+      text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Rami Kassab"}.*'
+    timeout: 30000
 - tapOn:
     text: '.*${typeof OTHER_NAME !== "undefined" && OTHER_NAME || "Rami Kassab"}.*'
     index: 0
@@ -46,15 +51,28 @@ tags:
       id: 'report-sheet'
     timeout: 30000
 # Step 1 is the category, step 2 the note and the two switches.
+- scrollUntilVisible:
+    element:
+      id: 'report-category-asked_for_cash_or_fare'
+    timeout: 60000
 - tapOn:
     id: 'report-category-asked_for_cash_or_fare'
 - tapOn:
     id: 'report-note'
 - inputText: 'He asked for cash on top of the share.'
 # The switch "Attach this conversation" starts ON: it is left alone (a tap would turn it off).
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'report-also-block'
+    timeout: 60000
 - tapOn:
     id: 'report-also-block'
 - takeScreenshot: safe-01-report
+- scrollUntilVisible:
+    element:
+      id: 'report-send'
+    timeout: 60000
 - tapOn:
     id: 'report-send'
 - extendedWaitUntil:

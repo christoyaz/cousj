@@ -295,7 +295,7 @@ function TripDayView({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          outlined
+          floating
         />
       </View>
       <AppBottomSheet
