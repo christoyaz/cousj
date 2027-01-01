@@ -30,18 +30,10 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {
-  Modal,
-  type NativeSyntheticEvent,
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { type NativeSyntheticEvent, StyleSheet, View } from 'react-native';
 import style from '../../assets/map/cousj-light.json';
 import { useAppTheme } from '../theme/theme';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../ui/AppButton';
 import { AppText } from '../ui/AppText';
 import { AttributionControl } from '../ui/AttributionControl';
@@ -250,17 +242,6 @@ export function CousjMap({
   }, [mapStyle, askLocation, locationPorts, showExplainer, answerExplainer]);
 
   const edge = theme.space['2'];
-  const insets = useSafeAreaInsets();
-  const largeText = useWindowDimensions().fontScale > 1.3;
-  const ask = (answer: (go: boolean) => void) => (
-    <>
-      <AppText role="body">{t('pin.location_explainer')}</AppText>
-      <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
-        <AppButton label={t('common.continue')} onPress={() => answer(true)} />
-        <AppButton label={t('common.notNow')} variant="text" onPress={() => answer(false)} />
-      </View>
-    </>
-  );
   return (
     <View style={StyleSheet.absoluteFill} testID={testID}>
       {mapStyle !== null && (
@@ -316,7 +297,7 @@ export function CousjMap({
           <AttributionControl />
         </View>
       </View>
-      {explainer !== null && !largeText && (
+      {explainer !== null && (
         <View
           testID="map-location-explainer"
           style={{
@@ -331,43 +312,12 @@ export function CousjMap({
             backgroundColor: theme.colors.surface,
           }}
         >
-          {ask(explainer)}
-        </View>
-      )}
-      {/* At large text the card would run under the sheet and off the screen: a dialog that scrolls instead. */}
-      {explainer !== null && largeText && (
-        <Modal
-          testID="map-location-explainer-dialog"
-          transparent
-          statusBarTranslucent
-          navigationBarTranslucent
-          onRequestClose={() => explainer(false)}
-        >
-          <View
-            style={{
-              flex: 1,
-              justifyContent: 'center',
-              paddingHorizontal: edge * 2,
-              paddingTop: insets.top + edge,
-              paddingBottom: insets.bottom + edge,
-              backgroundColor: theme.colors.backdrop,
-            }}
-          >
-            <ScrollView
-              testID="map-location-explainer-scroll"
-              style={{
-                flexGrow: 0,
-                borderRadius: theme.radius.md,
-                backgroundColor: theme.colors.surface,
-              }}
-              contentContainerStyle={{ padding: edge, gap: edge }}
-            >
-              <View testID="map-location-explainer" style={{ gap: edge }}>
-                {ask(explainer)}
-              </View>
-            </ScrollView>
+          <AppText role="body">{t('pin.location_explainer')}</AppText>
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: edge }}>
+            <AppButton label={t('common.continue')} onPress={() => explainer(true)} />
+            <AppButton label={t('common.notNow')} variant="text" onPress={() => explainer(false)} />
           </View>
-        </Modal>
+        </View>
       )}
     </View>
   );

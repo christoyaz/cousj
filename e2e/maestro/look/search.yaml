@@ -50,21 +50,13 @@ tags:
 - tapOn: 'From · pickup point|From .*\. Change the pickup point'
 - extendedWaitUntil:
     visible:
-      id: 'pin.action|map-location-explainer'
+      id: 'pin.action'
     timeout: 30000
-# At large text the question is a dialog that hides the rest of the screen, and may come a moment later.
-- extendedWaitUntil:
-    visible:
-      id: 'map-location-explainer'
-    timeout: 8000
-    optional: true
 - runFlow:
     when:
       visible:
         id: 'map-location-explainer'
     commands:
-      - scrollUntilVisible:
-          element: 'Not now'
       - tapOn: 'Not now'
 - extendedWaitUntil:
     visible:

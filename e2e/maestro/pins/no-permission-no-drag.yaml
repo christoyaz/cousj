@@ -49,29 +49,9 @@ tags:
     id: 'app-bottom-sheet-handle'
 - tapOn:
     id: 'pin-use-my-location'
-# At large text the explainer is a dialog over the whole screen: it is answered before the sheet is touched.
-- runFlow:
-    when:
-      visible:
-        id: 'map-location-explainer-scroll'
-    commands:
-      - scrollUntilVisible:
-          element: 'Continue'
-      - tapOn: 'Continue'
-      - runFlow:
-          when:
-            visible: 'Don.t allow|Deny'
-          commands:
-            - tapOn: 'Don.t allow|Deny'
 # The full sheet would cover the map's explainer: back to the peek, answer it, then raise the sheet to read the notice.
 - tapOn:
     id: 'app-bottom-sheet-handle'
-# At large text the question is a dialog that hides the rest of the screen, and may come a moment later.
-- extendedWaitUntil:
-    visible:
-      id: 'map-location-explainer'
-    timeout: 8000
-    optional: true
 - runFlow:
     when:
       visible:
