@@ -2732,7 +2732,7 @@
   "help.q.danger": "What if I am in danger?",
   "help.a.danger": "CoUSJ does not monitor trips and calls nobody for you. If you feel unsafe, call 112 (police), 140 (Red Cross) or 125 (Civil Defence). Once you are safe, report the member.",
   "help.q.blockReport": "How do I block or report someone?",
-  "help.a.blockReport": "The person card of someone you have asked for a ride, who has asked you, or who shares a trip with you has Block and Report. A one-to-one chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.",
+  "help.a.blockReport": "The person card of your driver or your passenger, or of someone you have asked or who has asked you for a ride, has Block and Report. A one-to-one chat's ⋯ menu also has Report. Your Profile lists Blocked members and My reports.",
   "help.q.myData": "How do I get my data or delete my account?",
   "help.a.myData": "On your Profile, open Privacy centre. Download my data gives you a file, once a day. Delete my account deletes your account between the seventh and the tenth day, or later while a trip, a disputed seat, or a late arrival or no-show that can still be contested is not over.",
   "errors.invalid_state.driver_not_started": "Your driver hasn't started this trip in the app, so you can't end your ride here unless they typed your pickup code. When they tap Arrived, your ride ends too.",
