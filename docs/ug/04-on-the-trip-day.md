@@ -21,6 +21,18 @@ When a seat is accepted, a chat opens between the driver and the passenger. It l
 
 The **⋯** menu of a chat has **Report** for the other member; **Block** is on their person card (chapter 05).
 
+![The Chats tab](img/04-chats.png)
+
+_Test phone with fictitious data._
+
+![A chat between a passenger and a driver](img/04-chat.png)
+
+_Test phone with fictitious data._
+
+![The notifications list](img/04-notifications.png)
+
+_Test phone with fictitious data._
+
 ## 4.3 The driver's trip day
 
 Open the trip from **Trips** (or the notification). The screen shows the map and the next stop at the bottom.

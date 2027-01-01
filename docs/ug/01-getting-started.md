@@ -27,6 +27,10 @@ Good to know:
 
 > **Status.** Built on `main`: the welcome page, the hand-over to the browser and back, the "Signing you in" page, the update, maintenance and account-closed pages. Not seen on a phone yet; the real USJ page is connected only if USJ confirms it.
 
+![The welcome page with its sign-in button](img/01-welcome.png)
+
+_Test phone with fictitious data._
+
 ## 1.3 The first run: "Before you start"
 
 The first time you sign in, one page comes before the app: **Before you start**. It shows the terms and conditions (the community charter) in a box you can scroll, and two boxes to tick:
@@ -42,6 +46,10 @@ Then Home opens with a short sheet, **How CoUSJ works** (find or offer, request 
 
 > **Status.** Built on `main`: "Before you start", "About you" and the "How CoUSJ works" sheet. Not seen on a phone.
 
+![The community charter page](img/01-charter.png)
+
+_Test phone with fictitious data._
+
 ## 1.4 Before you drive
 
 If you only ride, you can skip this part. The first time you tap **Publish** on a trip, the app may stop you with one more page, **Before you drive**. Tick both statements, then **Confirm**, and publish again:
@@ -55,10 +63,22 @@ When you publish (after "Before you drive", if it came up), a sheet asks for you
 
 > **Status.** Built on `main`: the "Before you drive" page and the live-location consent sheet. The app also asks again at **Start trip** if a newer version of the notice needs your consent. What happens to your position during a trip is in chapter 04.
 
+![Before you drive, with its two statements to tick](img/01-before-you-drive.png)
+
+_Test phone with fictitious data._
+
 ## 1.5 Moving around
 
 In **Profile**, **Edit profile**, under **Your rides · only you see these**, you can save a **Home** point (and **Remove home point**). For a ride to a campus, it fills in your pickup when you search and your start when you offer a ride. Choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.
 
 Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home and on **Trips** opens your notifications.
+
+![The Profile tab of a made-up member](img/01-profile.png)
+
+_Test phone with fictitious data. To be retaken after the next app update._
+
+![The Edit profile page with faculty, campus and home point](img/01-edit-profile.png)
+
+_Test phone with fictitious data._
 
 Next: [02 · As a passenger](02-as-a-passenger.md) or [03 · As a driver](03-as-a-driver.md).

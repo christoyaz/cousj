@@ -49,6 +49,10 @@ An app cannot change your phone's permission by itself, so a notification or loc
 
 > **Built on `main`:** the page, both withdrawals and the links. The page shows the app's own consent state and does not read your phone's permission state yet.
 
+![The Consents page](img/05-consents.png)
+
+_Test phone with fictitious data._
+
 ## 5.3 The Privacy centre
 
 Open **Profile**, then **Privacy centre**. The rows are:
@@ -67,6 +71,10 @@ Open **Profile**, then **Privacy centre**. The rows are:
 4. **Privacy notice.** The full text, with its version and date.
 5. **Contact the data-protection contact.** Opens your mail app with the support address. The row shows only when the app has an address to show.
 6. **Delete my account**, in red, apart from the others (below).
+
+![The Privacy centre](img/05-privacy-centre.png)
+
+_Test phone with fictitious data._
 
 ### Download my data
 
@@ -117,5 +125,11 @@ Instead of the app you see **Account suspended** with the end date ("Until 12 De
 - **Settings** (Profile, then Settings): **Notifications** and **Location** show the phone's state and open the phone's settings; **Navigation app** remembers your choice (chapter 03); **Language** reads "English · More languages later" under the word "Language"; **Privacy notice**; **About** (version, build, commit and environment, the map credits and the open-source licences).
 - **Help & contact** (Profile; the welcome page shows a **Get help** link when sign-in fails): the questions first, each opening in place (chapter 09 has the same answers), then **Contact support** and **Report a problem with the app**. Both open your mail app with the support address; if the address could not be read, the page offers **Try again**. Help and About also say where to report a problem or a person: the demo address privacy@demo.usj.test, answered within 2 working days. The message holds your app version and a support code (such as `staging-android-abc1234`) and nothing about you: no name, e-mail, id or trip.
 - The **Community charter** is on Profile, and you accept it on your first run.
+
+![The Settings page](img/05-settings.png)
+
+_Test phone with fictitious data. To be retaken after the next app update._
+
+> **Picture to come:** Help & contact, after the next app update.
 
 Next: chapter 06, Extras.

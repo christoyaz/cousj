@@ -22,6 +22,20 @@ When the trip is published you can **Find passengers now** or **Add the return t
 
 > **Built on `main`:** the three pages, the route map on the review page, the publish, the "Trip is published" page. **Not built yet:** the instant booking row (an extra). The car and cost share rows are built but switched off (chapter 06).
 
+![Offer a ride, step 1: start, campus, day and times](img/03-publish.png)
+
+_Test phone with fictitious data._
+
+![Offer a ride, step 2: the number of seats](img/03-seats.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** the departure pin and step 3, the review. The screen shows a map, so it will be taken on a real phone.
+
+![The page that says the trip is published](img/03-published.png)
+
+_Test phone with fictitious data._
+
 ### Repeating trips
 
 Anyone who finds one of a repeating trip's dates sees which weekdays you make it.
@@ -42,6 +56,12 @@ Open a request to see who asks (name, **✓ Verified** mark if earned, their opt
 
 When you accept, the passenger is booked, a chat opens, and the passenger's other requests for the same day and direction are withdrawn.
 
+![Requests waiting for the driver’s answer](img/03-requests.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** one request with Accept and Decline. The screen shows a map, so it will be taken on a real phone.
+
 ### Find passengers and invite them
 
 On your trip page, **Find passengers** (also **Find passengers now** right after publishing) shows members who posted a request that fits. You see each one's approximate area, never the exact point, and "Adds about N min". Choose one and tap **Invite** with their name. If the stop would break your promise, the app asks **Invite anyway?**. The passenger then accepts or declines.
@@ -57,6 +77,12 @@ Open your trip from **Trips** (the **Driving** filter). From one hour before dep
 - **Cancel trip:** the sheet says how many passengers will be told, and whether the cancellation counts as late on your record. If it is late, you must choose a reason (car problem, emergency, illness, schedule change, other) and may add a few words that passengers see. Tap **Cancel trip** to confirm or **Keep my trip**. A cancellation less than 12 hours before departure with passengers booked counts as late.
 
 > **Built on `main`:** both screens. **Not built yet:** changing the pin.
+
+![My trips of a driver](img/03-my-trips.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** the driver’s trip page. The screen shows a map, so it will be taken on a real phone.
 
 ## 3.5 Navigate
 
