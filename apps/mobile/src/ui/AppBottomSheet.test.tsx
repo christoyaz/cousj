@@ -47,6 +47,39 @@ describe('sheetSnapPoints', () => {
     expect(half).toBeLessThan(full);
     expect(full).toBeLessThanOrEqual(640);
   });
+
+  // Run 53022163681 (320 x 569, text at 200 %): the trip's summary pushed all three heights to the whole page.
+  it('caps a summary that would take the whole page: the map stays, the heights stay apart', () => {
+    expect(sheetSnapPoints({ screen: 473, head: 96, insetTop: 0, bar: 185, peek: 414 })).toEqual([
+      285, // mid-screen: the summary scrolls from full
+      331, // halfway between the two
+      377, // under the back button and the attribution
+    ]);
+  });
+
+  it('always shows some of the summary over the bar, however short the page', () => {
+    const [peek] = sheetSnapPoints({ screen: 400, insetTop: 0, bar: 185, peek: 400 });
+    expect(peek).toBe(48 + 185 + 48);
+  });
+
+  // The normal text size: a summary that fits under the full height is fitted, as before.
+  it('leaves a summary that fits under full as it was', () => {
+    expect(sheetSnapPoints({ screen: 640, insetTop: 24, bar: 104, peek: 250 })).toEqual([
+      402, 403, 520,
+    ]);
+  });
+
+  // With the screen's own list nothing scrolls the summary, so full still has to hold it.
+  it('does not cap a summary that cannot scroll', () => {
+    const [peek, , full] = sheetSnapPoints({
+      screen: 640,
+      insetTop: 0,
+      bar: 104,
+      peek: 500,
+      scrolls: false,
+    });
+    expect([peek, full]).toEqual([638, 640]);
+  });
 });
 
 // Test content, not app copy
