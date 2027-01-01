@@ -10,7 +10,7 @@ On 31 Dec 2026 it holds 115 rows, 14 of them addendum rows (`ADD-*`): 9 marked d
 
 The generated matrix table (`tools/docs/rcm.ts`, design 09 §9.3) is not built yet.
 
-Until it is, the rows and their statuses are read in [`rcm.yaml`](../rcm.yaml).
+TODO(docs): the generated RCM table with current statuses (B105).
 
 ## B · Architecture decision records
 

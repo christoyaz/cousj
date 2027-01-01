@@ -6,7 +6,7 @@ Technical documentation brought up to main, blocking items (issue 1476, lane 2).
 
 ### Fixed
 
-- B105: the technical documentation no longer contradicts the repository on the generated catalogues, the offline trip card, the pricing switch, staging, the Expo build run, the iPhone simulator runs and the Maestro runs, and drops four spent TODOs.
+- B105: the technical documentation no longer contradicts the repository on the generated catalogues, the offline trip card, the pricing switch, staging, the Expo build run, the iPhone simulator runs and the Maestro runs, and drops three spent TODOs.
 
 ## AI-USAGE
 
