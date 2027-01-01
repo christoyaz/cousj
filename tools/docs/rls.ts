@@ -16,7 +16,7 @@ const TOPIC_WORDS = ['self', 'members', 'driver', 'passengers'];
 const who = (personas: string[]): string =>
   personas.length === 0 ? 'nobody' : personas.join(', ');
 
-function reads(table: TableRow): string {
+export function reads(table: TableRow): string {
   if (table.grants === 'none') return 'nobody (no client grant)';
   return Object.entries(table.rows ?? {})
     .map(
@@ -26,7 +26,7 @@ function reads(table: TableRow): string {
     .join('; ');
 }
 
-const narrowed = (table: TableRow): string =>
+export const narrowed = (table: TableRow): string =>
   Object.entries(table.columns ?? {})
     .map(([column, rule]) => `${span(column)}: ${who(rule.select)}`)
     .join('; ');

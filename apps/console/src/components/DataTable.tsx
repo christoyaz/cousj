@@ -28,6 +28,8 @@ export interface DataTablePage<Row> {
 export interface DataTableColumn<Row> {
   id: string;
   header: string;
+  /** A column of numbers sits to the right, header and cells. */
+  align?: 'end';
   cell: (row: Row) => ReactNode;
 }
 
@@ -97,7 +99,11 @@ export function DataTable<Row>({
           <thead>
             <tr className="border-b border-border bg-page text-xs text-muted-foreground">
               {columns.map((column) => (
-                <th key={column.id} scope="col" className="px-3 py-2 text-start font-semibold">
+                <th
+                  key={column.id}
+                  scope="col"
+                  className={`px-3 py-2 font-semibold ${column.align === 'end' ? 'text-end' : 'text-start'}`}
+                >
                   {column.header}
                 </th>
               ))}
@@ -130,7 +136,10 @@ export function DataTable<Row>({
               ? query.data.rows.map((row) => (
                   <tr key={rowKey(row)} className="border-b border-border">
                     {columns.map((column) => (
-                      <td key={column.id} className="px-3 py-2">
+                      <td
+                        key={column.id}
+                        className={column.align === 'end' ? 'px-3 py-2 text-end' : 'px-3 py-2'}
+                      >
                         {column.cell(row)}
                       </td>
                     ))}

@@ -281,3 +281,16 @@ it('frames the focus in the page under the ribbon, not in the whole window', asy
     want.zoom,
   );
 });
+
+describe('CampusesMap: the compass', () => {
+  it('places the compass where the screen asks, clear of its own buttons', async () => {
+    // MapLibre's ornament position is physical, as its camera padding is.
+    /* eslint-disable no-restricted-syntax */
+    await render({ compassPosition: { top: 64, right: 16 } });
+    expect(screen.getByTestId('maplibre-map', HIDDEN).props.compassPosition).toEqual({
+      top: 64,
+      right: 16,
+    });
+    /* eslint-enable no-restricted-syntax */
+  });
+});
