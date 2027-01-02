@@ -230,6 +230,8 @@ describe('what a flow is given', () => {
     ['e1/photo-and-car.yaml', 'features.vehicles'],
     ['e4/double-blind.yaml', 'features.ratings'],
     ['e5/emergency.yaml', 'features.urgence'],
+    ['e3/impact-alone.yaml', 'features.impact'],
+    ['notifications/types-off.yaml', 'features.notification_preferences'],
   ])('%s runs with %s switched on, after the reset', (flow, key) => {
     expect(flowSql(flow)).toBe(
       `update public.app_settings set value = 'true' where key = '${key}';\n`,
