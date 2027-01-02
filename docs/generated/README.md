@@ -47,6 +47,8 @@ The files in this folder today, each with the script that writes it (any other o
 | `erd.md`              | `tools/docs/erd.ts`           |
 | `licences.md`         | `tools/docs/licences.ts`      |
 | `notifications.md`    | `tools/docs/notifications.ts` |
+| `rcm.md`              | `tools/docs/rcm.ts`           |
+| `rcm/synthese.fr.md`  | `tools/docs/rcm.ts`           |
 | `rls-matrix.md`       | `tools/docs/rls.ts`           |
 | `rpc-catalogue.md`    | `tools/docs/rpc.ts`           |
 | `settings.md`         | `tools/docs/settings.ts`      |
