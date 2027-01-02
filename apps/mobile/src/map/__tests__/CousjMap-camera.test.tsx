@@ -3,13 +3,14 @@
 // under M17's fixed centre pin.
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import { createRef } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { renderWithI18n } from '../../test/render';
 import { CousjMap, type CousjMapHandle } from '../CousjMap';
 import type { MapUrls } from '../map-style';
 
 const mockEaseTo = jest.fn();
 const mockZoomTo = jest.fn();
+const mockFitBounds = jest.fn();
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual<object>('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -19,7 +20,11 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   return {
     Map: (props: Record<string, unknown>) => <View testID="maplibre-map" {...props} />,
     Camera: ({ ref }: { ref?: import('react').Ref<unknown> }) => {
-      useImperativeHandle(ref, () => ({ easeTo: mockEaseTo, zoomTo: mockZoomTo }));
+      useImperativeHandle(ref, () => ({
+        easeTo: mockEaseTo,
+        zoomTo: mockZoomTo,
+        fitBounds: mockFitBounds,
+      }));
       return <View testID="maplibre-camera" />;
     },
     UserLocation: () => <View testID="maplibre-user-location" />,
@@ -37,6 +42,7 @@ const HIDDEN = { includeHiddenElements: true };
 beforeEach(() => {
   mockEaseTo.mockClear();
   mockZoomTo.mockClear();
+  mockFitBounds.mockClear();
 });
 
 async function renderMap(onMoveEnd = jest.fn()) {
@@ -98,4 +104,75 @@ it('glides otherwise', async () => {
   const { handle } = await renderMap();
   await act(() => handle.current?.easeTo({ lat: 33.9, lng: 35.6 }));
   expect(mockEaseTo).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 300 }));
+});
+
+// The route framed above the sheet (issue 1418, publish-pin-7).
+const BOUNDS = [35.5, 33.8, 35.7, 34.0] as const;
+// The camera's ViewPadding keys are physical, as MapLibre names them.
+// eslint-disable-next-line no-restricted-syntax
+const pad = (bottom: number) => ({ top: 48, left: 48, right: 48, bottom });
+// The screen's room above the sheet, changed from the test.
+let setBottom: (bottom: number) => void = () => undefined;
+function Framed({ refit = true }: { refit?: boolean }) {
+  const [bottom, set] = useState(48);
+  useEffect(() => {
+    setBottom = set;
+  }, [set]);
+  return (
+    <CousjMap
+      center={{ lat: 33.9, lng: 35.6 }}
+      urls={URLS}
+      bounds={BOUNDS}
+      padding={pad(bottom)}
+      refit={refit}
+    />
+  );
+}
+const pan = (userInteraction: boolean) =>
+  fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'regionDidChange', {
+    nativeEvent: { center: [35.6, 33.9], zoom: 12, userInteraction },
+  });
+
+it('frames the box again when the room above the sheet is measured', async () => {
+  await renderWithI18n(<Framed />);
+  expect(mockFitBounds).not.toHaveBeenCalled();
+  await pan(false);
+  await act(() => setBottom(348));
+  expect(mockFitBounds).toHaveBeenCalledWith([...BOUNDS], { padding: pad(348), duration: 300 });
+});
+
+it('leaves the map where the member put it', async () => {
+  await renderWithI18n(<Framed />);
+  await pan(true);
+  await act(() => setBottom(348));
+  expect(mockFitBounds).not.toHaveBeenCalled();
+});
+
+it('never reframes a screen that did not ask', async () => {
+  await renderWithI18n(<Framed refit={false} />);
+  await act(() => setBottom(348));
+  expect(mockFitBounds).not.toHaveBeenCalled();
+});
+
+it('fits the route on demand, above the sheet as it stands', async () => {
+  const handle = createRef<CousjMapHandle>();
+  await renderWithI18n(
+    <CousjMap
+      ref={handle}
+      center={{ lat: 33.9, lng: 35.6 }}
+      urls={URLS}
+      bounds={BOUNDS}
+      padding={pad(48)}
+    />,
+  );
+  await act(() => handle.current?.fitRoute(pad(500)));
+  expect(mockFitBounds).toHaveBeenCalledWith([...BOUNDS], { padding: pad(500), duration: 300 });
+});
+
+it('frames the box once more when the map has loaded: an earlier move is dropped on Android', async () => {
+  await renderWithI18n(<Framed />);
+  await act(() => setBottom(348));
+  mockFitBounds.mockClear();
+  await fireEvent(screen.getByTestId('maplibre-map', HIDDEN), 'didFinishLoadingMap');
+  expect(mockFitBounds).toHaveBeenCalledWith([...BOUNDS], { padding: pad(348), duration: 300 });
 });

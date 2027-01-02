@@ -10,13 +10,16 @@
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime, pickupRange } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
+import type { CousjMapHandle } from '../../../map/CousjMap';
+import { useFramePadding, usePageHeight } from '../../../map/frame-padding';
+import { MapButtons } from '../../../map/MapButtons';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -94,7 +97,13 @@ export function PassengerDayScreen({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const map = useRef<CousjMapHandle>(null);
+  const pageHeight = usePageHeight();
+  const topCover = insets.top + tokens.space['2'] + tokens.size.touchMin;
+  // Below the floating Back, above the sheet as measured.
+  const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   const day = passengerDay(trip, now);
   const edge = tokens.layout.gutter;
   const route = useMemo(
@@ -235,6 +244,7 @@ export function PassengerDayScreen({
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {campusAt === undefined ? null : (
         <RouteMap
+          ref={map}
           route={route}
           {...(departure === undefined ? {} : { departure })}
           {...(myPoint === undefined ? {} : { myStop: myPoint })}
@@ -245,10 +255,19 @@ export function PassengerDayScreen({
             code,
             ...(campusBy === null ? { shortName: trip.campus.shortName } : {}),
           }}
+          padding={padding}
           attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />
       )}
+      {campusAt !== undefined ? (
+        <MapButtons
+          map={map}
+          mapHeight={pageHeight}
+          topCover={topCover}
+          sheetHeight={sheetHeight}
+        />
+      ) : null}
       <View
         style={{
           position: 'absolute',
@@ -268,7 +287,10 @@ export function PassengerDayScreen({
       <AppBottomSheet
         name={t('sheet.name.tripDay.a11y')}
         testID="tripday.sheet"
-        onIndexChange={(_index, height) => setSheetHeight(height)}
+        onIndexChange={(index, height) => {
+          setSheetHeight(height);
+          setSheetIndex(index);
+        }}
         peek={
           <View style={{ paddingBottom: theme.space['3'], gap: theme.space['2'] }}>
             <OfflineNotice />

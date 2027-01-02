@@ -69,6 +69,7 @@ function Results({ search }: { search: FindSearch }) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const { query, retry } = useSearchTrips(search.query);
   const [posting, setPosting] = useState(false);
   const [posted, setPosted] = useState(false);
@@ -164,6 +165,7 @@ function Results({ search }: { search: FindSearch }) {
           <TripRouteMap
             data={map}
             sheetHeight={sheetHeight}
+            sheetIndex={sheetIndex}
             topCover={top + theme.space['2'] + tokens.size.touchMin}
           />
         </View>
@@ -185,7 +187,10 @@ function Results({ search }: { search: FindSearch }) {
           retry();
         }}
         onHelp={() => router.push('/help')}
-        onSheetHeight={setSheetHeight}
+        onSheetHeight={(height, index) => {
+          setSheetHeight(height);
+          setSheetIndex(index);
+        }}
         onAlertMe={
           alert.offered
             ? () => {

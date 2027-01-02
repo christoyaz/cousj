@@ -78,7 +78,7 @@ export interface SearchResultsScreenProps {
   onAlertMe?: () => void;
   alerting?: boolean;
   /** The height the sheet rests at, in dp, each time it changes: the route gives it to the map (§4.9). */
-  onSheetHeight?: (height: number) => void;
+  onSheetHeight?: (height: number, index: 0 | 1 | 2) => void;
   onRetry: () => void;
   /** Get help under the error: opens the help screen (M67). */
   onHelp: () => void;
@@ -228,7 +228,7 @@ export function SearchResultsScreen({
       scrolls={false}
       onIndexChange={(index, height) => {
         setSheetAt(index);
-        onSheetHeight?.(height);
+        onSheetHeight?.(height, index);
       }}
       peek={peek}
       peekOnly={

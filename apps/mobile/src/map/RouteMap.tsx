@@ -19,10 +19,10 @@ import {
   type PressEventWithFeatures,
   type ViewPadding,
 } from '@maplibre/maplibre-react-native';
-import { useMemo } from 'react';
+import { useMemo, type Ref } from 'react';
 import { useWindowDimensions, type NativeSyntheticEvent } from 'react-native';
 import { useAppTheme } from '../theme/theme';
-import { CousjMap, type LatLng } from './CousjMap';
+import { CousjMap, type CousjMapHandle, type LatLng } from './CousjMap';
 import { MARKER_IMAGES } from './marker-images';
 import {
   AREA_LAYER_IDS,
@@ -115,6 +115,8 @@ export interface RouteMapProps {
   urls?: MapUrls;
   locationPorts?: MapLocationPorts;
   testID?: string;
+  /** The camera, for the screen's map buttons. */
+  ref?: Ref<CousjMapHandle>;
 }
 
 const SOURCE_OF: Record<RouteLayerId, 'cousj-route' | 'cousj-campus' | 'cousj-markers'> = {
@@ -189,6 +191,7 @@ export function RouteMap({
   urls,
   locationPorts,
   testID = 'route-map',
+  ref,
 }: RouteMapProps) {
   const theme = useAppTheme();
   const { fontScale } = useWindowDimensions();
@@ -272,6 +275,8 @@ export function RouteMap({
       center={campus.at}
       bounds={bounds}
       padding={padding}
+      refit
+      {...(ref === undefined ? {} : { ref })}
       urls={urls}
       attributionBottom={attributionBottom}
       {...(locationPorts ? { locationPorts } : {})}

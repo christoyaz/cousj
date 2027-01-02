@@ -96,10 +96,20 @@ jest.mock('../useTripTopic', () => ({
 }));
 const mockMapStops = jest.fn<undefined, [number]>();
 const mockMapChips = jest.fn<undefined, [string[]]>();
+const mockMapPadding = jest.fn<undefined, [{ top: number; bottom: number } | undefined]>();
 jest.mock('../../../map', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    RouteMap: ({ stops, chips }: { stops: unknown[]; chips: { text: string }[] }) => {
+    RouteMap: ({
+      stops,
+      chips,
+      padding,
+    }: {
+      stops: unknown[];
+      chips: { text: string }[];
+      padding?: { top: number; bottom: number };
+    }) => {
+      mockMapPadding(padding);
       mockMapStops(stops.length);
       mockMapChips(chips.map((chip) => chip.text));
       return <View testID="route-map" />;
@@ -296,6 +306,23 @@ describe('TripDayRoute', () => {
     });
     // The trip is read again after the tap.
     await waitFor(() => expect(calls('get_trip')).toHaveLength(2));
+  });
+
+  it('frames the map below the floating Back and above the sheet (issue 1418)', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    // 48 dp around the route, the floating Back above it and the sheet below it.
+    const padding = mockMapPadding.mock.lastCall?.[0];
+    expect(padding?.top).toBe(104);
+    expect(padding?.bottom).toBeGreaterThan(48);
+  });
+
+  it('has zoom and whole-route buttons on its map (05 M36, S0-66)', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    for (const name of ['Zoom in', 'Zoom out', 'Show the whole route']) {
+      expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+    }
   });
 
   it('numbers the drop-offs on the map of a trip from the campus', async () => {

@@ -62,6 +62,8 @@ export interface CousjMapHandle {
    * permission is not there yet, and centres the camera on it. The position is handed to the camera and not kept by us.
    */
   locate: () => Promise<LocateOutcome>;
+  /** Frames `bounds` again, inside the padding given (the sheet as it stands) or the map's own. */
+  fitRoute: (padding?: ViewPadding) => void;
 }
 
 const MIN_ZOOM = 5;
@@ -77,6 +79,8 @@ export interface CousjMapProps {
   bounds?: GeoBounds | null;
   /** Where the screen's sheet and buttons cover the map, so the framed box stays in the part left free. */
   padding?: ViewPadding;
+  /** Frames the box again when it or the padding changes, until the member moves the map (the route map). */
+  refit?: boolean;
   /** A tap on the map: the point, for placing a pin by hand. */
   onPress?: (point: LatLng) => void;
   /** Where the map came to rest after a move (a pan, a zoom, or the camera's own move). */
@@ -121,6 +125,7 @@ export function CousjMap({
   zoom = 13,
   bounds,
   padding,
+  refit = false,
   onPress,
   onMoveEnd,
   ref,
@@ -151,6 +156,8 @@ export function CousjMap({
   const cameraMs = theme.animation.scale === 0 ? 0 : CAMERA_MS;
   // The zoom the map rests at, for the zoom buttons
   const restingZoom = useRef(zoom);
+  // The member has moved the map: it is theirs until they ask for the route again.
+  const moved = useRef(false);
   const [access, setAccess] = useState<MapLocationAccess | null>(null);
   // The explainer's answer, while it is on screen
   const [explainer, setExplainer] = useState<((go: boolean) => void) | null>(null);
@@ -206,9 +213,18 @@ export function CousjMap({
         });
       },
       zoomBy: (delta) => {
+        moved.current = true;
         const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, restingZoom.current + delta));
         restingZoom.current = next;
         camera.current?.zoomTo(next, { duration: cameraMs });
+      },
+      fitRoute: (around) => {
+        if (!bounds) return;
+        moved.current = false;
+        camera.current?.fitBounds([...bounds], {
+          padding: around ?? padding,
+          duration: cameraMs,
+        });
       },
       locate: async () => {
         const before = hidings.current;
@@ -225,8 +241,20 @@ export function CousjMap({
         return outcome;
       },
     }),
-    [locationPorts, showExplainer, cameraMs],
+    [locationPorts, showExplainer, cameraMs, bounds, padding],
   );
+
+  // The camera takes `bounds` and `padding` once, as it mounts. A sheet measured after that, or a route that
+  // changes, is framed here.
+  const frame = JSON.stringify([bounds, padding]);
+  const framed = useRef<string | null>(null);
+  useEffect(() => {
+    if (mapStyle === null || framed.current === frame) return;
+    const first = framed.current === null;
+    framed.current = frame;
+    if (first || !refit || moved.current || !bounds) return;
+    camera.current?.fitBounds([...bounds], { padding, duration: cameraMs });
+  }, [frame, mapStyle, refit, bounds, padding, cameraMs]);
 
   useEffect(() => {
     if (mapStyle === null || !askLocation) return;
@@ -258,11 +286,18 @@ export function CousjMap({
             const [lng, lat] = event.nativeEvent.lngLat;
             onPress?.({ lat, lng });
           }}
-          onDidFinishLoadingMap={() => onLoadState?.('loaded')}
+          onDidFinishLoadingMap={() => {
+            // Android drops a camera move made before the map is ready.
+            if (refit && bounds && !moved.current) {
+              camera.current?.fitBounds([...bounds], { padding, duration: cameraMs });
+            }
+            onLoadState?.('loaded');
+          }}
           onDidFailLoadingMap={() => onLoadState?.('failed')}
           onRegionDidChange={(event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
             const { center: rest, zoom: restZoom } = event.nativeEvent;
             restingZoom.current = restZoom;
+            if (event.nativeEvent.userInteraction) moved.current = true;
             onMoveEnd?.({ lat: rest[1], lng: rest[0] });
           }}
           testID="maplibre-map"

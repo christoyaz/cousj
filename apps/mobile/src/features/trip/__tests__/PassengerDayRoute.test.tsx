@@ -281,6 +281,23 @@ describe('TripDayRoute for a booked passenger', () => {
       ]);
     });
 
+    it('frames the map above the sheet (publish-pin-7)', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      // 48 dp around the route, the floating Back above it and the sheet below it.
+      const padding = mockMapProps['padding'] as { top: number; bottom: number };
+      expect(padding.top).toBe(104);
+      expect(padding.bottom).toBeGreaterThan(48);
+    });
+
+    it('has zoom and whole-route buttons on the map (05 M36, S0-66)', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      for (const name of ['Zoom in', 'Zoom out', 'Show the whole route']) {
+        expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+      }
+    });
+
     it('writes no campus chip on the way home', async () => {
       mockTrip = page({ direction: 'from_campus' });
       await renderWithI18n(<TripDayRoute />);

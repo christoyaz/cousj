@@ -77,7 +77,7 @@ export interface TripDetailSheetProps {
    */
   stops?: ProspectStops;
   /** The height the sheet rests at, in dp, each time it changes: the page gives it to the map (§4.9). */
-  onSheetHeight?: (height: number) => void;
+  onSheetHeight?: (height: number, index: 0 | 1 | 2) => void;
   /** The route's word about the page itself (05 §4.1 S-ERR), in the sheet's head. */
   notice?: ReactNode;
   /** The trip's car line, under the driver row (05 M26; X1). */
@@ -201,7 +201,7 @@ export function TripDetailSheet({
       name={t('sheet.name.trip.a11y')}
       peekLead={{ node: lead, height: TITLE_HEIGHT }}
       peek={peek}
-      onIndexChange={(_index, height) => onSheetHeight?.(height)}
+      onIndexChange={(index, height) => onSheetHeight?.(height, index)}
       bar={
         primary === null ? (
           // No action for this seat: the sheet still sits above the bottom inset, as over a bar.
