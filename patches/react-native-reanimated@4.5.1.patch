@@ -219,10 +219,18 @@ index 0000000000000000000000000000000000000000..b33ace8d6112978c9f1d57b45bf65263
 +#define SHEETLOG(...) __android_log_print(ANDROID_LOG_INFO, "SHEETLOG", __VA_ARGS__)
 +#endif
 diff --git a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
-index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..4368e1d15a4e72096ae4f411f28766e4e56f8d7a 100644
+index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..02faad0e1136301a4f9d8460b67fb30dc0ea0e21 100644
 --- a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
 +++ b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
-@@ -43,6 +43,7 @@ class NodesManager(
+@@ -20,6 +20,7 @@ import java.util.ArrayList
+ import java.util.concurrent.ConcurrentLinkedQueue
+ import java.util.concurrent.atomic.AtomicBoolean
+ 
++@OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
+ class NodesManager(
+     context: ReactApplicationContext,
+ ) : EventDispatcherListener {
+@@ -43,6 +44,7 @@ class NodesManager(
      private var lastFrameTimeMs = 0.0
      private var mFabricUIManager: FabricUIManager
      private val mDrawPassDetector: DrawPassDetector
@@ -230,7 +238,7 @@ index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..4368e1d15a4e72096ae4f411f28766e4
  
      private var mNativeProxy: NativeProxy? = null
  
-@@ -70,6 +71,7 @@ class NodesManager(
+@@ -70,6 +72,7 @@ class NodesManager(
          mNativeProxy = NativeProxy(context, this)
          mFabricUIManager = uiManager as FabricUIManager
          mFabricUIManager.eventDispatcher.addListener(this)
@@ -238,7 +246,7 @@ index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..4368e1d15a4e72096ae4f411f28766e4
      }
  
      fun invalidate() {
-@@ -81,6 +83,7 @@ class NodesManager(
+@@ -81,6 +84,7 @@ class NodesManager(
          mDrawPassDetector.invalidate()
  
          mFabricUIManager.eventDispatcher.removeListener(this)
@@ -248,10 +256,10 @@ index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..4368e1d15a4e72096ae4f411f28766e4
      fun onHostPause() {
 diff --git a/android/src/main/java/com/swmansion/reanimated/SheetLog.kt b/android/src/main/java/com/swmansion/reanimated/SheetLog.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..5d5307708d85d6960b3a260db8bcbc46579d8051
+index 0000000000000000000000000000000000000000..dbd5ef63b81deed7607bb198fe367d1a89d2d7ac
 --- /dev/null
 +++ b/android/src/main/java/com/swmansion/reanimated/SheetLog.kt
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,58 @@
 +package com.swmansion.reanimated
 +
 +import android.util.Log
@@ -261,8 +269,10 @@ index 0000000000000000000000000000000000000000..5d5307708d85d6960b3a260db8bcbc46
 +import com.facebook.react.bridge.UIManager
 +import com.facebook.react.bridge.UIManagerListener
 +import com.facebook.react.R as ReactR
++import com.facebook.react.common.annotations.UnstableReactNativeAPI
 +
 +/** Throwaway (never merged): the real place of the sheet's body after each mount, read from the Android views. */
++@OptIn(UnstableReactNativeAPI::class)
 +class SheetLog(
 +    private val context: ReactApplicationContext,
 +) : UIManagerListener {
