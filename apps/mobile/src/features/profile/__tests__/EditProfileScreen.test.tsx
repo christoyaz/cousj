@@ -32,7 +32,7 @@ describe('EditProfileScreen (M44)', () => {
     expect(StyleSheet.flatten(avatar.props.style)).toMatchObject({ width: 80, height: 80 });
   });
 
-  it('closes each locked row with a hairline inside the gutters, the rows 57 dp apart', async () => {
+  it('closes each locked row with a hairline inside the gutters, the rows close together', async () => {
     await renderWithI18n(<EditProfileScreen {...MAYA} />);
     for (const name of ['Full name, Maya Khoury', 'USJ e-mail, maya.khoury@net.demo.usj.test']) {
       const row = screen.getByLabelText(name);

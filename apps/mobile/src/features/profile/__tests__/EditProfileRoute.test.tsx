@@ -116,7 +116,7 @@ const holds = (title: 'Faculty' | 'Campus', name: string) =>
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 describe('EditProfileRoute: M44', () => {
-  it('names a campus by its short name, as every other screen does', async () => {
+  it('names a campus by its short name, as the board does', async () => {
     mockCampuses = {
       status: 'ready',
       campuses: [{ id: CAMPUS, name: 'Testing Science Campus', short_name: 'TSC Testing' }],
