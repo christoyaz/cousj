@@ -138,6 +138,17 @@ describe('the SQL', () => {
     expect(own).toContain('insert into public.notifications');
     expect(own).not.toContain('private.emit');
   });
+
+  it('gives every seeded inbox row the departure time, so its second line shows (issue 1418, list I 16)', () => {
+    const own = extrasSql(plan, WED);
+    const rows = own.split('insert into public.notifications').slice(1);
+    expect(rows).toHaveLength(2);
+    for (const insert of rows) {
+      expect(insert).toContain(
+        `'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`,
+      );
+    }
+  });
 });
 
 describe('home points', () => {
