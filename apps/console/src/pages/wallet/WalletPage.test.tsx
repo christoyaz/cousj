@@ -35,7 +35,7 @@ function setup({
     value: on,
     value_schema: { type: 'boolean' },
     editable: false,
-    group: 'member',
+    group: 'wallet',
     phase: 'X6',
     description_key: null,
     version: 1,
@@ -47,7 +47,13 @@ function setup({
       abortSignal: (signal: AbortSignal) => {
         if (name === 'admin_list_settings') {
           reads += 1;
-          return Promise.resolve(read?.(reads) ?? ok([row()]));
+          // As the server does: a named group returns that group's rows only (the key's prefix).
+          const { p_group: group } = args as { p_group?: string };
+          return Promise.resolve(read?.(reads) ?? ok([row()])).then((answer) =>
+            answer.error === null && group !== undefined
+              ? ok((answer.data as { group: string }[]).filter((r) => r.group === group))
+              : answer,
+          );
         }
         writes.push(args);
         return Promise.resolve(write(signal, writes.length)).then((answer) => {
@@ -133,7 +139,7 @@ describe('the wallet page', () => {
     value: true,
     value_schema: { type: 'boolean' },
     editable: false,
-    group: 'member',
+    group: 'wallet',
     phase: 'X6',
     description_key: null,
     version: 1,
