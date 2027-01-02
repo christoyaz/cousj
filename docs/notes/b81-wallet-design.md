@@ -23,3 +23,12 @@ Documents and boards only.
 | --------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | Thu 24 Dec 2026 | B81 | Claude: every amount reads "(test)"; amounts are `*_minor`; new enum values get their own migration; no build step turns a wallet flag on.                 | `docs/design/review-log.md`, X6 |
 | Sat 2 Jan 2027  | B81 | Claude: only the parts of the 24 Dec pass that match the built small wallet are kept as decisions; the rest is marked not built. The signature stays owed. | `docs/design/review-log.md`, X6 |
+
+## steps-status
+
+```yaml
+steps:
+  B81:
+    status: in-progress
+    notes: 'Design and boards on main, cut to what was built; signature and hallway test owed.'
+```

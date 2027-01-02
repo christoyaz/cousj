@@ -903,7 +903,7 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 
 ### 9.15 Wallet: overview, kill switch, limits (X6, admin)
 
-*As built (noted Sat 2 Jan 2027):* the console page is the switch of paid rides only, and no build step turns
+*As built (noted Sat 2 Jan 2027):* the console page is the off switch of paid rides only, and no build step turns
 `features.wallet` on (`docs/design/review-log.md`, X6-6). This replaces "set by the X6 step's migration" below.
 
 **Header:** « MODE TEST — fictitious money (MockWallet) » whenever the provider is the mock (R-14).

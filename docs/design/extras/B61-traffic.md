@@ -5,8 +5,13 @@ Rewritten Sat 26 Dec 2026. The student wants X2, so B64, B66 and B67 stay on the
 06 §9.10 or DS-X2-1, those stay as written until that yes, and are then corrected in the pull request that builds
 the part.
 
-**As of Sat 2 Jan 2027:** nothing of this page is built and the student has not said yes; `traffic.provider` is
-`none`. The sizes, dates and "the wallet is being built" below are those of 26 Dec and are not re-estimated.
+**As of Sat 2 Jan 2027:** the student has not said yes to this page, and one thing near it is built: on 27 Dec the
+student's side chose a button that opens Google Maps' traffic layer on the trip's campus only (decisions log, B64),
+behind `features.live_traffic`, off. Its privacy words were approved on 28 Dec
+(`docs/sd/published/approved-words-28dec.md`, T). So part (c) below, with its route view, Waze, `traffic.own` and its
+sentence, is only a proposal beyond that button, and build part 3 and question 1 are to be read that way. No
+`traffic.*` setting row exists; the code always uses the provider `none`. Sizes, dates and "the wallet is being built"
+are those of 26 Dec and are not re-estimated.
 
 ## Why no outside provider
 
@@ -74,7 +79,7 @@ provider ever appears, 04 §3.6 applies again.
 
 ## Where this differs from the design
 
-`traffic.*` settings are staff-only today (06 §9.10); the switches here must be readable by members. CLAUDE.md puts
+`traffic.*` settings are staff-only as designed (06 §9.10); the switches here must be readable by members. CLAUDE.md puts
 X2 behind `traffic.provider`; this version needs its own switches. Both are corrected when the first part is built.
 
 ## Privacy
@@ -114,7 +119,7 @@ are estimates of changed lines. "Critical" means two review rounds.
 | 5 | B64 | Live pace server: pace table, `report_live_pace`, the snapshot and purge job, `traffic.own_live` and the minimum, inventory, matrices, pgTAP; `get_trip_traffic` gains the word. Critical | 500 | 1 |
 | 6 | B64 | Phone: the 10-minute window, sending it, the line on M26 and M36. Critical (live location) | 350 | 5 |
 | 7 | B64 | Privacy and live-location texts for b; drivers accept the new version with the built re-ask. **The student approves the text**. Critical | 150 | 6; before `traffic.own_live` is on |
-| 8 | B66 | Console: the `traffic.*` rows already appear in App settings; add labels and range rules | 80 | 5 |
+| 8 | B66 | Console: seed the `traffic.*` rows and add labels and range rules in App settings | 80 | 5 |
 | 9 | B67 | Mini-gate: core suite green, no new coordinate stored or sent (test), under the minimum shows nothing (test), `deps/g-x2`, docs, clip. The `v0.5.0` tag is the student's | 150 | 1 to 8 |
 
 About 2,300 lines in 9 pull requests, 6 of them critical. **Smaller X2 (a and c):** parts 1 to 4, 8 and 9, about

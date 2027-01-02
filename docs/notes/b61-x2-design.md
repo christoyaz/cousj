@@ -1,6 +1,6 @@
 # b61-x2-design
 
-X2's design pass. Documents only; nothing of X2 is built and `traffic.provider` stays `none`.
+X2's design pass. Documents only; of X2, only the See live traffic button is built (B64, switched off).
 
 ## CHANGELOG
 
@@ -21,3 +21,12 @@ X2's design pass. Documents only; nothing of X2 is built and `traffic.provider` 
 | Date            | Id  | Decision                                                                                                                                                                                                                                  | Recorded in full                  |
 | --------------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | Sat 26 Dec 2026 | B61 | Decided by Claude (design, waiting for that yes): the live pace is a warning word only and changes no ETA; one combined ratio per campus and direction from at least 3 drivers, redone every 5 minutes and removed when fewer contribute. | docs/design/extras/B61-traffic.md |
+
+## steps-status
+
+```yaml
+steps:
+  B61:
+    status: planned
+    notes: 'The own-traffic design is on main (docs/design/extras/B61-traffic.md); no building beyond the B64 button before the student says yes.'
+```

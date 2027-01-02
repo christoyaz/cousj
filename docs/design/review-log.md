@@ -414,8 +414,8 @@ which is a draft and has not passed), with `features.wallet` and `wallet.enabled
 pass that still holds, and says where the code differs. The card was not re-run.
 
 **Boards drawn on 24 Dec** (07 §12.6 item 4, S0-161), default state only, in `docs/design/screens`: M53, M54, M55,
-M55b, M56b (Android), C16 and C17 (web). They show the full design. Only the held amounts (M54) and history (M55)
-screens exist in the app; top-up (M53), the entry detail (M55b), withdrawal (M56b), Payment disputes (C16) and the
+M55b, M56b (Android), C16 and C17 (web). They show the full design. Of these seven, only the held amounts (M54) and history (M55)
+screens exist in the app (the Wallet screen, M51, is built too and already had a board); top-up (M53), the entry detail (M55b), withdrawal (M56b), Payment disputes (C16) and the
 booking's journals (C17) are not built.
 
 ### Decisions, as they stand
@@ -425,8 +425,8 @@ and every amount reads "(test)" (08 W-4, 05 §5.I, 06 R-14). The visible English
 student's S0-132 boards); « MODE TEST » in the older text names the same marker.
 
 **X6-2 · Call shapes.** Amounts are `*_minor`, never `*_cents`, and the only provider value is `mock`. As built,
-`get_wallet_summary()` returns `available_minor`, `held_minor`, `currency` and `test_mode` (no pending withdrawal, no
-limits), and `list_wallet_history(p_cursor)` takes no filter. The fuller summary and the top-up and withdrawal calls
+`get_wallet_summary()` returns `eligible`, `paid_rides`, `available_minor`, `held_minor`, `currency` and `test_mode`
+(no pending withdrawal, no limits), and `list_wallet_history(p_cursor)` takes no filter. The fuller summary and the top-up and withdrawal calls
 are not built.
 
 **X6-3 · M55's filter** as one text button that opens a menu (S0-131) is not built: the history is one list.

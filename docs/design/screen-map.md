@@ -14,7 +14,7 @@ Maps every screen ID of 05 (mobile, `M01`–`M71` with the `b` variants and `M02
 | Which board governs | A screen drawn on several boards follows the latest section's board, since later decisions amend earlier ones (00-DESIGN-INDEX). A frame whose state a later board redraws, or whose rule a later decision replaced, is held back in `held-back/superseded/`. A frame that stays the only drawing of its state but shows a detail a source overrides stays in `screens/`, and the section "Drawn details that a source overrides" says which source wins |
 | IDs added by this map | `M06b` About you (S0-141), `M15b` Your impact (S0-130), `M43b` push on the lock screen (S0-122). 05 gives a `b` ID to a screen that belongs to its base screen; M05b stays retired and reserved. None was used before (searched in `docs/` and the canvas sources) |
 | Not exported | Never cut: S2-Map's two Home map frames (zoom 11.7 and 8.7, with "Header zone" and "card zone" placeholders: map references); S3-Shell's "Home: the bell only (H3)" and "Already decided, for checking" (crops of the top of the screen, S0-62); the canvas page "Layout drafts" (12 `Draft-*` boards drawn for S0-23, index line 1314: the four `Draft-Home*` boards are the Home options that S0-31 settled (line 1336) and section 5's boards redrew; the eight `Draft-Map*` boards are "historical boards left as drawn" by S0-66, line 1371); the canvas page "First screens" (S0-17's first hi-fi screens, line 1299: `Screen-M23-Results` and `Screen-M26-TripDetail`, left as drawn by S0-66, and `Screen-M11-Home`, "the historical M11 board" of S0-59, line 1364, which 07 line 1472 says "is not edited"; sections 5 and 6 replaced all three); the "Flows" page; the Foundations pages, Brand and the cover (not surveyed frame by frame). S1-People, S2-Cards, S2-Logo, S3-ArrivalFit, S3-CardArrival and S3-CardDetails have no phone artboards |
-| No artboard, screen still live | M02-D, M53, M54, M55, M55b, M56b, M60, M62b, M63b, M66b, M68, C00, C04, C14, C16, C17 |
+| No artboard, screen still live | M02-D, M60, M62b, M63b, M66b, M68, C00, C04, C14 |
 | Drawn on another screen's artboard | C10 (with C09) |
 | Drawn, every frame held back | M46, M47, M61 (see their rows) |
 | No artboard, retired or merged (nothing to draw) | M04, M05, M05b, M18, M25, M33, M34 |
@@ -81,12 +81,12 @@ Maps every screen ID of 05 (mobile, `M01`–`M71` with the `b` variants and `M02
 | M50 | Emergency (« Urgence ») | X5 | `(public)/emergency.tsx` (modal) | S11-Safety | [`M50-default-android.png`](screens/M50-default-android.png)<br>[`M50-default-ios.png`](screens/M50-default-ios.png) |  |
 | M51 | Wallet | X6 | `(app)/wallet/index.tsx` | S12-Wallet | [`M51-default-android.png`](screens/M51-default-android.png)<br>[`M51-default-ios.png`](screens/M51-default-ios.png) | S0-132 (index line 1440): the balance in a navy card with a small TEST MODE label inside it. The amounts lack "(test)": see "Drawn details that a source overrides". |
 | M52 | Top up | X6 | `(app)/wallet/top-up/index.tsx` | S12-Wallet | [`M52-default-android.png`](screens/M52-default-android.png)<br>[`M52-default-ios.png`](screens/M52-default-ios.png) | The banner reads "TEST MODE · no real money" and the amounts lack "(test)": see "Drawn details that a source overrides". |
-| M53 | Top-up status | X6 | `(app)/wallet/top-up/[topupId].tsx` | **no artboard** | — |  |
-| M54 | Held amounts | X6 | `(app)/wallet/holds.tsx` | **no artboard** | — |  |
-| M55 | History | X6 | `(app)/wallet/history/index.tsx` | **no artboard** | — |  |
-| M55b | History entry | X6 | `(app)/wallet/history/[entryId].tsx` | **no artboard** | — |  |
+| M53 | Top-up status | X6 | `(app)/wallet/top-up/[topupId].tsx` | [`M53-default-android.png`](screens/M53-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| M54 | Held amounts | X6 | `(app)/wallet/holds.tsx` | [`M54-default-android.png`](screens/M54-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| M55 | History | X6 | `(app)/wallet/history/index.tsx` | [`M55-default-android.png`](screens/M55-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| M55b | History entry | X6 | `(app)/wallet/history/[entryId].tsx` | [`M55b-default-android.png`](screens/M55b-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
 | M56 | Withdraw | X6 | `(app)/wallet/withdraw/index.tsx` | S12-Wallet | [`M56-default-android.png`](screens/M56-default-android.png) | The banner reads "TEST MODE · no real money" and the amounts lack "(test)": see "Drawn details that a source overrides". |
-| M56b | Withdrawal status | X6 | `(app)/wallet/withdraw/[withdrawalId].tsx` | **no artboard** | — |  |
+| M56b | Withdrawal status | X6 | `(app)/wallet/withdraw/[withdrawalId].tsx` | [`M56b-default-android.png`](screens/M56b-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
 | M57 | "How is this calculated?" | X3 | `(app)/trip/[tripId]/price.tsx` (sheet) | S12-Price | [`M57-default-android.png`](screens/M57-default-android.png)<br>[`M57-default-ios.png`](screens/M57-default-ios.png) | The fuel line's source reads "Official price, …", built as "Official fuel price, …": see "Drawn details that a source overrides". |
 | M58 | Privacy centre | Core | `(account)/privacy/index.tsx` | S11-Privacy | [`M58-default-android.png`](screens/M58-default-android.png)<br>[`M58-default-ios.png`](screens/M58-default-ios.png) |  |
 | M59 | Consents | Core | `(account)/privacy/consents.tsx` | S11-Privacy | [`M59-default-android.png`](screens/M59-default-android.png) |  |
@@ -126,8 +126,8 @@ Maps every screen ID of 05 (mobile, `M01`–`M71` with the `b` variants and `M02
 | C13 | Vehicle review | X3 | `/vehicles/review` | S13-Ops | [`C13-default-web.png`](screens/C13-default-web.png) | No « MODE TEST » banner (see C11). |
 | C14 | Stats and Impact USJ | X3, X7 | `/stats` | **no artboard** | — |  |
 | C15 | Wallet: overview, kill switch, limits | X6 | `/wallet` | S13-Ops | [`C15-default-web.png`](screens/C15-default-web.png) | Shows a small "TEST MODE" chip, not 06 §8.1's « MODE TEST — fictitious money » banner (see C11), and "$412.50" without the " (test)" of 06's `MoneyText` (line 464). |
-| C16 | Wallet: disputes and blocked releases | X6 | `/wallet/disputes` | **no artboard** | — |  |
-| C17 | Wallet: ledger explorer | X6 | `/wallet/ledger` | **no artboard** | — |  |
+| C16 | Wallet: disputes and blocked releases | X6 | `/wallet/disputes` | [`C16-default-web.png`](screens/C16-default-web.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| C17 | Wallet: ledger explorer | X6 | `/wallet/ledger` | [`C17-default-web.png`](screens/C17-default-web.png) | — | Drawn 24 Dec from the design (review log, X6). |
 
 ## Drawn details that a source overrides
 
