@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(11);
+select plan(13);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -69,6 +69,9 @@ select is(pg_temp.breakdown('U-PIN') -> 'breakdown' ?| array['energy_per_100km',
   false, 'nor the working that gives it away');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.breakdown('U-PIN') -> 'breakdown') as k
   where k not in ('driver_mode', 'passengers', 'unavailable')), null, 'only the roster and the reason are left');
+-- The fuel row says whether the car runs on electricity (an electricity row only for a kWh car): linked people only.
+select is(pg_temp.breakdown('U-PIN') ->> 'fuel', null, 'nor the fuel row that says how the car runs');
+select isnt(pg_temp.breakdown('U-DRV') ->> 'fuel', null, 'the driver reads the fuel row');
 -- A member with a pending request on the trip is linked.
 select isnt(pg_temp.breakdown('U-REQ') ->> 'car', null, 'a member with a pending request reads the car');
 select is(pg_temp.breakdown('U-PIN')::text !~* (select m.make || '|' || m.model from public.vehicles as v
@@ -87,6 +90,7 @@ select isnt(pg_temp.breakdown('U-PIN') #>> '{breakdown,energy_per_100km}', null,
 select isnt(pg_temp.breakdown('U-ACC') ->> 'car', null, 'a seat cancelled today still reads it');
 update public.bookings set cancelled_at = now() - interval '25 hours'
 where trip_id = 'a2800000-0000-4000-8000-000000000001' and passenger_id = pg_temp.uid('U-ACC');
-select is(pg_temp.breakdown('U-ACC') ->> 'car', null, 'a day after the cancellation it does not');
+select is(pg_temp.breakdown('U-ACC') ->> 'car' is null and pg_temp.breakdown('U-ACC') ->> 'per_seat_minor' is not null,
+  true, 'a day after the cancellation it does not, and the call still answers');
 select * from finish();
 rollback;
