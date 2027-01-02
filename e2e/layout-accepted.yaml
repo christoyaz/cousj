@@ -1,0 +1,6 @@
+# Layout findings of the Android tour (tools/ci/android-tour.ts) that are not faults. A list; every entry says why:
+# - screen: <the tour's screen name, or "*">
+#   kind: overlap | under-bar | under-sheet | cut | small-target
+#   node: <the resource-id, or text "...", as the report writes it>
+#   reason: <why it is not a fault>
+[]
