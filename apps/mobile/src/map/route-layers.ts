@@ -31,6 +31,7 @@ export type RouteLayerId = (typeof ROUTE_LAYER_IDS)[number];
 /** The style image ids the layers name (07 §6.4 "Marker images"; map-lab's ids). */
 export const MARKER_IMAGE = {
   departure: 'mk-start',
+  request: 'mk-request',
   mine: 'mk-pickup',
   campus: 'mk-campus',
   campusBlock: 'mk-campus-block',

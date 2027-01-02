@@ -1,8 +1,8 @@
 # 06b · Routine release
 
-> Sources: design 09 §7.4 (the release checklist, `docs/runbooks/release.md`), §6.2, §6.4, §7.1; `infra/scripts/deploy.sh`, `smoke.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 14 and 15); `.github/workflows/deploy-staging.yml`; ADR 0020, 0023. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06b release). Updated Wed 23 Dec 2026 against `main`.
+> Sources: design 09 §7.4 (the release checklist, `docs/runbooks/release.md`), §6.2, §6.4, §7.1; `infra/scripts/deploy.sh`, `smoke.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 14 and 15); `.github/workflows/deploy-staging.yml`; ADR 0020, 0023. Written at: B52 (core draft), B108 (final; the DG rehearsal runs one 06b release). Updated Fri 1 Jan 2027 against `main`.
 
-**Draft status.** The deployment half of this chapter follows the scripts as merged. The tagged-release half (design 09 §7.4) describes a workflow that does not exist yet; it says so where it matters. A line marked UNVERIFIED has no run behind it.
+**Draft status.** The deployment half of this chapter follows the scripts as merged. The tagged-release half (design 09 §7.4) rests on the `release.yml` workflow, which is in the repository and has never run; it says so where it matters. A line marked UNVERIFIED has no run behind it.
 
 ## What a release is
 

@@ -6,7 +6,8 @@
 // (B14b) come with their steps. Fed by props: the trip as @cousj/schemas parsed it, and the clock.
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { DriverTripSheet } from '../screens/DriverTripSheet';
 
@@ -224,6 +225,51 @@ describe('DriverTripSheet (M26, the driver)', () => {
     );
   });
 
+  describe('as the M26 driver board draws it (issue 1418, list H 2)', () => {
+    const inScroll = (testID: string) => {
+      for (let at = screen.getByTestId(testID).parent; at !== null; at = at.parent)
+        if (/ScrollView/.test(String(at.type))) return true;
+      return false;
+    };
+
+    it('keeps Find passengers as a button under the sheet, always in reach', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip()}
+          now={NOW}
+          onRequests={jest.fn()}
+          onFindPassengers={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Find passengers' })).toBeOnTheScreen();
+      expect(inScroll('trip.driver.find')).toBe(false);
+      expect(inScroll('trip.driver.cancel')).toBe(true);
+    });
+
+    it('leads Edit trip and Cancel trip with their round icons, a divider under each', async () => {
+      const marks = [
+        ['trip.driver.edit', await glyphOf('edit')],
+        ['trip.driver.cancel', await glyphOf('cancel')],
+      ] as const;
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip()}
+          now={NOW}
+          onRequests={jest.fn()}
+          onEdit={jest.fn()}
+          onCancel={jest.fn()}
+        />,
+      );
+      for (const [row, mark] of marks) {
+        expect(
+          within(screen.getByTestId(row)).getByText(mark, { includeHiddenElements: true }),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId(row)).toHaveStyle({ borderBottomWidth: 1 });
+      }
+    });
+  });
+
   describe('Remove passenger (B36)', () => {
     const seat = (patch: Partial<DriverTripSeat> = {}): DriverTripSeat => ({
       bookingId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
@@ -406,6 +452,45 @@ describe('DriverTripSheet (M26, the driver)', () => {
         />,
       );
       expect(visibleTexts().join(' | ')).not.toMatch(/Pickup/);
+    });
+
+    it('numbers each passenger as the map numbers their stop, none without one', async () => {
+      const second = 'b0000000-0000-4000-8000-000000000004';
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            // The first rider's stop was removed (a no-show), so the map's first stop is the second rider's.
+            seats: [rider({ pickupSeq: 1 }), rider({ bookingId: second, pickupSeq: 2 })],
+            stops: [stopAt(2, 'Stop two', '2026-12-15T05:41:00Z')],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(
+        screen.getByTestId(`trip.driver.rider.${second}-number`, {
+          includeHiddenElements: true,
+        }),
+      ).toHaveTextContent('1');
+      expect(
+        screen.queryByTestId(`trip.driver.rider.${rider().bookingId}-number`, {
+          includeHiddenElements: true,
+        }),
+      ).toBeNull();
+    });
+
+    it('takes nothing of the rider row away with the pickup line under it', async () => {
+      await renderWithI18n(
+        <DriverTripSheet
+          trip={trip({
+            seats: [rider({ pickupSeq: 1 })],
+            stops: [stopAt(1, 'Stop one', '2026-12-15T05:41:00Z')],
+          })}
+          now={NOW}
+          onRequests={jest.fn()}
+        />,
+      );
+      expect(screen.getByText('Pickup 07:41 · Stop one')).not.toHaveStyle({ marginTop: -8 });
     });
 
     it('scrolls: a full car with a request waiting does not outgrow a phone in landscape (05 §1.2)', async () => {

@@ -4,9 +4,11 @@
 // deliverable adds it to DOCUMENTS, with its « Synthèse » page (09 §9.4). Needs Docker running.
 // Usage: node tools/docs/pdf.ts
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
 import { read, repoRoot } from '../checks/lib/repo.ts';
+import { splitErd } from './pdf-erd.ts';
+import { linkSources } from './pdf-links.ts';
 
 /** pandoc 3.11 with TeX Live, pinned by digest (09 §5.11): a build tool, never shipped (ADR 0001). */
 export const PANDOC_IMAGE =
@@ -17,6 +19,8 @@ export const MERMAID_IMAGE =
   'minlag/mermaid-cli@sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10';
 
 const DIAGRAMS = 'dist/docs/diagrams';
+/** Where the copies with rewritten links are built from (pdf-links.ts). */
+const COPIES = 'dist/docs/src';
 // No raw TeX and no math: either would run TeX, and Lua, from a chapter.
 const FROM = '--from=markdown-raw_tex-raw_attribute-yaml_metadata_block-tex_math_dollars';
 const DIAGRAM_FILTER = '--lua-filter=tools/docs/pdf-diagrams.lua';
@@ -29,6 +33,8 @@ export interface PdfDocument {
   subtitle: string;
   /** The file name before `-v<version>.pdf`, as 09 §9.1's Output column names it. */
   output: string;
+  /** Where the pictures are looked for, when the sources are copies; else the sources' own folders. */
+  resources?: string[];
 }
 
 /** A folder's chapter files by name: not its README, its card template or a dated run record. */
@@ -53,6 +59,19 @@ function deploymentChapters(): string[] {
   return names;
 }
 
+const ERD = 'docs/generated/erd.md';
+
+/** The generated pages the TD's chapters point to: its annexes. */
+const TD_ANNEXES = [
+  'rcm',
+  'erd',
+  'data-inventory',
+  'rpc-catalogue',
+  'settings',
+  'notifications',
+  'licences',
+].map((name) => `docs/generated/${name}.md`);
+
 /** 09 §9.1: the configuration reference sits inside the TD, the IG and the DG. */
 const CONFIG_REFERENCE = 'docs/generated/config-reference.md';
 
@@ -64,7 +83,7 @@ export const DOCUMENTS: PdfDocument[] = [
     output: 'CoUSJ-Documentation-Index-Guide-de-lecture',
   },
   {
-    sources: [...deliverable('td'), CONFIG_REFERENCE],
+    sources: [...deliverable('td'), ...TD_ANNEXES, CONFIG_REFERENCE],
     title: 'CoUSJ technical documentation',
     subtitle: 'Documentation technique',
     output: 'CoUSJ-Technical-Documentation',
@@ -121,6 +140,12 @@ export const DOCUMENTS: PdfDocument[] = [
     subtitle: 'Plan de passation',
     output: 'CoUSJ-Handover-Plan',
   },
+  {
+    sources: ['docs/generated/rcm/synthese.fr.md', 'docs/generated/rcm.md'],
+    title: 'CoUSJ requirements coverage matrix',
+    subtitle: 'Matrice de couverture des exigences',
+    output: 'CoUSJ-Requirements-Coverage-Matrix',
+  },
 ];
 
 export interface Build {
@@ -130,21 +155,25 @@ export interface Build {
   sha: string;
 }
 
+const folders = (sources: string[]): string[] => [
+  ...new Set(sources.map((source) => posix.dirname(source))),
+];
+
 export const outputPath = (doc: PdfDocument, version: string): string =>
   `dist/docs/${doc.output}-v${version}.pdf`;
 
 /** pandoc's arguments; every path is repo-relative, since the container sees the repository as its work folder. */
 export function pandocArgs(doc: PdfDocument, build: Build): string[] {
-  const folders = [...new Set(doc.sources.map((source) => posix.dirname(source)))];
   return [
     ...doc.sources,
     FROM,
     '--pdf-engine=lualatex',
     '--include-in-header=tools/docs/pdf-header.tex',
+    '--lua-filter=tools/docs/pdf-records.lua',
     '--lua-filter=tools/docs/pdf-tables.lua',
     DIAGRAM_FILTER,
     '--lua-filter=tools/docs/pdf-code.lua',
-    `--resource-path=${folders.join(':')}`,
+    `--resource-path=${(doc.resources ?? folders(doc.sources)).join(':')}`,
     '--toc',
     '--toc-depth=2',
     `--metadata=title=${doc.title}`,
@@ -156,6 +185,37 @@ export function pandocArgs(doc: PdfDocument, build: Build): string[] {
     '--variable=colorlinks=true',
     `--output=${outputPath(doc, build.version)}`,
   ];
+}
+
+export interface Staged {
+  /** The document, built from the copies. */
+  doc: PdfDocument;
+  /** The text of each copy, by its repo-relative path. */
+  files: Map<string, string>;
+  /** The links that lead nowhere (pdf-links.ts). */
+  broken: string[];
+}
+
+/** One document's sources with their links rewritten for its PDF; the chapters stay as they are. */
+export function staged(
+  doc: PdfDocument,
+  sha: string,
+  text: (path: string) => string = read,
+  exists?: (path: string) => boolean,
+): Staged {
+  const linked = linkSources(
+    new Map(
+      doc.sources.map((source) => [source, source === ERD ? splitErd(text(source)) : text(source)]),
+    ),
+    sha,
+    exists,
+  );
+  const copy = (source: string) => `${COPIES}/${doc.output}/${source}`;
+  return {
+    doc: { ...doc, sources: doc.sources.map(copy), resources: folders(doc.sources) },
+    files: new Map([...linked.files].map(([source, body]) => [copy(source), body])),
+    broken: linked.broken,
+  };
 }
 
 /** The first pass: pandoc reads the chapters and the filter writes each diagram out, building nothing. */
@@ -206,6 +266,7 @@ function main(): void {
   const build = currentBuild();
   const diagrams = join(repoRoot, DIAGRAMS);
   rmSync(diagrams, { recursive: true, force: true });
+  rmSync(join(repoRoot, COPIES), { recursive: true, force: true });
   mkdirSync(diagrams, { recursive: true });
   // On Linux the container writes as the caller, not as root; TeX keeps its font cache in /tmp.
   const user =
@@ -233,10 +294,21 @@ function main(): void {
     console.error(run.error?.message ?? `${run.stdout}${run.stderr}`);
     process.exit(1);
   };
-  for (const doc of DOCUMENTS) orStop('reading the diagrams', pandoc(collectArgs(doc)));
+  // The links point at the repository at the built commit, by its full SHA.
+  const head = git(['rev-parse', 'HEAD']);
+  const documents = DOCUMENTS.map((source) => {
+    const copy = staged(source, head, read, (path) => existsSync(join(repoRoot, path)));
+    for (const [path, body] of copy.files) {
+      mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
+      writeFileSync(join(repoRoot, path), body);
+    }
+    for (const link of copy.broken) console.warn(`docs:pdf: a link leads nowhere: ${link}`);
+    return copy.doc;
+  });
+  for (const doc of documents) orStop('reading the diagrams', pandoc(collectArgs(doc)));
   orStop('drawing the diagrams', docker(mermaidArgs(diagrams, user)));
   let failed = false;
-  for (const doc of DOCUMENTS) {
+  for (const doc of documents) {
     const run = pandoc(pandocArgs(doc, build));
     const log = `${run.stdout}${run.stderr}`;
     const missing = missingCharacters(log);
@@ -257,6 +329,7 @@ function main(): void {
   if (failed) process.exit(1);
   // The working files are not deliverables: weekly.yml uploads all of dist/docs.
   rmSync(diagrams, { recursive: true, force: true });
+  rmSync(join(repoRoot, COPIES), { recursive: true, force: true });
 }
 
 /* v8 ignore next -- @preserve */

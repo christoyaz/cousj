@@ -13,7 +13,7 @@
 | Notifications | trip.edited, trip.route_changed, trip.cancelled, request.cancelled, booking.cancelled_by_passenger, booking.removed_by_driver |
 | Test flows | trips-01, trips-02, trips-03 |
 | Brief and addendum rows | F-02, F-03, F-04, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

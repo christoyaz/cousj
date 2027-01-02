@@ -13,7 +13,7 @@
 | Notifications | export.ready |
 | Test flows | priv-02, priv-03 |
 | Brief and addendum rows | O-08, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

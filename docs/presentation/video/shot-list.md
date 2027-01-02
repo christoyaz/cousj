@@ -9,8 +9,8 @@ the DEP clip. Personas are fictitious. Captions say "USJ community".
 
 ## Before any recording
 
-- **Staging** deploys from `main` (`deploy-staging.yml` run 51973980493); no app on a phone has been run
-  against it.
+- **Staging** deploys from `main` (`deploy-staging.yml` run 51973980493); the student reported on 31 Dec 2026 that
+  sign-in to it was tried on a real phone on 30 Dec; no run of these scenes on a phone is recorded.
 - **Legal texts:** the demo charter, privacy notice and live-location notice the student approved are published by a
   migration on staging and local (`20261223137000_b45_demo_legal_texts.sql`, `20261224205000_b43_demo_privacy_v2.sql`, `20261225355100_b43_demo_privacy_v4.sql`). USJ has not approved them.
 - **Live location:** the migration `20261222100000` turns `features.live_location` on; DS-07 needs the published notice.
@@ -93,8 +93,8 @@ Extras X1–X7 are left out: none has passed its mini-gate. Add them only if the
 ## Clips inside the pitch (demo script §6)
 
 - **DS-01 clip (20 s), phone:** the DS-01 shot above, exported on its own.
-- **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against the local stack, each refusal printed, then the `pnpm security:all` summary. Demo script §6 now says the **local** stack, so: Caption: "We attack our own
-  test stack; every attempt is refused." The script is on `main` (B50); a local run of 26 Dec 2026 refused every attempt (`evidence/security/b50-2026-12-26.md`). Hide
+- **SEC (60–90 s), terminal:** run `security/demo-attacks.sh` against the local stack, each refusal printed (the two wallet lines print NOT BUILT), then the `pnpm security:all` summary. Demo script §6 now says the **local** stack, so: Caption: "We attack our own
+  test stack; every attempt that can run is refused." The script is on `main` (B50); a local run of 28 Dec 2026 refused every attempt that could run (`evidence/security/g-x4-attacks-2026-12-28.md`). Hide
   keys and tokens.
 - **DEP (30 s), terminal and graph:** cut from B108's recording: the rebuild on a fresh VM, then the k6 morning-peak
   graph. Caption: "Rebuilt from the guide on a fresh server." **Not built:** no rehearsal yet (B108), no morning-peak load test on staging (B101); the deployment guide is not complete.
