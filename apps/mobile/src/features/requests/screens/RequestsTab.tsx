@@ -59,9 +59,13 @@ export function RequestsTab() {
   return (
     <>
       <Stack.Screen
-        options={tabHeader(t('requests.title'), () => (
-          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
-        ))}
+        options={tabHeader(
+          t('requests.title'),
+          () => (
+            <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+          ),
+          asking !== null,
+        )}
       />
       <View style={{ flex: 1 }} {...(asking === null ? {} : hiddenFromAccessibility)}>
         <RequestsScreen

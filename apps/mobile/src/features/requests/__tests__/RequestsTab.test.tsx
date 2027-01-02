@@ -11,7 +11,7 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { AppState, View, type AppStateStatus } from 'react-native';
+import { AppState, View, type AppStateStatus, Platform } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
@@ -155,6 +155,7 @@ function renderRequests() {
 
 afterEach(async () => {
   await cleanup();
+  jest.restoreAllMocks();
 });
 
 describe('RequestsTab (M13) wired to list_ride_requests', () => {
@@ -563,6 +564,24 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
       await pass(60_000);
       expect(card()).toBeNull();
     });
+  });
+
+  it('on Android: the bell in our header opens the notifications', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(rendered.getPathname()).toBe('/notifications');
+  });
+
+  it('on Android: hides the header bell from the reader while the remove sheet is open', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    await screen.findByTestId('requests.remove');
+    expect(screen.queryByRole('button', { name: 'Notifications, 2 unread' })).toBeNull();
   });
 
   it('shows my ride request under Sent and removes it only after I confirm (S0-99)', async () => {

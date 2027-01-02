@@ -118,7 +118,7 @@ export function useHome(): HomeQuery {
 }
 
 /**
- * The bell of Home and Trips: the unread inbox rows, 0 until the first read answers; read again on each return to
+ * The bell of Home and the tab screens: the unread inbox rows, 0 until the first read answers; read again on each return to
  * the screen and each time the app returns to the foreground with it on top.
  */
 export function useHomeBell(): number {
