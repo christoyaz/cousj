@@ -26,7 +26,7 @@ index 0aba75eb08824911327ba75ed2ea47178ea8e89c..c19c857db4b0613dd669c5752650dbde
      rootNode = cloneShadowTreeWithNewProps(*rootNode, propsMap);
      // If the commit comes from React Native then pause commits from
 diff --git a/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp b/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
-index f4e2ca37637e7b2a51245f9a4f22bb32d5ccb476..81ccd8a29955a2ac978f07ec0b7a3699d6552488 100644
+index f4e2ca37637e7b2a51245f9a4f22bb32d5ccb476..ce631cce00035eb6926a6c72fd0a0fc394c29942 100644
 --- a/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
 +++ b/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
 @@ -1,6 +1,7 @@
@@ -37,16 +37,20 @@ index f4e2ca37637e7b2a51245f9a4f22bb32d5ccb476..81ccd8a29955a2ac978f07ec0b7a3699
  
  #include <memory>
  
-@@ -54,6 +55,9 @@ void ReanimatedMountHook::shadowTreeDidMount(
+@@ -54,7 +55,12 @@ void ReanimatedMountHook::shadowTreeDidMount(
        // When a commit from React Native has finished, we reset the skip commit
        // flag in order to allow Reanimated to commit its tree.
        updatesRegistryManager_->unpauseReanimatedCommits();
+-      if (updatesRegistryManager_->shouldCommitAfterPause()) {
++      // shouldCommitAfterPause() clears the flag: read it once only.
++      const bool flush = updatesRegistryManager_->shouldCommitAfterPause();
 +#ifdef ANDROID
-+      SHEETLOG("us=%lld unpause flush=%d", sheetlog::us(), updatesRegistryManager_->shouldCommitAfterPause() ? 1 : 0);
++      SHEETLOG("us=%lld unpause flush=%d", sheetlog::us(), flush ? 1 : 0);
 +#endif
-       if (updatesRegistryManager_->shouldCommitAfterPause()) {
++      if (flush) {
          requestFlush_();
        }
+     }
 diff --git a/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp b/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp
 index 743532cf9b9c0556fb57dfc4e47deb961a39e358..413d253fcd09ac293dac1fdd0b4b846316f2cdc7 100644
 --- a/Common/cpp/reanimated/Fabric/ShadowTreeCloner.cpp
@@ -61,7 +65,7 @@ index 743532cf9b9c0556fb57dfc4e47deb961a39e358..413d253fcd09ac293dac1fdd0b4b8463
      return shadowNode.getComponentDescriptor().cloneProps(propsParserContext, newProps, RawProps(newPropsDynamic));
    }
 diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
-index 9402e3e5ba4859ed344901b8b5884b9f708dd82b..d570cb921858c1c36375ee6da803bcb44f9ad983 100644
+index 9402e3e5ba4859ed344901b8b5884b9f708dd82b..b745a512d4d06fe99ce5db18bb589957f9630315 100644
 --- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
 +++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
 @@ -1,4 +1,5 @@
@@ -75,7 +79,7 @@ index 9402e3e5ba4859ed344901b8b5884b9f708dd82b..d570cb921858c1c36375ee6da803bcb4
    addOngoingAnimations(surfaceId, filteredMutations);
  
 +#ifdef ANDROID
-+  SHEETLOG("us=%lld pull n=%lld mutations=%zu", sheetlog::us(), static_cast<long long>(transactionNumber), filteredMutations.size());
++  SHEETLOG("us=%lld pull n=%lld rev=%d mutations=%zu", sheetlog::us(), static_cast<long long>(transactionNumber), telemetry.getRevisionNumber(), filteredMutations.size());
 +  for (const auto &mutation : filteredMutations) {
 +    if (mutation.type == ShadowViewMutation::Type::Update) {
 +      sheetlog::view("pull", static_cast<long long>(transactionNumber), "update", mutation.newChildShadowView);
