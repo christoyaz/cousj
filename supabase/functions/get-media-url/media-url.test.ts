@@ -247,3 +247,18 @@ Deno.test('a browser can read every answer, a refusal too', async () => {
     assert.equal(headers.get('access-control-allow-origin'), '*');
   }
 });
+
+Deno.test(
+  'the trip alone: the database is asked for its driver, with no member named',
+  async () => {
+    const { status, calls } = await run({ body: { kind: 'avatar', trip_id: TRIP } });
+    assert.equal(status, 200);
+    assert.deepEqual(JSON.parse(calls[0]?.body ?? ''), { p_member_id: null, p_trip_id: TRIP });
+  },
+);
+
+Deno.test('neither a member nor a trip: no call at all', async () => {
+  const { status, calls } = await run({ body: { kind: 'avatar' } });
+  assert.equal(status, 400);
+  assert.equal(calls.length, 0);
+});

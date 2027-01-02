@@ -46,8 +46,8 @@ select is(private.feature('vehicles'), false, 'still off');
 select is(pg_temp.run_as('ADM', pg_temp.turn_on()), 'ok', 'an admin turns it on');
 select is(private.feature('vehicles'), true, 'cars are on');
 select is(private.feature('photos'), false, 'photos stay off');
-select is((select s.editable from public.app_settings as s where s.key = 'features.photos'), false,
-  'and the photo switch cannot be turned from the console');
+select is((select s.editable from public.app_settings as s where s.key = 'features.photos'), true,
+  'the photo switch is its own row, editable since B58''s screens, and was not turned');
 select alike(pg_temp.run_as('U-DRV', 'select public.begin_photo_upload()'), 'PT400:%',
   'a member still cannot begin a photo upload');
 
