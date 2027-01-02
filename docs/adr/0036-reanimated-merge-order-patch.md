@@ -1,6 +1,7 @@
 # ADR 0036: a pnpm patch for Reanimated's merge order on Android (B27)
 
-- **Status:** accepted, Sat 2 Jan 2027 (Claude, technical; the fault and the patch are the assignment of that day)
+- **Status:** on hold, Sat 2 Jan 2027: **not a cure for the vanishing sheet**, or not alone (see "What the runs showed").
+  It stays on its branch and does not land until the comparison and the reading of the lost opening are done
 - **Step:** B27, the sheets. **Design:** 05 §2, 09 §5.6
 
 ## Context
@@ -25,7 +26,7 @@ have the new one. Upstream describes a sticky header that jumps back for a frame
 
 ## Decision
 
-Carry that one line as `patches/react-native-reanimated@4.5.1.patch`. Not an upgrade: Expo SDK 57 pins 4.5.1, and
+On its branch, carry that one line as `patches/react-native-reanimated@4.5.1.patch`. Not an upgrade: Expo SDK 57 pins 4.5.1, and
 4.5.5 also rewrites the layout-animation proxies and the settled-style registry, too much to take just before the
 submission. The library ships no prebuilt Android binary, so Gradle compiles the patched source.
 `tools/checks/reanimated-patch.test.ts` fails if the patch is lost. The patch goes away when Expo
@@ -43,5 +44,16 @@ No retry, no longer wait and no override of reduced motion is added.
 - It touches every animation on Android (not iOS, whose branch is unchanged): views that got two updates in one
   commit now show the newer one.
 - It is a native change: a phone build made before it keeps the old merge order until it is built again.
-- **Not proven:** that this is what hid the sheet. It is the likely cause: the code has a fault that can produce what
-  the recording shows, but the fault was not reproduced on purpose.
+- The merge order is a real fault of the library, by its source and upstream's own fix. That it had any part in hiding
+  the sheet is not shown.
+
+## What the runs showed
+
+- **Patched build, run 53215858826** (2 Jan 2027, API 34, animations off; Reanimated compiled from the patched source
+  in that run). "Post my request" over the search results: 200 openings, **1 lost** (opening 29: the scrim and no
+  sheet, the same fault). The confirm sheet of the developer gallery: 200 openings, none lost.
+- So the patch does not cure the fault, or not alone; the cause is open. One loss in 200 here and about one in 210
+  before the patch cannot tell the two builds apart.
+- **Comparison planned:** the same loop, six times per run (suite `sheets-compare`), three runs on this branch and
+  three on a branch without the patch: 3600 openings each. That finds a fourfold difference about 8 times in 10 and
+  a twofold one only about 1 time in 3 (two-sided 5 %, at 1 loss in 200 without the patch).

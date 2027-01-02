@@ -1,7 +1,7 @@
 // react-native-reanimated before 4.5.4, on Android only, folds several updates of one view in one commit the wrong
-// way round: the oldest wins, so a bottom sheet can be put back off the screen after it opened (the likely cause of
-// Android run 53188859582, look/search: the sheet was drawn for one frame, then only the scrim stayed). The fix is
-// upstream PR 10052 (its pick 10209 on 4.5-stable); pnpm's patch carries it (ADR 0036). These tests fail if the
+// way round: the oldest wins. It was suspected of the sheet that vanished behind its scrim (Android run 53188859582),
+// but the patched build lost a sheet too (run 53215858826), so this is not the cure of that fault, or not alone. The
+// swap is upstream PR 10052 (its pick 10209 on 4.5-stable); pnpm's patch carries it (ADR 0036). These tests fail if the
 // patch is lost or stops applying. Whoever upgrades to 4.5.4 or later removes the patch and this file together.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +33,7 @@ function installed(file: string): string {
 
 const version = lockedVersion();
 
-describe('the react-native-reanimated fix for lost updates of a view (Android)', () => {
+describe('the react-native-reanimated merge-order patch (Android)', () => {
   it('folds the updates of one commit in order, so the newest wins', () => {
     // folly::dynamic::merge(a, b) keeps b's value for a key both hold: the newer update must come second
     const merges = installed(SOURCE).match(/folly::dynamic::merge\(.*\);/g);

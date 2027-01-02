@@ -5,10 +5,11 @@
 # after the look. A tap that opened nothing counts too, and Back then leaves the page and ends the flow: only a
 # sheet-gone picture with the scrim and no sheet is the fault. By hand only (Actions, android-e2e, suite=sheets), never
 # part of core. Run it with the patch and without: the fault is rare, so a quiet run alone proves little. Android only.
-# NOT RUN: never run on a device or an emulator.
+# Seen on the lane: run 53215858826 (2 Jan 2027, API 34, patched build) lost 1 of 200, opening 29: the scrim and no sheet.
 appId: app.cousj.dev
 tags:
   - sheets
+  - sheets-compare
 ---
 - runFlow: ../common/start-dev-client.yaml
 # The seed's T1 leaves on the first day after the reset that is not a Monday; chip as find/search-to-campus's DAY.
@@ -83,6 +84,7 @@ tags:
     id: 'results.sheet-handle'
 - evalScript: ${output.opened = 0}
 - evalScript: ${output.gone = 0}
+- evalScript: ${output.lost = ''}
 - repeat:
     times: 200
     commands:
@@ -111,6 +113,7 @@ tags:
             true: ${!output.there}
           commands:
             - evalScript: ${output.gone = output.gone + 1}
+            - evalScript: ${output.lost = output.lost + ' ' + output.opened}
             - takeScreenshot: sheet-gone-${output.opened}
       - pressKey: back
       - extendedWaitUntil:
@@ -119,4 +122,10 @@ tags:
           timeout: 10000
       # Each time, so a flow stopped at its time limit keeps its count (maestro.log).
       - evalScript: ${console.log('sheets opened ' + output.opened + ', gone ' + output.gone)}
+# The text is never on the screen: it puts the count and the openings in the job's log, which the cloud can read.
+- runFlow:
+    when:
+      true: ${output.gone > 0}
+    commands:
+      - assertVisible: "${'sheets gone ' + output.gone + ' of ' + output.opened + ', at' + output.lost}"
 - assertTrue: ${output.gone == 0}
