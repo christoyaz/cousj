@@ -49,24 +49,31 @@ describe('TabStack: the native stack of a titled tab (05 §3.3)', () => {
     });
   });
 
-  it('on Android: the white bar with the navy title', async () => {
+  // 07 §5.12, S0-62 and the M12 to M15 boards: Material's 112 dp medium bar, drawn by us.
+  it('on Android: the white bar with the navy title, no shadow', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     await renderShell('background');
-    expect(nativeHeader(TITLE)).toMatchObject({
-      backgroundColor: sys.surface,
-      titleColor: sys.primary,
-    });
+    expect(screen.getByTestId('large-title-bar')).toHaveStyle({ backgroundColor: sys.surface });
+    expect(screen.getByRole('header', { name: TITLE })).toHaveStyle({ color: sys.primary });
+    expect(screen.getByTestId('large-title-bar')).not.toHaveStyle({ elevation: 3 });
+    // The native header stays, hidden: ours is the one drawn.
+    expect(nativeHeader(TITLE)).toMatchObject({ hidden: true });
   });
 
-  it('on Android: a 24 sp regular title on a flat bar (issue 1418, system-2 and system-3)', async () => {
+  it('on Android: a 24 sp regular title (issue 1418, system-2 and system-3)', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     await renderShell('background');
-    expect(nativeHeader(TITLE)).toMatchObject({ hideShadow: true });
-    // Our own title text, 24 sp regular: the toolbar's own came out medium on the emulator.
     expect(screen.getByRole('header', { name: TITLE })).toHaveStyle({
       fontSize: 24,
       fontWeight: '400',
     });
+  });
+
+  it('on Android: the action on its own 64 dp row above the title, 112 dp in all', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderShell('background');
+    expect(screen.getByTestId('large-title-actions')).toHaveStyle({ minHeight: 64 });
+    expect(screen.getByTestId('large-title-row')).toHaveStyle({ minHeight: 48 });
   });
 });
 

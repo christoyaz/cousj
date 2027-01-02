@@ -27,6 +27,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockQuotes: unknown[] = [];
 let mockQuote: () => Promise<{ data: unknown; error: unknown; response?: unknown }>;
 
+jest.mock('../../home/home-queries', () => ({ useHomeBell: () => 2 }));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -145,6 +146,7 @@ function renderRequests() {
       'requests/index': RequestsTab,
       'request/[requestId]': () => <View testID="request-stub" />,
       help: () => <View testID="help-stub" />,
+      notifications: () => <View testID="notifications-stub" />,
       other: () => <View testID="other-stub" />,
     },
     { initialUrl: '/requests' },
@@ -156,6 +158,13 @@ afterEach(async () => {
 });
 
 describe('RequestsTab (M13) wired to list_ride_requests', () => {
+  it('holds the bell in its header, which opens the notifications (M13 board)', async () => {
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(rendered.getPathname()).toBe('/notifications');
+  });
+
   it('reads the three boxes, each under 10 s, and shows the empty state with no row', async () => {
     const rendered = renderRequests();
     await Promise.resolve(rendered);
