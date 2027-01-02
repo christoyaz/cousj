@@ -64,15 +64,30 @@ const SCREEN = { width: 1080, height: 2400 };
 const TOP = 191;
 const STRIP = [48, 48, 54];
 
+// Both run once per byte of a picture, so neither builds an array.
 const paeth = (a: number, b: number, c: number): number => {
   const p = a + b - c;
-  const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 };
 
 /** The byte a PNG filter adds to, from the bytes left (a), above (b) and above left (c). */
-const guess = (filter: number, a: number, b: number, c: number): number =>
-  [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter] ?? 0;
+const guess = (filter: number, a: number, b: number, c: number): number => {
+  switch (filter) {
+    case 1:
+      return a;
+    case 2:
+      return b;
+    case 3:
+      return (a + b) >> 1;
+    case 4:
+      return paeth(a, b, c);
+    default:
+      return 0;
+  }
+};
 
 /** The RGB bytes of an 8-bit, non-interlaced RGB PNG of the test phone's screen. */
 function screenPixels(bytes: Buffer, shot: string): Buffer {
@@ -138,8 +153,9 @@ export function phonePicture(bytes: Buffer, shot: string): Buffer {
   for (let y = 0; y < height; y += 1) {
     for (let i = 0; i < row; i += 1) {
       const from = (TOP + 2 * y) * line + Math.floor(i / 3) * 6 + (i % 3);
-      const four = [from, from + 3, from + line, from + line + 3];
-      small[y * row + i] = (four.reduce((sum, at) => sum + (raw[at] ?? 0), 0) + 2) >> 2;
+      const top = (raw[from] ?? 0) + (raw[from + 3] ?? 0);
+      const bottom = (raw[from + line] ?? 0) + (raw[from + line + 3] ?? 0);
+      small[y * row + i] = (top + bottom + 2) >> 2;
     }
   }
   // Each row takes the filter whose output has the smallest sum, which keeps the file small.

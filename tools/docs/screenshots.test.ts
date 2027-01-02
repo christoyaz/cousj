@@ -85,10 +85,19 @@ const chunk = (type: string, data: Buffer) => {
   out.writeUInt32BE(crc32(body), body.length + 4);
   return out;
 };
+// Called once per byte of a 1080 x 2400 picture, so neither builds an array.
 const paeth = (a: number, b: number, c: number) => {
   const p = a + b - c;
-  const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+const predict = (type: number, a: number, b: number, c: number) => {
+  if (type === 1) return a;
+  if (type === 2) return b;
+  if (type === 3) return (a + b) >> 1;
+  return type === 4 ? paeth(a, b, c) : 0;
 };
 const phonePng = (
   screen: (x: number, y: number) => number,
@@ -114,7 +123,7 @@ const phonePng = (
       const a = i >= 3 ? (raw[y * line + i - 3] ?? 0) : 0;
       const b = y > 0 ? (raw[(y - 1) * line + i] ?? 0) : 0;
       const c = y > 0 && i >= 3 ? (raw[(y - 1) * line + i - 3] ?? 0) : 0;
-      const guess = [0, a, b, (a + b) >> 1, paeth(a, b, c)][type] ?? 0;
+      const guess = predict(type, a, b, c);
       filtered[y * (line + 1) + 1 + i] = (raw[y * line + i] ?? 0) - guess;
     }
   }
@@ -144,14 +153,16 @@ const pixels = (bytes: Buffer) => {
       const a = i >= 3 ? (raw[y * line + i - 3] ?? 0) : 0;
       const b = y > 0 ? (raw[(y - 1) * line + i] ?? 0) : 0;
       const c = y > 0 && i >= 3 ? (raw[(y - 1) * line + i - 3] ?? 0) : 0;
-      const guess = [0, a, b, (a + b) >> 1, paeth(a, b, c)][type] ?? 0;
+      const guess = predict(type, a, b, c);
       raw[y * line + i] = (data[y * (line + 1) + 1 + i] ?? 0) + guess;
     }
   }
   return { width, height, at: (x: number, y: number) => raw[y * line + x * 3] };
 };
 
-describe('phonePicture', () => {
+// Each case builds and decodes a whole phone screen: over 5 s on a loaded runner with coverage on (merge queue,
+// Sat 2 Jan 2027), so this block has its own limit.
+describe('phonePicture', { timeout: 30_000 }, () => {
   // Blocks of 2 x 2 screen pixels, so halving keeps each value exactly.
   const screen = (x: number, y: number) =>
     (Math.floor(x / 2) + Math.floor((y - 191) / 2) * 7) % 251;
