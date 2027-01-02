@@ -245,7 +245,7 @@ export function PassengerDayScreen({
             code,
             ...(campusBy === null ? { shortName: trip.campus.shortName } : {}),
           }}
-          attributionBottom={sheetHeight}
+          attributionBottom={sheetHeight + theme.space['2']}
           testID="tripday.map"
         />
       )}
@@ -262,8 +262,7 @@ export function PassengerDayScreen({
           icon="back"
           accessibilityLabel={t('common.back.a11y')}
           onPress={onBack}
-          color="onSurface"
-          outlined
+          floating
         />
       </View>
       <AppBottomSheet

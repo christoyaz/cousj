@@ -1,8 +1,8 @@
 # 06a · First deployment
 
-> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Thu 24 Dec 2026 against `main`.
+> Sources: design 09 §9.2 (06a), §6.2; design 01 §5.4.5; design 06 §5.7; `infra/scripts/deploy.sh`, `preflight.sh`, `smoke.sh`, `host-audit.sh`, `bootstrap-admin.sh`, `lib/host-install.sh`; the staging runbook `docs/runbooks/staging-host.md` (steps 13 to 15 and Verification); `.github/workflows/deploy-staging.yml`; ADR 0017, 0020, 0023. The first admin is design 06 §5.7, through AG 09. Written at: B52 (core draft), B108 (final; the DG rehearsal follows it). Updated Fri 1 Jan 2027 against `main`.
 
-**Draft status.** The steps below follow the scripts as merged on `main`. The staging host's first deployment (B16c) and the DG rehearsal (B108) have not run yet, so a line marked UNVERIFIED has no run behind it.
+**Draft status.** The steps below follow the scripts as merged on `main`. The staging host runs `deploy.sh` through the `deploy-staging` workflow: run [53186058324](https://github.com/christoyaz/cousj/actions/runs/53186058324) (1 Jan 2027, commit `7249a4fa4`) ended with every `smoke.sh` line `PASS`, `smoke: OK` and `deployed`. That was a release onto a host that already ran CoUSJ. Nobody has walked a first deployment on a new host from this guide, no production host exists, and the DG rehearsal (B108; [its checklist](../runbooks/rehearsal-checklist.md)) has not run. A line marked UNVERIFIED has no run behind it.
 
 ## What this chapter does
 
@@ -84,8 +84,56 @@ The TLS grade (testssl) and the Realtime non-member test are not in `smoke.sh`; 
 
    Every job is `active`. `ops-health` (chapter 10) reports a job that stops running.
 
-4. **Make the first administrator** (next section).
-5. **First backup.** Run the first backup by hand and check it (chapter 09), so that the first night's timer is not the first proof.
+4. **Publish the legal texts** (production only; "The legal texts", below).
+5. **Make the first administrator** ("The first administrator", below).
+6. **Add the map files, the routing graph and the map settings** ("The map and the routing graph", below).
+7. **Set the support address** ("The support address", below).
+8. **First backup.** Run the first backup by hand and check it (chapter 09), so that the first night's timer is not the first proof.
+
+## The legal texts (production)
+
+A new production host has **no legal text**, so no member can finish first run. The project's demo texts are published only where `app.env` is `staging` or `local`; they are a draft USJ has not approved, and a production host never gets them. Three texts are needed:
+
+- the **charter** and the **privacy notice**: first run asks the member to accept both;
+- the **live-location notice**: without it no driver can consent to sharing their position, and so no driver can offer a trip.
+
+(A wallet terms text belongs to extra X6, which stays off.)
+
+No administrator can publish the first ones from the console, because a forward migration is how a new installation gets them (`private.publish_legal_document`, migration `20261223135000_b45_reference_data.sql`). Do this **after** the first deployment has succeeded, when `app.env` is already set. None of it has been run (UNVERIFIED).
+
+1. USJ's legal service or DPO approves the three texts (chapter 12, row 4.5). The function refuses a text marked as a draft, or holding an unfilled `[blank]`.
+2. Put the text in **USJ's own copy of the repository**, not in the project's public one: a migration there would also change the demo's public pages and fail the project's tests. In that copy, add one new migration, newer than the latest (`supabase/migrations/<YYYYMMDDHHMMSS>_b108_legal_texts.sql`). It publishes the charter first, then the privacy notice, then the live-location notice. The version numbers are ones the demo never uses; the guard keeps the texts off staging and local hosts:
+
+   ```sql
+   do $migration$
+   begin
+     if coalesce(current_setting('app.env', true), '') <> 'production' then
+       return;
+     end if;
+     perform private.publish_legal_document(null, 'charter', 'charter@v100', 'Charter',
+       $legal$<the approved charter, in Markdown>$legal$, 'Approved by <role> on <date>.');
+     perform private.publish_legal_document(null, 'privacy_notice', 'privacy@v100', 'Privacy notice',
+       $legal$<the approved privacy notice>$legal$, 'Approved by <role> on <date>.');
+     perform private.publish_legal_document(null, 'live_location_notice', 'live_location@v100',
+       'Live location while you drive',
+       $legal$<the approved live-location notice>$legal$, 'Approved by <role> on <date>.');
+   end
+   $migration$;
+   ```
+
+   Keep the `$legal$` quotes: the page builder (`pnpm www:gen`) reads no other. Write the date as `2027-01-12` or in words; the function reads eight digits joined by dots or by dashes in the reverse order (`12-01-2027`) as a phone number and refuses the reason. Give a role, not a person's name.
+
+3. That copy's tests will now turn red, and need USJ's own values: `tools/www/build.test.ts` lists the migrations that mention the legal texts, and holds the latest notice to `docs/sd/published/` and the versions in `tools/seed/seed.ts`; `pnpm www:gen` also needs the notice to keep the line `- Contact for questions and requests about your data: <address>` and a paragraph that starts `**What happens at once.**`.
+4. Deploy that commit (chapter 06b). `deploy.sh` fetches the project's public repository unless told otherwise, so give USJ's copy **on every deployment**: `sudo COUSJ_REPO_URL=<the copy's URL> /opt/cousj/bin/deploy.sh <40-hex commit>` (UNVERIFIED: not run on a host). The host must be able to read that copy without a password, and the commit must be on its `main`. A migration runs once: if it was skipped because `app.env` was not `production`, it does not run again, and a new migration is needed.
+5. **Check**, as the database administrator:
+
+   ```sql
+   select kind, version, published_at from public.legal_documents order by kind, published_at;
+   ```
+
+   The three rows are there. Then a test member's first run shows the charter and the privacy notice.
+
+The public pages `https://www.<domain>/privacy/` and `/charter/` still answer 404 in production: `deploy.sh` copies `www/` only when `APP_ENV` is `staging` (chapter 07). Serving USJ's pages there is a change to the repository, **NOT BUILT**, and the store listing and Microsoft's registration need those addresses before they can use them.
 
 ## The first administrator
 
@@ -105,6 +153,37 @@ Nobody is an administrator until the host's owner makes one: there is no hidden 
    The script finds the one identity link with that tenant and object id, and refuses if there is none (the person has not signed in yet), if the account is not active, or if the person is already an administrator. It writes the `admin` role and a `role.bootstrap` row in the audit log, with no actor and the reason "deployment bootstrap".
 
 4. **The person signs in again** and sees the console (UNVERIFIED: no console sign-in has been run on a host by 23 Dec 2026). Granting later roles, the last-admin guard and a lost authenticator are in AG 09 (system administration).
+
+## The map and the routing graph
+
+A deployment brings no map: the app draws none until the map files are on the host and three settings point to them, and without a routing graph every distance and price is a straight-line estimate. The steps are the ones of [RB-TILES-REFRESH](../runbooks/tiles-refresh.md), [RB-OSRM-REFRESH](../runbooks/osrm-refresh.md) and step 16 of the [staging host runbook](../runbooks/staging-host.md); the monthly workflows that do them for staging do not exist on USJ's side. Both builds run **on a machine with Docker and a checkout of the repository, not on the host**. On staging the workflows have sent both; the commands by hand have not been run (UNVERIFIED).
+
+1. **Build the map files**: `pnpm tiles:build` (writes `.tiles/`), then, with the date in the name of the `.pmtiles` file:
+
+   ```
+   tar -cf tiles.tar -C .tiles lebanon-<date>.pmtiles fonts sprites
+   ```
+
+2. **Build and check the graph**: `pnpm osrm:build`, then `node tools/osrm/check.ts --out .osrm` must pass. Then `tar -cf graph.tar -C .osrm/current $(ls .osrm/current)`; its date is in `.osrm/current/dataset.txt`. Check that the host has the disk and memory the build reports before sending it.
+3. **Send them** (copy the two tars to the host), as `admin`, each as one quoted argument:
+
+   ```
+   sudo /opt/cousj/bin/deploy.sh "mapdata tiles <date> $(sha256sum tiles.tar | cut -d' ' -f1)" < tiles.tar
+   sudo /opt/cousj/bin/deploy.sh "mapdata graph <date> $(sha256sum graph.tar | cut -d' ' -f1)" < graph.tar
+   ```
+
+4. **Point the app at the map.** In the console's **App settings** page, as an administrator, with a reason (no console sign-in has been run on a host, UNVERIFIED):
+   - `map.tiles_url`: `pmtiles://https://tiles.<domain>/lebanon-<date>.pmtiles`
+   - `map.glyphs_url`: `https://tiles.<domain>/fonts`
+   - `map.sprite_url`: `https://tiles.<domain>/sprites/ofm_f384/ofm`
+
+   `map.tiles_source` stays `self`.
+
+5. **Check.** `/opt/cousj/mapdata.log` has a line for each; `curl -sI -H 'Range: bytes=0-6' https://tiles.<domain>/lebanon-<date>.pmtiles` answers 206; `ops-health` shows `osrm: true` (chapter 10); a phone with an app built for this host draws the map.
+
+## The support address
+
+`support.contact_email` ships **empty**, and while it is empty the app's Help page shows neither "Contact support" nor "Report a problem with the app", only the line "The support contact isn't available right now. Please try again later." As an administrator, with a reason, set it in the console's **App settings** page to the address USJ chooses (chapter 12, row 4.7). Use a plain address (letters, digits and `. _ + -` before the `@`, at most 64 of them): the console saves others that the app then ignores. Nothing refuses a host that never saved one; only a later save of an empty value is refused in production. No console sign-in has been run on a host (UNVERIFIED). Check: the Help page, in an app built for this host, shows "Contact support" (the app's server address is fixed at build time, chapter 08). Do not write the address in the repository.
 
 ## Verification
 

@@ -28,10 +28,10 @@ tags:
           file: ../common/open-trip.yaml
           env:
             WAIT_ID: 'trip.driver.sheet'
-      - extendedWaitUntil:
-          visible:
+      - scrollUntilVisible:
+          element:
             id: 'trip.driver.edit'
-          timeout: 30000
+          timeout: 60000
       - tapOn:
           id: 'trip.driver.edit'
       - extendedWaitUntil:

@@ -2,6 +2,8 @@
 // boards): the top bar "Offer a ride" with "1 of 3", the driver's route card, the day chips, the time fields
 // of the direction, the usual drive, the field errors of draft.ts in 05's copy and Next, off until the step
 // is complete and clean. Fed by props and the form state; the campuses are fictitious.
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useReducer } from 'react';
 import type { CampusOption } from '../../../ui';
@@ -77,6 +79,22 @@ async function pick(name: string, testID: string, iso: string) {
 }
 
 describe('PublishRouteScreen (M16)', () => {
+  // With three-button navigation the system's buttons lie over the list's end (PR 1305).
+  it('ends the campus list above the system bar', async () => {
+    const metrics = safeArea.initialWindowMetrics;
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={{ ...metrics, insets: { ...metrics.insets, bottom: 48 } }}>
+        <Screen initial={toCampus()} />
+      </SafeAreaProvider>,
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'To CXA North Hill. Change the campus' }),
+    );
+    let node = screen.getByTestId('publish-campus-list').parent;
+    while (node !== null && node.type !== 'RCTScrollView') node = node.parent;
+    const style = node?.props['contentContainerStyle'] as { paddingBottom?: number } | undefined;
+    expect(style?.paddingBottom).toBe(48);
+  });
   beforeEach(() => Object.values(handlers).forEach((handler) => handler.mockClear()));
 
   it('has the top bar: Back, the title "Offer a ride" and "1 of 3"', async () => {

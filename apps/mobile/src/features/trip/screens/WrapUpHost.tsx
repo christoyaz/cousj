@@ -7,7 +7,6 @@
 // sheet in place of the result (never a second modal over it: the bottom-sheet library's default stack minimises the
 // sheet below and unmounts it, which hands the screen back to the wrap-up); Close returns to the result. A sent
 // contest is remembered here (the seat reads "Under review" at once) and the result is read again.
-import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -50,6 +49,8 @@ export interface WrapUpHostProps {
   direction: 'to_campus' | 'from_campus';
   /** The trip's campus, short name. */
   campus: string;
+  /** Its code, shown in the title. */
+  campusCode?: string;
   /** Done was pressed: the route keeps this, so a failed re-read of the trip does not open the sheet again. */
   closed: boolean;
   onDone: () => void;
@@ -92,6 +93,7 @@ export function WrapUpHost({
   viewer,
   direction,
   campus,
+  campusCode,
   closed,
   onDone,
   onRate,
@@ -142,9 +144,17 @@ export function WrapUpHost({
   const rows = useMemo(
     () =>
       query.status === 'ready'
-        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested, lateContested })
+        ? wrapUpView(query.wrapUp, {
+            viewer,
+            campus,
+            campusCode,
+            direction,
+            now,
+            contested,
+            lateContested,
+          })
         : null,
-    [query, viewer, campus, direction, now, contested, lateContested],
+    [query, viewer, campus, campusCode, direction, now, contested, lateContested],
   );
   const needsContests =
     over &&
@@ -167,6 +177,7 @@ export function WrapUpHost({
         ? wrapUpView(query.wrapUp, {
             viewer,
             campus,
+            campusCode,
             direction,
             now,
             contested,
@@ -174,7 +185,7 @@ export function WrapUpHost({
             contests,
           })
         : null,
-    [query, viewer, campus, direction, now, contested, lateContested, contests],
+    [query, viewer, campus, campusCode, direction, now, contested, lateContested, contests],
   );
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [withdrawRefusal, setWithdrawRefusal] = useState<ErrorText | null>(null);
@@ -231,8 +242,8 @@ export function WrapUpHost({
   const toRate = pending.status === 'ready' ? pending.rides.filter((r) => r.tripId === tripId) : [];
   const insets = useSafeAreaInsets();
   const head = useTopOffset(); // the ribbon's head, status bar included, is above the sheet's page
-  const contestMaxHeight =
-    window.height - head - insets.top - insets.bottom - 2 * tokens.layout.gutter;
+  // Less the sheet's 48 dp handle row.
+  const contestMaxHeight = window.height - head - insets.top - insets.bottom - 48;
   const onContest = useCallback((chosen: ContestOffer) => {
     setRefusal(null);
     setContesting(chosen);

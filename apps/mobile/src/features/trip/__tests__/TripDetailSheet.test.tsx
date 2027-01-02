@@ -3,10 +3,13 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
-import { StyleSheet, Text } from 'react-native';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
+import { glyphOf } from '../../../test/glyph';
 import { expectTouchTarget } from '../../../test/touch-target';
+import type { SearchAreaStop } from '@cousj/api-client';
+import { prospectStops } from '../prospect-stops';
 import { TripDetailSheet, type TripDetailSheetProps } from '../screens/TripDetailSheet';
 
 const { sys } = tokens.color;
@@ -34,6 +37,15 @@ const fromCampus: TripDetailSheetProps['trip'] = {
   seatsLeft: 2,
 };
 
+const area = (count: number): SearchAreaStop => ({
+  type: 'area',
+  kind: 'pickup',
+  centre: { lat: 33.896, lng: 35.527 },
+  radiusM: 250,
+  locality: 'Mar Mikhael',
+  count,
+});
+
 const sheet = (over: Partial<TripDetailSheetProps> = {}) => (
   <TripDetailSheet
     trip={toCampus}
@@ -48,6 +60,41 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
   it('opens with the title line: the day and the campus, read as a header', async () => {
     await renderWithI18n(sheet());
     expect(screen.getByText('Mon 12 Oct · To CST Mar Roukoz')).toBeOnTheScreen();
+  });
+
+  it('draws the title line at peek only: half and full open on the card (issue 1418 list C)', async () => {
+    await renderWithI18n(sheet());
+    const title = 'Monday 12 October · To CST Mar Roukoz';
+    const handle = screen.getByTestId('trip.sheet-handle');
+    await fireEvent.press(handle);
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    await fireEvent.press(handle);
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    await fireEvent.press(handle);
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+  });
+
+  it('keeps the title line with a screen reader on, which opens the sheet at full', async () => {
+    // Asked twice: by the hook that follows the reader, and by the sheet's opening height.
+    (AccessibilityInfo.isScreenReaderEnabled as jest.Mock)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true);
+    await renderWithI18n(sheet());
+    expect(
+      await screen.findByRole('header', { name: 'Monday 12 October · To CST Mar Roukoz' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeOnTheScreen();
+  });
+
+  it('brings the title line back when a screen reader is turned on with the sheet open', async () => {
+    await renderWithI18n(sheet());
+    const title = 'Monday 12 October · To CST Mar Roukoz';
+    await fireEvent.press(screen.getByTestId('trip.sheet-handle'));
+    expect(screen.queryByRole('header', { name: title })).toBeNull();
+    const { calls } = (AccessibilityInfo.addEventListener as jest.Mock).mock;
+    const heard = calls.filter(([event]) => event === 'screenReaderChanged');
+    await act(() => (heard.at(-1) as [string, (on: boolean) => void])[1](true));
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
   });
 
   it('reads the title day in full, "Monday 12 October" (a11y annotations, M26 headings)', async () => {
@@ -82,6 +129,42 @@ describe('TripDetailSheet, a prospect (05 M26: Request a seat)', () => {
     expect(onRequest).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: KARIM }));
     expect(onDriverPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the peek tight above the times, as the M26 boards draw it', async () => {
+    await renderWithI18n(sheet());
+    const times = screen.getByLabelText(/^Pickup between/);
+    expect(StyleSheet.flatten(times.props.style)).toMatchObject({
+      paddingTop: tokens.space['2'],
+    });
+  });
+
+  it('says under the stop list how many riders are booked and the seats left (the M26 board)', async () => {
+    const stops = prospectStops({
+      direction: 'to_campus',
+      departureAt: '2026-10-12T04:25:00Z',
+      latestArrivalAt: '2026-10-12T04:55:00Z',
+      campus: CST.shortName,
+      originLabel: 'Achrafieh, Sassine',
+      middle: [area(1)],
+      unnamedArea: 'the route',
+    });
+    await renderWithI18n(sheet({ stops }));
+    expect(screen.getByText('1 rider booked · 2 seats left')).toBeOnTheScreen();
+  });
+
+  it("counts every rider of a shared area, not the stop list's rows (03 stop_view's count)", async () => {
+    const stops = prospectStops({
+      direction: 'to_campus',
+      departureAt: '2026-10-12T04:25:00Z',
+      latestArrivalAt: '2026-10-12T04:55:00Z',
+      campus: CST.shortName,
+      originLabel: 'Achrafieh, Sassine',
+      middle: [area(2)],
+      unnamedArea: 'the route',
+    });
+    await renderWithI18n(sheet({ stops }));
+    expect(screen.getByText('2 riders booked · 2 seats left')).toBeOnTheScreen();
   });
 
   it('shows no state strip and no withdraw before a request is sent', async () => {
@@ -164,8 +247,12 @@ describe('TripDetailSheet, the driver (05 §4.2 P1, §4.3)', () => {
 
 describe('TripDetailSheet, a booked passenger (05 M26; B38)', () => {
   it('shows "You\'re booked" with the card and no action bar when the page offers no cancel', async () => {
+    const [check, pencil] = [await glyphOf('accept'), await glyphOf('edit')];
     await renderWithI18n(sheet({ viewer: { role: 'booked', status: 'confirmed' } }));
     expect(screen.getByText("You're booked")).toBeOnTheScreen();
+    // The confirmed check, as the Trips card: the strip's own pencil read as "edited".
+    expect(screen.getByText(check, { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByText(pencil, { includeHiddenElements: true })).toBeNull();
     expect(screen.getByRole('button', { name: KARIM })).toBeOnTheScreen();
     expect(screen.queryByTestId('trip.action-primary')).toBeNull();
     expect(screen.queryByText('Request pending')).toBeNull();
@@ -238,6 +325,7 @@ describe('TripDetailSheet, the stops of a viewer without a seat (05 P3, S0-95; D
       { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
     ],
     promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+    booked: 1,
   };
 
   it('lists them under the trip card, another rider only as an approximate area', async () => {
@@ -261,6 +349,7 @@ describe('TripDetailSheet, the three heights (05 §4.9, S0-66; M26)', () => {
       { kind: 'campus' as const, campus: 'CST Mar Roukoz' },
     ],
     promise: { campus: 'CST Mar Roukoz', at: at('2026-10-12T04:55:00Z') },
+    booked: 1,
   };
 
   it('is the three-height sheet: its handle is the "Show more" button', async () => {

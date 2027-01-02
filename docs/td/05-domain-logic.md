@@ -69,9 +69,14 @@ pg_cron schedules are in UTC. Each job takes its time as a parameter (`p_now`), 
 | `dst-reanchor`       | 01:45 UTC        | Keeps each repeating trip at its Beirut time after a clock-rule change                                                                                     |
 | `core-invariants`    | 02:15 UTC        | Checks data invariants                                                                                                                                     |
 | `impact-steps`       | 00:25 UTC        | Publishes the next step of USJ's Impact totals (extra X3)                                                                                                  |
+| `ratings-prompt`     | every 5 minutes  | Asks each side of a completed seat for a rating once, while `features.ratings` is on (extra X4, off)                                                       |
+| `release-due`        | every minute     | Releases or returns the held test money of seats that ended (extra X6, off)                                                                                |
+| `wallet-invariants`  | 01:20 UTC        | Checks the test wallet's ledger; a break makes the run fail, which `ops-health` reports (extra X6)                                                         |
+| `saved-search-match` | every 5 minutes  | Tells members of new rides that match a saved one, while `features.saved_searches` is on (X7, off)                                                         |
+| `media-sweep`        | every 5 minutes  | Wakes the photo sweeper when a photo is due for deletion (extra X1)                                                                                        |
 | `privacy-retention`  | 00:15 UTC        | See [04 · Retention](04-data-model.md#retention)                                                                                                           |
 
-Of the extras' jobs, those for ratings, Impact, the fuel price, the wallet (hold release and the nightly invariant check), saved-ride matching and the photo sweep are scheduled.
+Every job records its runs, also while its extra is off, so `ops-health` can tell a stale one.
 
 ## Time rules
 

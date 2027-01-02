@@ -13,13 +13,13 @@
 | Notifications | rating.requested, rating.revealed |
 | Test flows | e4-01 |
 | Brief and addendum rows | O-04, O-05, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 
 <!-- hand:preconditions -->
 
-- `features.ratings` is on. It is off today: turning it on waits for a new privacy notice version, a legal text only the student approves. An admin then switches it on from the console. While it is off, `submit_rating` refuses, the lists are empty and no card carries a rating or a count.
+- `features.ratings` is on. It is off today: turning it on waits for privacy notice version 5, whose words the student approved on Mon 28 Dec 2026 ([approved words](../sd/published/approved-words-28dec.md)) and which is published when the flag goes on. An admin then switches it on from the console. While it is off, `submit_rating` refuses, the lists are empty and no card carries a rating or a count.
 - To rate: the member was the driver or the passenger of a seat that was completed, `ratings.window` has not closed, and neither side has blocked the other.
 
 <!-- /hand:preconditions -->
@@ -70,7 +70,7 @@ stateDiagram-v2
 
 ### Permissions and data, written by hand
 
-Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The two headings below are still the generator's placeholders.
+Copied from `security/rls-matrix.yaml`, `security/rpc-matrix.yaml` and `docs/data-inventory.yaml` on 27 Dec 2026. The generated "Permissions" and "Data collected" sections follow below.
 
 | Call or table | Who may | Refused |
 | --- | --- | --- |
@@ -95,11 +95,49 @@ Data, all in the inventory:
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.ratings` | nobody (no client grant) | — |
+| `public.reliability_events` | `re1` (`kind = 'late_cancel' and booking_id = 'a3300000-0000-4000-8000-000000000002'`): U-CXL | `resolved_by`: nobody |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+| `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `submit_rating` | none on the fixtures | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `invalid_input` |
+| `list_pending_ratings` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_my_rating_summary` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.ratings` | `id`, `ratee_id`, `ratee_role`, `stars`, `tags` | S | while the accounts exist |
+| `public.ratings` | `booking_id`, `trip_id`, `rater_id`, `window_closes_at`, `revealed_at`, `created_at` | S | 12 months after the ride |
+| `public.reliability_events` | `id`, `user_id`, `role`, `kind`, `trip_id`, `booking_id`, `lead_s`, `minutes_late`, `reason_text`, `status`, `contest_until`, `resolved_at`, `resolved_by`, `created_at` | M | 12 months (08 §20.7) |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
+| `public.profile_private` | `user_id`, `account_status`, `status_changed_at`, `badge_source`, `onboarded_at`, `locale`, `accept_invites`, `deletion_requested_at`, `created_at`, `updated_at`, `commute_counterfactual` | P | account lifetime |
+| `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
 
 ## Errors and rate limits
 

@@ -15,6 +15,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, StatusStrip } from '../../../ui';
 import { VerifiedBadge } from '../../../ui/VerifiedBadge';
+import { sheetTitleRole } from '../../../ui/SheetTitle';
 import type { ContestOffer } from '../contest';
 import type { LineTone, WrapUpView, WrapUpViewer } from '../trip-wrap-up';
 import type { WrapUpQuery } from '../useWrapUp';
@@ -62,7 +63,7 @@ function Line({ tone, text }: { tone: LineTone; text: string }) {
       {tone === 'ok' ? <AppIcon name="status.ok" size="sm" color="success" /> : null}
       {tone === 'late' ? <AppIcon name="promise.risk" size="sm" color="error" /> : null}
       {tone === 'bad' ? <AppIcon name="status.error" size="sm" color="error" /> : null}
-      <AppText role="body" style={{ flexShrink: 1, color: ink }}>
+      <AppText role="secondary" style={{ flexShrink: 1, color: ink }}>
         {text}
       </AppText>
     </View>
@@ -89,21 +90,24 @@ export function WrapUpSheet({
   // The dispute whose withdrawal waits for a second tap: it cannot be undone (one contest per mark, ever).
   const [confirming, setConfirming] = useState<string | null>(null);
   const title = view === null ? fallbackTitle : t(view.title.key, view.title.params);
+  // The campus's code is what fits the title; a screen reader still says its name.
+  const spoken = view?.title.spoken === undefined ? title : t(view.title.key, view.title.spoken);
   const failure = query.status === 'error' ? errorText(query.error, REF) : null;
   return (
     <ScrollView
       testID="wrapup"
-      accessibilityLabel={title}
+      accessibilityLabel={spoken}
       style={{ backgroundColor: theme.colors.surface }}
       contentContainerStyle={{
         paddingHorizontal: tokens.layout.gutter,
-        paddingVertical: theme.space['4'],
+        // No top padding: the sheet's 48 dp handle row is the gap (issue 1418, system-9).
+        paddingBottom: theme.space['4'],
         gap: theme.space['4'],
       }}
     >
       {/* Paper's Text gives its ref no node to focus, so the header is a View around the title. */}
-      <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title}>
-        <AppText role="screenTitle" accessibilityRole="none" style={{ textAlign: 'auto' }}>
+      <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={spoken}>
+        <AppText role={sheetTitleRole()} accessibilityRole="none" style={{ textAlign: 'auto' }}>
           {title}
         </AppText>
       </View>
@@ -210,7 +214,7 @@ export function WrapUpSheet({
           testID="wrapup.rate"
         />
       ))}
-      <AppButton label={t('common.done')} onPress={onDone} testID="wrapup.done" />
+      <AppButton size="lg" label={t('common.done')} onPress={onDone} testID="wrapup.done" />
     </ScrollView>
   );
 }

@@ -71,10 +71,11 @@ tags:
           visible:
             id: 'find.route'
           timeout: 5000
-- extendedWaitUntil:
-    visible:
-      id: 'find.time'
-    timeout: 30000
+# Below the fold on a small screen or at large text, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: 'find.day'
+    timeout: 60000
 # The chips are a horizontal row of eight days: the one asked for may be off screen to the right.
 # One swipe drags the row by about 40 % of the screen's width, so it is repeated until the chip shows (at most four times).
 - repeat:
@@ -103,6 +104,14 @@ tags:
 # The ranked rows: the heading counts the drivers, a row shows the driver's full name and the times, and no role,
 # faculty or phone number is anywhere (05 M23, S1-People).
 - assertVisible: '\d+ drivers? (going to|leaving) .*'
+# With one match it opens at peek, its driver row only (05 §4.9): up one height for the card.
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - assertVisible:
     id: 'results.row.0'
 - assertVisible: '.*${typeof DRIVER_NAME !== "undefined" && DRIVER_NAME || "Karim Haddad"}.*'

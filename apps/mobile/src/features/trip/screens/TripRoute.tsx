@@ -12,15 +12,12 @@
 // driver's (a new request waiting) and a booked passenger's after a gap. With
 // `sheet=wrapUp` (a notice's tap) the wrap-up (M40, with the contest) opens over a finished trip, or over a trip
 // under way for the passenger marked absent on it, or over an interrupted trip on which a seat had completed.
-import { tokens } from '@cousj/design-tokens';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, ErrorState, Skeleton, StatusStrip } from '../../../ui';
+import { ErrorState, Skeleton, StatusStrip } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { useLivePickupAt } from '../useLivePickupAt';
 import { useRequesterRefresh } from '../useRequesterRefresh';
@@ -28,6 +25,7 @@ import { useTrip } from '../useTrip';
 import { useNow } from '../useNow';
 import { useTripTopic } from '../useTripTopic';
 import { EmergencyButton, emergencyEntry } from '../../emergency';
+import { FloatingBack } from '../components/FloatingBack';
 import { DayStatePage } from './DayStatePage';
 import { DriverTripPage } from './DriverTripPage';
 import { PassengerTrip } from './PassengerTrip';
@@ -35,33 +33,6 @@ import { driverSeatMarked, passengerSeatMarked } from '../trip-wrap-up';
 import { opensWrapUp, WrapUpHost } from './WrapUpHost';
 
 const REF = 'M26';
-
-/** 05 §4.9 (S0-66): the round Back floats over the page's top corner; the route has no stack header (the root layout hides it). */
-function FloatingBack({ onBack }: { onBack: () => void }) {
-  const theme = useAppTheme();
-  const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        top: top + theme.space['2'],
-        start: tokens.layout.gutter,
-        borderRadius: theme.radius.full,
-        backgroundColor: theme.colors.surface,
-      }}
-    >
-      <AppIconButton
-        icon="back"
-        color="onSurface"
-        outlined
-        accessibilityLabel={t('common.back.a11y')}
-        onPress={onBack}
-        testID="trip.back"
-      />
-    </View>
-  );
-}
 
 export function TripRoute() {
   const { t } = useTranslation();
@@ -167,7 +138,7 @@ export function TripRoute() {
           livePickupAt={livePickupAt}
         />
       )}
-      <FloatingBack onBack={goBack} />
+      <FloatingBack testID="trip.back" onBack={goBack} />
       {query.status === 'ready' && query.trip.relation === 'driver' ? (
         <EmergencyButton tripId={tripId} entry={emergencyEntry(query.trip, now)} />
       ) : null}
@@ -214,6 +185,7 @@ export function TripRoute() {
         viewer={trip.relation === 'driver' ? 'driver' : 'passenger'}
         direction={trip.direction}
         campus={trip.campus.shortName}
+        campusCode={trip.campus.code}
         closed={closed}
         absent={absent}
         early={driverMarked}

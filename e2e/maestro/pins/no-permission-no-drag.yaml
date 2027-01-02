@@ -13,21 +13,17 @@ tags:
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
-# The map's own explainer is answered with Continue, so the OS asks and the answer is "Don't allow".
+# The map's own explainer is answered with Continue, so the OS asks and the answer is "Don't allow" ("Deny" on
+# Android 11).
 - runFlow:
     file: ../common/open-pin-picker.yaml
     env:
       EXPLAINER_BUTTON: 'Continue'
 - runFlow:
     when:
-      visible: 'Don.t allow'
+      visible: 'Don.t allow|Deny'
     commands:
-      - tapOn: 'Don.t allow'
-- runFlow:
-    when:
-      visible: 'Deny'
-    commands:
-      - tapOn: 'Deny'
+      - tapOn: 'Don.t allow|Deny'
 - takeScreenshot: pin-01-picker
 # The sheet opens at its peek, which holds only the point and the action: raise it by its handle (a tap, never a
 # swipe). The handle steps peek, half, full, peek.
@@ -64,9 +60,9 @@ tags:
       - tapOn: 'Continue'
 - runFlow:
     when:
-      visible: 'Don.t allow'
+      visible: 'Don.t allow|Deny'
     commands:
-      - tapOn: 'Don.t allow'
+      - tapOn: 'Don.t allow|Deny'
 - tapOn:
     id: 'app-bottom-sheet-handle'
 - assertVisible: 'Location is off for CoUSJ.*'

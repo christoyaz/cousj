@@ -1,10 +1,10 @@
 # 03 · As a driver
 
-> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 03); 03 (publish limits, the time promise, cancellation); 05 (M16 to M21, M26, M29, M30, M31, M37); the app on `main` on Wed 23 Dec 2026. Screenshots without a map are in (09 §9.3); the ones with a map are to come. Written at: B52 (core draft), B109 (complete).
 
 You offer a trip you already make: from your area to a USJ campus, or from a campus back. Passengers ask to join; you decide. The app never sends you somewhere you did not offer to go. The examples use **Karim**, who drives to a campus, and **Maya**, who asks for a seat.
 
-> **Status.** Read in the code on `main`, not run on a phone. Parts marked **Not built yet** are designed only. First time here? Chapter 01 covers "Before you drive" and the live-location consent.
+> **Status.** Read in the code on `main`. The pictures show some screens on a test phone; no other behaviour was checked on a device. Parts marked **Not built yet** are designed only. First time here? Chapter 01 covers "Before you drive" and the live-location consent.
 
 ## 3.1 Offer a ride
 
@@ -14,13 +14,27 @@ Tap **Offer a ride** on **Home**. The offer has three short pages ("1 of 3" to "
    - **To a campus:** **Leave at** and **At \<campus> by**. The second one is your **promise**: the latest you will arrive. The page shows how long the drive usually takes at that hour ("Usually 35 min at this hour").
    - **From a campus:** **Leave \<campus> at**.
 2. **Seats.** One to four seats (three by default).
-3. **Review.** Check the facts, then **Publish**. (Driving times are straight-line estimates until the road-routing server is switched on; see chapter 02.) A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
+3. **Review.** Check the facts, then **Publish**. (Driving times are straight-line estimates only where the road-routing server is missing or does not answer; see chapter 02.) A notice reminds you who sees what: your route, departure pin and stops are visible to signed-in USJ members searching for that campus, direction and time; stop names are shown only to people in your car.
 
 A trip must be published at least 30 minutes before it leaves, and no more than seven days ahead. A weekly trip on today's weekday that is too close to the departure time is not refused: it starts a week later, and the review page says so. The first time you publish, the live-location consent sheet appears (chapter 01).
 
 When the trip is published you can **Find passengers now** or **Add the return trip**.
 
-> **Built on `main`:** the three pages, the publish, the "Trip is published" page. **Not built yet:** the instant booking row (an extra), and the route map on the review page. The car and cost share rows are built but switched off (chapter 06).
+> **Built on `main`:** the three pages, the route map on the review page, the publish, the "Trip is published" page. **Not built yet:** the instant booking row (an extra). The car and cost share rows are built but switched off (chapter 06).
+
+![Offer a ride, step 1: start, campus, day and times](img/03-publish.png)
+
+_Test phone with fictitious data._
+
+![Offer a ride, step 2: the number of seats](img/03-seats.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** the departure pin and step 3, the review. The screen shows a map, so it will be taken on a real phone.
+
+![The page that says the trip is published](img/03-published.png)
+
+_Test phone with fictitious data._
 
 ### Repeating trips
 
@@ -42,6 +56,12 @@ Open a request to see who asks (name, **✓ Verified** mark if earned, their opt
 
 When you accept, the passenger is booked, a chat opens, and the passenger's other requests for the same day and direction are withdrawn.
 
+![Requests waiting for the driver’s answer](img/03-requests.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** one request with Accept and Decline. The screen shows a map, so it will be taken on a real phone.
+
 ### Find passengers and invite them
 
 On your trip page, **Find passengers** (also **Find passengers now** right after publishing) shows members who posted a request that fits. You see each one's approximate area, never the exact point, and "Adds about N min". Choose one and tap **Invite** with their name. If the stop would break your promise, the app asks **Invite anyway?**. The passenger then accepts or declines.
@@ -57,6 +77,12 @@ Open your trip from **Trips** (the **Driving** filter). From one hour before dep
 - **Cancel trip:** the sheet says how many passengers will be told, and whether the cancellation counts as late on your record. If it is late, you must choose a reason (car problem, emergency, illness, schedule change, other) and may add a few words that passengers see. Tap **Cancel trip** to confirm or **Keep my trip**. A cancellation less than 12 hours before departure with passengers booked counts as late.
 
 > **Built on `main`:** both screens. **Not built yet:** changing the pin.
+
+![My trips of a driver](img/03-my-trips.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** the driver’s trip page. The screen shows a map, so it will be taken on a real phone.
 
 ## 3.5 Navigate
 

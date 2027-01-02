@@ -1,6 +1,7 @@
 // DateChips (07 §5.2: a row of chips, "Today", "Tomorrow", then the weekday and the date up to the 7-day
 // horizon; 05 M16, S0-101: one date, no "Day" caption): one radio group of ToggleChips in a row that scrolls
 // sideways, the chosen day checked. The labels are the screen's (i18n and 07 §8.4's date format).
+import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useAppTheme } from '../theme/theme';
 import { ToggleChip } from './ToggleChip';
@@ -21,7 +22,9 @@ export function DateChips({ options, value, onChange, testID = 'date-chips' }: D
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingVertical: slop }}
+      // The room for the slop takes no height, and the strip runs on to the screen's edge (the M16 board).
+      style={{ marginVertical: -slop, marginEnd: -tokens.layout.gutter }}
+      contentContainerStyle={{ paddingVertical: slop, paddingEnd: tokens.layout.gutter }}
       testID={testID}
     >
       <View

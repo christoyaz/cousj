@@ -9,10 +9,10 @@
 ## What exists
 
 - **Database.** A ledger, accounts and holds in a `wallet` schema that the API does not expose, with row level security on and no policy. Clients have no grant on it.
-- **Members.** Three read functions (`get_wallet_summary`, `list_wallet_holds`, `list_wallet_history`) answer only for the caller, only for demo members, and with nothing while `features.wallet` is off. The app has the Wallet, Held amounts and History screens; **no menu or Profile row opens the Wallet yet** (a wallet notification or a link does).
-- **Staff.** `admin_set_wallet_enabled` is the only way an admin turns paid rides on or off: an admin with two-factor sign-in and a recent sign-in, a reason and a typed confirmation, recorded in the audit log. It refuses to switch on while pricing or the wallet is off or the books do not add up. The console has no page for it.
+- **Members.** Three read functions (`get_wallet_summary`, `list_wallet_holds`, `list_wallet_history`) answer only for the caller, only for demo members, and with nothing while `features.wallet` is off. The app has the Wallet, Held amounts and History screens; a Wallet row on Profile opens it, shown only while the wallet is on and the member has one.
+- **Staff.** `admin_set_wallet_enabled` is the only way an admin turns paid rides on or off: an admin with two-factor sign-in and a recent sign-in, a reason and a typed confirmation, recorded in the audit log. It refuses to switch on while pricing or the wallet is off or the books do not add up. The console's Wallet page can turn paid rides off.
 
-Not built: top up, withdrawal, a wallet provider and its webhook, payment limits in use, and the console's wallet pages. The test money is put there by the server.
+Not built: top up, withdrawal, a wallet provider and its webhook, payment limits in use, and the console's ledger explorer and blocked releases (the console's Wallet page only shows whether paid rides are on and turns them off). The test money is put there by the server.
 
 ## Ledger integrity
 

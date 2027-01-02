@@ -237,6 +237,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     // expo-task-manager's plugin adds the iOS `fetch` background mode; native-guard allows none (08 L-2).
     './plugins/without-background-fetch',
+    './plugins/with-dark-nav-buttons',
     // Cleartext: the development build's LAN exception; none in any other profile (01 §5.2.4).
     ['./plugins/with-dev-cleartext', { development: ENV === 'development' }],
     // The development client's own link scheme, exp+cousj: a development server opens the app with it, and no

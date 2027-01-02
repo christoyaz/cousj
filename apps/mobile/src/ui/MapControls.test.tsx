@@ -55,14 +55,13 @@ describe('MapControls (07 §5.3)', () => {
   });
 
   // Review of B14b: the look 07 §5.3 gives the column, not only its buttons.
-  it('spaces the buttons 8 dp apart, each white with a 1 dp outlineVariant edge', async () => {
+  it('spaces the buttons 8 dp apart, each white, lifted, with no edge', async () => {
     await renderWithI18n(<MapControls onZoomIn={jest.fn()} onZoomOut={jest.fn()} />);
     expect(screen.getByTestId('map-controls')).toHaveStyle({ gap: tokens.space['2'] });
     ['zoomIn', 'zoomOut'].forEach((key) =>
       expect(screen.getByTestId(`map-controls-${key}-container`)).toHaveStyle({
         backgroundColor: tokens.color.sys.surface,
-        borderWidth: 1,
-        borderColor: tokens.color.sys.outlineVariant,
+        borderWidth: 0,
         borderRadius: tokens.radius.full,
       }),
     );

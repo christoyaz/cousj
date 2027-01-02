@@ -4,6 +4,8 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import safeArea from 'react-native-safe-area-context/jest/mock';
 import { renderWithI18n } from '../../../test/render';
 import * as ribbon from '../../../ui/RibbonFrame';
 import { DriverTripPage } from '../screens/DriverTripPage';
@@ -79,7 +81,28 @@ const trip = {
 const labels = () =>
   screen.getAllByTestId('sheet').map((s) => s.props.accessibilityLabel as string);
 
+// Three-button navigation: the system's bar lies over the bottom 48 dp of the page.
+const UNDER_BAR = {
+  ...safeArea.initialWindowMetrics,
+  insets: { ...safeArea.initialWindowMetrics.insets, bottom: 48 },
+};
+
 describe('DriverTripPage sheets', () => {
+  // Android 11 run 52243240956: "Cancel trip", the sheet's last row, was drawn under the system's buttons.
+  it('keeps the sheet’s last row above the system bar', async () => {
+    await renderWithI18n(
+      <SafeAreaProvider initialMetrics={UNDER_BAR}>
+        <DriverTripPage
+          trip={trip}
+          now={new Date('2026-12-16T04:00:00Z')}
+          onChanged={jest.fn()}
+          onClosed={jest.fn()}
+        />
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByTestId('trip.driver.page.sheet')).toHaveStyle({ paddingBottom: 48 });
+  });
+
   it('opens the removal sheet for the passenger, and keeps its wording after Keep passenger', async () => {
     await renderWithI18n(
       <DriverTripPage
@@ -94,6 +117,18 @@ describe('DriverTripPage sheets', () => {
     expect(labels()).toEqual(['false|trip', 'true|Léa Azar']);
     await fireEvent(screen.getAllByTestId('sheet')[1] as never, 'pointerDown');
     expect(labels()).toEqual(['false|trip', 'false|Léa Azar']);
+  });
+
+  it('clips what scrolls to the sheet’s rounded corners', async () => {
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('trip.driver.page.sheet')).toHaveStyle({ overflow: 'hidden' });
   });
 
   it('keeps a tall sheet below the floating Back button', async () => {

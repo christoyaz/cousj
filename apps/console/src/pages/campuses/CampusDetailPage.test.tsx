@@ -85,6 +85,34 @@ function setup({
 
 afterEach(cleanup);
 
+describe('the campus page in the new look', () => {
+  it('sets the form on a card and says whether the campus is open', async () => {
+    setup();
+    const name = await field('Name');
+    expect(name.closest('.shadow-card')).not.toBeNull();
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe('CST Mar Roukoz');
+    expect(within(heading.parentElement as HTMLElement).getByText('Open')).toBeTruthy();
+    expect(screen.getAllByText('Open')).toHaveLength(1);
+  });
+
+  it('has a way back to the list, fields two by two, and a red Close', async () => {
+    setup();
+    const grid = (await field('Name')).closest('.shadow-card') as HTMLElement;
+    expect(grid.className).toContain('sm:grid-cols-2');
+    const cell = (name: string) =>
+      screen.getByRole('textbox', { name }).closest('.shadow-card > div')?.className ?? '';
+    expect(cell('Name')).toContain('sm:col-span-2');
+    expect(cell('Short name')).not.toContain('sm:col-span-2');
+    expect(cell('Latitude')).not.toContain('sm:col-span-2');
+    const back = screen.getByRole('link', { name: 'Back to campuses' });
+    expect(back.getAttribute('href')).toBe('/campuses');
+    expect(screen.getByRole('button', { name: 'Close campus' }).className).toContain(
+      'border-destructive',
+    );
+  });
+});
+
 const field = (name: string | RegExp) => screen.findByRole('textbox', { name });
 const type = async (name: string | RegExp, value: string) =>
   fireEvent.change(await field(name), { target: { value } });

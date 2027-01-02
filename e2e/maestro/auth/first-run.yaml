@@ -10,6 +10,10 @@ tags:
   - scene:DS-01
 ---
 - runFlow: ../common/start-dev-client.yaml
+# At large text the button starts below the screen: scroll to it, as a person would.
+- scrollUntilVisible:
+    element:
+      id: 'welcome.signIn'
 - tapOn:
     id: 'welcome.signIn'
 - runFlow:
@@ -43,29 +47,43 @@ tags:
     id: 'charter-continue'
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks.gotIt'
+      id: 'about-you-screen|home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
       visible:
         id: 'about-you-screen'
     commands:
+      # Faculty and Campus are drop-down fields (S0-141): each opens a sheet, which a choice closes.
       - extendedWaitUntil:
           visible:
-            id: 'about-you-faculty-(?!loading|error).*'
+            id: 'about-you-faculty-field'
           timeout: 30000
       - tapOn:
-          id: 'about-you-faculty-(?!loading|error).*'
+          id: 'about-you-faculty-field'
+      - extendedWaitUntil:
+          visible:
+            id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
+          timeout: 30000
+      - tapOn:
+          id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
           index: 0
-      # The campus chips come after the 39 faculties.
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          id: 'about-you-campus-field'
+      - waitForAnimationToEnd:
+          timeout: 5000
       - scrollUntilVisible:
           element: 'CST.*|Science and Technology.*'
           direction: DOWN
       - tapOn: 'CST.*|Science and Technology.*'
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn: 'Continue'
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks.gotIt'
+      id: 'home-page|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
@@ -76,5 +94,5 @@ tags:
           id: 'home.howItWorks.gotIt'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000

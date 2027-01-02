@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | find-01 |
 | Brief and addendum rows | O-01, O-02, S-11, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
@@ -73,11 +73,51 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.profiles` | `own_row` (`id = :uid`): members; `drv_row` (`id = '5b000000-0000-4000-8000-000000000001'`): U-DRV, U-REQ, U-ACC, U-CXL; `req_row` (`id = '5b000000-0000-4000-8000-000000000003'`): U-DRV, U-REQ; `acc_row` (`id = '5b000000-0000-4000-8000-000000000002'`): U-ACC, U-DRV, U-CXL; `cxl_row` (`id = '5b000000-0000-4000-8000-000000000010'`): U-CXL, U-DRV, U-ACC; `unlinked` (`id <> :uid and id not in ('5b000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000010')`): nobody | `badge`: nobody; `created_at`: nobody; `updated_at`: nobody; `home_campus_id`: nobody; `verified_at`: nobody; `avatar_path`: nobody |
+| `public.profile_private` | `own_row` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | `badge_source`: nobody; `rating_avg`: nobody; `rating_count`: nobody; `public_rating_avg`: nobody; `public_rating_count`: nobody; `public_rating_tags`: nobody; `commute_counterfactual`: nobody |
+| `private.identity_links` | nobody (no client grant) | — |
+| `public.faculties` | `every_row` (`true`): members | — |
+| `public.campuses` | `active_campus` (`active`): members; `inactive_campus` (`not active`): members | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_my_profile` | members | `42501`: anon, svc | `not_found` |
+| `update_my_profile` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `update_my_preferences` | U-DRV, U-ACC, U-REQ, U-INV, U-PIN, U-UNR, U-BLK, U-PAST, U-CXL, MOD, ADM | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `get_person_card` | U-DRV, U-REQ, U-ACC, U-CXL | `42501`: anon, svc; `account_inactive`: U-NEW, U-SUS, U-BAN | `not_found` |
+| `list_faculties` | members | `42501`: anon, svc | `not_found` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.profiles` | `id`, `first_name`, `last_name`, `faculty_code`, `created_at`, `updated_at` | M | account lifetime |
+| `public.profiles` | `avatar_path` | M | until the photo is replaced or removed, else the account lifetime; a reported photo's object is kept while a report names it |
+| `public.profiles` | `badge`, `home_campus_id`, `verified_at` | P | account lifetime |
+| `public.profiles` | `is_demo` | R | account lifetime |
+| `public.profile_private` | `user_id`, `account_status`, `status_changed_at`, `badge_source`, `onboarded_at`, `locale`, `accept_invites`, `deletion_requested_at`, `created_at`, `updated_at`, `commute_counterfactual` | P | account lifetime |
+| `public.profile_private` | `suspended_until`, `rating_avg`, `rating_count`, `public_rating_avg`, `public_rating_count`, `public_rating_tags` | S | account lifetime |
+| `private.identity_links` | `user_id`, `provider`, `issuer`, `tid`, `oid`, `email`, `email_domain`, `first_seen_at`, `last_sso_at` | P | account lifetime |
+| `public.faculties` | `code`, `name`, `kind`, `active`, `sort`, `campus_id` | R | while the faculty is listed |
+| `public.campuses` | `id`, `code`, `name`, `short_name`, `aliases`, `address`, `location`, `geofence`, `timezone`, `active`, `sort`, `updated_at` | R | while the campus is listed |
 
 ## Errors and rate limits
 

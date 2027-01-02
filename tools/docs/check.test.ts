@@ -9,6 +9,7 @@ import {
   sharedLogFindings,
 } from './check.ts';
 import { generateInventory } from './inventory.ts';
+import { generateNotifications } from './notifications.ts';
 import { generateRlsMatrix } from './rls.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 
@@ -70,10 +71,37 @@ describe('checkFeatures', () => {
     flows: [],
     rcm: ['F-01'],
     status: 'designed',
+    tables: [],
+    rpcs: [],
   };
+
+  it('refuses a feature without its tables and rpcs lists (B105)', () => {
+    const feature: Record<string, unknown> = { ...good };
+    delete feature['tables'];
+    delete feature['rpcs'];
+    expect(checkFeatures({ version: 1, features: [feature] })).toEqual([
+      'FS-01: tables must be a list of strings',
+      'FS-01: rpcs must be a list of strings',
+    ]);
+  });
 
   it('accepts a well-formed file', () => {
     expect(checkFeatures({ version: 1, features: [good] })).toEqual([]);
+  });
+
+  it("accepts the card template's statuses for a shipped feature and a switched-off one", () => {
+    for (const feature of [
+      { ...good, status: 'shipped' },
+      { ...good, group: 'extras', status: 'designed, behind a flag, not enabled' },
+    ])
+      expect(checkFeatures({ version: 1, features: [feature] })).toEqual([]);
+  });
+
+  it('refuses the switched-off status on a card that is not an extra', () => {
+    const status = 'designed, behind a flag, not enabled';
+    expect(checkFeatures({ version: 1, features: [{ ...good, status }] })).toEqual([
+      `FS-01: status '${status}' is for the extras only`,
+    ]);
   });
 
   it('refuses a missing field, a malformed id or slug, an unknown group or status', () => {
@@ -89,7 +117,7 @@ describe('checkFeatures', () => {
       'F-1: id must be FS-nn',
       'F-1: group must be members-core, console-core or extras',
       'F-1: screens must be a list of strings',
-      'F-1: status must be designed or shipped',
+      "F-1: status must be designed, shipped or 'designed, behind a flag, not enabled'",
     ]);
   });
 
@@ -153,5 +181,6 @@ describe('generated catalogues (09 §9.3)', () => {
     expect(files.get('docs/generated/rpc-catalogue.md')).toBe(generateRpcCatalogue());
     expect(files.get('docs/generated/rls-matrix.md')).toBe(generateRlsMatrix());
     expect(files.get('docs/generated/data-inventory.md')).toBe(generateInventory());
+    expect(files.get('docs/generated/notifications.md')).toBe(generateNotifications());
   });
 });

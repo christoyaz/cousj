@@ -10,8 +10,12 @@ tags:
   - launch
   - smoke
 ---
+# Cleared and started apart, with a pause (as common/start-dev-client.yaml says).
+- stopApp
+- clearState
+- runScript: common/pause.js
 - launchApp:
-    clearState: true
+    clearState: false
 # A cleared development build forgets its dev server and opens Expo's launcher: once it is up (a link sent
 # while it starts is dropped), point it at the bundler.
 - extendedWaitUntil:
@@ -34,7 +38,7 @@ tags:
 # The Home screen by its test ID (05 §4.8), which only the app sets.
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000
 - openLink: 'cousj-dev://settings/about'
 - extendedWaitUntil:

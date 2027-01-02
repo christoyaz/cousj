@@ -38,7 +38,7 @@ Two files are the source of truth for who may do what:
 
 `security/rls-gen.ts` turns the table and function rows into pgTAP tests (`supabase/tests/rls/`, `supabase/tests/rpc/`); who receives on a topic is tested by hand-written files, among them `supabase/tests/database/12-realtime`, `20-trip-read`, `35-conversation-topic`, `49-live-topic`, `53-purged-thread-reads`, `64-trip-participant`, `104-group-chat`. CI fails if the generated tests are stale, if they fail, or if a table or function is missing from the matrices (`security/matrix-coverage.ts`). A canary run gives one test table a wrong policy and must fail. Splinter lints run in the same job.
 
-A catalogue of the functions of the matrix (106 member, 44 console and 28 server functions) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. The design asks for the results of the latest run here too; that is **not built**, as no generator writes them. CI runs the generated and the hand-written database tests in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
+A catalogue of the functions of the matrix (127 member, 60 console and 32 server functions on Sat 2 Jan 2027) is generated in [docs/generated/rpc-catalogue.md](../generated/rpc-catalogue.md) (`tools/docs/rpc.ts`); it shows what each test persona is expected to get, not a run’s results. The table and topic matrix is generated in [docs/generated/rls-matrix.md](../generated/rls-matrix.md) (`tools/docs/rls.ts`), also as what is expected. The design asks for the results of the latest run here too; that is **not built**, as no generator writes them. CI runs the generated and the hand-written database tests in the `db` job of each pull request; one dated run is [run 51972275661](https://github.com/christoyaz/cousj/actions/runs/51972275661) on `3e77e3898` (Sat 26 Dec 2026: `Files=520, Tests=21418`, `Result: PASS`, all database tests together).
 
 Attack tests on top of the matrices are listed in [`security/pt-coverage.yaml`](../../security/pt-coverage.yaml) ([chapter 16](16-security-testing-and-evidence.md)).
 
@@ -79,7 +79,7 @@ A searching member sees the driver's route and the departure point before accept
 - stops shown as approximate areas with no names until acceptance (the setting can be changed by an admin);
 - blocked, suspended and banned members excluded.
 
-The server lists members over the daily search-volume limit (`admin_list_search_flags`); the console page for it is not built. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
+The server lists members over the daily search-volume limit (`admin_list_search_flags`); the console shows them on its "Unusual searching" page. Exact points of a past trip are deleted 30 days after it ends (`83-retention-trip-data`). The departure pin is shown exactly.
 
 ## Blocks
 

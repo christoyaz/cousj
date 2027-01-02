@@ -3,7 +3,7 @@
 // draw), so their layers keep 07 §6.4's order when a stop appears later: the route on its white casing, the
 // trip's campus, then the numbered stops, the departure and my pickup (route-layers.ts), with the marker
 // images they name registered first (marker-images.ts). M29's driver adds two sources only when asked for
-// (request-layers.ts): the route through a new stop dashed above the current route, and the requester's dot. M28's driver adds the
+// (request-layers.ts): the route through a new stop dashed under the current route (so only the detour shows), and the requester's teardrop. M28's driver adds the
 // passengers' request AREAS (pin-areas.ts): a disc under the route and a badge above the markers for each, never the
 // exact point (08 V-9). It opens framed on
 // everything it draws, once, inside the padding the screen's sheet leaves free (mount it with the route, or
@@ -153,7 +153,13 @@ function areaIdOf(event: NativeSyntheticEvent<PressEventWithFeatures>): string |
 
 function requestLayersOf(source: string, styles: Record<RequestLayerId, RequestLayerStyle>) {
   return REQUEST_LAYER_IDS.filter((id) => REQUEST_SOURCE_OF[id] === source).map((id) => (
-    <Layer key={id} {...(styles[id] as unknown as LayerProps)} id={id} />
+    <Layer
+      key={id}
+      {...(styles[id] as unknown as LayerProps)}
+      id={id}
+      // Under the current route, so the kept part stays solid and only the detour shows dashed (M29).
+      {...(source === 'cousj-preview' ? { beforeId: 'cousj-route-casing' } : {})}
+    />
   ));
 }
 

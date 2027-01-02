@@ -66,14 +66,14 @@ describe('DriverAttestationScreen: M08 (S0-79, S0-81)', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
-  it('draws each fact with its own decorative icon: privacy, then locate', async () => {
-    const privacy = await glyphOf('privacy');
-    const locate = await glyphOf('locate');
-    expect(privacy).not.toBe(locate);
+  it('draws each fact with its own decorative icon: a struck document, then a ringed pin', async () => {
+    const documents = await glyphOf('noDocuments');
+    const position = await glyphOf('positionRing');
+    expect(documents).not.toBe(position);
     await renderWithI18n(<DriverAttestationScreen onConfirm={jest.fn()} />);
     for (const [id, glyph] of [
-      ['driver-fact-documents-icon', privacy],
-      ['driver-fact-position-icon', locate],
+      ['driver-fact-documents-icon', documents],
+      ['driver-fact-position-icon', position],
     ] as const) {
       const icon = screen.getByTestId(id, { includeHiddenElements: true });
       expect(icon).toHaveStyle({ fontSize: tokens.size.iconSm, color: sys.onSurfaceVariant });

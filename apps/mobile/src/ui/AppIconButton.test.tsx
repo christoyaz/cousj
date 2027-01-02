@@ -3,7 +3,9 @@
 import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithI18n } from '../test/render';
+import { glyphOf } from '../test/glyph';
 import { expectTouchTarget } from '../test/touch-target';
+import { Platform } from 'react-native';
 import { AppIconButton } from './AppIconButton';
 
 const NAME = 'Swap the direction: from CST Mar Roukoz';
@@ -17,6 +19,37 @@ describe('AppIconButton (07 §5.1)', () => {
     );
     expectTouchTarget(button());
     expect(button()).toHaveStyle({ width: tokens.size.touchMin, height: tokens.size.touchMin });
+  });
+
+  it.each([
+    ['android', sys.primary],
+    ['ios', sys.onSurface],
+  ] as const)('draws the back arrow by the platform: %s (07 §5.12)', async (os, colour) => {
+    const back = await glyphOf('back');
+    jest.replaceProperty(Platform, 'OS', os);
+    await renderWithI18n(
+      <AppIconButton icon="back" accessibilityLabel={NAME} onPress={jest.fn()} />,
+    );
+    expect(screen.getByText(back, { includeHiddenElements: true })).toHaveStyle({
+      color: colour,
+    });
+    jest.restoreAllMocks();
+  });
+
+  it('floats over a map with a shadow and no edge (issue 1418, system-7)', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithI18n(
+      <AppIconButton icon="back" accessibilityLabel={NAME} onPress={jest.fn()} floating />,
+    );
+    expect(screen.getByTestId('app-icon-button-float')).toBeOnTheScreen();
+    // Android draws by elevation: unless the button keeps its own view, the circle covers a badge beside it.
+    expect(screen.getByTestId('app-icon-button-box').props.collapsable).toBe(false);
+    expect(screen.getByTestId('app-icon-button-container')).toHaveStyle({
+      borderWidth: 0,
+      backgroundColor: sys.surface,
+    });
+    expectTouchTarget(button());
+    jest.restoreAllMocks();
   });
 
   it('cannot be written without an accessible name', async () => {

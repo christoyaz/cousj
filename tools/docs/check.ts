@@ -1,6 +1,6 @@
 // pnpm docs:check (design 09 §9.4): the docs gates that exist from B01b: rcm-check, fs-coverage (with the
 // shape of docs/features.yaml and no orphan card), the step status file, and the generated docs being up
-// to date (steps.md, the FS cards, the configuration reference, the RPC catalogue, the data inventory), the shared logs that only grow (shared-logs.ts)
+// to date (steps.md, the FS cards, the configuration reference, the RPC catalogue, the data inventory, the notification catalogue), the shared logs that only grow (shared-logs.ts)
 // and are written only from note files (notes.ts). It also counts the TODO(docs) stubs
 // (informational until G-Q).
 // Usage: node tools/docs/check.ts
@@ -17,6 +17,7 @@ import {
 } from './features.ts';
 import { generateInventory } from './inventory.ts';
 import { checkNotes } from './notes.ts';
+import { generateNotifications } from './notifications.ts';
 import { generateRlsMatrix } from './rls.ts';
 import { generateRpcCatalogue } from './rpc.ts';
 import { checkSharedLogs, type Result as SharedLogs } from './shared-logs.ts';
@@ -31,8 +32,13 @@ const LISTS = [
   'notifications',
   'flows',
   'rcm',
+  'tables',
+  'rpcs',
 ];
 const GROUPS = ['members-core', 'console-core', 'extras'];
+/** The card statuses of docs/fs/_template.md, and `designed` for a card whose feature is not built yet. */
+const SWITCHED_OFF = 'designed, behind a flag, not enabled';
+const STATUSES = ['designed', 'shipped', SWITCHED_OFF];
 
 /** The shape of docs/features.yaml (09 §9.2), so that no card is generated from a broken entry. */
 export function checkFeatures(doc: unknown): string[] {
@@ -54,8 +60,10 @@ export function checkFeatures(doc: unknown): string[] {
       findings.push(`${id}: group must be members-core, console-core or extras`);
     for (const key of LISTS)
       if (!isStrings(feature[key])) findings.push(`${id}: ${key} must be a list of strings`);
-    if (!['designed', 'shipped'].includes(String(feature['status'])))
-      findings.push(`${id}: status must be designed or shipped`);
+    if (!STATUSES.includes(String(feature['status'])))
+      findings.push(`${id}: status must be designed, shipped or '${SWITCHED_OFF}'`);
+    if (feature['status'] === SWITCHED_OFF && feature['group'] !== 'extras')
+      findings.push(`${id}: status '${SWITCHED_OFF}' is for the extras only`);
   }
   return findings;
 }
@@ -126,6 +134,7 @@ export function generatedFiles(features: Feature[] = loadFeatures()): Map<string
     ['docs/generated/rpc-catalogue.md', generateRpcCatalogue()],
     ['docs/generated/rls-matrix.md', generateRlsMatrix()],
     ['docs/generated/data-inventory.md', generateInventory()],
+    ['docs/generated/notifications.md', generateNotifications()],
   ]);
   for (const [path, text] of generateCards(features)) files.set(path, text);
   return files;

@@ -8,6 +8,7 @@ import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-libr
 import { useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget } from '../../../test/touch-target';
 import { RequestDetailScreen, type RequestDetail, type RequestDetailScreenProps } from '..';
@@ -372,4 +373,19 @@ describe('RequestDetailScreen: reliability', () => {
     await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
     expect(screen.queryByText(/no-shows/u)).toBeNull();
   });
+});
+
+it('sets the date line close under the name line (M29)', async () => {
+  await renderWithI18n(<RequestDetailScreen {...props(MAYA)} onOpenPerson={jest.fn()} />);
+  expect(screen.getByRole('button', { name: /Maya Khoury/ })).toHaveStyle({
+    alignContent: 'flex-end',
+    minHeight: 48,
+  });
+  expect(screen.getByTestId('request-detail-header')).toHaveStyle({ alignItems: 'flex-end' });
+});
+
+it('leads the stop and what it adds with the icons of the M29 board', async () => {
+  const marks = [await glyphOf('request.stop'), await glyphOf('request.adds')];
+  await renderWithI18n(<RequestDetailScreen {...props(MAYA)} />);
+  for (const mark of marks) expect(screen.getByText(mark, hidden)).toBeOnTheScreen();
 });

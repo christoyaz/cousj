@@ -115,7 +115,7 @@ appId: app.cousj.dev
 # Back in the app: a first sign-in meets the charter (M06), a returning member goes straight on.
 - extendedWaitUntil:
     visible:
-      id: 'charter|home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'charter|home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 90000
 - runFlow:
     when:
@@ -128,32 +128,50 @@ appId: app.cousj.dev
           id: 'charter-adult'
       - tapOn:
           id: 'charter-continue'
-# "About you" (M06b, S0-141) asks for Faculty and Campus unless the sign-in gave both; Continue stays inactive until one
-# chip of each group is chosen. The screen is drawn but its route is not wired yet, so this step only runs if it shows.
-# UNVERIFIED: chips are `about-you-faculty-<id>` and `about-you-campus-<id>` (ids are the rows' own, so the first
-# faculty chip is taken by pattern; the campus chip by its name, CST by default).
+# "About you" (M06b, S0-141) asks for Faculty and Campus unless the sign-in gave both; Continue stays inactive until both
+# are chosen. The step runs only if the page shows.
+# UNVERIFIED: the sheet's rows are `about-you-faculty-<id>` (ids are the rows' own, so the first faculty is
+# taken by pattern; the campus by its name, CST by default).
 - extendedWaitUntil:
     visible:
-      id: 'about-you-screen|home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'about-you-screen|home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 - runFlow:
     when:
       visible:
         id: 'about-you-screen'
     commands:
+      # Faculty and Campus are drop-down fields (S0-141): each opens a sheet, which a choice closes.
       - extendedWaitUntil:
           visible:
-            id: 'about-you-faculty-(?!loading|error).*'
+            id: 'about-you-faculty-field'
           timeout: 30000
       - tapOn:
-          id: 'about-you-faculty-(?!loading|error).*'
+          id: 'about-you-faculty-field'
+      - extendedWaitUntil:
+          visible:
+            id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
+          timeout: 30000
+      - tapOn:
+          id: 'about-you-faculty-(?!loading|error|field|group|sheet|box).*'
           index: 0
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          id: 'about-you-campus-field'
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - scrollUntilVisible:
+          element: "${typeof CAMPUS_NAME !== 'undefined' && CAMPUS_NAME || 'CST.*|Science and Technology.*'}"
+          direction: DOWN
       - tapOn: "${typeof CAMPUS_NAME !== 'undefined' && CAMPUS_NAME || 'CST.*|Science and Technology.*'}"
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn: 'Continue'
 # The first visit shows "How CoUSJ works" over Home, which hides Home's own nodes (HomeScreen) until it is dismissed.
 - extendedWaitUntil:
     visible:
-      id: 'home|home.howItWorks|home.howItWorks.gotIt'
+      id: 'home-page|home.howItWorks|home.howItWorks.gotIt'
     timeout: 60000
 # At large text "Got it" is below the fold of the sheet.
 - runFlow:
@@ -173,5 +191,5 @@ appId: app.cousj.dev
           id: 'home.howItWorks.gotIt'
 - extendedWaitUntil:
     visible:
-      id: 'home'
+      id: 'home-page'
     timeout: 30000

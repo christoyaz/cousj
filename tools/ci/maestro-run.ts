@@ -212,9 +212,9 @@ end
 $$;
 `;
 
-// e3-01: both price switches on, and a car for Karim. A block, so a seed with no such driver or model fails the step
+// e3-01: both price switches on, "Your impact" too, and a car for Karim. A block, so a seed with no such driver or model fails the step
 // instead of running the flow with no car.
-const PRICE_SQL = `update public.app_settings set value = 'true' where key in ('features.vehicles', 'features.pricing');
+const PRICE_SQL = `update public.app_settings set value = 'true' where key in ('features.vehicles', 'features.pricing', 'features.impact');
 do $$
 begin
   insert into public.vehicles (owner_id, vehicle_model_id, model_year, colour, plate, is_default)

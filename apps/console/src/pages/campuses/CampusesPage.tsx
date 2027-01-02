@@ -13,8 +13,11 @@ import { unwrap } from '../../api/read-failure';
 import { useStaff } from '../../auth/useStaff';
 import { buttonVariants } from '../../components/ui/Button';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { Plus } from 'lucide-react';
+import { StatusBadge } from '../../components/StatusBadge';
+import { CELL, HEAD_ROW, TABLE_CARD, TITLE_ROW } from '../look';
 
-const COLUMNS = ['code', 'campus', 'state', 'trips', 'series', 'pins', 'gates', 'area'] as const;
+const COLUMNS = ['campus', 'code', 'trips', 'series', 'pins', 'gates', 'area', 'state'] as const;
 
 export function CampusesPage() {
   const { t } = useTranslation();
@@ -38,12 +41,15 @@ export function CampusesPage() {
   }
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold">{t('console.campuses.title')}</h1>
-      {staff?.admin === true ? (
-        <Link to="/campuses/new" className={`${buttonVariants()} justify-self-start`}>
-          {t('console.campuses.add')}
-        </Link>
-      ) : null}
+      <div className={TITLE_ROW}>
+        <h1 className="text-2xl font-semibold">{t('console.campuses.title')}</h1>
+        {staff?.admin === true ? (
+          <Link to="/campuses/new" className={buttonVariants()}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t('console.campuses.add')}
+          </Link>
+        ) : null}
+      </div>
       {/* A failed re-read is said above the list already read (07 §5.11). */}
       {query.isError && query.data !== undefined ? (
         <ErrorMessage code={errorCode(query.error)} reference={reference} />
@@ -59,13 +65,13 @@ const errorCode = (error: Error): string =>
 function CampusTable({ campuses }: { campuses: CampusRow[] }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full max-w-6xl border-collapse text-start">
+    <div className={TABLE_CARD}>
+      <table className="w-full border-collapse text-start text-sm">
         <caption className="sr-only">{t('console.campuses.caption')}</caption>
         <thead>
-          <tr className="border-b border-border">
+          <tr className={HEAD_ROW}>
             {COLUMNS.map((column) => (
-              <th key={column} scope="col" className="p-2 text-start">
+              <th key={column} scope="col" className={`${CELL} text-start`}>
                 {t(`console.campuses.col.${column}`)}
               </th>
             ))}
@@ -74,7 +80,11 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
         <tbody>
           {campuses.map((campus) => (
             <tr key={campus.id} className="border-b border-border align-top">
-              <th scope="row" className="p-2 text-start font-medium">
+              <td className={CELL}>
+                <span className="block font-medium">{campus.short_name}</span>
+                <span className="block text-muted-foreground">{campus.name}</span>
+              </td>
+              <th scope="row" className={`${CELL} text-start font-medium`}>
                 <Link
                   to={`/campuses/${campus.id}`}
                   className="inline-flex min-h-12 items-center underline"
@@ -82,21 +92,20 @@ function CampusTable({ campuses }: { campuses: CampusRow[] }) {
                   {campus.code}
                 </Link>
               </th>
-              <td className="p-2">
-                <span className="block font-medium">{campus.short_name}</span>
-                <span className="block text-muted-foreground">{campus.name}</span>
-              </td>
-              <td className="p-2">
-                {campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
-              </td>
-              <td className="p-2">{campus.trips_next_7d}</td>
-              <td className="p-2">{campus.active_series}</td>
-              <td className="p-2">{campus.open_pins}</td>
-              <td className="p-2">{campus.active_gates}</td>
-              <td className="p-2">
+              <td className={CELL}>{campus.trips_next_7d}</td>
+              <td className={CELL}>{campus.active_series}</td>
+              <td className={CELL}>{campus.open_pins}</td>
+              <td className={CELL}>{campus.active_gates}</td>
+              <td className={CELL}>
                 {campus.geofence_kind === 'outline'
                   ? t('console.campuses.area.outline')
                   : t('console.campuses.area.fallback')}
+              </td>
+              <td className={CELL}>
+                <StatusBadge
+                  tone="neutral"
+                  label={campus.active ? t('console.campuses.open') : t('console.campuses.closed')}
+                />
               </td>
             </tr>
           ))}

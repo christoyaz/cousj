@@ -33,7 +33,7 @@ export const tokens = {
       "inversePrimary": "#BCC2FF",
       "shadow": "#000000",
       "scrim": "#000000",
-      "backdrop": "rgba(17,26,85,0.40)",
+      "backdrop": "rgba(47,48,56,0.40)",
       "elevation": {
         "level0": "transparent",
         "level1": "#F6F7F9",
@@ -555,6 +555,7 @@ export const tokens = {
     "iconStrip": 16,
     "iconStripLarge": 20,
     "iconTile": 48,
+    "listMark": 36,
     "iconTileRow": 44,
     "buttonMd": 48,
     "buttonLg": 56,
@@ -584,6 +585,7 @@ export const tokens = {
     "avatarSm": 32,
     "avatarMd": 40,
     "avatarLg": 64,
+    "avatarXl": 80,
     "focusRing": 2
   },
   "radius": {

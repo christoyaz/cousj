@@ -25,4 +25,10 @@ describe('GoodbyeScreen', () => {
       screen.getByText('You are signed out. Your account is being deleted.'),
     ).toBeOnTheScreen();
   });
+
+  // Run 53022163681: at 200 % text on 360 x 640 the button was off the page, with nothing to scroll.
+  it('scrolls, so the button can be reached at large text', async () => {
+    await renderWithI18n(<GoodbyeScreen onDone={jest.fn()} />);
+    expect(screen.getByTestId('privacy-goodbye').type).toBe('RCTScrollView');
+  });
 });

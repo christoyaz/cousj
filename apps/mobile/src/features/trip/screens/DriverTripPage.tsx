@@ -47,7 +47,7 @@ export interface DriverTripPageProps {
 export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: DriverTripPageProps) {
   const router = useRouter();
   const theme = useAppTheme();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const ribbon = useTopOffset();
   const { height: windowHeight } = useSafeAreaFrame();
   // The page starts under the environment ribbon; the sheet may not grow under the status bar and the round Back (a touch
@@ -168,7 +168,20 @@ export function DriverTripPage({ trip, now, onChanged, onClosed, notice }: Drive
       {map === null ? null : <TripRouteMap data={map} sheetHeight={sheetHeight} />}
       <View
         testID="trip.driver.page.sheet"
-        style={{ flexShrink: 1, maxHeight }}
+        // The system's buttons lie over the page's foot, where the sheet's last row (Cancel trip) would be. The
+        // padding is inside the measured height, so the map and `maxHeight` count it too.
+        style={{
+          flexShrink: 1,
+          maxHeight,
+          paddingBottom: bottom,
+          backgroundColor: theme.colors.surface,
+          // The board's sheet over the map: rounded top corners (07 §5.1). Drawn only, one height.
+          paddingTop: theme.space['2'],
+          borderTopStartRadius: theme.radius.xl,
+          borderTopEndRadius: theme.radius.xl,
+          marginTop: map === null ? 0 : -theme.radius.xl,
+          overflow: 'hidden',
+        }}
         onLayout={(event) => setSheetHeight(event.nativeEvent.layout.height)}
       >
         <DriverTripSheet

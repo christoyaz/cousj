@@ -17,18 +17,20 @@ CI regenerates every file (the licence report excepted, below) and fails on any 
 | RPC catalogue                                                                       | `pg_proc` + `COMMENT ON FUNCTION` + the error-code table                                                                                                                                                                       | `tools/docs/rpc.ts`              |
 | RLS and RPC matrices (SD chapter 5)                                                 | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml`, the latest `db` run's results                                                                                                                                          | `security/rls-gen.ts --docs`     |
 | Data inventory (SD chapter 6)                                                       | `docs/data-inventory.yaml`                                                                                                                                                                                                     | `tools/docs/inventory.ts`        |
-| Settings reference                                                                  | the `app_settings` default rows and the 06 §11 registry                                                                                                                                                                        | `tools/docs/settings.ts`         |
+| Settings reference                                                                  | the `app_settings` rows of a freshly reset local database                                                                                                                                                                      | `tools/docs/settings.ts`         |
 | Configuration reference (CR, `config-reference.md`: the annex of the TD, IG and DG) | the comments in every `.env.example`, the `app_settings` defaults and public keys, the GUCs in `deploy.sh`, the compose profiles, the Caddyfile template variables, the EAS build profiles, the `features.*` defaults by phase | `tools/docs/config.ts`           |
 | Licences and dependencies                                                           | `pnpm licenses list --json` + `security/licence-exceptions.yaml`                                                                                                                                                               | `tools/docs/licences.ts`         |
 | Notification catalogue                                                              | the `packages/i18n` notification templates + 03 §3.20's event list                                                                                                                                                             | `tools/docs/notifications.ts`    |
-| RCM (TD appendix, deck)                                                             | `docs/rcm.yaml`                                                                                                                                                                                                                | `tools/docs/rcm.ts`              |
+| RCM (`rcm.md` and its « Synthèse », TD annex and its own PDF)                       | `docs/rcm.yaml`                                                                                                                                                                                                                | `tools/docs/rcm.ts`              |
 | Brief traceability (SD chapter 0)                                                   | 08 §2's matrix with evidence paths                                                                                                                                                                                             | `tools/docs/brief-trace.ts`      |
 | UG screenshots (in `docs/ug/img/`)                                                  | `takeScreenshot` steps in the Maestro flows (English, demo data, student personas only: index S0-18), from the latest green nightly                                                                                            | `tools/docs/screenshots.ts`      |
 | AG screenshots (in `docs/ag/img/`)                                                  | `pnpm docs:screenshots` on a local stack, by hand (09 §9.3, notes as built)                                                                                                                                                    | `apps/console/e2e-shots`         |
 | FS cards (in `docs/fs/`)                                                            | `docs/features.yaml` + the settings, notification, RPC and screen catalogues + the RLS and RPC matrices + `docs/data-inventory.yaml`; the hand-written parts kept between markers                                              | `tools/docs/features.ts`         |
 | Security results (SD chapter 16)                                                    | `security/reports/<latest>/`                                                                                                                                                                                                   | `tools/docs/security-summary.ts` |
 
-Note as built: `tools/docs/rpc.ts` writes `rpc-catalogue.md` from `security/rpc-matrix.yaml` alone (no database, so no arguments or function comments), and `tools/docs/inventory.ts` writes `data-inventory.md`. The permission matrix of the tables and topics is `rls-matrix.md`, written by `tools/docs/rls.ts` (not `security/rls-gen.ts --docs`) from `security/rls-matrix.yaml` alone, so without a run's results.
+Note as built: `tools/docs/rpc.ts` writes `rpc-catalogue.md` from `security/rpc-matrix.yaml` alone (no database, so no arguments or function comments), and `tools/docs/inventory.ts` writes `data-inventory.md`. The permission matrix of the tables and topics is `rls-matrix.md`, written by `tools/docs/rls.ts` (not `security/rls-gen.ts --docs`) from `security/rls-matrix.yaml` alone, so without a run's results. `settings.md` (`tools/docs/settings.ts`) reads `app_settings` of a freshly reset local database, so `docs:check` leaves it out and a full `pnpm db:test` checks it. `notifications.md` (`tools/docs/notifications.ts`) reads the latest `private.push_catalogue` of the migrations and `packages/i18n/en.json`; recipients stay in design 03 §3.20.
+
+`docs:check` does not compare `rcm.md` and its « Synthèse »: `tools/docs/rcm.test.ts` does, in the unit job.
 
 The licence report (`licences.md`) is a dated snapshot, written by hand with `node tools/docs/licences.ts` after `pnpm install`. `pnpm docs:gen` and the drift check leave it out, or every dependency PR would have to regenerate it. It lists the production npm packages only: not the container images of `images.lock` (TD 15 lists the stack's), Deno imports, native libraries or development dependencies.
 
@@ -36,4 +38,17 @@ The ERD needs the local database, so `pnpm docs:gen` and `docs:check` (which run
 
 At B16, `tools/docs/config.ts` reads the `.env.example` files, the GUCs in `deploy.sh`, the compose profiles, the Caddyfile variables and the EAS build profiles (not yet the `app_settings` defaults, the `features.*` defaults or the EAS identifiers), and `tools/docs/features.ts` builds the FS card skeletons from `docs/features.yaml` (`BUILD-STEPS.md` B01).
 
-TODO(docs): the step that adds each of the other generators, and the file name of each output in this folder (09 §9.3 names only `config-reference.md`).
+The files in this folder today, each with the script that writes it (any other output named in the table above has no script here yet, or is written elsewhere):
+
+| File                  | Written by                    |
+| --------------------- | ----------------------------- |
+| `config-reference.md` | `tools/docs/config.ts`        |
+| `data-inventory.md`   | `tools/docs/inventory.ts`     |
+| `erd.md`              | `tools/docs/erd.ts`           |
+| `licences.md`         | `tools/docs/licences.ts`      |
+| `notifications.md`    | `tools/docs/notifications.ts` |
+| `rcm.md`              | `tools/docs/rcm.ts`           |
+| `rcm/synthese.fr.md`  | `tools/docs/rcm.ts`           |
+| `rls-matrix.md`       | `tools/docs/rls.ts`           |
+| `rpc-catalogue.md`    | `tools/docs/rpc.ts`           |
+| `settings.md`         | `tools/docs/settings.ts`      |

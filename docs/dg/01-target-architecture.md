@@ -36,9 +36,9 @@ The stack is Docker Compose. `infra/compose/docker-compose.cousj.yml` puts our s
 | `studio`  | `studio`                                                                               | Upstream's database dashboard. Optional; the stack does not wait for it.                                                            |
 | `idp-dev` | `keycloak`                                                                             | A stand-in identity provider. **Staging only**: the production host refuses it (`preflight.sh`, chapter 02; sign-in is chapter 05). |
 
-Staging runs `core,pooler,studio,edge,idp-dev` (`infra/compose/staging.plain.env`). A production host runs `core` and `edge`, with the `pooler` and `studio` as STI chooses (UNVERIFIED: no production profile list has been run).
+Staging runs `core,pooler,studio,edge,idp-dev` (`infra/compose/staging.plain.env`), plus `routing` while a routing graph is installed. A production host runs `core` and `edge`, with the `pooler` and `studio` as STI chooses (UNVERIFIED: no production profile list has been run).
 
-The routing service (`osrm`, profile `routing`) is in the compose file but **off**: its road graph is built off the host (`pnpm osrm:build`), the `route-data` workflow builds and checks it and can send it to staging (only while the repository variable `ROUTE_DATA_SEND` is `on`; it is not set), and with `OSRM_URL` empty (as in `staging.plain.env`) every price quote is the straight-line estimate of design 04 §3.7. Not in the deployed stack, although the design lists them: a test WAF (B50a; one runs locally only, `infra/waf/`, [waf-integration.md](waf-integration.md)), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from the `map-data` workflow, which builds them monthly and sends them to staging while `STAGING_DEPLOY` is `on` (the design plans a quarterly refresh): `deploy.sh` receives them over the deploy key, and Caddy serves them (chapter 07).
+The routing service (`osrm`, profile `routing`) has run on staging since 26 December 2026 ([TD 09](../td/09-matching-maps-routing.md)). Its road graph is built off the host (`pnpm osrm:build`); the `route-data` workflow builds and checks it and sends it to staging only while the repository variable `ROUTE_DATA_SEND` is `on`, and the deploy turns the profile on while a graph is there. On a host without a graph, `OSRM_URL` stays empty (as in `staging.plain.env` before an install) and every price quote is the straight-line estimate of design 04 §3.7. Not in the deployed stack, although the design lists them: a test WAF (B50a; one runs locally only, `infra/waf/`, [waf-integration.md](waf-integration.md)), a fictitious wallet partner (`mockwallet`, extra 6), an error-tracking server (none by decision of 15 Dec 2026) and an optional uptime monitor. The map files come from the `map-data` workflow, which builds them monthly and sends them to staging while `STAGING_DEPLOY` is `on` (the design plans a quarterly refresh): `deploy.sh` receives them over the deploy key, and Caddy serves them (chapter 07).
 
 Beside the containers, the host has: the release folders (`/opt/cousj/releases/<commit>`, five kept), the host scripts (`/opt/cousj/bin`, chapter 06b), the root-only environment file `/opt/cousj/.env` (chapter 03), the data folder (`/opt/cousj/data`: the database, the storage files, the console) and the backups (chapter 09). Chapter 02 builds that layout.
 
@@ -60,7 +60,7 @@ PostgreSQL 17 is the **only** database management system, in every environment. 
 
 ### Staging, as built
 
-One virtual machine, one host (the Google Cloud free-trial VM of ADR 0017: 2 vCPU, 8 GB, 50 GB disk). It runs the `core` and `edge` profiles with `pooler`, `studio` and `idp-dev`. `deploy.sh` refuses to start a release with less than 2.5 GB of memory available (the console is built on the host). The full-stack RAM figure of the design (about 5.3 GB with everything listed) has not been measured on this host (UNVERIFIED until B16c's first run).
+One virtual machine, one host (the Google Cloud free-trial VM of ADR 0017: 2 vCPU, 8 GB, 50 GB disk). It runs the `core` and `edge` profiles with `pooler`, `studio` and `idp-dev`, plus `routing` while a routing graph is installed. `deploy.sh` refuses to start a release with less than 2.5 GB of memory available (the console is built on the host). The full-stack RAM figure of the design (about 5.3 GB with everything listed) has not been measured on this host (UNVERIFIED until B16c's first run).
 
 ### Production at USJ
 
@@ -124,7 +124,7 @@ The load-test targets: search p95 under 300 ms, publish p95 under 500 ms, a Real
 
 ## Verification
 
-- `docker compose ps` of the current release lists exactly the services of the profiles in `COMPOSE_PROFILES`, all healthy.
+- `docker compose ps` of the current release lists exactly the services of the profiles in `COMPOSE_PROFILES` (plus `osrm` while a routing graph is installed), all healthy.
 - `sudo infra/scripts/smoke.sh` ends with `smoke: OK`.
 - `psql` shows the extensions of the table above in `pg_extension`, and `show app.env` returns the environment's name.
 - The Realtime tenant row matches `infra/realtime/tenant.json` for the environment (chapter 06a).

@@ -13,7 +13,7 @@
 | Notifications | reminder.t60, reminder.t15 |
 | Test flows | notif-01, link-01 |
 | Brief and addendum rows | F-11, F-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
@@ -92,11 +92,47 @@ stateDiagram-v2
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `public.notifications` | `own_rows` (`user_id = :uid`): members; `another_member` (`user_id <> :uid`): nobody | — |
+| `private.notification_outbox` | nobody (no client grant) | — |
+| `public.push_tokens` | nobody (no client grant) | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `list_notifications` | members | `42501`: anon, svc | `42501` |
+| `mark_notifications_read` | members | `42501`: anon, svc | `42501` |
+| `get_unread_counts` | members | `42501`: anon, svc | `42501` |
+| `register_push_token` | members | `42501`: anon, svc | `42501` |
+| `unregister_push_token` | members | `42501`: anon, svc | `42501` |
+| `svc.outbox_claim` | svc | `42501`: anon | `42501` |
+| `svc.outbox_mark` | svc | `42501`: anon | `42501` |
+| `svc.push_receipts_due` | svc | `42501`: anon | `42501` |
+| `svc.prune_push_token` | svc | `42501`: anon | `42501` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `public.notifications` | `id`, `user_id`, `type`, `ctx`, `deep_link`, `dedupe_key`, `read_at`, `created_at` | P | 90 days (02 §6.6.1) |
+| `private.notification_outbox` | `id`, `notification_id`, `recipient_id`, `event_type`, `generic_key`, `priority`, `collapse_key`, `dedupe_key`, `not_before`, `status`, `attempts`, `next_attempt_at`, `claimed_at`, `ticket_ids`, `last_error`, `created_at`, `sent_at`, `bulk` | X | sent, dead and cancelled rows 7 days after they end (02 §6.6.2) |
+| `public.push_tokens` | `id`, `user_id`, `token`, `provider`, `platform`, `app_version`, `created_at`, `last_seen_at` | X | until logout, account deletion, a DeviceNotRegistered receipt or 90 days unseen (02 §6.6.3) |
 
 ## Errors and rate limits
 

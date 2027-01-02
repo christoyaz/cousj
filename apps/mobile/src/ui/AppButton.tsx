@@ -18,7 +18,13 @@ import { withAlpha } from './colour';
 import { RIPPLE, hiddenFromAccessibility } from './state';
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'tertiary' | 'text' | 'destructive' | 'destructiveText';
+  | 'primary'
+  | 'secondary'
+  | 'tertiary'
+  | 'text'
+  | 'destructive'
+  | 'destructiveText'
+  | 'destructiveOutlined';
 export type ButtonSize = 'md' | 'lg';
 
 /** The fill and the ink of each variant, as Paper's Button paints its mode (07 §5.1's table). */
@@ -29,6 +35,7 @@ const LOOK: Record<ButtonVariant, { fill: IconColour | 'transparent'; ink: IconC
   text: { fill: 'transparent', ink: 'link' }, // text, ext.link ink
   destructive: { fill: 'error', ink: 'onError' }, // contained, error colours
   destructiveText: { fill: 'transparent', ink: 'error' }, // text, in the error ink
+  destructiveOutlined: { fill: 'surface', ink: 'error' }, // outlined as tertiary, in the error ink (M32)
 };
 
 export interface AppButtonProps {
@@ -49,6 +56,8 @@ export interface AppButtonProps {
   /** For a button that opens and closes something: whether it is open. */
   expanded?: boolean;
   testID?: string;
+  /** A text button that closes a page takes the large label (M21's Done). */
+  largeLabel?: boolean;
 }
 
 export function AppButton({
@@ -63,6 +72,7 @@ export function AppButton({
   accessibilityHint,
   expanded,
   testID = 'app-button',
+  largeLabel = false,
 }: AppButtonProps) {
   const theme = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -70,22 +80,31 @@ export function AppButton({
   const look = LOOK[variant];
   const ink = inactive ? theme.colors.onSurfaceDisabled : theme.colors[look.ink];
   const textual = variant === 'text' || variant === 'destructiveText';
-  const role: TextRole = textual ? 'buttonText' : size === 'lg' ? 'buttonLarge' : 'button';
+  const outlined = variant === 'tertiary' || variant === 'destructiveOutlined';
+  const role: TextRole = largeLabel
+    ? 'buttonLarge'
+    : textual
+      ? 'buttonText'
+      : size === 'lg'
+        ? 'buttonLarge'
+        : 'button';
   const fill =
     look.fill === 'transparent'
       ? 'transparent'
-      : inactive && variant !== 'tertiary'
+      : inactive && !outlined
         ? theme.colors.surfaceDisabled
         : theme.colors[look.fill];
   const surface: ViewStyle = {
     backgroundColor: fill,
     borderRadius: theme.radius.full,
-    borderWidth: variant === 'tertiary' ? 1 : 0,
+    borderWidth: outlined ? 1 : 0,
     borderColor: inactive ? theme.colors.surfaceDisabled : theme.colors.outline,
     alignSelf: size === 'lg' ? 'stretch' : undefined,
   };
   const content: ViewStyle = {
     minHeight: size === 'lg' ? theme.size.buttonLg : theme.size.buttonMd,
+    // The outlined button's edges lie over its height, so it stands as tall as the filled one.
+    marginVertical: -(surface.borderWidth ?? 0),
     minWidth: theme.size.touchMin,
     flexDirection: 'row',
     alignItems: 'center',

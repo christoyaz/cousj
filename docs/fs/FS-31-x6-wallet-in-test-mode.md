@@ -11,15 +11,15 @@
 | Console pages | C02, C04, C05, C09, C15, C16, C17 |
 | Settings | features.wallet, wallet.enabled, wallet.withdrawals_paused, wallet.provider, wallet.legal.max_balance_minor, wallet.legal.max_inflow_month_minor, wallet.max_balance_minor, wallet.max_inflow_month_minor, wallet.topup_presets_minor, wallet.topup_min_minor, wallet.withdraw_min_minor, wallet.max_paid_trips_per_driver_day, wallet.step_up_max_age, wallet.adjust_second_approval_minor, cancel.passenger_late_fee_pct, late.half_refund_pct, release.t1_window, release.t2_window, series.max_unfunded_renewals, series.renewal_funds_deadline, limits.topups_per_day, limits.withdrawals_per_day |
 | Notifications | wallet.topup_completed, wallet.topup_failed, wallet.hold_created, wallet.released, wallet.refunded, wallet.release_blocked, wallet.withdrawal_completed, wallet.withdrawal_failed, wallet.disabled, request.needs_funds, booking.renewal_needs_funds, staff.release_blocked, staff.wallet_invariants_red |
-| Test flows | e6-01, e6-02, e6-03, wallet.spec |
+| Test flows | — |
 | Brief and addendum rows | O-00, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 
 <!-- hand:preconditions -->
 
-**Partly built and switched off.** What follows is what is on `main` on Mon 28 Dec 2026, with pretend money only; it has not been run on a phone. Top up, withdrawal, a wallet provider and the console pages are not built. The settings and screens listed above are the design's, so some have nothing behind them yet. The chapter with the detail is [SD 11](../sd/11-money.md); the gate record is [G-X6](../gates/G-X6.md).
+**Partly built and switched off.** What follows is what is on `main` on Mon 28 Dec 2026, with pretend money only; it has not been run on a phone. Top up, withdrawal, a wallet provider, the ledger explorer and the blocked releases are not built; the console's Wallet page only shows whether paid rides are on and turns them off. The settings and screens listed above are the design's, so some have nothing behind them yet. The chapter with the detail is [SD 11](../sd/11-money.md); the gate record is [G-X6](../gates/G-X6.md).
 
 - `features.wallet` on, for a member to see anything; `features.pricing` and `features.wallet` on before an admin can turn `wallet.enabled` on.
 - The member is a demo member. Nobody else has a wallet.
@@ -32,7 +32,7 @@
 
 1. A seat is booked from a request. If `wallet.enabled` is on, the seat has a price and both members are demo members, the price is set aside from the passenger's test balance. Each demo member starts with US$20.00.
 2. The job `release-due`, every minute, pays the driver or returns the money once the seat has ended.
-3. The member reads the balance, the held amounts and the history (M51, M54, M55). No menu or Profile row opens the Wallet yet, only a wallet notification or a link; Held amounts and History open from it.
+3. The member reads the balance, the held amounts and the history (M51, M54, M55). A Wallet row on Profile opens it, shown only while the wallet is on and the member has one; Held amounts and History open from it.
 
 Alternative flows: a short balance refuses the booking; a cancel, an absence or a late arrival changes who gets the money (below); an admin turning paid rides off returns every open hold; deleting the account settles the holds and closes the wallet. A weekly renewal holds nothing.
 
@@ -63,11 +63,59 @@ A hold is `held` until it is `settled`, with an outcome of `released`, `split` o
 
 ## Permissions
 
-TODO(docs): generated from `security/rls-matrix.yaml` and `security/rpc-matrix.yaml` once B10 creates them (design 09 §9.3).
+Tables, as `security/rls-matrix.yaml` expects them ([permission matrix](../generated/rls-matrix.md)). No client
+writes to any of them.
+Each cell holds with the test fixtures and the feature switches as shipped; turning a switch on can widen
+one (with `features.group_chat` on, a member also reads the messages of their group chats). The table
+shows direct reads only: the functions below run with their own rights and can return more, to members
+and to staff.
+
+| Table | Who reads which rows directly | Columns with their own rule |
+| --- | --- | --- |
+| `wallet.wallet_accounts` | nobody (no client grant) | — |
+| `wallet.wallet_journals` | nobody (no client grant) | — |
+| `wallet.wallet_ledger` | nobody (no client grant) | — |
+| `wallet.wallet_holds` | nobody (no client grant) | — |
+| `public.bookings` | `b1` (`id = 'a3300000-0000-4000-8000-000000000001'`): U-DRV, U-ACC; `bx` (`id = 'a3300000-0000-4000-8000-000000000002'`): U-DRV, U-CXL; `bblk` (`id = 'a3300000-0000-4000-8000-000000000003'`): nobody | — |
+
+Functions, as the test call of `security/rpc-matrix.yaml` answers each persona ([RPC catalogue](../generated/rpc-catalogue.md)).
+This is not an access list: "none on the fixtures" means the one test call succeeds for no persona there,
+for instance because the fixtures' state or the call's arguments stop it.
+
+| Function | Succeeds in the matrix call | Gets instead | Everyone else |
+| --- | --- | --- | --- |
+| `get_wallet_summary` | members | `42501`: anon, svc | `42501` |
+| `list_wallet_holds` | members | `42501`: anon, svc | `42501` |
+| `list_wallet_history` | members | `42501`: anon, svc | `42501` |
+| `admin_set_wallet_enabled` | ADM | `42501`: anon, svc; `forbidden`: U-UNR, U-NEW, U-SUS, MOD; `reauth_required`: ADM_stale_sso; `mfa_required`: ADM_aal1 | `forbidden` |
 
 ## Data collected
 
-TODO(docs): generated from `docs/data-inventory.yaml` once it holds the feature's columns (design 09 §9.3).
+The main tables of this feature, picked by hand: the list is not proven complete.
+
+Every column of the tables above, with its sensitivity class (design 02 §11) and retention. A table can
+serve other features too. Purpose, source and deletion are in the [data inventory](../generated/data-inventory.md).
+
+| Table | Columns | Class | Retention |
+| --- | --- | --- | --- |
+| `wallet.wallet_accounts` | `id`, `version`, `created_at`, `updated_at`, `closed_at` | M | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_accounts` | `owner_id` | P | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_accounts` | `kind`, `balance_minor` | F | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_accounts` | `currency`, `provider` | R | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_journals` | `id`, `idempotency_key`, `ref_type`, `ref_id`, `reason`, `created_at` | M | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_journals` | `kind` | F | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_journals` | `actor_id` | P | kept with the books |
+| `wallet.wallet_ledger` | `id`, `journal_id`, `prev_hash`, `row_hash`, `created_at` | M | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_ledger` | `account_id`, `amount_minor` | F | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_ledger` | `currency` | R | kept with the books; a deleted member's id is taken off the account |
+| `wallet.wallet_holds` | `id`, `tier`, `release_at`, `settled_at`, `created_at`, `updated_at` | M | kept with the books; a deleted member's id is taken off the hold |
+| `wallet.wallet_holds` | `booking_id`, `payer_id`, `payee_id`, `dispute_id` | P | kept with the books; a deleted member's id is taken off the hold |
+| `wallet.wallet_holds` | `currency` | R | kept with the books; a deleted member's id is taken off the hold |
+| `wallet.wallet_holds` | `held_minor`, `released_minor`, `returned_minor`, `status`, `outcome`, `rule` | F | kept with the books; a deleted member's id is taken off the hold |
+| `public.bookings` | `id`, `trip_id`, `passenger_id`, `driver_id`, `ride_request_id`, `status`, `status_before_dispute`, `pickup_stop_id`, `pickup_label`, `pickup_offset_s`, `window_start_at`, `window_end_at`, `confirmed_at`, `edit_seq_seen`, `free_cancel_until`, `cancelled_at`, `leg_duration_s`, `payment_mode`, `currency`, `rules_snapshot`, `created_at`, `updated_at`, `at_pickup_at`, `boarded_at`, `completed_at`, `arrival_source`, `late_by_s`, `cancel_reason_code`, `cancel_reason_text`, `cancel_lead_s`, `late_cancel`, `absent_marked_at`, `driver_no_show_reported_at`, `pickup_code_at` | M | kept; after 12 months passenger_id and driver_id are set null (02 §6.4.5) |
+| `public.bookings` | `series_booking_id` | M | set null with the member ids at 12 months (02 §6.4.5), or earlier when its standing seat is deleted |
+| `public.bookings` | `direct_distance_m` | M | with the booking |
+| `public.bookings` | `price_locked_minor`, `price_final_minor`, `price_counted`, `pricing_settings_version`, `fuel_price_id`, `electricity_price_id`, `fx_rate_id` | M | kept with the booking (02 §6.4.5) |
 
 ## Errors and rate limits
 

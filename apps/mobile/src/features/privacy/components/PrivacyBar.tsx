@@ -31,7 +31,6 @@ export function PrivacyBar({ title, onBack, testID }: PrivacyBarProps) {
         icon="back"
         accessibilityLabel={t('common.back.a11y')}
         onPress={onBack}
-        color="onSurface"
         testID={`${testID}-back`}
       />
       <AppText
