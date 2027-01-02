@@ -19,13 +19,14 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { repoRoot } from '../checks/lib/repo.ts';
 import { psql } from '../security/db.ts';
-import { NOT_WALKED, PLAN, type Step, type Stop } from './android-tour-plan.ts';
+import { NOT_WALKED, PLAN, type Step, type Stop, type Walk } from './android-tour-plan.ts';
 import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import {
   applyAccepted,
   checkLayout,
   parseAccepted,
   parseDump,
+  type Accepted,
   type Display,
   type Finding,
   type UiNode,
@@ -162,85 +163,186 @@ export function renderPage(
   );
 }
 
-const pause = (ms: number): void => {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-};
-
-function adbRun(args: string[]): Buffer {
-  const { stdout } = spawnSync('adb', args, { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
-  return Buffer.isBuffer(stdout) ? stdout : Buffer.alloc(0);
-}
-const shell = (...args: string[]): string => adbRun(['shell', ...args]).toString('utf8');
-const screencap = (): Buffer => adbRun(['exec-out', 'screencap', '-p']);
-
-function dumpXml(): string {
-  // Removed first: a dump that fails must not leave the last one to be read.
-  shell('rm', '-f', '/sdcard/tour.xml');
-  shell('uiautomator', 'dump', '/sdcard/tour.xml');
-  return shell('cat', '/sdcard/tour.xml');
+/** What the tour asks of the emulator: main() gives it adb and Maestro, a test gives it a script. */
+export interface Device {
+  /** `adb shell <args>`, its output. */
+  shell: (...args: string[]) => string;
+  screencap: () => Buffer;
+  pause: (ms: number) => void;
+  now: () => number;
+  /** Runs a Maestro flow of e2e/maestro; true when it passed. */
+  flow: (file: string, env?: Record<string, string>) => boolean;
+  /** Writes a file of the run, by its path below <out>. */
+  save: (path: string, data: string | Buffer) => void;
+  say: (line: string) => void;
 }
 
-function waitFor(want: Selector, ms = 30_000): UiNode | undefined {
-  const until = Date.now() + ms;
-  do {
-    const node = findNode(parseDump(dumpXml()), want);
-    if (node !== undefined) return node;
-    pause(1000);
-  } while (Date.now() < until);
-  return undefined;
-}
+export function createTour(device: Device, display: Display, accepted: readonly Accepted[]) {
+  const shots: Shot[] = [];
+  const misses: Miss[] = [];
+  const { shell, pause, say } = device;
 
-function tapNode(node: UiNode): void {
-  const { x1, y1, x2, y2 } = node.box;
-  shell('input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
-  pause(1500);
-}
+  const dumpXml = (): string => {
+    // Removed first: a dump that fails must not leave the last one to be read.
+    shell('rm', '-f', '/sdcard/tour.xml');
+    shell('uiautomator', 'dump', '/sdcard/tour.xml');
+    return shell('cat', '/sdcard/tour.xml');
+  };
+  const onScreen = (want: Selector): UiNode | undefined => findNode(parseDump(dumpXml()), want);
 
-const openLink = (url: string): void => {
-  // Quoted for the device's shell: a `?` or `&` of the link is its own.
-  shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', `'${url}'`, APP);
-  pause(2000);
-};
-
-/** Home, by the tab bar, going back as far as needed; the app is opened again if back left it. */
-function goHome(): boolean {
-  for (let i = 0; i < 10; i++) {
-    const roots = parseDump(dumpXml());
-    const home = findNode(roots, { id: 'tabs\\.home' });
-    if (findNode(roots, { id: 'home\\.bell' })) return true;
-    if (home) tapNode(home);
-    else if (roots.some((n) => n.pkg === APP)) {
-      shell('input', 'keyevent', 'KEYCODE_BACK');
+  const waitFor = (want: Selector, ms = 30_000): UiNode | undefined => {
+    const until = device.now() + ms;
+    do {
+      const node = onScreen(want);
+      if (node !== undefined) return node;
       pause(1000);
-    } else {
-      shell('monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1');
-      pause(5000);
-      if (findNode(parseDump(dumpXml()), { said: 'DEVELOPMENT SERVERS' })) openLink(DEV_SERVER);
-      waitFor({ id: 'home\\.bell' });
+    } while (device.now() < until);
+    return undefined;
+  };
+
+  const tapNode = (node: UiNode): void => {
+    const { x1, y1, x2, y2 } = node.box;
+    shell('input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
+    pause(1500);
+  };
+
+  const openLink = (url: string): void => {
+    // Quoted for the device's shell: a `?` or `&` of the link is its own.
+    shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', `'${url}'`, APP);
+    pause(2000);
+  };
+
+  const back = (): void => {
+    shell('input', 'keyevent', 'KEYCODE_BACK');
+    pause(1500);
+  };
+
+  /** Home, by the tab bar, going back as far as needed; the app is opened again if back left it. */
+  const goHome = (): boolean => {
+    for (let i = 0; i < 10; i++) {
+      const roots = parseDump(dumpXml());
+      if (findNode(roots, { id: 'home\\.bell' })) return true;
+      const home = findNode(roots, { id: 'tabs\\.home' });
+      if (home) tapNode(home);
+      else if (roots.some((n) => n.pkg === APP)) back();
+      else {
+        shell('monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1');
+        pause(5000);
+        if (onScreen({ said: 'DEVELOPMENT SERVERS' })) openLink(DEV_SERVER);
+        waitFor({ id: 'home\\.bell' });
+      }
     }
-  }
-  return false;
+    return false;
+  };
+
+  const photograph = (stop: Stop): void => {
+    let picture: Buffer = Buffer.alloc(0);
+    let xml = '';
+    let stable = false;
+    for (let attempt = 0; attempt < 3 && !stable; attempt++) {
+      if (attempt > 0) pause(3000);
+      picture = device.screencap();
+      xml = dumpXml();
+      stable = picture.equals(device.screencap());
+    }
+    device.save(`shots/${stop.name}.png`, picture);
+    device.save(`dumps/${stop.name}.xml`, xml);
+    const split = applyAccepted(checkLayout(xml, display), stop.name, accepted);
+    shots.push({
+      name: stop.name,
+      board: stop.board,
+      stable,
+      findings: split.open,
+      accepted: split.accepted.length,
+    });
+    say(`${stop.name}: ${String(split.open.length)} findings${stable ? '' : ', unstable'}`);
+    for (const finding of split.open) say(`  ${findingLine(finding)}`);
+  };
+
+  /** Why the step could not be done, or undefined. */
+  const take = (step: Step): string | undefined => {
+    if ('link' in step) openLink(`${SCHEME}://${step.link}`);
+    else if ('back' in step) back();
+    else if ('flow' in step) {
+      if (!device.flow(`common/${step.flow}`)) return `the flow ${step.flow} failed`;
+    } else if ('wait' in step) {
+      if (!waitFor({ id: step.wait })) return `${step.wait} never showed`;
+    } else if ('ifThere' in step) {
+      const node = waitFor({ said: step.ifThere }, 4000);
+      if (node) tapNode(node);
+    } else {
+      const want = 'tap' in step ? { id: step.tap } : { said: step.say };
+      // An action bar's testID is its strip; the button in it is `<id>-primary`.
+      const button = 'tap' in step ? onScreen({ id: `(?:${step.tap})-primary` }) : undefined;
+      let node = button ?? waitFor(want, 10_000);
+      // Below the fold: swipe up a few times.
+      for (let i = 0; i < 3 && !node; i++) {
+        const x = String(Math.round(display.width / 2));
+        const from = String(Math.round(display.height * 0.75));
+        const to = String(Math.round(display.height * 0.4));
+        shell('input', 'swipe', x, from, x, to, '300');
+        node = waitFor(want, 3000);
+      }
+      if (!node) return `${Object.values(want)[0] ?? ''} was not on screen`;
+      tapNode(node);
+    }
+    return undefined;
+  };
+
+  const miss = (stop: Stop, why: string): void => {
+    misses.push({ name: stop.name, board: stop.board, why });
+  };
+
+  const visit = (stop: Stop): boolean => {
+    let why: string | undefined;
+    try {
+      if (stop.from === 'home' && !goHome()) why = 'could not get back to Home';
+      for (const step of stop.steps) why ??= take(step);
+      if (why === undefined && !waitFor({ id: stop.expect }))
+        why = `${stop.expect} is not on screen`;
+      if (why === undefined) {
+        pause(2000);
+        photograph(stop);
+        return true;
+      }
+    } catch (error) {
+      why = String(error);
+    }
+    miss(stop, why);
+    device.save(`shots/missed-${stop.name}.png`, device.screencap());
+    say(`${stop.name}: not reached: ${why}`);
+    return false;
+  };
+
+  /** One persona: `prepare` gives it fresh data and an open app, or says why it could not. */
+  const walk = (one: Walk, prepare: () => string | undefined): void => {
+    const skip = (why: string): void => {
+      for (const stop of [...(one.welcome ? [one.welcome] : []), ...one.stops])
+        if (!shots.some((s) => s.name === stop.name) && !misses.some((m) => m.name === stop.name))
+          miss(stop, why);
+      say(`${one.persona}: ${why}`);
+    };
+    const unprepared = prepare();
+    if (unprepared !== undefined) {
+      skip(unprepared);
+      return;
+    }
+    if (one.welcome) visit(one.welcome);
+    if (!device.flow('common/tour-sign-in.yaml', { PERSONA_USERNAME: one.persona })) {
+      skip('the sign-in failed');
+      return;
+    }
+    let previous = true;
+    for (const stop of one.stops) {
+      if (stop.from === 'here' && !previous) miss(stop, 'the screen before was not reached');
+      else previous = visit(stop);
+    }
+  };
+
+  return { shots, misses, walk };
 }
 
-async function maestroBinary(): Promise<string> {
-  const given = process.env['MAESTRO_BIN'];
-  if (given !== undefined && given !== '') return given;
-  return installMaestro(join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`), {
-    exists: existsSync,
-    download: async (url) => {
-      const response = await fetch(url);
-      return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
-    },
-    mkdir: (path) => {
-      mkdirSync(path, { recursive: true });
-    },
-    writeFile: (path, data) => {
-      writeFileSync(path, data);
-    },
-    unzip: (zip, dir) => spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' }).status,
-  });
-}
-
+/* v8 ignore next -- @preserve */
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -264,30 +366,63 @@ async function main(): Promise<void> {
       join(out, 'boards', `${board}-android.png`),
     );
   const accepted = parseAccepted(readFileSync(join(repoRoot, 'e2e/layout-accepted.yaml'), 'utf8'));
+  const maestroBinary = async (): Promise<string> => {
+    const given = process.env['MAESTRO_BIN'];
+    if (given !== undefined && given !== '') return given;
+    return installMaestro(join(homedir(), '.cache', 'cousj-tools', `maestro-${MAESTRO.version}`), {
+      exists: existsSync,
+      download: async (url) => {
+        const response = await fetch(url);
+        return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+      },
+      mkdir: (path) => {
+        mkdirSync(path, { recursive: true });
+      },
+      writeFile: (path, data) => {
+        writeFileSync(path, data);
+      },
+      unzip: (zip, dir) => spawnSync('unzip', ['-q', zip, '-d', dir], { stdio: 'inherit' }).status,
+    });
+  };
   const maestro = await maestroBinary();
 
-  const flow = (file: string, env: Record<string, string> = {}): boolean => {
-    // A flow or a restart can drop the device's forwards (device-link.ts): put back before each.
-    for (const port of FORWARDED) adbRun(['reverse', `tcp:${port}`, `tcp:${port}`]);
-    return (
-      spawnSync(
-        maestro,
-        [
-          'test',
-          '--debug-output',
-          join(out, 'debug', file),
-          ...Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
-          join(repoRoot, 'e2e/maestro', file),
-        ],
-        { cwd: out, env: maestroEnv(process.env), stdio: 'inherit', timeout: 600_000 },
-      ).status === 0
-    );
+  const adb = (args: string[]): Buffer => {
+    const { stdout } = spawnSync('adb', args, { timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+    return Buffer.isBuffer(stdout) ? stdout : Buffer.alloc(0);
+  };
+  const device: Device = {
+    shell: (...args) => adb(['shell', ...args]).toString('utf8'),
+    screencap: () => adb(['exec-out', 'screencap', '-p']),
+    pause: (ms) => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    },
+    now: () => Date.now(),
+    flow: (file, env = {}) => {
+      // A flow or a restart can drop the device's forwards (device-link.ts): put back before each.
+      for (const port of FORWARDED) adb(['reverse', `tcp:${port}`, `tcp:${port}`]);
+      const given = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
+      const args = ['test', '--debug-output', join(out, 'debug', file), ...given];
+      return (
+        spawnSync(maestro, [...args, join(repoRoot, 'e2e/maestro', file)], {
+          cwd: out,
+          env: maestroEnv(process.env),
+          stdio: 'inherit',
+          timeout: 600_000,
+        }).status === 0
+      );
+    },
+    save: (path, data) => {
+      writeFileSync(join(out, path), data);
+    },
+    say: (line) => {
+      console.log(`tour: ${line}`);
+    },
   };
 
   const { display, guessed } = parseDisplay(
-    shell('wm', 'size'),
-    shell('wm', 'density'),
-    shell('dumpsys', 'window'),
+    device.shell('wm', 'size'),
+    device.shell('wm', 'density'),
+    device.shell('dumpsys', 'window'),
   );
   const notes = [
     `${String(display.width)} x ${String(display.height)} px at ${String(display.density)} dpi${guessed ? '; the bars are guessed' : ''}`,
@@ -295,146 +430,31 @@ async function main(): Promise<void> {
   ];
 
   // A still status bar, so that two pictures of a still screen are the same.
-  shell('settings', 'put', 'global', 'sysui_demo_allowed', '1');
+  device.shell('settings', 'put', 'global', 'sysui_demo_allowed', '1');
   for (const command of [
     ['enter'],
     ['clock', '-e', 'hhmm', '0900'],
     ['battery', '-e', 'level', '100', '-e', 'plugged', 'false'],
     ['notifications', '-e', 'visible', 'false'],
   ])
-    shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', ...command);
+    device.shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', ...command);
 
-  const shots: Shot[] = [];
-  const misses: Miss[] = [];
-
-  const photograph = (stop: Stop): void => {
-    let picture = screencap();
-    let xml = '';
-    let stable = false;
-    for (let attempt = 0; attempt < 3 && !stable; attempt++) {
-      if (attempt > 0) pause(3000);
-      picture = screencap();
-      xml = dumpXml();
-      stable = picture.equals(screencap());
-    }
-    writeFileSync(join(out, 'shots', `${stop.name}.png`), picture);
-    writeFileSync(join(out, 'dumps', `${stop.name}.xml`), xml);
-    const split = applyAccepted(checkLayout(xml, display), stop.name, accepted);
-    shots.push({
-      name: stop.name,
-      board: stop.board,
-      stable,
-      findings: split.open,
-      accepted: split.accepted.length,
-    });
-    console.log(
-      `tour: ${stop.name}: ${String(split.open.length)} findings${stable ? '' : ', unstable'}`,
-    );
-    for (const finding of split.open) console.log(`tour:   ${findingLine(finding)}`);
-  };
-
-  /** Why the step could not be done, or undefined. */
-  const take = (step: Step): string | undefined => {
-    if ('link' in step) openLink(`${SCHEME}://${step.link}`);
-    else if ('back' in step) {
-      shell('input', 'keyevent', 'KEYCODE_BACK');
-      pause(1500);
-    } else if ('flow' in step) {
-      if (!flow(join('common', step.flow))) return `the flow ${step.flow} failed`;
-    } else if ('wait' in step) {
-      if (!waitFor({ id: step.wait })) return `${step.wait} never showed`;
-    } else if ('ifThere' in step) {
-      const node = waitFor({ said: step.ifThere }, 4000);
-      if (node) tapNode(node);
-    } else {
-      const want = 'tap' in step ? { id: step.tap } : { said: step.say };
-      // An action bar's testID is its strip; the button in it is `<id>-primary`.
-      const button =
-        'tap' in step
-          ? findNode(parseDump(dumpXml()), { id: `(?:${step.tap})-primary` })
-          : undefined;
-      let node = button ?? waitFor(want, 10_000);
-      // Below the fold: swipe up a few times.
-      for (let i = 0; i < 3 && !node; i++) {
-        const x = String(Math.round(display.width / 2));
-        shell(
-          'input',
-          'swipe',
-          x,
-          String(Math.round(display.height * 0.75)),
-          x,
-          String(Math.round(display.height * 0.4)),
-          '300',
-        );
-        node = waitFor(want, 3000);
-      }
-      if (!node) return `${Object.values(want)[0] ?? ''} was not on screen`;
-      tapNode(node);
-    }
-    return undefined;
-  };
-
-  const visit = (stop: Stop): boolean => {
-    let why: string | undefined;
-    try {
-      if (stop.from === 'home' && !goHome()) why = 'could not get back to Home';
-      for (const step of stop.steps) why ??= take(step);
-      if (why === undefined && !waitFor({ id: stop.expect }))
-        why = `${stop.expect} is not on screen`;
-      if (why === undefined) {
-        pause(2000);
-        photograph(stop);
-        return true;
-      }
-    } catch (error) {
-      why = String(error);
-    }
-    misses.push({ name: stop.name, board: stop.board, why });
-    writeFileSync(join(out, 'shots', `missed-${stop.name}.png`), screencap());
-    console.log(`tour: ${stop.name}: not reached: ${why}`);
-    return false;
-  };
-
-  for (const walk of PLAN) {
-    const planned = [...(walk.welcome ? [walk.welcome] : []), ...walk.stops];
-    const skip = (why: string): void => {
-      for (const stop of planned)
-        if (!shots.some((s) => s.name === stop.name) && !misses.some((m) => m.name === stop.name))
-          misses.push({ name: stop.name, board: stop.board, why });
-      console.log(`tour: ${walk.persona}: ${why}`);
-    };
-    // Fresh data, the test map and the asked extras, as the flow runner does before each flow.
+  const tour = createTour(device, display, accepted);
+  // Fresh data, the test map and the asked extras, as the flow runner does before each flow.
+  const prepare = (): string | undefined => {
+    const run = { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 } as const;
     if (
-      spawnSync(process.execPath, RESET_ARGS, { cwd: repoRoot, stdio: 'inherit', timeout: 600_000 })
-        .status !== 0 ||
-      spawnSync('docker', MAP_SETTING_ARGS, { stdio: 'inherit', timeout: 60_000 }).status !== 0
-    ) {
-      skip('the demo reset failed');
-      continue;
-    }
+      spawnSync(process.execPath, RESET_ARGS, run).status !== 0 ||
+      spawnSync('docker', MAP_SETTING_ARGS, run).status !== 0
+    )
+      return 'the demo reset failed';
     if (extras.length > 0) psql(switchSql(extras));
-    adbRun(CLEAR_BROWSER);
-    if (!flow('common/start-dev-client.yaml')) {
-      skip('the app did not start');
-      continue;
-    }
-    if (walk.welcome) visit(walk.welcome);
-    if (!flow('common/tour-sign-in.yaml', { PERSONA_USERNAME: walk.persona })) {
-      skip('the sign-in failed');
-      continue;
-    }
-    let previous = true;
-    for (const stop of walk.stops) {
-      if (stop.from === 'here' && !previous)
-        misses.push({
-          name: stop.name,
-          board: stop.board,
-          why: 'the screen before was not reached',
-        });
-      else previous = visit(stop);
-    }
-  }
+    adb(CLEAR_BROWSER);
+    return device.flow('common/start-dev-client.yaml') ? undefined : 'the app did not start';
+  };
+  for (const walk of PLAN) tour.walk(walk, prepare);
 
+  const { shots, misses } = tour;
   const missing = unreached(boards, shots, misses);
   writeFileSync(join(out, 'tour.html'), renderPage(values.label, shots, missing, notes));
   writeFileSync(
@@ -449,4 +469,5 @@ async function main(): Promise<void> {
   if (shots.length === 0) process.exitCode = 1;
 }
 
+/* v8 ignore next -- @preserve */
 if (import.meta.main) await main();

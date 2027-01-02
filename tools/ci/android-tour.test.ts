@@ -4,7 +4,14 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot } from '../checks/lib/repo.ts';
-import { findNode, parseDisplay, renderPage, unreached } from './android-tour.ts';
+import {
+  createTour,
+  findNode,
+  parseDisplay,
+  renderPage,
+  unreached,
+  type Device,
+} from './android-tour.ts';
 import { NOT_WALKED, PLAN } from './android-tour-plan.ts';
 import { parseDump } from './layout-check.ts';
 
@@ -117,5 +124,193 @@ describe('the report', () => {
     expect(page).not.toContain('<b>"');
     expect(page).toContain('unstable');
     expect(page).toContain('boards/M02-default-android.png');
+  });
+});
+
+// A scripted emulator: one dump per screen, and what a tap, a link or Back leads to.
+interface Fake {
+  screens: Record<string, string>;
+  start: string;
+  taps?: Record<string, string>;
+  links?: Record<string, string>;
+  back?: Record<string, string>;
+  flows?: Record<string, string | false>;
+  /** Screens whose two pictures never match. */
+  moving?: string[];
+}
+
+function fake(script: Fake) {
+  let at = script.start;
+  let clock = 0;
+  let frame = 0;
+  const saved: string[] = [];
+  const done: string[] = [];
+  const device: Device = {
+    shell: (...args) => {
+      const [first, second] = args;
+      if (first === 'cat') return script.screens[at] ?? '';
+      if (first === 'input' && second === 'tap') {
+        const key = `${at}:${String(args[2])},${String(args[3])}`;
+        done.push(key);
+        at = script.taps?.[key] ?? at;
+      }
+      if (first === 'input' && second === 'keyevent') at = script.back?.[at] ?? at;
+      if (first === 'input' && second === 'swipe') done.push('swipe');
+      if (first === 'am' && second === 'start') at = script.links?.[String(args[6])] ?? at;
+      if (first === 'monkey') at = 'launcher';
+      return '';
+    },
+    screencap: () => Buffer.from(script.moving?.includes(at) ? String(frame++) : at),
+    pause: (ms) => {
+      clock += ms;
+    },
+    now: () => clock,
+    flow: (file) => {
+      const to = script.flows?.[file];
+      if (to === false) return false;
+      at = to ?? at;
+      return true;
+    },
+    save: (path) => {
+      saved.push(path);
+    },
+    say: () => undefined,
+  };
+  return { device, saved, done };
+}
+
+const node = (id: string, x: number, said = ''): string =>
+  `<node resource-id="${id}" text="${said}" content-desc="" package="app.cousj.dev" clickable="true" ` +
+  `bounds="[${String(x)},200][${String(x + 200)},400]" />`;
+const page = (...nodes: string[]): string =>
+  `<hierarchy><node resource-id="" package="app.cousj.dev" bounds="[0,0][1080,2400]">${nodes.join('')}</node></hierarchy>`;
+const DISPLAY = { width: 1080, height: 2400, density: 420, top: 128, bottom: 126 };
+const HOME = page(node('home.bell', 100), node('tabs.trips', 400), node('tabs.home', 700));
+
+describe('a walk', () => {
+  const screens = {
+    welcome: page(node('welcome.signIn', 100)),
+    home: HOME,
+    trips: page(node('trips.row.1', 100), node('tabs.home', 700)),
+    trip: page(node('trip.action', 100), node('trip.action-primary', 400, 'Request')),
+    sheet: page(node('trip.request.sheet', 100)),
+    settings: page(node('settings', 100)),
+    launcher:
+      '<hierarchy><node resource-id="" package="launcher" bounds="[0,0][1,1]" /></hierarchy>',
+  };
+
+  it('goes by taps and links, takes the button of an action bar and goes back Home', () => {
+    const { device, saved } = fake({
+      screens,
+      start: 'welcome',
+      flows: { 'common/tour-sign-in.yaml': 'home', 'common/x.yaml': 'home' },
+      taps: {
+        'home:500,300': 'trips',
+        'trips:200,300': 'trip',
+        'trip:500,300': 'sheet',
+        'trips:800,300': 'home',
+      },
+      links: { "'cousj-dev://settings'": 'settings' },
+      back: { sheet: 'trips', settings: 'home' },
+    });
+    const tour = createTour(device, DISPLAY, []);
+    tour.walk(
+      {
+        persona: 'karim.haddad',
+        welcome: { name: 'welcome', from: 'here', steps: [], expect: 'welcome\\.signIn' },
+        stops: [
+          {
+            name: 'request',
+            from: 'home',
+            steps: [
+              { tap: 'tabs\\.trips' },
+              { tap: 'trips\\.row\\..*' },
+              { ifThere: 'Never' },
+              { tap: 'trip\\.action' },
+              { wait: 'trip\\.request\\.sheet' },
+            ],
+            expect: 'trip\\.request\\.sheet',
+          },
+          {
+            name: 'settings',
+            from: 'home',
+            steps: [{ flow: 'x.yaml' }, { link: 'settings' }],
+            expect: 'settings',
+          },
+          { name: 'after', from: 'here', steps: [{ back: true }], expect: 'home\\.bell' },
+        ],
+      },
+      () => undefined,
+    );
+    expect(tour.misses).toEqual([]);
+    expect(tour.shots.map((s) => [s.name, s.stable])).toEqual([
+      ['welcome', true],
+      ['request', true],
+      ['settings', true],
+      ['after', true],
+    ]);
+    expect(saved).toContain('dumps/request.xml');
+  });
+
+  it('says what it could not reach, and skips what followed on from it', () => {
+    const { device, done, saved } = fake({
+      screens,
+      start: 'home',
+      moving: ['home'],
+      flows: { 'common/broken.yaml': false },
+    });
+    const tour = createTour(device, DISPLAY, []);
+    tour.walk(
+      {
+        persona: 'rana.nassar',
+        stops: [
+          { name: 'moving', from: 'home', steps: [], expect: 'home\\.bell' },
+          { name: 'no-node', from: 'home', steps: [{ say: 'Gone' }], expect: 'home\\.bell' },
+          { name: 'next', from: 'here', steps: [], expect: 'home\\.bell' },
+          { name: 'no-flow', from: 'home', steps: [{ flow: 'broken.yaml' }], expect: 'x' },
+          { name: 'no-wait', from: 'home', steps: [{ wait: 'gone' }], expect: 'x' },
+          { name: 'wrong', from: 'home', steps: [], expect: 'x' },
+        ],
+      },
+      () => undefined,
+    );
+    expect(tour.shots).toMatchObject([{ name: 'moving', stable: false }]);
+    expect(tour.misses.map((m) => [m.name, m.why])).toEqual([
+      ['no-node', 'Gone was not on screen'],
+      ['next', 'the screen before was not reached'],
+      ['no-flow', 'the flow broken.yaml failed'],
+      ['no-wait', 'gone never showed'],
+      ['wrong', 'x is not on screen'],
+    ]);
+    expect(done).toContain('swipe');
+    expect(saved).toContain('shots/missed-wrong.png');
+  });
+
+  it('opens the app again when Back has left it, and gives up when Home never shows', () => {
+    const { device } = fake({ screens, start: 'launcher' });
+    const tour = createTour(device, DISPLAY, []);
+    const stop = { name: 'home', from: 'home' as const, steps: [], expect: 'home\\.bell' };
+    tour.walk({ persona: 'a', stops: [stop] }, () => undefined);
+    expect(tour.misses[0]?.why).toBe('could not get back to Home');
+  });
+
+  it('skips the whole walk when the app or the sign-in fails', () => {
+    const { device } = fake({
+      screens,
+      start: 'home',
+      flows: { 'common/tour-sign-in.yaml': false },
+    });
+    const tour = createTour(device, DISPLAY, []);
+    const stop = (name: string) => ({ name, from: 'home' as const, steps: [], expect: 'x' });
+    tour.walk(
+      { persona: 'a', welcome: stop('w'), stops: [stop('s')] },
+      () => 'the app did not start',
+    );
+    tour.walk({ persona: 'b', stops: [stop('t')] }, () => undefined);
+    expect(tour.misses.map((m) => [m.name, m.why])).toEqual([
+      ['w', 'the app did not start'],
+      ['s', 'the app did not start'],
+      ['t', 'the sign-in failed'],
+    ]);
   });
 });
