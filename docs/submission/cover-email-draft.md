@@ -18,7 +18,7 @@ Please find my submission for the student competition to build a carpooling app 
 - How to try the app and the console yourselves: `[JURY ACCESS KIT LINK]`
 - Licence letter: attached.
 
-It is a working prototype. It uses only invented data, and a test identity provider stands in for USJ's Microsoft sign-in, which has not been connected. The limits are listed in the technical documentation. The app was built with an AI assistant, as recorded in the repository.
+It is a working prototype. It uses only invented data, and a test identity provider stands in for USJ's Microsoft sign-in, which has not been connected (chapter 5 of the deployment guide, Identity, explains how USJ would connect it). The test server is planned to stay up until Sunday 28 February 2027, when its free hosting trial ends. The limits are listed in the technical documentation. The app was built with an AI assistant, as recorded in the repository.
 
 Could you please confirm that you received this submission? I can present it at a time that suits you.
 
