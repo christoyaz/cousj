@@ -46,8 +46,9 @@ first confirmation built, so the library arrives with it.
    after the newer one in which Reanimated opened a sheet, so the sheet goes back to its closed place behind its
    scrim. `SheetContent` (`src/ui`), the content view of `ModalSheet`, `ConfirmSheet` and `MandatorySheet`, changes
    its `nativeID` once, 250 ms after the sheet opened: one React commit, which sends every stored animated style
-   again. It repairs the opening about 250 ms later, does not prevent the swap, and covers the opening only
-   (`AppBottomSheet` is left as it was). It needs `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` to stay `false` in
+   again. It repairs the opening about 250 ms later, does not prevent the swap, and covers the opening only.
+   `AppBottomSheet` uses the same timer in its grabber, after the opening and after each step between its heights, so
+   neither the sheet, its peek nor its list is drawn again. It needs `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` to stay `false` in
    `apps/mobile/package.json`, and goes when React Native fixes both ways the order can turn.
 
 ## Consequences

@@ -8,7 +8,7 @@
 // It repairs the opening about 250 ms later; it does not prevent the swap, and it covers the opening only. Not at once
 // in onChange: the library sends that before Reanimated has stored the open position. It needs Reanimated's
 // FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS to stay false (apps/mobile/package.json). Remove it when React Native fixes
-// both ways.
+// both ways. The map screens' sheet (AppBottomSheet) uses the same timer in its grabber, after each of its heights.
 import {
   useCallback,
   useEffect,
@@ -34,8 +34,8 @@ export interface SheetContentProps {
   children: ReactNode;
 }
 
-export function SheetContent({ ref, testID, style, children }: SheetContentProps) {
-  // Kept here, not in the wrapper, so the library's sheet is not drawn again.
+/** The timer and the host prop's value: a nativeID that changes once, 250 ms after each height the library reports. */
+export function usePaintAgain(ref: Ref<SheetContentHandle>): string {
   const [paint, setPaint] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stop = useCallback(() => {
@@ -59,11 +59,16 @@ export function SheetContent({ ref, testID, style, children }: SheetContentProps
     }),
     [stop],
   );
+  // Never empty: going from none to one rebuilds the native children. It starts with a letter: Reanimated reads a
+  // leading digit as the id of a layout animation.
+  return `sheet-paint-${String(paint)}`;
+}
 
+export function SheetContent({ ref, testID, style, children }: SheetContentProps) {
+  // Kept here, not in the wrapper, so the library's sheet is not drawn again.
+  const nativeID = usePaintAgain(ref);
   return (
-    // Never empty: going from none to one rebuilds the native children. It starts with a letter: Reanimated reads a
-    // leading digit as the id of a layout animation.
-    <View testID={testID} nativeID={`sheet-paint-${String(paint)}`} style={style}>
+    <View testID={testID} nativeID={nativeID} style={style}>
       {children}
     </View>
   );
