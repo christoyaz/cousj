@@ -177,6 +177,26 @@ describe('what is drawn over on purpose', () => {
   });
 });
 
+describe('a tab bar\u2019s labels', () => {
+  const label = (box: N['box']): N => words('Profile', box);
+  const item = (kid: N): N => ({
+    id: 'tabs.profile',
+    click: true,
+    box: [864, 2100, 1080, 2274],
+    kids: [kid],
+  });
+
+  it('are laid out as wide as their tab, which is no cut at the screen\u2019s edge', () => {
+    expect(kinds(screen(item(label([864, 2200, 1080, 2260]))))).toEqual([]);
+  });
+
+  it('are still cut when narrower than the tab, or when the same box is not in a tab', () => {
+    expect(kinds(screen(item(label([950, 2200, 1080, 2260]))))).toEqual(['cut']);
+    const row: N = { ...item(label([864, 2200, 1080, 2260])), id: 'trips.row.1' };
+    expect(kinds(screen(row))).toEqual(['cut']);
+  });
+});
+
 describe('accepted findings', () => {
   const found = checkLayout(screen(button('close', [100, 300, 180, 380])), DISPLAY);
 

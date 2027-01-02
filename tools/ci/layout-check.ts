@@ -121,6 +121,12 @@ const holds = (outer: Item, inner: Item): boolean => inner.above.includes(outer.
 /** An icon of the icon font: private-use characters only. */
 const isIcon = (node: UiNode): boolean => /^[\p{Co}]+$/u.test(node.text);
 
+/** A tab's label is laid out as wide as its tab, so at the first and last tab it ends on the screen's edge. */
+function fillsTab(item: Item): boolean {
+  const tab = item.above.findLast((n) => n.id.startsWith('tabs.'));
+  return tab !== undefined && tab.box.x1 === item.node.box.x1 && tab.box.x2 === item.node.box.x2;
+}
+
 /** True when `a` is drawn over `b` by design: a count badge, or a text field's own label. */
 function onPurpose(a: UiNode, b: UiNode): boolean {
   if (a.id.endsWith('.badge')) return a.id === `${b.id}.badge` || isIcon(b);
@@ -168,7 +174,7 @@ export function checkLayout(xml: string, display: Display): Finding[] {
         add('under-sheet', item, { other: nameOf(handle.node) });
     }
     // Full width is a row; one side only is something that runs off.
-    if (!sideways(item) && x1 <= 0 !== x2 >= display.width) {
+    if (!sideways(item) && !fillsTab(item) && x1 <= 0 !== x2 >= display.width) {
       if (item.node.text !== '') add('cut', item);
     }
     if (item.node.clickable && !clippedByList(item)) {
