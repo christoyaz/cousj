@@ -96,6 +96,25 @@ describe('GatesPanel', () => {
     ).toEqual(['Mkalles', 'Metn', '33.86, 35.56', 'Open']);
   });
 
+  it('draws the list on a card with its state as a badge and a red Close (look B)', async () => {
+    setup();
+    const gates = await table();
+    expect(gates.parentElement?.className).toContain('shadow-card');
+    const row = within(gates).getByRole('row', { name: /^Main gate / });
+    expect(within(row).getByText('Open').getAttribute('data-tone')).toBe('success');
+    const close = within(row).getByRole('button', { name: 'Close Main gate' });
+    expect(close.className).toContain('border-destructive');
+  });
+
+  it('sets the gate form on a card, its fields two by two (look B)', async () => {
+    setup();
+    await press('Add gate');
+    const name = await screen.findByRole('textbox', { name: 'Gate name' });
+    const card = name.closest('.shadow-card');
+    expect(card?.className).toContain('sm:grid-cols-2');
+    expect(card?.contains(screen.getByRole('button', { name: 'Save gate' }))).toBe(true);
+  });
+
   it('says so when the campus has no gate', async () => {
     setup({ list: [] });
     expect(await screen.findByText('This campus has no gate yet.')).toBeTruthy();
