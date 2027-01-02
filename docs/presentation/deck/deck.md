@@ -1,6 +1,6 @@
 # CoUSJ: speaker notes
 
-> DRAFT for the student to review. Not approved, not rehearsed. Sources: 09 §9.2; `BUILD-STEPS.md` B55, B112. Written at: B55 and B112. Rewritten as speaker notes on Thu 31 Dec 2026, checked against `main` at `a7678e94d`.
+> DRAFT for the student to review. Not approved, not rehearsed. Sources: 09 §9.2; `BUILD-STEPS.md` B55, B112. Written at: B55 and B112. Rewritten as speaker notes on Thu 31 Dec 2026, checked against `main` at `a7678e94d`. On Sat 2 Jan 2027 the limits slide moved to place 11.
 
 These notes are what to say. The picture slides are made separately; **Slide** says what each one shows, **Say** is the spoken text, and **Source** is the test, run or dated record behind it. The source lines are not read aloud. Sources were read for this draft; tests named here were not re-run for it.
 
@@ -8,7 +8,7 @@ These notes are what to say. The picture slides are made separately; **Slide** s
 
 Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute live demo, then questions. The times below add up to 10:00. Coverage of the brief: [brief-coverage.md](brief-coverage.md). It and [qa-bank.md](../qa-bank.md) were last checked in full on 27 Dec, with some rows and answers updated on 31 Dec (web and TLS scans, Android runs, push); where they differ from these notes, check the record named.
 
-**Re-check before presenting** (these can change): slide 6 (accessibility and usability), slide 9 (security scans and server tests), slide 10 (phone, iPhone and load results), slide 12 (documents), slide 13 (limits), slide 15 (demo runs).
+**Re-check before presenting** (these can change): slide 6 (accessibility and usability), slide 9 (security scans and server tests), slide 10 (phone, iPhone and load results), slide 11 (limits), slide 13 (documents), slide 15 (demo runs).
 
 ## 1 · CoUSJ (0:00, 20 s)
 
@@ -105,7 +105,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** app and console → secure edge → backend → database; one code base; campuses are configuration.
 
-**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase, built on PostgreSQL, the database USJ recommends, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December, sign-in to the test server and a push notification were tried on a real Android phone.
+**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase, built on PostgreSQL, the database USJ recommends, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December, as we saw on our own phone, sign-in to the test server and a push notification worked.
 
 **Source:**
 
@@ -116,7 +116,15 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **If asked about capacity:** not proven. With 20 invented members searching at once on the test server, all 20 searches succeeded, median 1.4 s including the network (half of them had searched shortly before) (`evidence/load/2026-12-26-staging-stepped-search.md`). Our 300 ms target was missed on 24 Dec (`evidence/load/2026-12-24-staging-reads.md`). Production would use USJ's Microsoft sign-in; that switch has never been tried.
 
-## 11 · Open source and low cost (7:30, 30 s)
+## 11 · Honest limits today (7:30, 40 s)
+
+**Slide:** test sign-in; little proven on phones; extras switched off; no deletion web page, no WAF on a host; no full penetration or usability test.
+
+**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of our proof is automated tests. The main flows have also passed on an Android emulator, a few on an iPhone simulator, and very little has been tried on real phones. The extras are switched off. The account-deletion web page is not published, and no web application firewall sits in front of our server yet. There has been no full penetration test, only small load tests, and no usability test.
+
+**Source:** `docs/decisions-log.md` (AT-1, Thu 17 Dec 2026); slide 10 for phones; `docs/td/11-extras.md`; `docs/td/17-limitations-and-roadmap.md`; `evidence/load/`.
+
+## 12 · Open source and low cost (8:10, 30 s)
 
 **Slide:** Apache-2.0, full source handed to USJ; open map data, routing and tiles; no paid service in the software, only the app stores' fees; test server US$0 billed.
 
@@ -126,7 +134,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **If asked:** every pull request checks the licences. Push goes through Expo, Google and Apple. Google's store fee is paid once. The test server has cost nothing so far. The trial ends, and the test server moves or stops before 28 Feb 2027 (ADR 0017). An iPhone build needs an Apple developer team, which we would ask of USJ. Production hosting cost is USJ's choice; give no figure. Travel times use no live traffic.
 
-## 12 · Ready to hand over (8:00, 30 s)
+## 13 · Ready to hand over (8:40, 30 s)
 
 **Slide:** technical documentation, security dossier, deployment, user and administration guides; functional specification and installation guide; 4 to 6 weeks of handover support.
 
@@ -135,14 +143,6 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 **Source:** `docs/td/`, `docs/sd/`, `docs/dg/`, `docs/ug/`, `docs/ag/`, `docs/fs/`, `docs/ig/`; the install guide was run from a fresh Linux clone on 23 Dec 2026 (`docs/ig/dry-run-2026-12-23.md`), not by another person. The handover support is the brief's condition for the winner. The handover plan is a draft (`docs/handover/handover-plan.md`).
 
 **If asked:** the release workflow is written and has never run (`.github/workflows/release.yml`), so there is no released PDF yet.
-
-## 13 · Honest limits today (8:30, 40 s)
-
-**Slide:** test sign-in; little proven on phones; extras switched off; no deletion web page, no WAF on a host; no full penetration or usability test.
-
-**Say:** Here is what we have not done. The sign-in is a test server, not yet USJ's. Most of our proof is automated tests. The main flows have also passed on an Android emulator, a few on an iPhone simulator, and very little has been tried on real phones. The extras are switched off. The account-deletion web page is not published, and no web application firewall sits in front of our server yet. There has been no full penetration test, only small load tests, and no usability test.
-
-**Source:** `docs/decisions-log.md` (AT-1, Thu 17 Dec 2026); slide 10 for phones; `docs/td/11-extras.md`; `docs/td/17-limitations-and-roadmap.md`; `evidence/load/`.
 
 ## 14 · What comes next (9:10, 30 s)
 
