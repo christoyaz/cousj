@@ -83,6 +83,8 @@ Open **Profile**, **Privacy centre**, **Delete my account**. The page says what 
 - Finished trips, bookings, reports and moderators' decisions stay without your name; a copy of what was filed in a report keeps names until the report is deleted.
 - If a report about you is still open, a suspension is running or you are banned, a one-way code with no name and no e-mail is kept, so a new account cannot start while it stands.
 
+**While you wait.** If you sign in again before the account is deleted, the app shows only **Your account is being deleted**: the date it is deleted by (or later, as above) and what is kept. If a trip of yours is still running, **Open my trip** opens its trip day. If the app cannot check that, it says so and offers **Try again**. **Sign out** is always there.
+
 ## 5.4 Block and report
 
 **Where to find them.** A person card has **Report** and **Block** (open it from a chat's header, the driver on your trip day or on a trip you asked for or booked, or a request). The **⋯** menu of a chat has **Report** only. The card of a driver you have not asked yet has neither.
