@@ -28,8 +28,8 @@ const MAYA: MyProfile = {
 };
 const OTHER_CAMPUS = 'a2800000-0000-4000-8000-000000000002';
 const CAMPUSES = [
-  { id: CAMPUS, name: 'Campus of Testing' },
-  { id: OTHER_CAMPUS, name: 'Campus of Fixtures' },
+  { id: CAMPUS, name: 'Campus of Testing', shortName: 'Campus of Testing' },
+  { id: OTHER_CAMPUS, name: 'Campus of Fixtures', shortName: 'Campus of Fixtures' },
 ];
 const FACULTIES: readonly Faculty[] = [
   { code: 'FTEST', name: 'Faculty of Testing', kind: 'faculty', campusId: null },
@@ -116,6 +116,15 @@ const holds = (title: 'Faculty' | 'Campus', name: string) =>
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
 describe('EditProfileRoute: M44', () => {
+  it('names a campus by its short name, as every other screen does', async () => {
+    mockCampuses = {
+      status: 'ready',
+      campuses: [{ id: CAMPUS, name: 'Testing Science Campus', shortName: 'TSC Testing' }],
+    };
+    await renderWithI18n(<EditProfileRoute />);
+    expect(holds('Campus', 'TSC Testing')).toBeOnTheScreen();
+  });
+
   it('shows the bar, the read-only name and e-mail, and the faculty as it is', async () => {
     await renderWithI18n(<EditProfileRoute />);
     expect(screen.getByRole('header', { name: 'Edit profile' })).toBeOnTheScreen();

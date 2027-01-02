@@ -26,6 +26,24 @@ const MAYA: EditProfileScreenProps = {
 };
 
 describe('EditProfileScreen (M44)', () => {
+  it('draws the initials at 80 dp, as the board and the Profile tab do', async () => {
+    await renderWithI18n(<EditProfileScreen {...MAYA} />);
+    const avatar = screen.getByTestId('profile-edit-avatar', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(avatar.props.style)).toMatchObject({ width: 80, height: 80 });
+  });
+
+  it('closes each locked row with a hairline inside the gutters, the rows 57 dp apart', async () => {
+    await renderWithI18n(<EditProfileScreen {...MAYA} />);
+    for (const name of ['Full name, Maya Khoury', 'USJ e-mail, maya.khoury@net.demo.usj.test']) {
+      const row = screen.getByLabelText(name);
+      expect(StyleSheet.flatten(row.props.style)).toMatchObject({ minHeight: 56 });
+      expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+        borderBottomWidth: 1,
+        marginHorizontal: 16,
+      });
+    }
+  });
+
   it('"From your USJ account": the full name and the USJ e-mail under their labels', async () => {
     await renderWithI18n(<EditProfileScreen {...MAYA} />);
     expect(screen.getByRole('header', { name: 'From your USJ account' })).toBeOnTheScreen();
