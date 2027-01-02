@@ -1235,12 +1235,14 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Route** `app/(account)/privacy/index.tsx` · ns `privacy` · `privacy`
 - **Shows** "What CoUSJ keeps about you" (plain list with retention, from `get_privacy_summary()`: profile while the account exists; trips and bookings; chats read-only 24 h (a week since S0-126, as built in B35) after the trip and deleted after 30 days unless under report; live positions never stored, only start/stop/arrival events; money records kept pseudonymised as the law requires (X6)); rows **Consents** (M59), **Download my data** (M60), **Delete my account** (M61), **Privacy notice** (M66), **Contact the data-protection contact** (mailto from config).
 - *As built Thu 24 Dec 2026 (B43):* `get_privacy_summary()` returns `{trips_months, chats_read_only_hours, chats_delete_days}`; the screen words the rows, shows no time until the answer is in, and has no money line until X6.
+- *Amended Sat 2 Jan 2027 (issue 1418, the M58 board):* every row leads with its icon (database with eye, check badge, download, document, envelope, bin).
 
 #### M59 · Consents · Core
 - **Route** `app/(account)/privacy/consents.tsx` · **Reads** `list_my_consents()`, OS permission states · **Writes** `record_consent(purpose, version, granted)`.
 - **Rows** Community charter (version, date; "Accepting is needed to use CoUSJ"), Privacy notice (acknowledged version, date), Location for pins (app consent + OS state "Allowed while using" / "Not allowed" + **Open settings**), Live location sharing (Core since S0-58: last consent version, "Required to offer rides: your booked passengers see your position from Start trip until the trip ends"; withdrawing it stops you publishing new trips, and a published trip asks again at Start trip), Notifications (OS state + **Open settings**).
 - **Accept** withdrawing the location consent records the withdrawal and shows how to revoke the OS permission (apps cannot revoke it themselves).
 - *As built Thu 17 Dec 2026 (B43; decisions log):* the route is `(account)/privacy/consents`; rows read the app consent's state until the app reads the OS states (B27, B25); live location not given is a disabled row (asked when offering a ride); the withdrawal sheets say what it costs; a withdrawal is `withdrawConsent` at the version the grant named.
+- *Amended Sat 2 Jan 2027 (issue 1418, the M59 board):* each row leads with its icon; consent dates read day, month and year ("3 Dec 2026"); live location not given reads "Asked when you offer a ride".
 
 #### M60 · Download my data · Core
 - **Route** `app/(account)/privacy/export.tsx` · **Writes** `request_data_export()` → `{ export_id }` · **Reads** `get_data_export(export_id)` → `{ status: 'preparing' | 'ready' | 'expired' | 'failed', ready_at, url? (signed, 24 h), next_allowed_at }`.
@@ -1280,6 +1282,7 @@ All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(t
 - **Route** `app/(public)/legal/[doc].tsx` (`charter`, `privacy_notice`, `licences`) · **Reads** `get_legal_document(doc)` (version, published date, body) rendered with `markdownLite` (no WebView; links open in the system browser, https only).
 - *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 b):* before sign-in M66 shows the copy of the text bundled in the app; after sign-in it may read `get_legal_document(doc)`, the current published version. anon never calls it: the server gives the texts to signed-in members only (42501 for anon, 02 DM-2).
 - *As built Thu 3 Dec 2026 (B26; decisions log):* the renderer is `features/legal/components/LegalMarkdown.tsx`; a link asks first in the system dialog, naming its host, and opens the system browser only on Open (08 BR-10.2). Until the bundled copy exists (answer sheet item 7), M66 with no session shows M68 and calls nothing; `not_found` is M68 too.
+- *Amended Sat 2 Jan 2027 (issue 1418, the M66 board):* the version line reads "Version 1 · published 2 Jan 2027".
 
 *M66b, notes as built (B26, Fri 25 Dec 2026):* under the licences, About shows « Made by » and the names the build was given (`EXPO_PUBLIC_AUTHORS`; the public repository holds none, and without it there is no line), then one fixed AI-use line.
 

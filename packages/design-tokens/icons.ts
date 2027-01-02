@@ -120,6 +120,11 @@ export const icons = {
   zoomOut: { mdi: 'minus', lucide: 'minus', mirrorInRtl: false },
   mapOff: { mdi: 'map-marker-off-outline', lucide: 'map-pin-off', mirrorInRtl: false },
   fitRoute: { mdi: 'fit-to-screen-outline', lucide: 'scan', mirrorInRtl: false },
+  // The privacy pages' rows (the M58 and M59 boards, issue 1418).
+  'privacy.kept': { mdi: 'database-eye-outline', lucide: null, mirrorInRtl: false },
+  'consent.list': { mdi: 'check-decagram-outline', lucide: null, mirrorInRtl: false },
+  'consent.charter': { mdi: 'handshake-outline', lucide: null, mirrorInRtl: false },
+  'contact.email': { mdi: 'email-outline', lucide: null, mirrorInRtl: false },
   // B05b part 3 (app only): the route card's swap button (07 §5.2, S0-68) and the seat stepper's − and +.
   'route.swap': { mdi: 'swap-vertical', lucide: null, mirrorInRtl: false },
   'stepper.decrease': { mdi: 'minus', lucide: null, mirrorInRtl: false },

@@ -60,7 +60,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
 }));
 
-const LIVE_GIVEN = 'Live location sharing, Needed to offer rides · given Mon 12 Oct';
+const LIVE_GIVEN = 'Live location sharing, Needed to offer rides · given 12 Oct 2026';
 
 beforeEach(() => {
   resetConnection();
@@ -84,7 +84,7 @@ describe('ConsentsRoute (M59 wired)', () => {
   it('reads the list, and the charter opens its text', async () => {
     await renderWithI18n(<ConsentsRoute />);
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Community charter, Accepted v1 · Mon 12 Oct' }),
+      await screen.findByRole('button', { name: 'Community charter, Accepted v1 · 12 Oct 2026' }),
     );
     expect(mockPush).toHaveBeenCalledWith('/legal/charter');
     expect(mockRpc).toHaveBeenCalledWith('list_my_consents', undefined);
@@ -111,7 +111,7 @@ describe('ConsentsRoute (M59 wired)', () => {
     });
     expect(
       await screen.findByRole('button', {
-        name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
+        name: 'Live location sharing, Needed to offer rides · withdrawn 12 Oct 2026',
       }),
     ).toBeOnTheScreen();
     expect(mockRpc.mock.calls.filter(([name]) => name === 'list_my_consents')).toHaveLength(2);
@@ -227,7 +227,7 @@ describe('ConsentsRoute (M59 wired)', () => {
     await waitFor(() => expect(screen.queryByText("Couldn't refresh.")).toBeNull());
     expect(
       screen.getByRole('button', {
-        name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
+        name: 'Live location sharing, Needed to offer rides · withdrawn 12 Oct 2026',
       }),
     ).toBeOnTheScreen();
   });
@@ -261,7 +261,7 @@ describe('ConsentsRoute (M59 wired)', () => {
     // Both presses land before React renders the busy state in between.
     await Promise.all([fireEvent.press(confirm), fireEvent.press(confirm)]);
     await screen.findByRole('button', {
-      name: 'Live location sharing, Needed to offer rides · withdrawn Mon 12 Oct',
+      name: 'Live location sharing, Needed to offer rides · withdrawn 12 Oct 2026',
     });
     expect(mockRpc.mock.calls.filter(([name]) => name === 'record_consent')).toHaveLength(1);
   });

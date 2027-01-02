@@ -17,9 +17,10 @@ import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
-import { formatDate } from '../../../lib/time';
+import { shortVersion } from '../../../lib/legal-version';
+import { formatDayMonthYear } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
+import { AppIcon, AppText, ConfirmSheet, ErrorState, ListRow, Skeleton } from '../../../ui';
 import { OfflineNotice } from '../../connection/OfflineNotice';
 import { PrivacyBar } from '../components/PrivacyBar';
 
@@ -76,11 +77,15 @@ const TITLES = {
   wallet_terms: tk('privacy.consents.wallet'),
 } as const;
 
-/** "1" from "charter@v1": the number the member reads. */
-function shortVersion(version: string): string {
-  const at = version.lastIndexOf('@v');
-  return at === -1 ? version : version.slice(at + 2);
-}
+/** The board's icon of each row; the wallet terms, not drawn, read as a document. */
+const ICONS = {
+  charter: 'consent.charter',
+  privacy_notice: 'document',
+  location_pin: 'spot',
+  live_location: 'live',
+  notifications: 'inbox',
+  wallet_terms: 'document',
+} as const;
 
 export function ConsentsScreen({
   state,
@@ -106,7 +111,7 @@ export function ConsentsScreen({
   }, [busy]);
 
   const supporting = (c: Consent): string => {
-    const date = c.at === null ? '' : formatDate(new Date(c.at));
+    const date = c.at === null ? '' : formatDayMonthYear(new Date(c.at));
     const version = c.version === null ? '' : shortVersion(c.version);
     switch (c.purpose) {
       case 'charter':
@@ -201,6 +206,7 @@ export function ConsentsScreen({
                   key={c.purpose}
                   divider
                   title={t(TITLES[c.purpose])}
+                  leading={<AppIcon name={ICONS[c.purpose]} />}
                   supporting={supporting(c)}
                   onPress={action ?? (() => undefined)}
                   disabled={action === null}

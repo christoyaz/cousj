@@ -45,8 +45,23 @@ export function pickupRange(etaAt: Date, promisedAt?: Date): { from: Date; to: D
 // B35, the chat: the date line and the calendar-day gap. Their formatters are built on first use, so the
 // module still builds one formatter at import (formatTime's test counts it).
 let dateFormat: Intl.DateTimeFormat | undefined;
+let recordFormat: Intl.DateTimeFormat | undefined;
 let dayFormat: Intl.DateTimeFormat | undefined;
 const DAY = 24 * 60 * MINUTE;
+
+/** A date of record in Beirut, with its year: "3 Dec 2026" (legal versions and consents, issue 1418). */
+export function formatDayMonthYear(at: Date): string {
+  recordFormat ??= new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Beirut',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const parts = recordFormat.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((piece) => piece.type === type)?.value ?? '';
+  return `${part('day')} ${part('month')} ${part('year')}`;
+}
 
 /** A date in Beirut, weekday, day and month: "Mon 5 Oct" (05 §4.3). */
 export function formatDate(at: Date): string {

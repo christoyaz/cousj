@@ -1,6 +1,6 @@
 // M66 "Legal document viewer" (05 §5 M66, §3.2: a card): a pure screen. The bar holds the back control,
 // named "Back" (07 §5.12), and the title: the document's own once loaded, its name before. Once loaded:
-// "Version 1.2 · Mon 5 Oct" (the published date in Beirut, 05 §4.3) and the body through LegalMarkdown, the
+// "Version 1.2 · published 5 Oct 2026" (the published date in Beirut) and the body through LegalMarkdown, the
 // page scrolling as a whole. While loading: S-LOAD's placeholder (Skeleton, "Loading <name>"); on a failed
 // load: S-ERR (ErrorState, the caller's mapped line, Try again and Get help, which opens M67, 05 §4.1).
 // What loads, and what Back and Try again do, are the caller's.
@@ -8,7 +8,8 @@ import { Platform, ScrollView, View } from 'react-native';
 import { OfflineNotice } from '../../connection/OfflineNotice';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatDate } from '../../../lib/time';
+import { shortVersion } from '../../../lib/legal-version';
+import { formatDayMonthYear } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppIconButton, AppText, ErrorState, Skeleton } from '../../../ui';
 import { LegalMarkdown } from '../components/LegalMarkdown';
@@ -92,8 +93,8 @@ export function LegalDocumentScreen({
         >
           <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
             {t('legal.version', {
-              version: state.document.version,
-              date: formatDate(new Date(state.document.publishedAt)),
+              version: shortVersion(state.document.version),
+              date: formatDayMonthYear(new Date(state.document.publishedAt)),
             })}
           </AppText>
           <LegalMarkdown bodyMd={state.document.bodyMd} />

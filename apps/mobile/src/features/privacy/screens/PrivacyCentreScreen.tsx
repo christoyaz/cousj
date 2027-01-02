@@ -1,8 +1,8 @@
 // M58, the Privacy centre (05 M58 as amended by S0-126; the S11-Privacy board, K2): a pure screen of rows only.
 // "What CoUSJ keeps about you" first, with no supporting line (it opens the list); then, under "Your
 // choices", Consents, Download my data, the Privacy notice and the data-protection contact; then Delete my
-// account in red, apart. Icons only where 07 §4 has one (the board's other glyphs are not in the set yet, as
-// M15's charter row, B26). The contact row shows only when the config holds an address. What each row
+// account in red, apart. Each row leads with the board's icon.
+// The contact row shows only when the config holds an address. What each row
 // opens, and Back, are the caller's.
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
@@ -26,7 +26,7 @@ export interface PrivacyCentreScreenProps {
 interface Row {
   destination: PrivacyDestination;
   title: string;
-  icon?: AppIconName;
+  icon: AppIconName;
 }
 
 export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreScreenProps) {
@@ -34,17 +34,25 @@ export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreSc
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const choices: Row[] = [
-    { destination: 'consents', title: t('privacy.row.consents') },
+    { destination: 'consents', title: t('privacy.row.consents'), icon: 'consent.list' },
     { destination: 'export', title: t('privacy.row.downloadData'), icon: 'export' },
-    { destination: 'notice', title: t('legal.doc.privacy_notice') },
-    ...(contact ? [{ destination: 'contact' as const, title: t('privacy.row.contactDpo') }] : []),
+    { destination: 'notice', title: t('legal.doc.privacy_notice'), icon: 'document' },
+    ...(contact
+      ? [
+          {
+            destination: 'contact' as const,
+            title: t('privacy.row.contactDpo'),
+            icon: 'contact.email' as const,
+          },
+        ]
+      : []),
   ];
   const row = ({ destination, title, icon }: Row) => (
     <ListRow
       divider
       key={destination}
       title={title}
-      leading={icon === undefined ? undefined : <AppIcon name={icon} />}
+      leading={<AppIcon name={icon} />}
       onPress={() => onOpen(destination)}
       testID={`privacy-row-${destination}`}
     />
@@ -58,7 +66,11 @@ export function PrivacyCentreScreen({ contact, onOpen, onBack }: PrivacyCentreSc
           paddingBottom: bottom + theme.space['6'],
         }}
       >
-        {row({ destination: 'whatWeKeep', title: t('privacy.row.whatWeKeep'), icon: 'privacy' })}
+        {row({
+          destination: 'whatWeKeep',
+          title: t('privacy.row.whatWeKeep'),
+          icon: 'privacy.kept',
+        })}
         <AppText
           role="sectionTitle"
           style={{
