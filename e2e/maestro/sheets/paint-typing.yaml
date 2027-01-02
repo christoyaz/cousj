@@ -1,7 +1,7 @@
 # sheets/paint-typing: throwaway. Typing in a sheet's field while its one more paint comes (held back to 8 s for this suite).
 appId: app.cousj.dev
 tags:
-  - sheets-look
+  - sheets-typing
 ---
 - runFlow: ../common/start-dev-client.yaml
 - runFlow: ../common/sign-in.yaml
@@ -21,17 +21,8 @@ tags:
 - tapOn: 'Show the sheet'
 - tapOn:
     id: 'proof-field'
-- inputText: 'one '
-- inputText: 'two '
-- inputText: 'three '
-- inputText: 'four '
-- inputText: 'five '
-- inputText: 'six '
-- inputText: 'seven '
-- inputText: 'eight '
-- inputText: 'nine '
-- inputText: 'ten '
+- inputText: 'one two three four five six seven eight nine ten one two three four five six seven eight nine ten'
 - takeScreenshot: paint-typing-end
 - assertVisible:
-    id: 'proof-field'
-    text: '.*one two three four five six seven eight nine ten.*'
+    id: 'proof-field-input'
+    text: '.*one two three four five six seven eight nine ten one two three four five six seven eight nine ten.*'

@@ -89,7 +89,7 @@ export const ALLOW: Allow[] = [
     'Show the mandatory sheet',
     'Show the sheet',
     'Keep it',
-    '.*one two three four five six seven eight nine ten.*',
+    '.*one two three four five six seven eight nine ten one two three four five six seven eight nine ten.*',
   ),
   ...because('a text that never shows, used only to wait', 'wait-only-never-shown'),
   ...because(
