@@ -3,6 +3,7 @@
 // role: a prospect has "Request a seat", a requester the strip "Request pending" (no time) and "Withdraw
 // request". Fictitious personas; every instant is given in UTC and read in Beirut time.
 import { tokens } from '@cousj/design-tokens';
+import BottomSheet from '@gorhom/bottom-sheet';
 import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -278,6 +279,72 @@ describe('TripDetailSheet, Cancel my seat (05 M26, M31; B36 part 5)', () => {
   it.each(['boarded', 'completed'] as const)('a %s seat has no cancel action', async (status) => {
     await renderWithI18n(sheet({ viewer: { role: 'booked', status, onCancel: jest.fn() } }));
     expect(screen.queryByRole('button', { name: 'Cancel my seat' })).toBeNull();
+  });
+});
+
+describe('TripDetailSheet, a booked seat as the half boards draw it (issue 1418 list I)', () => {
+  const TITLE = 'Monday 12 October · To CST Mar Roukoz';
+  const hidden = { includeHiddenElements: true } as const;
+  const booked = (over: object = {}) =>
+    sheet({
+      viewer: {
+        role: 'booked',
+        status: 'confirmed',
+        onCancel: jest.fn(),
+        onTripDay: jest.fn(),
+        onMessage: jest.fn(),
+        ...over,
+      },
+    });
+
+  it('keeps the day and the campus at every height', async () => {
+    await renderWithI18n(booked());
+    const handle = screen.getByTestId('trip.sheet-handle');
+    for (let height = 0; height < 3; height += 1) {
+      expect(screen.getAllByRole('header', { name: TITLE })).toHaveLength(1);
+      await fireEvent.press(handle);
+    }
+  });
+
+  it('draws the message icon on its one action', async () => {
+    const message = await glyphOf('tab.chats');
+    await renderWithI18n(booked());
+    expect(
+      within(screen.getByTestId('trip.action-primary')).getByText(message, hidden),
+    ).toBeOnTheScreen();
+  });
+
+  it('gives Open trip day and Cancel my seat a disc and an inset line', async () => {
+    await renderWithI18n(booked());
+    for (const [row, fill] of [
+      ['trip.day', sys.surfaceVariant],
+      ['trip.cancelSeat', sys.errorContainer],
+    ] as const) {
+      expect(screen.getByTestId(`${row}-disc`, hidden)).toHaveStyle({
+        width: 36,
+        height: 36,
+        backgroundColor: fill,
+      });
+      expect(screen.getByTestId(`${row}-divider`, hidden)).toHaveStyle({ marginStart: 16 });
+    }
+  });
+
+  it('asks the half for the room of its rows, so Cancel my seat is in view', async () => {
+    const draw = jest.spyOn(BottomSheet.prototype, 'render');
+    // How far the half stands over a peek that is taller than the screen's middle.
+    const room = async () => {
+      const summary = screen.getByTestId('trip.sheet-peek').children[0];
+      if (summary === undefined || typeof summary === 'string') throw new Error('no summary');
+      await fireEvent(summary, 'layout', { nativeEvent: { layout: { height: 600 } } });
+      const props = (draw.mock.contexts.at(-1) as { props: { snapPoints: number[] } }).props;
+      return (props.snapPoints[1] ?? 0) - (props.snapPoints[0] ?? 0);
+    };
+    await renderWithI18n(booked());
+    expect(await room()).toBe(2 * 57);
+    await screen.unmount();
+    await renderWithI18n(booked({ onTripDay: undefined }));
+    expect(await room()).toBe(57);
+    draw.mockRestore();
   });
 });
 

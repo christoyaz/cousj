@@ -33,6 +33,22 @@ describe('sheetSnapPoints', () => {
     ]);
   });
 
+  it('raises the half to show what the screen asks for under the peek, and no more than that', () => {
+    const at = (room: number) =>
+      sheetSnapPoints({ screen: 800, insetTop: 24, bar: 104, peek: 260, room });
+    expect(at(0)).toEqual([412, 413, 680]);
+    expect(at(57)).toEqual([412, 469, 680]);
+    expect(sheetSnapPoints({ screen: 800, insetTop: 24, bar: 104, peek: 60, room: 57 })[1]).toBe(
+      400,
+    );
+  });
+
+  it('keeps the half under the full, whatever the screen asks for', () => {
+    expect(sheetSnapPoints({ screen: 800, insetTop: 24, bar: 104, peek: 260, room: 900 })).toEqual([
+      412, 679, 680,
+    ]);
+  });
+
   it('keeps the three heights in order when the peek is tall (large text)', () => {
     const [peek, half, full] = sheetSnapPoints({ screen: 640, insetTop: 0, bar: 104, peek: 300 });
     expect(peek).toBe(452);
