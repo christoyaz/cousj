@@ -3,11 +3,11 @@
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
 import { AccessibilityInfo } from 'react-native';
 import BottomSheet from '@gorhom/bottom-sheet';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ref } from 'react';
-import { type ImageStyle, Keyboard, Platform, StyleSheet } from 'react-native';
+import { type ImageStyle, Keyboard, Platform, StyleSheet, type ViewStyle } from 'react-native';
 import type { PinPurpose } from '../../../lib/pin-result';
 import { PIN_TIP_OFFSET } from '../../../map/route-layers';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -153,6 +153,56 @@ describe("the pin's name for a screen reader", () => {
     ).toBeOnTheScreen();
     // A key the catalogue lacks is shown as itself, in a text or in an accessible name.
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/"pin\.[a-z_]+\.[\w.]+"/);
+  });
+});
+
+describe('the first-time tip at the opening height (S0-92, the M17 board)', () => {
+  const ready = { status: 'ready', label: 'Kaslik', driveS: 1310, snapM: 12 } as const;
+  const measurePeek = (height: number) =>
+    fireEvent(screen.getByTestId('app-bottom-sheet-peek').children[0] as never, 'layout', {
+      nativeEvent: { layout: { height } },
+    });
+
+  it('is in the peek, titled, above the place', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ check: ready })} />);
+    const peek = within(screen.getByTestId('app-bottom-sheet-peek'));
+    expect(peek.getByText('About this point')).toBeOnTheScreen();
+    expect(peek.getByRole('button', { name: 'Got it' })).toBeOnTheScreen();
+    const order = visibleTexts().filter(
+      (text) => text === DEPARTURE_HINT || text === 'Near Kaslik',
+    );
+    expect(order).toEqual([DEPARTURE_HINT, 'Near Kaslik']);
+  });
+
+  it('leaves the peek once it is the row', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ check: ready, tip: 'row' })} />);
+    const peek = within(screen.getByTestId('app-bottom-sheet-peek'));
+    expect(peek.queryByText('About this point')).toBeNull();
+    expect(within(screen.getByTestId('pin-tools')).getByText('About this point')).toBeOnTheScreen();
+  });
+
+  it('ends the map at the sheet, so the pin stays in view above it', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ check: ready })} />);
+    const bottom = () =>
+      StyleSheet.flatten(screen.getByTestId('pin-map').props.style as ViewStyle).bottom;
+    const before = bottom() as number;
+    await act(async () => {
+      await measurePeek(260);
+    });
+    expect(bottom()).toBeGreaterThan(before);
+    // The pin is drawn inside the map's own box, so its centre is the camera's.
+    expect(
+      within(screen.getByTestId('pin-map')).getByTestId('pin-placer-driver', HIDDEN),
+    ).toBeOnTheScreen();
+  });
+
+  it('hides the map buttons when a tall sheet leaves them no room', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ check: ready })} />);
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeOnTheScreen();
+    await act(async () => {
+      await measurePeek(2000);
+    });
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
   });
 });
 
@@ -342,12 +392,15 @@ describe('Use my location', () => {
     expect(onUseMyLocation).toHaveBeenCalledTimes(1);
   });
 
-  it('stands above the first-time tip, so the tip never pushes it off screen', async () => {
+  it('stands first of the tools, under the peek that holds the first-time tip', async () => {
     await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup', tip: 'open' })} />);
     const order = visibleTexts().filter(
       (text) => text === 'Use my location' || text === PICKUP_HINT,
     );
-    expect(order).toEqual(['Use my location', PICKUP_HINT]);
+    expect(order).toEqual([PICKUP_HINT, 'Use my location']);
+    expect(within(screen.getByTestId('pin-tools')).getAllByRole('button')[0]).toBe(
+      screen.getByRole('button', { name: 'Use my location' }),
+    );
   });
 
   it('cannot be pressed again while the position is read', async () => {
