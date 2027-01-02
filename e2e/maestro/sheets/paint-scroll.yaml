@@ -88,10 +88,14 @@ tags:
       - tapOn:
           id: 'results.sheet-handle'
 - assertVisible: 'Show less'
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 1500
+    optional: true
 - swipe:
-    start: 50%,75%
-    end: 50%,45%
-    duration: 600
+    start: 30%,70%
+    end: 30%,40%
+    duration: 900
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: paint-scroll-results-before
@@ -124,10 +128,14 @@ tags:
       - tapOn:
           id: 'trip.sheet-handle'
 - assertVisible: 'Show less'
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 1500
+    optional: true
 - swipe:
-    start: 50%,75%
-    end: 50%,45%
-    duration: 600
+    start: 30%,70%
+    end: 30%,40%
+    duration: 900
 - waitForAnimationToEnd:
     timeout: 1500
 - takeScreenshot: paint-scroll-trip-before
