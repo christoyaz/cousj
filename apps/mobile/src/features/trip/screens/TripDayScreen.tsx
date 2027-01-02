@@ -229,6 +229,8 @@ function TripDayView({
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const [sheetHeight, setSheetHeight] = useState(0);
+  // The later stops and the campus as drawn: the half leaves room for them, since the peek can pass mid-screen.
+  const [rowsHeight, setRowsHeight] = useState(0);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
@@ -564,59 +566,66 @@ function TripDayView({
           </View>
         }
         bar={bar}
+        halfRoom={rowsHeight}
       >
         <View style={{ paddingHorizontal: edge, gap: theme.space['2'] }}>
-          {day.later.length === 0 ? null : (
-            <>
-              <SectionHeader title={t('tripday.others')} />
-              {day.later.map((stop) => (
-                <LaterStop
-                  key={stop.seq}
-                  n={stop.n}
-                  riders={ridersAt(stop.seq)}
-                  place={stop.label}
-                  line={
-                    time(stop) === null
-                      ? stop.label
-                      : t('tripday.row.at', { place: stop.label, time: time(stop) ?? '' })
-                  }
-                  spoken={rowLine(stop)}
-                />
-              ))}
-            </>
-          )}
-          {day.campus === null ? null : (
-            <>
-              <Divider />
-              <View
-                accessible
-                style={{
-                  minHeight: theme.size.touchMin,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: theme.space['3'],
-                }}
-              >
+          <View
+            testID="tripday.rows"
+            onLayout={({ nativeEvent }) => setRowsHeight(nativeEvent.layout.height)}
+            style={{ gap: theme.space['2'] }}
+          >
+            {day.later.length === 0 ? null : (
+              <>
+                <SectionHeader title={t('tripday.others')} />
+                {day.later.map((stop) => (
+                  <LaterStop
+                    key={stop.seq}
+                    n={stop.n}
+                    riders={ridersAt(stop.seq)}
+                    place={stop.label}
+                    line={
+                      time(stop) === null
+                        ? stop.label
+                        : t('tripday.row.at', { place: stop.label, time: time(stop) ?? '' })
+                    }
+                    spoken={rowLine(stop)}
+                  />
+                ))}
+              </>
+            )}
+            {day.campus === null ? null : (
+              <>
+                <Divider />
                 <View
-                  testID="tripday.campus-mark"
-                  {...hiddenFromAccessibility}
+                  accessible
                   style={{
-                    width: theme.size.iconMd,
-                    height: theme.size.iconMd,
+                    minHeight: theme.size.touchMin,
+                    flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: theme.radius.sm,
-                    backgroundColor: theme.colors.primary,
+                    gap: theme.space['3'],
                   }}
                 >
-                  <AppIcon name="campus" size="sm" color="onPrimary" />
+                  <View
+                    testID="tripday.campus-mark"
+                    {...hiddenFromAccessibility}
+                    style={{
+                      width: theme.size.iconMd,
+                      height: theme.size.iconMd,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: theme.radius.sm,
+                      backgroundColor: theme.colors.primary,
+                    }}
+                  >
+                    <AppIcon name="campus" size="sm" color="onPrimary" />
+                  </View>
+                  <AppText role="secondary" style={{ flex: 1 }}>
+                    {campusLine}
+                  </AppText>
                 </View>
-                <AppText role="secondary" style={{ flex: 1 }}>
-                  {campusLine}
-                </AppText>
-              </View>
-            </>
-          )}
+              </>
+            )}
+          </View>
           {day.bar === 'navigate' || day.bar === 'start_running' ? (
             // A running trip can be ended (also one the clock started and the driver has not tapped yet) (03 TR-7): never beside Arrived, so a tap on it is a choice, and it asks first.
             <AppButton
