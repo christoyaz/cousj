@@ -9,13 +9,7 @@
 // contest is remembered here (the seat reads "Under review" at once) and the result is read again.
 import { tk } from '@cousj/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  BackHandler,
-  ScrollView,
-  useWindowDimensions,
-  type View,
-} from 'react-native';
+import { AccessibilityInfo, ScrollView, useWindowDimensions, type View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { ContestReasonCode, TripContest } from '@cousj/schemas';
@@ -259,17 +253,13 @@ export function WrapUpHost({
     wasContesting.current = contesting !== null;
     if (ref?.current != null) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
   }, [contesting]);
-  // Android's back button leaves the contest for the result (on the result Back does what Done does); the most
-  // recent listener runs first, so this one answers before MandatorySheet's.
-  const inContest = contesting !== null;
-  useEffect(() => {
-    if (!inContest) return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!contest.submitting) closeContest();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [inContest, contest.submitting, closeContest]);
+  // Android's Back, which the sheet hears: from the contest to the result (not while it is sent), from the result as Done.
+  const onBack =
+    contesting === null
+      ? onDone
+      : () => {
+          if (!contest.submitting) closeContest();
+        };
   const send = async (input: { reasonCode: ContestReasonCode; note: string }) => {
     if (contesting === null) return;
     setRefusal(null);
@@ -300,12 +290,7 @@ export function WrapUpHost({
   };
   if (!over) return null;
   return (
-    <MandatorySheet
-      visible={!closed}
-      onOpen={focusTitle}
-      onBack={inContest ? undefined : onDone}
-      testID="wrapup.sheet"
-    >
+    <MandatorySheet visible={!closed} onOpen={focusTitle} onBack={onBack} testID="wrapup.sheet">
       {contesting === null ? (
         <WrapUpSheet
           view={view}

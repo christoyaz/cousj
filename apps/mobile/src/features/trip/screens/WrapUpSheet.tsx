@@ -1,7 +1,7 @@
 // M40, the wrap-up, as a sheet over the trip (05 M40, S0-116, A2): the title "Arrived at CST 07:52" (a header, where
 // focus goes), then one line for each seat: the driver sees every rider by full name and the mark, with the result
 // ("6 min after your promise: a late-arrival mark"); a passenger reads their own seat's result ("8 min after the
-// promise"), with no name. Done is the only way out. Fed by props: the host reads the server and holds the open
+// promise"), with no name. Done is its one button out; Android's Back does the same. Fed by props: the host reads the server and holds the open
 // state. A seat the viewer may contest (M41) carries a text button, "Contest the mark" for the driver and
 // "Something's wrong?" for a passenger; a seat the viewer's own contest holds under review carries "Withdraw the
 // contest" (M41 writes withdraw_contest). "Rate <name>" leads to M48 for a ride still to rate (X4). Not here yet
