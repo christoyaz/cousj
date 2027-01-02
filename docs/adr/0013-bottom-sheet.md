@@ -42,6 +42,15 @@ first confirmation built, so the library arrives with it.
    container, the backdrop and the handle it is given, with the library's accessibility defaults; screen
    tests keep the library's mock, which draws only the content; its modal's dismiss also reports the close
    (`onDismiss`), as the real sheet does at the end of its closing animation.
+6. **A workaround on Android (B27, Sat 2 Jan 2027, added later).** React Native 0.86 can apply an older React tree
+   after the newer one in which Reanimated opened a sheet, so the sheet goes back to its closed place behind its
+   scrim. `SheetContent` (`src/ui`), the content view of `ModalSheet`, `ConfirmSheet` and `MandatorySheet`, changes
+   its `nativeID` once, 250 ms after the sheet opened: one React commit, which sends every stored animated style
+   again. It repairs the opening about 250 ms later, does not prevent the swap, and covers the opening only.
+   `AppBottomSheet` uses the same timer in its grabber, after the opening and after each step between its heights, so
+   neither the sheet, its peek nor its list is drawn again. A move that stays at the same step (a
+   summary measured again, the keyboard at full height) reports no index, so it is not covered. It needs `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` to stay `false` in
+   `apps/mobile/package.json`, and goes when React Native fixes both ways the order can turn.
 
 ## Consequences
 

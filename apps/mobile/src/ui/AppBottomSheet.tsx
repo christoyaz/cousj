@@ -13,7 +13,15 @@ import BottomSheet, {
   type BottomSheetBackgroundProps,
   type BottomSheetScrollViewMethods,
 } from '@gorhom/bottom-sheet';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import {
   AccessibilityInfo,
   Keyboard,
@@ -31,6 +39,7 @@ import { useScreenReader } from '../lib/useScreenReader';
 import { UP_SHADOW } from './up-shadow';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
+import { usePaintAgain, type SheetContentHandle } from './SheetContent';
 import { hiddenFromAccessibility } from './state';
 
 export type SheetIndex = 0 | 1 | 2;
@@ -98,6 +107,28 @@ function Background({ pointerEvents, style }: BottomSheetBackgroundProps) {
   return <View pointerEvents={pointerEvents} style={style} {...hiddenFromAccessibility} />;
 }
 
+/**
+ * The grabber, and the workaround of SheetContent: on Android it changes one host prop 250 ms after each height, so a
+ * sheet that React Native put back to an older place is drawn at its own again. A leaf that keeps its own state:
+ * neither the sheet, its peek nor its list is drawn again.
+ */
+function Grabber({ ref, testID }: { ref: Ref<SheetContentHandle>; testID: string }) {
+  const theme = useAppTheme();
+  const nativeID = usePaintAgain(ref);
+  return (
+    <View
+      testID={testID}
+      nativeID={nativeID}
+      style={{
+        width: GRABBER_WIDTH,
+        height: GRABBER_HEIGHT,
+        borderRadius: theme.radius.full,
+        backgroundColor: theme.colors.onSurfaceVariant,
+      }}
+    />
+  );
+}
+
 export interface AppBottomSheetProps {
   /** What the sheet holds, already translated, said with each new height ("Trip details"). */
   name?: string;
@@ -145,6 +176,7 @@ export function AppBottomSheet({
   const screen = window - head; // the ribbon's head is above the sheet's page
   const insets = useSafeAreaInsets();
   const sheet = useRef<BottomSheet>(null);
+  const grabber = useRef<SheetContentHandle>(null);
   const [index, setIndex] = useState<SheetIndex>(initialIndex);
   // The height it opens at: the screen's, or full once a screen reader is known to be on.
   const [start, setStart] = useState<SheetIndex>(initialIndex);
@@ -270,6 +302,7 @@ export function AppBottomSheet({
         snapPoints={snapPoints}
         enableDynamicSizing={false}
         onChange={(next: number) => {
+          grabber.current?.changed(next);
           if (next === 0 || next === 1 || next === 2) settle(next);
         }}
         onAnimate={heading}
@@ -307,14 +340,7 @@ export function AppBottomSheet({
               justifyContent: 'center',
             }}
           >
-            <View
-              style={{
-                width: GRABBER_WIDTH,
-                height: GRABBER_HEIGHT,
-                borderRadius: theme.radius.full,
-                backgroundColor: theme.colors.onSurfaceVariant,
-              }}
-            />
+            <Grabber ref={grabber} testID={`${testID}-grabber`} />
           </Pressable>
           {scrolls ? (
             // The peek scrolls with the rest: at large text it can be taller than the sheet (the trip card),
