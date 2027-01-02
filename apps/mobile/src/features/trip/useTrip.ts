@@ -46,6 +46,13 @@ const NO_ANSWER: ReadonlySet<AppError['code']> = new Set([
   'unknown',
 ]);
 
+/**
+ * An answer lost on its way: the connection dropped, or it broke off inside the body. Expo's Android fetch then hands
+ * over an empty body, and the client makes a 404 with an empty body an empty success, which no trip reads from
+ * (`unknown`; B27, run 53290788599). Not `timeout`: the member has waited the whole limit already.
+ */
+const LOST: ReadonlySet<AppError['code']> = new Set(['network', 'unknown']);
+
 export interface TripReadOptions {
   /**
    * A re-read that gets no answer keeps the trip already shown, and says so (`stale`), instead of the full-page error
@@ -56,6 +63,8 @@ export interface TripReadOptions {
 }
 // `refetch` is the background read (a signal, the return to the front). `reload` is the read after the member's own
 // write (cancel, withdraw): it never keeps the old page, so a lost answer shows the error and Try again.
+// The first read of a trip whose answer is lost is sent once more, silently, with its own time limit: the loading page
+// stays meanwhile. Later reads are sent once (a page is there, or the error with Try again).
 
 export function useTrip(
   tripId: string,
@@ -69,15 +78,32 @@ export function useTrip(
   const [attempt, setAttempt] = useState(0);
   // The next read follows the member's own write: a read that gets no answer is shown, with its way to try again.
   const strictNext = useRef(false);
+  // The trip that already showed an answer: only the read before it is a first read.
+  const shownFor = useRef<string | null>(null);
   useEffect(() => {
     if (!UUID.test(tripId)) return undefined;
     const keep = keepOnFailure && !strictNext.current;
     strictNext.current = false;
     let live = true;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TRIP_READ_TIMEOUT_MS);
-    void getTrip(getSupabase(), tripId, controller.signal)
-      .then(tripQuery, (): TripQuery => FAILED)
+    let controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async (): Promise<TripQuery> => {
+      const mine = new AbortController();
+      controller = mine;
+      timer = setTimeout(() => mine.abort(), TRIP_READ_TIMEOUT_MS);
+      try {
+        return tripQuery(await getTrip(getSupabase(), tripId, mine.signal));
+      } catch {
+        return FAILED;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const first = shownFor.current !== tripId;
+    void read()
+      .then((query) =>
+        live && first && query.status === 'error' && LOST.has(query.error.code) ? read() : query,
+      )
       .then((query) => {
         // X7: what the page says also goes for the saved offline card, even if the page was left meanwhile.
         if (query.status === 'ready') void applyTripPage(tripId, query.trip, new Date());
@@ -86,6 +112,7 @@ export function useTrip(
       })
       .then((query) => {
         if (!live) return;
+        shownFor.current = tripId;
         setState((last) =>
           keep &&
           query.status === 'error' &&
@@ -95,8 +122,7 @@ export function useTrip(
             ? { ...last, stale: true }
             : { tripId, query, stale: false },
         );
-      })
-      .finally(() => clearTimeout(timer));
+      });
     return () => {
       live = false;
       clearTimeout(timer);
