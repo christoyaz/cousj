@@ -56,6 +56,8 @@ describe('HelpScreen', () => {
         marginEnd: 16,
         height: 1,
       });
+      // 56 dp and the line, the board's 57.
+      expect(screen.getByTestId(`help.faq.${id}`)).toHaveStyle({ minHeight: 56 });
     }
     const [first] = FAQ;
     await fireEvent.press(screen.getByRole('button', { name: FIRST_Q }));

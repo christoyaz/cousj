@@ -31,11 +31,11 @@ describe('ListRow (05 §4.6)', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('two lines: one name with both texts, 72 dp high', async () => {
+  it('two lines: one name with both texts, 60 dp high', async () => {
     await renderWithI18n(<ListRow title={TITLE} supporting={LINE} onPress={jest.fn()} />);
     const row = screen.getByRole('button', { name: `${TITLE}, ${LINE}` });
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(touchTarget(row).height).toBe(72);
+    expect(touchTarget(row).height).toBe(60);
     expect(screen.getByText(LINE)).toBeOnTheScreen();
   });
 
@@ -98,10 +98,10 @@ describe('ListRow (05 §4.6)', () => {
   });
 
   // A field shown as a row (M44's Home on the S11-Profile board): the label small and muted over the value.
-  it('overline: a small muted label over the title, read first, 72 dp', async () => {
+  it('overline: a small muted label over the title, read first, 60 dp', async () => {
     await renderWithI18n(<ListRow overline="Home" title={LINE} onPress={jest.fn()} />);
     const row = screen.getByRole('button', { name: `Home, ${LINE}` });
-    expect(touchTarget(row).height).toBe(72);
+    expect(touchTarget(row).height).toBe(60);
     const label = StyleSheet.flatten(screen.getByText('Home').props.style as TextStyle);
     const title = StyleSheet.flatten(screen.getByText(LINE).props.style as TextStyle);
     expect(label.color).toBe(tokens.color.sys.onSurfaceVariant);
@@ -118,5 +118,11 @@ describe('ListRow (05 §4.6)', () => {
     expect(screen.getByText('Sign out')).toHaveStyle({ color: tokens.color.sys.error });
     const hidden = { includeHiddenElements: true };
     expect(screen.queryByText(glyph('chevron.next'), hidden)).toBeNull();
+  });
+
+  // M58's board: "Delete my account" opens a page, so it keeps the chevron.
+  it('destructive: a chevron when the row opens a page and asks for it', async () => {
+    await renderWithI18n(<ListRow title={SIGN_OUT} destructive chevron onPress={jest.fn()} />);
+    expect(screen.getByText(glyph('chevron.next'), { includeHiddenElements: true })).toBeTruthy();
   });
 });

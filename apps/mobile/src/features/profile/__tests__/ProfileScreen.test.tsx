@@ -48,6 +48,18 @@ describe('ProfileScreen (M15)', () => {
     expect(screen.queryByText(check)).toBeNull();
   });
 
+  // M15's board: a hairline between the header and the first group.
+  it('draws an inset line 8 dp under Edit profile', async () => {
+    await renderWithI18n(<ProfileScreen {...MAYA} />);
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId('profile-edit-gap', hidden)).toHaveStyle({ height: 8 });
+    expect(screen.getByTestId('profile-edit-divider', hidden)).toHaveStyle({
+      marginStart: 16,
+      marginEnd: 16,
+      height: 1,
+    });
+  });
+
   it('not verified: the name alone, no check and no "New" tag', async () => {
     const check = await glyphOf('verified');
     await renderWithI18n(<ProfileScreen {...JAD} />);
