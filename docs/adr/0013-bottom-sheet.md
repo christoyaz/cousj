@@ -48,7 +48,8 @@ first confirmation built, so the library arrives with it.
    its `nativeID` once, 250 ms after the sheet opened: one React commit, which sends every stored animated style
    again. It repairs the opening about 250 ms later, does not prevent the swap, and covers the opening only.
    `AppBottomSheet` uses the same timer in its grabber, after the opening and after each step between its heights, so
-   neither the sheet, its peek nor its list is drawn again. It needs `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` to stay `false` in
+   neither the sheet, its peek nor its list is drawn again. A move that stays at the same step (a
+   summary measured again, the keyboard at full height) reports no index, so it is not covered. It needs `FORCE_REACT_RENDER_FOR_SETTLED_ANIMATIONS` to stay `false` in
    `apps/mobile/package.json`, and goes when React Native fixes both ways the order can turn.
 
 ## Consequences

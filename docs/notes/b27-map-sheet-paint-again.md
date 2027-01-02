@@ -6,7 +6,7 @@ The workaround for vanishing sheets on Android, for the map screens' sheet.
 
 ### Fixed
 
-- B27: on Android, a map screen's sheet that went back to an older place as it opened or changed height is drawn at its own again about 250 ms later (a workaround).
+- B27: on Android, a map screen's sheet that went back to an older place as it opened or stepped between its heights is drawn at its own again about 250 ms later (a workaround).
 
 ## AI-USAGE
 
