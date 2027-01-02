@@ -3,7 +3,7 @@
 // Mar Roukoz"). A seat: the TripCard with no seats chip (the seat is the member's), its driver row opening the
 // person card. A trip driven: "Leaves" over the departure and, to a campus, "Arrives by" over the promise, then
 // the passengers line. The whole box opens the trip (M26). From T−60 an "Open trip day" button (48 dp, tonal)
-// under the card opens M36 (B38); it is a button of its own, never inside the card's. On a booked seat the T−60
+// in the same box opens M36 (B38); it is a button of its own, never inside the card's. On a booked seat the T−60
 // status line sits above it: "Ride hasn't started yet" until the driver's own Start trip tap (driver_started_at),
 // then "On the way · live" with the red dot. Home reads on focus, so the line changes at the next read.
 // Offline, neither the line nor the button shows (S0-88).
@@ -17,10 +17,14 @@ import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Card, TripCard, useAnnounce } from '../../../ui';
 import { tripDay } from '../../trip';
+import { hiddenFromAccessibility } from '../../../ui/state';
 import { opensTripDay, rideStatusLine } from '../trip-day-entry';
 
 // The live red dot (07 §3.2.6: the one red that is not an error), as the trip day draws it.
 const LIVE_DOT = 8;
+
+// A zero-width space in the tripTime role, as TripCard's: it gives the small time the big one's line.
+const STRUT = String.fromCharCode(0x200b);
 
 export interface NextRideProps {
   next: HomeOccurrence;
@@ -72,6 +76,8 @@ export function NextRide({
     borderColor: theme.colors.outlineVariant,
     borderRadius: theme.radius.md,
     overflow: 'hidden' as const,
+    // With the card's own 8 dp, Where to? sits 12 dp under the ride (M11).
+    marginBottom: theme.space['1'],
   };
   const grey = { color: theme.colors.onSurfaceVariant };
   const openDay =
@@ -186,7 +192,7 @@ export function NextRide({
     .filter((part) => part !== null)
     .join(', ');
   const driven = (
-    <Card outlined onPress={onOpen} accessibilityLabel={spoken} testID="home.nextRide">
+    <Card onPress={onOpen} accessibilityLabel={spoken} testID="home.nextRide.trip">
       <View style={{ gap: theme.space['2'] }}>
         <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
           {title}
@@ -205,9 +211,19 @@ export function NextRide({
               <AppText role="caption" style={grey}>
                 {t('trip.arrivesBy')}
               </AppText>
-              <AppText role="tripTime" style={{ color: theme.colors.primary }}>
-                {arrives}
-              </AppText>
+              {/* On the departure's baseline, as TripCard draws the promise: sectionTitle's look, not a header. */}
+              <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                <AppText role="tripTime" {...hiddenFromAccessibility}>
+                  {STRUT}
+                </AppText>
+                <AppText
+                  role="sectionTitle"
+                  accessibilityRole="text"
+                  style={{ color: theme.colors.primary, fontVariant: ['tabular-nums'] }}
+                >
+                  {arrives}
+                </AppText>
+              </View>
             </View>
           )}
         </View>
@@ -240,11 +256,12 @@ export function NextRide({
       </View>
     </Card>
   );
-  if (openDay === null) return driven;
   return (
-    <View testID="home.nextRide.group" style={{ gap: theme.space['2'] }}>
+    <View testID="home.nextRide" style={box}>
       {driven}
-      {openDay}
+      {openDay === null ? null : (
+        <View style={{ padding: tokens.layout.cardPadding, paddingTop: 0 }}>{openDay}</View>
+      )}
     </View>
   );
 }

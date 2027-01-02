@@ -19,6 +19,8 @@ export function BellButton({
   floating = false,
 }: HomeBellProps & { floating?: boolean }) {
   const { t } = useTranslation();
+  const theme = useAppTheme();
+  const inset = floating ? 0 : theme.space['2'];
   return (
     <View>
       <AppIconButton
@@ -32,7 +34,12 @@ export function BellButton({
         onPress={onOpen}
       />
       {count > 0 ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, end: 0 }}>
+        // The white circle carries the count on its corner; a bare bell on its own shoulder, 8 dp in and down.
+        <View
+          pointerEvents="none"
+          testID="home.bell.badge-place"
+          style={{ position: 'absolute', top: inset, end: inset }}
+        >
           <CountBadge count={count} testID="home.bell.badge" />
         </View>
       ) : null}
