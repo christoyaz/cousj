@@ -50,7 +50,7 @@ TODO(docs): the generated results section (`security-summary`, 09 §9.3) once th
 
 **Not done.** The self-test of 08 §25 (B99) is planned after the feature freeze. Some of its cases are already covered by automated tests (on 1 Jan 2027 `security/pt-coverage.yaml` marks 76 proven, 12 partial and 2 not possible locally; [Annex J](annex-j-security-test-plan.md)), and PT-RATE-05 has been run on staging ([record](../../evidence/pentest/2026-12-26/pt-rate-05.md)). Neither is the test.
 
-The report is prepared and empty: [pentest-report.md](pentest-report.md).
+On 2 Jan 2027 the automated cases were run once on the local stack, before the feature freeze: of the register's 90, 76 passed, 12 have passing tests but stay partial, 2 need a built app or a device, and none failed ([record](../../evidence/pentest/2027-01-02/automated-cases.md)). That is not the self-test. The [report](pentest-report.md) holds this first pass; its self-test record is empty.
 
 TODO(docs): the pentest results (B99).
 

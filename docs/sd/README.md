@@ -43,7 +43,7 @@ Generated parts are marked ⚙. `pnpm docs:gen` builds them (09 §9.3): the brie
 | H     | Glossary                                         | [annex-h-glossary.md](annex-h-glossary.md)                               |
 | I     | WAF integration summary                          | [annex-i-waf-integration-summary.md](annex-i-waf-integration-summary.md) |
 | J     | Security test plan                               | [annex-j-security-test-plan.md](annex-j-security-test-plan.md)           |
-| —     | Penetration test report (empty until B99)        | [pentest-report.md](pentest-report.md)                                   |
+| —     | Penetration test report (self-test not run; B99) | [pentest-report.md](pentest-report.md)                                   |
 
 ## When each part is written
 
