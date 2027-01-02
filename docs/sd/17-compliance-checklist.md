@@ -202,12 +202,12 @@ The requirement IDs are those of OWASP ASVS 5.0.0: every L1 requirement, the L2 
 
 ### V12 Secure communication
 
-| ID     | L   | Subject                                              | Status  | Evidence or gap                                                                                                                            |
-| ------ | --- | ---------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 12.1.1 | 1   | Only current TLS versions, newest preferred          | planned | Caddy defaults, not pinned; the testssl run on staging has no report in the repository                                                     |
-| 12.2.1 | 1   | TLS for all external client connections, no fallback | planned | Edge uses HTTPS by default (`infra/caddy/Caddyfile.tmpl`), and a plain-HTTP mode exists behind a TLS device; redirect behaviour not tested |
-| 12.2.2 | 1   | External services use publicly trusted certificates  | planned | ACME by default, or supplied files; no certificate check recorded in the repository                                                        |
-| 12.3.1 | 2   | All inbound and outbound connections are encrypted   | planned | The public edge uses TLS; traffic between the containers, database included, is plain on the host’s internal container network             |
+| ID     | L   | Subject                                              | Status  | Evidence or gap                                                                                                                                                                                         |
+| ------ | --- | ---------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12.1.1 | 1   | Only current TLS versions, newest preferred          | planned | Caddy defaults, not pinned; testssl graded the four staging names A+ on 31 Dec ([chapter 16](16-security-testing-and-evidence.md#results)), and that record does not list the protocol versions offered |
+| 12.2.1 | 1   | TLS for all external client connections, no fallback | planned | Edge uses HTTPS by default (`infra/caddy/Caddyfile.tmpl`), and a plain-HTTP mode exists behind a TLS device; redirect behaviour not tested                                                              |
+| 12.2.2 | 1   | External services use publicly trusted certificates  | planned | ACME by default, or supplied files; testssl graded the four staging names A+ on 31 Dec ([chapter 16](16-security-testing-and-evidence.md#results)); no check of the other external services is recorded |
+| 12.3.1 | 2   | All inbound and outbound connections are encrypted   | planned | The public edge uses TLS; traffic between the containers, database included, is plain on the host’s internal container network                                                                          |
 
 ### V13 Configuration
 
