@@ -3,14 +3,15 @@
 // passenger's teal teardrop with its tip on the point); a tap on the map recentres it there, so no drag is ever
 // needed (WCAG 2.5.7), and + and − zoom it. The sheet (AppBottomSheet) shows at peek the place and the drive
 // time, read as one sentence ("Selected point: near Kaslik, 22 minutes to CST"), under the privacy tip the first
-// 3 times (with Got it; the route counts them), which is then an "About this point" row in the tools; a refused
+// 3 times (with Got it; the route counts them; among the tools on a small screen or with large text), which is
+// then an "About this point" row in the tools; a refused
 // point at the top; "Use my location", first of the tools. "Confirm this point" is the bar's. The map is hidden
 // from screen readers, whose path is Use my location, the place, then Confirm. No coordinate is ever shown. The
 // route (B27 part 2) owns
 // the point check, the location flow and the hand-back; this screen only draws what it is given.
 // Pin centre: the pin sits at the map's own centre, so the point under it is the camera's centre with no
-// padding to reconcile. The map ends at the sheet's top (under its rounded corners), so the pin stays in view
-// above it; at full, where the sheet covers the map, it keeps the size it had.
+// padding to reconcile. While the tip is in the peek the map ends at the peek's top (under its rounded corners),
+// so the pin stays in view above it.
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
@@ -58,8 +59,12 @@ const ABOVE_ATTRIBUTION = tokens.space['2'] + tokens.space['6'] + tokens.space['
 const BACK_ROOM = tokens.space['9'] + tokens.space['2'];
 /** Before the sheet reports its height: the 104 dp bar and a one-line peek under the handle row. */
 const FIRST_SHEET = 208;
-/** The map is never shorter than this under the status bar, however tall the sheet (large text). */
-const MAP_MIN = 160;
+/**
+ * Where the open tip fits in the peek: a screen this tall, with text no larger than this. Below it the sheet would
+ * cover the Back button, the map and the location explainer, so the tip stays among the tools.
+ */
+const TIP_PEEK_SCREEN = 700;
+const TIP_PEEK_FONT = 1.15;
 
 /** The check of the point under the pin (trip-quote's `pin` mode), as the route holds it. */
 export type PinCheck =
@@ -322,9 +327,10 @@ export function PinPickerScreen({
     setSheetIndex(sheetOpensAt);
   }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
-  // The sheet's height below full: what the map ends above.
-  const [underHeight, setUnderHeight] = useState(FIRST_SHEET);
-  const { height: screenHeight } = useWindowDimensions();
+  // The sheet's height at peek: what the map ends above while the tip is there.
+  const [peekSheet, setPeekSheet] = useState(FIRST_SHEET);
+  const { height: screenHeight, fontScale } = useWindowDimensions();
+  const tipInPeek = tip === 'open' && screenHeight >= TIP_PEEK_SCREEN && fontScale <= TIP_PEEK_FONT;
   const [searching, setSearching] = useState(false);
   // The full sheet hides the search bar, except where the sheet opens at full: a screen reader on, or no map, and
   // the search is then a way to choose without it. Hidden, it keeps what was typed.
@@ -397,15 +403,31 @@ export function PinPickerScreen({
       : pinName;
 
   const edge = theme.space['4'];
-  const mapBottom = Math.max(
-    0,
-    Math.min(underHeight - theme.radius.xl, screenHeight - insets.top - MAP_MIN),
-  );
+  const mapBottom = tipInPeek ? Math.max(0, peekSheet - theme.radius.xl) : 0;
   // The two map buttons stand above the credit; with no room under the back button they would lie on it.
   const controlsBottom = sheetHeight + ABOVE_SHEET + ABOVE_ATTRIBUTION;
   const controlsRoom =
     screenHeight - controlsBottom - (insets.top + theme.space['2'] * 2 + theme.size.touchMin);
   const noRoomForControls = controlsRoom < theme.size.touchMin * 2 + theme.space['2'];
+  const tipCard = (
+    <View
+      style={{
+        gap: theme.space['2'],
+        padding: theme.space['3'],
+        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.surfaceVariant,
+      }}
+    >
+      <View style={{ flexDirection: 'row', gap: theme.space['2'], alignItems: 'center' }}>
+        <AppIcon name="pin.privacy" size="sm" color="primary" />
+        <AppText role="sectionTitle">{t('pin.about.title')}</AppText>
+      </View>
+      <AppText role="body">{t(hint)}</AppText>
+      <View style={{ alignSelf: 'flex-end' }}>
+        <AppButton label={t('common.gotIt')} variant="text" onPress={onDismissTip} />
+      </View>
+    </View>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       <View testID="pin-map" style={[StyleSheet.absoluteFill, { bottom: mapBottom }]}>
@@ -473,7 +495,7 @@ export function PinPickerScreen({
         onIndexChange={(index, height) => {
           setSheetIndex(index);
           setSheetHeight(height);
-          if (index < 2) setUnderHeight(height);
+          if (index === 0) setPeekSheet(height);
         }}
         peek={
           <View
@@ -489,25 +511,7 @@ export function PinPickerScreen({
               ) : (
                 <StatusStrip kind="error" text={check.message} />
               ))}
-            {tip === 'open' ? (
-              <View
-                style={{
-                  gap: theme.space['2'],
-                  padding: theme.space['3'],
-                  borderRadius: theme.radius.md,
-                  backgroundColor: theme.colors.surfaceVariant,
-                }}
-              >
-                <View style={{ flexDirection: 'row', gap: theme.space['2'], alignItems: 'center' }}>
-                  <AppIcon name="pin.privacy" size="sm" color="primary" />
-                  <AppText role="sectionTitle">{t('pin.about.title')}</AppText>
-                </View>
-                <AppText role="body">{t(hint)}</AppText>
-                <View style={{ alignSelf: 'flex-end' }}>
-                  <AppButton label={t('common.gotIt')} variant="text" onPress={onDismissTip} />
-                </View>
-              </View>
-            ) : null}
+            {tipInPeek ? tipCard : null}
             <View
               accessible={selected !== undefined}
               accessibilityLabel={selected}
@@ -594,7 +598,9 @@ export function PinPickerScreen({
             <View style={{ marginHorizontal: -edge }}>
               <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
             </View>
-          ) : null}
+          ) : tipInPeek ? null : (
+            tipCard
+          )}
           <SpotList
             title={t('pin.commonSpots')}
             spots={commonSpots}

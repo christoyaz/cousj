@@ -1,7 +1,7 @@
 // M17 Pin picker (05 M17, §4.9; 07 PinPlacer; S0-92, S0-93, S0-100; B27): the map moves under a fixed centre
 // pin; a tap recentres it; the sheet shows the place and the drive time, the privacy tip and "Use my location";
 // "Confirm this point" stays in the bar below the sheet. The screen draws what its route gives it.
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Dimensions } from 'react-native';
 import BottomSheet from '@gorhom/bottom-sheet';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
@@ -64,7 +64,15 @@ function props(over: Partial<PinPickerScreenProps> = {}): PinPickerScreenProps {
 
 const draw = jest.spyOn(BottomSheet.prototype, 'render');
 
+// useWindowDimensions reads Dimensions.get('window'); Jest's own window has large text (fontScale 2).
+const PHONE = { width: 360, height: 800, scale: 2, fontScale: 1 };
+const phone = (over: Partial<typeof PHONE> = {}) =>
+  Dimensions.set({ window: { ...PHONE, ...over } });
+const JEST_WINDOW = Dimensions.get('window');
+afterAll(() => Dimensions.set({ window: JEST_WINDOW }));
+
 beforeEach(() => {
+  phone();
   draw.mockClear();
   mockEaseTo.mockClear();
   mockZoomTo.mockClear();
@@ -179,6 +187,25 @@ describe('the first-time tip at the opening height (S0-92, the M17 board)', () =
     const peek = within(screen.getByTestId('app-bottom-sheet-peek'));
     expect(peek.queryByText('About this point')).toBeNull();
     expect(within(screen.getByTestId('pin-tools')).getByText('About this point')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['a small phone', { width: 320, height: 640 }],
+    ['large text', { fontScale: 2 }],
+    ['a phone held sideways', { width: 800, height: 360 }],
+  ])('stays among the tools on %s, where it would cover the screen', async (_, window) => {
+    phone(window);
+    await renderWithI18n(<PinPickerScreen {...props({ purpose: 'pickup', check: ready })} />);
+    const peek = within(screen.getByTestId('app-bottom-sheet-peek'));
+    expect(peek.queryByText(PICKUP_HINT)).toBeNull();
+    const order = visibleTexts().filter(
+      (text) => text === 'Use my location' || text === PICKUP_HINT,
+    );
+    expect(order).toEqual(['Use my location', PICKUP_HINT]);
+    expect(StyleSheet.flatten(screen.getByTestId('pin-map').props.style as ViewStyle).bottom).toBe(
+      0,
+    );
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeOnTheScreen();
   });
 
   it('ends the map at the sheet, so the pin stays in view above it', async () => {

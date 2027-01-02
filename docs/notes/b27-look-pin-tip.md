@@ -2,7 +2,7 @@
 
 ### Changed
 
-- The pin picker shows the privacy tip in full above the place when the sheet opens, the first three times, and the map ends at the sheet so the pin stays in view.
+- The pin picker shows the privacy tip in full above the place when the sheet opens, the first three times, where the screen has room for it.
 
 ## AI-USAGE
 
@@ -12,6 +12,6 @@
 
 ## decisions-log
 
-| Date           | Id  | Decision                                                                                                                                                                                                                                                                                                             | Recorded in full |
-| -------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sat 2 Jan 2027 | B27 | Claude: the open privacy tip moves from under "Use my location" into the pin sheet's peek, above the place (S0-92 and the M17 board); "Use my location" stays first of the tools. The map ends at the sheet's top so the pin is never behind it, and the + and − buttons hide when a tall sheet leaves them no room. | this row         |
+| Date           | Id  | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Recorded in full |
+| -------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sat 2 Jan 2027 | B27 | Claude: the open privacy tip moves from under "Use my location" into the pin sheet's peek, above the place (S0-92 and the M17 board); "Use my location" stays first of the tools. While it is there the map ends at the sheet's top so the pin is not behind it. Below 700 dp of screen height or above 1.15 text size the tip stays among the tools, as before: in the peek it would cover the Back button and the location explainer. Accepted: with the tip open, peek and half are nearly the same height. | this row         |
