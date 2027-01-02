@@ -68,6 +68,12 @@ describe('renderConfigReference', () => {
     const md2 = renderConfigReference([{ file: 'x/.env.example', text: '# a | b\nA=\n' }]);
     expect(md2).toContain('| `A` | a \\| b |');
   });
+
+  it('escapes an angle bracket, or Markdown reads <name> as an HTML tag and drops the word', () => {
+    const text = '# https://idp.<domain>/x, then `add <name>`, and 2 < 3\nA=\n';
+    const md3 = renderConfigReference([{ file: 'x/.env.example', text }]);
+    expect(md3).toContain('| `A` | https://idp.\\<domain>/x, then `add <name>`, and 2 < 3 |');
+  });
 });
 
 describe('parseProductionRefusedProfiles', () => {
