@@ -9,7 +9,7 @@
 # Seen on the lane: run 53215858826 (2 Jan 2027, API 34, patched build) lost 1 of 200, opening 29: the scrim and no sheet.
 appId: app.cousj.dev
 tags:
-  - sheets-once
+  - sheets-map
 ---
 - runFlow: ../common/start-dev-client.yaml
 # The seed's T1 leaves on the first day after the reset that is not a Monday; chip as find/search-to-campus's DAY.

@@ -1,0 +1,125 @@
+# sheets/map-steps: throwaway, 201 steps between the heights of the trip page's map sheet; the log is what is read.
+# sheets/results-loop (B27, ADR 0036): opens one sheet again and again, for the fault where a sheet is drawn for a frame and then
+# goes while its scrim stays (Android run 53188859582). The lane turns every system animation off, as that run had it.
+# Here: "Post my request" over the search results and their map, the sheet of that run, as rana.nassar.
+# It counts a sheet that is missing at a second look, after a wait of up to 5 s, and fails at the end if there was one; the runner never runs it a second time. Not counted: a sheet that comes back within the first wait, or goes
+# after the look. A tap that opened nothing counts too, and Back then leaves the page and ends the flow: only a
+# sheet-gone picture with the scrim and no sheet is the fault. By hand only (Actions, android-e2e, suite=sheets), never
+# part of core. Run it with the patch and without: the fault is rare, so a quiet run alone proves little. Android only.
+# Seen on the lane: run 53215858826 (2 Jan 2027, API 34, patched build) lost 1 of 200, opening 29: the scrim and no sheet.
+appId: app.cousj.dev
+tags:
+  - sheets-map
+---
+- runFlow: ../common/start-dev-client.yaml
+# The seed's T1 leaves on the first day after the reset that is not a Monday; chip as find/search-to-campus's DAY.
+- evalScript: "${var at = Math.floor((Date.now() + 2 * 3600 * 1000) / 86400000) + 1; if (new Date(at * 86400000).getUTCDay() == 1) { at = at + 1 } var d = new Date(at * 86400000); var today = Math.floor((Date.now() + 2 * 3600 * 1000) / 86400000); output.day = at == today + 1 ? 'Tomorrow' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ',? ' + d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}"
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
+- extendedWaitUntil:
+    visible:
+      id: 'home.whereTo'
+    timeout: 30000
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CST'
+- tapOn:
+    id: 'find.campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'find.route-swap'
+- tapOn: 'From · pickup point|From .*\. Change the pickup point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+    timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- tapOn: '${output.day}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '07'
+      MINUTE: '45'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
+- tapOn:
+    id: 'results.row.0-first-line'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+    timeout: 30000
+- repeat:
+    times: 67
+    commands:
+      - tapOn:
+          id: 'trip.sheet-handle'
+          waitToSettleTimeoutMs: 800
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 700
+          optional: true
+      - tapOn:
+          id: 'trip.sheet-handle'
+          waitToSettleTimeoutMs: 800
+      - extendedWaitUntil:
+          visible: 'Show less'
+          timeout: 5000
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 700
+          optional: true
+      - tapOn:
+          id: 'trip.sheet-handle'
+          waitToSettleTimeoutMs: 800
+      - extendedWaitUntil:
+          visible: 'Show more'
+          timeout: 5000
+      - extendedWaitUntil:
+          visible: 'wait-only-never-shown'
+          timeout: 700
+          optional: true

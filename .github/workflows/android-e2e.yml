@@ -189,7 +189,7 @@ jobs:
           key="$(pnpm exec supabase status -o env | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"
           [[ -n "$key" ]] || { echo 'the stack gave no publishable key'; exit 1; }
           # Throwaway: this suite holds the paint back to 8 s, to picture and to type across it.
-          if [[ "$SUITE" == sheets-look || "$SUITE" == sheets-typing ]]; then
+          if [[ "$SUITE" == sheets-scroll || "$SUITE" == sheets-typing ]]; then
             sed -i 's/PAINT_AGAIN_MS = 250;/PAINT_AGAIN_MS = 14000;/' apps/mobile/src/ui/SheetContent.tsx
             grep 'PAINT_AGAIN_MS = 14000;' apps/mobile/src/ui/SheetContent.tsx
           fi
@@ -248,7 +248,7 @@ jobs:
           cat out/logs/sheetlog.txt
           echo '::endgroup::'
           # The pictures, as text, since a cloud thread cannot read the files of a run.
-          if [[ "$SUITE" == sheets-look || "$SUITE" == sheets-typing ]]; then
+          if [[ "$SUITE" == sheets-scroll || "$SUITE" == sheets-typing ]]; then
             find out -name 'paint-*.png' | sort | while read -r picture; do
               echo "::group::picture $(basename "$picture")"; base64 -w 200 "$picture"; echo '::endgroup::'
             done

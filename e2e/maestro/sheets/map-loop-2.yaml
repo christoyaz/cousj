@@ -1,0 +1,6 @@
+# sheets/map-loop-2: throwaway, map-loop once more after its own reset of the data.
+appId: app.cousj.dev
+tags:
+  - sheets-map
+---
+- runFlow: map-loop.yaml
