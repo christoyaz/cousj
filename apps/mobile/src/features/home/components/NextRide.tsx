@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useConnection } from '../../../lib/connection';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, Card, TripCard, useAnnounce } from '../../../ui';
+import { AppButton, AppIcon, AppText, Card, TripCard, useAnnounce, photoOf } from '../../../ui';
 import { tripDay } from '../../trip';
 import { opensTripDay, rideStatusLine } from '../trip-day-entry';
 
@@ -88,6 +88,7 @@ export function NextRide({
     const driver = {
       name: `${next.driver.firstName} ${next.driver.lastName}`,
       verified: next.driver.verified,
+      photo: photoOf(next.driver),
     };
     const card =
       next.direction === 'to_campus' && next.latestArrivalAt !== null

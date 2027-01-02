@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
-import { Avatar } from './Avatar';
+import { Avatar, type AvatarPhoto } from './Avatar';
 import { withAlpha } from './colour';
 import { hiddenFromAccessibility, RIPPLE } from './state';
 import { VerifiedBadge } from './VerifiedBadge';
@@ -35,6 +35,8 @@ export interface PersonRowProps {
   testID?: string;
   /** Drawn in the avatar's place (M26's driver sheet: the stop's number). It is not read. */
   leading?: ReactNode;
+  /** Their photo, when the read says there is one (X1). */
+  photo?: AvatarPhoto | null;
 }
 
 export function PersonRow({
@@ -43,6 +45,7 @@ export function PersonRow({
   onPress,
   testID = 'person-row',
   leading,
+  photo = null,
 }: PersonRowProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
@@ -59,7 +62,7 @@ export function PersonRow({
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
       {leading === undefined ? (
-        <Avatar name={name} testID={`${testID}-avatar`} />
+        <Avatar name={name} photo={photo} testID={`${testID}-avatar`} />
       ) : (
         <View {...hiddenFromAccessibility}>{leading}</View>
       )}

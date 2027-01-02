@@ -29,6 +29,7 @@ import {
   SectionHeader,
   StatusStrip,
   TripCard,
+  photoOf,
 } from '../../../ui';
 import { AppBottomSheet } from '../../../ui/AppBottomSheet';
 import { quickReplyKey, quickReplySet } from '../../chat';
@@ -181,7 +182,7 @@ export function PassengerDayScreen({
   const announce = useAnnounceChange(lateMs, ANNOUNCE_CHANGE_MS);
   const card = {
     campus: trip.campus,
-    driver: { name, verified: driver?.verified ?? false },
+    driver: { name, verified: driver?.verified ?? false, photo: photoOf(driver) },
     seatsLeft: null,
     onDriverPress: () => driver !== null && onDriver(driver.id),
     testID: 'tripday.card',
@@ -310,6 +311,7 @@ export function PassengerDayScreen({
                   <PersonRow
                     name={name}
                     verified={driver.verified}
+                    photo={photoOf(driver)}
                     onPress={() => onDriver(driver.id)}
                     testID="tripday.driver"
                   />

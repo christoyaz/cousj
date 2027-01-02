@@ -55,6 +55,7 @@ export function toRequestToQuote(request: RideRequestDetail): RequestToQuote | n
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.hasPhoto === true ? { photo: { memberId: otherMember.id } } : {}),
       ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {
@@ -84,6 +85,7 @@ export function toInviteToQuote(request: RideRequestDetail): InviteToQuote | nul
     otherMember: {
       name: `${otherMember.firstName} ${otherMember.lastName}`,
       verified: otherMember.verified,
+      ...(otherMember.hasPhoto === true ? { photo: { memberId: otherMember.id } } : {}),
       ...(otherMember.reliability === undefined ? {} : { reliability: otherMember.reliability }),
     },
     trip: {

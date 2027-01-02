@@ -29,7 +29,7 @@ import { formatTime, formatTimeRange, pickupRange } from '../lib/time';
 import { useAppTheme } from '../theme/theme';
 import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
-import { Avatar } from './Avatar';
+import { Avatar, type AvatarPhoto } from './Avatar';
 import { withAlpha } from './colour';
 import { hiddenFromAccessibility, RIPPLE } from './state';
 import { VerifiedBadge } from './VerifiedBadge';
@@ -82,7 +82,7 @@ interface TripCardBase {
   /** The trip's campus, from the campuses table: `short_name` is read, `code` is shown. */
   campus: { shortName: string; code: string };
   /** The driver's full name and the read model's `verified`. */
-  driver: { name: string; verified: boolean };
+  driver: { name: string; verified: boolean; photo?: AvatarPhoto | null };
   /** The seats chip's count; null draws no chip, as on a ride the member has booked (Home's next ride, S0-86). */
   seatsLeft: number | null;
   /** The server's cost share, as words (x3 §4.2); drawn under the times, with the note that it is indicative. */
@@ -309,7 +309,7 @@ export function TripCard(props: TripCardProps) {
                 : { flex: 1, flexDirection: 'row', alignItems: 'center' }
             }
           >
-            <Avatar name={driver.name} testID={`${testID}-avatar`} />
+            <Avatar name={driver.name} photo={driver.photo ?? null} testID={`${testID}-avatar`} />
             <View
               testID={`${testID}-name`}
               style={[

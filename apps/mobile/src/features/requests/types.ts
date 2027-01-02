@@ -4,8 +4,11 @@
 // boolean `verified` (S0-35): no role, no e-mail.
 import type { TripDirection } from '../../ui';
 import type { Reliability } from '../../ui/ReliabilityCounts';
+import { type AvatarPhoto } from '../../ui';
 
 export interface OtherMember {
+  /** Their photo, when the read says there is one (X1). */
+  photo?: AvatarPhoto;
   /** The full name from the IdP (05 §4.3 Names). */
   name: string;
   verified: boolean;

@@ -15,7 +15,7 @@ export {
   OSM_COPYRIGHT_URL,
   type AttributionControlProps,
 } from './AttributionControl';
-export { Avatar, initials, type AvatarProps } from './Avatar';
+export { Avatar, initials, photoOf, type AvatarPhoto, type AvatarProps } from './Avatar';
 export {
   CampusPicker,
   RECENT_CAMPUSES_MAX,

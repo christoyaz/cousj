@@ -20,7 +20,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../../lib/errors';
-import { ModalSheet } from '../../../ui';
+import { ModalSheet, photoOf } from '../../../ui';
 import { hiddenFromAccessibility } from '../../../ui/state';
 import { NotFoundRoute } from '../../boot';
 import { MemberMenuSheet, ReportSheet, useReportMember, type ReportSubmission } from '../../safety';
@@ -106,7 +106,7 @@ function DirectConversationRoute() {
             flag), so a report cannot change its subject half written. */}
         <View style={{ flex: 1 }} {...(sheet === 'closed' ? {} : hiddenFromAccessibility)}>
           <ConversationScreen
-            other={{ name, verified: other.verified }}
+            other={{ name, verified: other.verified, photo: photoOf(other) }}
             trip={{ direction: trip.direction, campusCode: trip.campus.code, departureAt }}
             side={conversation.role}
             messages={chatMessages(

@@ -27,6 +27,7 @@ import {
   Skeleton,
   TripCard,
   type TripDirection,
+  type AvatarPhoto,
 } from '../../../ui';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { AppBottomSheet, SheetFlatList } from '../../../ui/AppBottomSheet';
@@ -36,7 +37,7 @@ import { OfflineNotice } from '../../connection';
 export interface SearchResult {
   tripId: string;
   /** The driver's full name and `verified` (a boolean only, S0-35); search_trips sends no driver id. */
-  driver: { name: string; verified: boolean };
+  driver: { name: string; verified: boolean; photo?: AvatarPhoto | null };
   seatsLeft: number;
   /** The server's cost share, as words; none while cost sharing is off. */
   cost?: string;

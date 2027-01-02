@@ -11,7 +11,15 @@ jest.mock('@cousj/api-client', () => ({
   removePhoto: (...args: unknown[]) => mockRemove(...args) as unknown,
   getPhotoLink: (...args: unknown[]) => mockLink(...args) as unknown,
 }));
-jest.mock('../../../lib/supabase', () => ({ getSupabase: () => 'client' }));
+let mockListener: ((event: string) => void) | null = null;
+const mockClient = {
+  auth: {
+    onAuthStateChange: (callback: (event: string) => void) => {
+      mockListener = callback;
+    },
+  },
+};
+jest.mock('../../../lib/supabase', () => ({ getSupabase: () => mockClient }));
 
 const mockPick = jest.fn();
 jest.mock('../pick', () => ({ pickPhoto: () => mockPick() as unknown }));
@@ -43,7 +51,7 @@ it('uploads the chosen picture, then discards the cached files', async () => {
     outcome = await result.current.choose();
   });
   expect(outcome).toBe('saved');
-  expect(mockUpload).toHaveBeenCalledWith('client', part, expect.anything());
+  expect(mockUpload).toHaveBeenCalledWith(mockClient, part, expect.anything());
   expect(discard).toHaveBeenCalled();
 });
 
@@ -106,4 +114,20 @@ it('asks nothing for a member with no photo', async () => {
   const { result } = await renderHook(() => usePhotoLink(null));
   expect(result.current).toBeNull();
   expect(mockLink).not.toHaveBeenCalled();
+});
+
+it('drops the kept links at sign-out, and only then', async () => {
+  await renderHook(() => usePhotoLink(ME));
+  await act(() => Promise.resolve());
+  mockLink.mockClear();
+  await act(() => {
+    mockListener?.('TOKEN_REFRESHED');
+    return Promise.resolve();
+  });
+  expect(mockLink).not.toHaveBeenCalled();
+  await act(() => {
+    mockListener?.('SIGNED_OUT');
+    return Promise.resolve();
+  });
+  expect(mockLink).toHaveBeenCalledTimes(1);
 });

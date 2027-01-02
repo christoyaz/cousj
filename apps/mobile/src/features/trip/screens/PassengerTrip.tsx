@@ -25,7 +25,7 @@ import { errorText, type ErrorText } from '../../../lib/errors';
 import { formatDate, formatWeekday, formatWeekdays } from '../../../lib/time';
 import { bookedTripMap, requesterTripMap, searchTripMap, TripRouteMap } from '../../../map';
 import { useAppTheme } from '../../../theme/theme';
-import { AppSnackbar, EmptyState, ModalSheet } from '../../../ui';
+import { AppSnackbar, EmptyState, ModalSheet, photoOf, type AvatarPhoto } from '../../../ui';
 import { useChats } from '../../chat';
 import { OfflineNotice } from '../../connection';
 import { opensTripDay } from '../../home/trip-day-entry';
@@ -101,7 +101,10 @@ type CardTrip = TripDetailSheetProps['trip'];
 
 interface Shown {
   trip: CardTrip;
-  driver: { name: string; verified: boolean } & Pick<PersonCard, 'rating' | 'reliability'>;
+  driver: { name: string; verified: boolean; photo?: AvatarPhoto | null } & Pick<
+    PersonCard,
+    'rating' | 'reliability'
+  >;
   /** get_trip's driver id, for M35's faculty, Report and Block; null for a prospect, whose search row has none. */
   driverId: string | null;
   /** "Monday" or "Mon · Wed · Fri": the weekdays the driver makes this trip, for the person card (B29); null for a one-off. */
@@ -148,6 +151,7 @@ function fromPage(
   const driver = {
     name: `${page.driver.firstName} ${page.driver.lastName}`,
     verified: page.driver.verified,
+    photo: photoOf(page.driver),
   };
   const weeklyDays = formatWeekdays(page.seriesWeekdays);
   const base = {
@@ -232,6 +236,7 @@ function fromProspect({ trip: row, campus, place }: Prospect, unnamedArea: strin
   const driver = {
     name: `${row.driver.firstName} ${row.driver.lastName}`,
     verified: row.driver.verified,
+    ...(row.driver.hasPhoto === true ? { photo: { tripId: row.tripId } } : {}),
     ...(row.driver.rating === undefined ? {} : { rating: row.driver.rating }),
     ...(row.driver.reliability === undefined ? {} : { reliability: row.driver.reliability }),
   };
@@ -333,6 +338,7 @@ function DriverCard({
   return (
     <PersonCardScreen
       fullName={driver.name}
+      photo={driver.photo ?? null}
       verified={driver.verified}
       faculty={query.status === 'ready' ? (query.card.faculty?.name ?? null) : null}
       weeklyDays={weeklyDays}

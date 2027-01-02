@@ -11,7 +11,7 @@ import { tokens } from '@cousj/design-tokens';
 import { Platform, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppText, Avatar, CountBadge, VerifiedBadge } from '../../../ui';
+import { AppText, Avatar, CountBadge, VerifiedBadge, type AvatarPhoto } from '../../../ui';
 // The press feedback of src/ui's rows (07 §3.8: the ripple at 12 % of the content colour), shared, not copied.
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE, hiddenFromAccessibility } from '../../../ui/state';
@@ -20,6 +20,7 @@ import { StackedAvatars } from './StackedAvatars';
 export interface ConversationRowProps {
   /** The other member's full name (05 §4.3 Names). */
   name: string;
+  photo?: AvatarPhoto | null;
   /** The read model's `other_member.verified` (S0-35): the check only when true. */
   verified: boolean;
   /** The time of the last message, preformatted: "07:12", "Yesterday", "Fri". */
@@ -40,6 +41,7 @@ export interface ConversationRowProps {
 
 export function ConversationRow({
   name,
+  photo = null,
   verified,
   time,
   message,
@@ -98,7 +100,13 @@ export function ConversationRow({
         }}
       >
         {people === undefined ? (
-          <Avatar name={name} size="row" muted={readOnly} testID={`${testID}-avatar`} />
+          <Avatar
+            name={name}
+            photo={photo}
+            size="row"
+            muted={readOnly}
+            testID={`${testID}-avatar`}
+          />
         ) : (
           <StackedAvatars names={people} />
         )}

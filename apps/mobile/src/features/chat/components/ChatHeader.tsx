@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText, Avatar, VerifiedBadge } from '../../../ui';
+import { AppIconButton, AppText, Avatar, VerifiedBadge, type AvatarPhoto } from '../../../ui';
 import { withAlpha } from '../../../ui/colour';
 import { RIPPLE, hiddenFromAccessibility } from '../../../ui/state';
 import { tripDay } from '../../trip';
@@ -28,6 +28,8 @@ export interface ChatTrip {
 export interface ChatHeaderProps {
   /** The other member's full name (05 §4.3 Names). */
   name: string;
+  /** Their photo, when the read says there is one (X1). */
+  photo?: AvatarPhoto | null;
   /** The read model's `verified` (S0-35): the check only when true. */
   verified: boolean;
   /** A trip group (B92): the others' names, stacked; `name` is then its title. */
@@ -49,6 +51,7 @@ const OPEN_TRIP = 'openTrip';
 
 export function ChatHeader({
   name,
+  photo = null,
   verified,
   people,
   trip,
@@ -119,7 +122,7 @@ export function ChatHeader({
         })}
       >
         {people === undefined ? (
-          <Avatar name={name} size="sm" testID={`${testID}-avatar`} />
+          <Avatar name={name} photo={photo} size="sm" testID={`${testID}-avatar`} />
         ) : (
           <StackedAvatars names={people} />
         )}

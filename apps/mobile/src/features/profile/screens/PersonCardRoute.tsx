@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, ErrorState, Skeleton } from '../../../ui';
+import { AppIconButton, ErrorState, Skeleton, photoOf } from '../../../ui';
 import { NotFoundRoute } from '../../boot';
 import { OfflineNotice } from '../../connection';
 import { TripCar } from '../../vehicles';
@@ -50,6 +50,7 @@ export function PersonCardRoute() {
     body = (
       <PersonCardScreen
         fullName={`${card.firstName} ${card.lastName}`}
+        photo={photoOf(card)}
         verified={card.verified}
         faculty={card.faculty === null ? null : card.faculty.name}
         weeklyDays={null}

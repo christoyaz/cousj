@@ -113,6 +113,7 @@ export function ChatsList({ state, now, onOpen, onFindRide }: ChatsListProps) {
               key={row.id}
               name={row.name}
               verified={row.verified}
+              photo={row.photo ?? null}
               time={timeOf(row.at)}
               message={row.message}
               mine={row.mine}

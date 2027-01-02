@@ -14,12 +14,14 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppIcon, AppText, Avatar, VerifiedBadge } from '../../../ui';
+import { AppButton, AppIcon, AppText, Avatar, VerifiedBadge, type AvatarPhoto } from '../../../ui';
 import { ReliabilityCounts } from '../../../ui/ReliabilityCounts';
 import { SheetTitle } from '../../../ui/SheetTitle';
 
 export interface PersonCardScreenProps {
   fullName: string;
+  /** Their photo, when the read says there is one (X1). */
+  photo?: AvatarPhoto | null;
   /** `get_person_card`'s boolean `verified` (03 DL-19, 02 §5.5): never a date or a reason. */
   verified: boolean;
   /** The faculty the member added on their own profile, as its label; null when none (a prospect's card). */
@@ -54,6 +56,7 @@ function Line({ icon, text }: { icon: AppIconName; text: string }) {
 
 export function PersonCardScreen({
   fullName,
+  photo = null,
   verified,
   faculty,
   weeklyDays,
@@ -72,7 +75,7 @@ export function PersonCardScreen({
     <View style={{ paddingVertical: theme.space['4'] }}>
       <View style={{ paddingHorizontal: tokens.layout.gutter, gap: theme.space['3'] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['4'] }}>
-          <Avatar name={fullName} size="lg" />
+          <Avatar name={fullName} photo={photo} size="lg" />
           <View style={{ flex: 1, gap: theme.space['1'] }}>
             <SheetTitle title={fullName} />
             {verified ? (

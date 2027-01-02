@@ -4,7 +4,7 @@ import { tokens } from '@cousj/design-tokens';
 import { fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { Dimensions, Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { renderWithI18n } from '../test/render';
-import { Avatar, initials } from './Avatar';
+import { Avatar, AvatarPhotoContext, initials, photoOf, type AvatarPhoto } from './Avatar';
 
 const { sys } = tokens.color;
 
@@ -104,5 +104,32 @@ describe('Avatar with a photo (X1; 05 M45)', () => {
     await renderWithI18n(<Avatar name="Maya Khoury" uri={uri} />);
     await fireEvent(screen.getByTestId('avatar-photo', { includeHiddenElements: true }), 'error');
     expect(screen.getByText('MK', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+});
+
+describe('Avatar of another member (X1; review-log X1-11)', () => {
+  const useLink = (owner: AvatarPhoto | null) =>
+    owner === null ? null : 'https://api.example.test/storage/v1/their-photo';
+  const draw = (photo: AvatarPhoto | null) =>
+    renderWithI18n(
+      <AvatarPhotoContext.Provider value={useLink}>
+        <Avatar name="Maya Khoury" photo={photo} />
+      </AvatarPhotoContext.Provider>,
+    );
+
+  it('draws the photo its owner’s link gives', async () => {
+    await draw({ memberId: 'a' });
+    expect(screen.getByTestId('avatar-photo', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('asks for nothing and draws initials for a member with no photo', async () => {
+    await draw(photoOf({ id: 'a' }));
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('names a member only when the read says there is a photo', () => {
+    expect(photoOf({ id: 'a', hasPhoto: true })).toEqual({ memberId: 'a' });
+    expect(photoOf({ id: 'a', hasPhoto: false })).toBeNull();
+    expect(photoOf(null)).toBeNull();
   });
 });

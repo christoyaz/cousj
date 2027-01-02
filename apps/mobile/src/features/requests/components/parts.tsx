@@ -49,7 +49,7 @@ export function MemberRow(props: {
         style,
       ]}
     >
-      <Avatar name={member.name} />
+      <Avatar name={member.name} photo={member.photo ?? null} />
       <View style={[stacked ? { alignSelf: 'stretch' } : { flex: 1 }, { gap: theme.space['1'] }]}>
         <MemberName member={member} />
         {children}

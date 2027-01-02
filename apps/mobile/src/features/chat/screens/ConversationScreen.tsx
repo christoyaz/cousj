@@ -24,7 +24,14 @@ import { useTranslation } from 'react-i18next';
 import { looksLikePhoneNumber } from '../phone-tip';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, ChatComposer, QuickReplies, StatusStrip } from '../../../ui';
+import {
+  AppButton,
+  AppText,
+  ChatComposer,
+  QuickReplies,
+  StatusStrip,
+  type AvatarPhoto,
+} from '../../../ui';
 import { useAnnounce } from '../../../ui/useAnnounce';
 import { useTopOffset } from '../../../ui/RibbonFrame';
 import { useBottomInset } from '../../../ui/useBottomInset';
@@ -41,7 +48,7 @@ export type ChatReadOnly = { kept: false; deletesOn: Date } | { kept: true };
 
 export interface ConversationScreenProps {
   /** The other member; a trip group's title (B92), with `people`. */
-  other: { name: string; verified: boolean };
+  other: { name: string; verified: boolean; photo?: AvatarPhoto | null };
   people?: readonly string[];
   trip: ChatTrip;
   /** The viewer's side of the ride: it picks the quick replies (05 §13.4). */
@@ -130,6 +137,7 @@ export function ConversationScreen({
     >
       <ChatHeader
         name={other.name}
+        photo={people === undefined ? (other.photo ?? null) : null}
         verified={other.verified}
         people={people}
         trip={trip}

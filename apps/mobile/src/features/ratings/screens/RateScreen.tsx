@@ -16,7 +16,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatTime } from '../../../lib/time';
 import { useAppTheme } from '../../../theme/theme';
-import { AppButton, AppText, Avatar, IconToggle, StarPicker, StatusStrip } from '../../../ui';
+import {
+  AppButton,
+  AppText,
+  Avatar,
+  IconToggle,
+  StarPicker,
+  StatusStrip,
+  photoOf,
+} from '../../../ui';
 
 const TAGS: Record<RatingTag, { label: string; icon: AppIconName }> = {
   punctual: { label: tk('ratings.tag.punctual'), icon: 'tag.punctual' },
@@ -62,7 +70,11 @@ export function RateScreen({ ride, submitting, refusal, onSkip, onDone }: RateSc
           gap: theme.space['4'],
         }}
       >
-        <Avatar name={ride.other.name} size="lg" />
+        <Avatar
+          name={ride.other.name}
+          photo={photoOf({ id: ride.other.userId, hasPhoto: ride.other.hasPhoto })}
+          size="lg"
+        />
         <AppText role="screenTitle" style={{ textAlign: 'center' }}>
           {t('ratings.rate.question', { name: ride.other.name })}
         </AppText>

@@ -1,4 +1,5 @@
 // Profile photos (X1; 05 M45).
+export { PhotoProvider } from './PhotoProvider';
 export { PHOTO_SIDE, pickPhoto, type PickedPhoto } from './pick';
 export {
   forgetPhotoLinks,

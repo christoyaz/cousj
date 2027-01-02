@@ -21,6 +21,19 @@ export function forgetPhotoLinks(): void {
   for (const read of readers) read();
 }
 
+let watching = false;
+
+/** From the first link on: a sign-out drops every kept link, so that another member starts with none. */
+function watchSignOut(): void {
+  if (watching) return;
+  const auth = (getSupabase() as { auth?: ReturnType<typeof getSupabase>['auth'] }).auth;
+  if (auth === undefined) return;
+  watching = true;
+  auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') forgetPhotoLinks();
+  });
+}
+
 /** The link to `owner`'s photo, or null (no owner given, not read yet, or not one the server gives). */
 export function usePhotoLink(owner: PhotoOwner | null): string | null {
   const memberId = owner?.memberId;
@@ -46,6 +59,7 @@ export function usePhotoLink(owner: PhotoOwner | null): string | null {
     const read = async (): Promise<string | null> => {
       const kept = links.get(key);
       if (kept !== undefined && kept.until > Date.now()) return kept.url;
+      watchSignOut();
       const result = await withinLimit(
         (signal) => getPhotoLink(getSupabase(), whose, signal),
         controller,

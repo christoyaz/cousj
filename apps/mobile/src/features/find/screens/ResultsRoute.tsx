@@ -301,6 +301,7 @@ function toResult(trip: SearchTrip): SearchResult | null {
   const driver = {
     name: `${trip.driver.firstName} ${trip.driver.lastName}`,
     verified: trip.driver.verified,
+    ...(trip.driver.hasPhoto === true ? { photo: { tripId: trip.tripId } } : {}),
   };
   if (trip.direction === 'from_campus') {
     return {

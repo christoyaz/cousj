@@ -35,11 +35,15 @@ export interface RideRequestBoxes {
 
 type Member = NonNullable<RideRequestRow['otherMember']>;
 
-const member = ({ firstName, lastName, verified, reliability }: Member): OtherMember => ({
-  name: `${firstName} ${lastName}`,
-  verified,
-  ...(reliability === undefined ? {} : { reliability }),
-});
+const member = (from: Member): OtherMember => {
+  const { firstName, lastName, verified, reliability } = from;
+  return {
+    name: `${firstName} ${lastName}`,
+    verified,
+    ...(reliability === undefined ? {} : { reliability }),
+    ...(from.hasPhoto === true ? { photo: { memberId: from.id } } : {}),
+  };
+};
 
 const tripRef = ({ trip }: RideRequestRow): TripRef => ({
   departureAt: trip.departureAt,

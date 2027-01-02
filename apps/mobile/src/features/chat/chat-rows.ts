@@ -9,11 +9,14 @@
 import type { Conversation, GroupConversation } from '@cousj/schemas';
 import { formatWeekday } from '../../lib/time';
 import { quickReplyKey, type RideSide } from './quick-replies';
+import { type AvatarPhoto } from '../../ui';
 
 export interface ChatRow {
   id: string;
   name: string;
   verified: boolean;
+  /** The other member's photo, when the read says there is one (X1). */
+  photo?: AvatarPhoto;
   /** The time of the last message; of the opening when there is none. */
   at: Date;
   message: string;
@@ -50,6 +53,7 @@ function toRow(thread: Conversation, t: Translate): ChatRow | null {
     id: thread.id,
     name: `${other.firstName} ${other.lastName}`,
     verified: other.verified,
+    ...(other.hasPhoto === true ? { photo: { memberId: other.id } } : {}),
     at: new Date(thread.lastMessage?.at ?? thread.openedAt),
     message: messageText(thread, t),
     // A removed message is the app's own line, not mine to own: no "You: ".

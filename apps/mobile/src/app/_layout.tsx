@@ -19,6 +19,7 @@ import { useBrandFont } from '../theme/brand-font';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { SheetHost } from '../ui';
 import { WaitingSends } from '../features/chat';
+import { PhotoProvider } from '../features/photo/PhotoProvider';
 import { RibbonFrame } from '../ui/RibbonFrame';
 
 export default function RootLayout() {
@@ -36,11 +37,13 @@ export default function RootLayout() {
             <BootProvider>
               <BootRedirect />
               <WaitingSends />
-              <BootCover>
-                <SheetHost>
-                  <Stack screenOptions={{ headerShown: false }} />
-                </SheetHost>
-              </BootCover>
+              <PhotoProvider>
+                <BootCover>
+                  <SheetHost>
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </SheetHost>
+                </BootCover>
+              </PhotoProvider>
             </BootProvider>
           </RibbonFrame>
         ) : (

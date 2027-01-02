@@ -30,6 +30,7 @@ import {
   PersonRow,
   SectionHeader,
   StatusStrip,
+  photoOf,
 } from '../../../ui';
 import { tripDay } from '../trip-day';
 
@@ -210,6 +211,7 @@ export function DriverTripSheet({
                 )
               }
               name={name}
+              photo={photoOf(seat.rider)}
               verified={rider.verified}
               onPress={onOpenRider === undefined ? undefined : () => onOpenRider(rider.id)}
               testID={`trip.driver.rider.${seat.bookingId}`}

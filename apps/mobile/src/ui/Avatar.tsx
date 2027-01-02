@@ -8,12 +8,26 @@
 // student's to decide: kept on Wed 9 Dec 2026, and 07 §3.3 and 05 §14 now list it (decisions log Tue 1 Dec
 // 2026).
 import { tokens } from '@cousj/design-tokens';
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Platform } from 'react-native';
 import { Avatar as PaperAvatar } from 'react-native-paper';
 import { platformFace } from '../theme/android-medium';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
+
+/** Whose photo an avatar shows: a member's, or, on a search row, the driver of a trip. */
+export type AvatarPhoto =
+  { memberId: string; tripId?: string } | { memberId?: never; tripId: string };
+
+const noLink: (owner: AvatarPhoto | null) => string | null = () => null;
+
+/** The hook that reads a photo's link; the app gives it (features/photo's PhotoProvider). It never changes. */
+export const AvatarPhotoContext = createContext(noLink);
+
+/** The photo of a person a read names, only when it says they have one. */
+export const photoOf = (
+  person: { id: string; hasPhoto?: boolean } | null | undefined,
+): AvatarPhoto | null => (person?.hasPhoto === true ? { memberId: person.id } : null);
 
 const SIZE = {
   sm: 'avatarSm',
@@ -56,6 +70,8 @@ export interface AvatarProps {
   muted?: boolean;
   /** The photo's link; none, or one that fails, shows the initials. */
   uri?: string | null;
+  /** Another member's photo, read by the app (ride contexts only). */
+  photo?: AvatarPhoto | null;
   testID?: string;
 }
 
@@ -64,9 +80,13 @@ export function Avatar({
   size = 'md',
   muted = false,
   uri = null,
+  photo = null,
   testID = 'avatar',
 }: AvatarProps) {
   const theme = useAppTheme();
+  const usePhoto = useContext(AvatarPhotoContext);
+  const linked = usePhoto(photo);
+  const source = uri ?? linked;
   // The link that failed, so that a new link is tried again.
   const [broken, setBroken] = useState<string | null>(null);
   // The chat list's row circle is 48 dp, which has no size token of its own (M14).
@@ -74,13 +94,13 @@ export function Avatar({
   const { fontSize } = tokens.font.role[INITIALS[size]].android;
   // Medium initials on Android only (issue 1418, system-1); iOS keeps Paper's regular weight.
   const medium = Platform.OS === 'ios' ? undefined : platformFace({ fontWeight: '500' }, 'android');
-  if (uri !== null && uri !== broken) {
+  if (source !== null && source !== broken) {
     return (
       <PaperAvatar.Image
-        source={{ uri }}
+        source={{ uri: source }}
         size={dp}
         style={{ backgroundColor: theme.colors.primaryContainer }}
-        onError={() => setBroken(uri)}
+        onError={() => setBroken(source)}
         testID={`${testID}-photo`}
         {...hiddenFromAccessibility}
       />

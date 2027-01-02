@@ -141,3 +141,15 @@ describe('unreadChatCount (the Chats tab badge, 05 §3.3: conversations with unr
     expect(unreadChatCount([])).toBe(0);
   });
 });
+
+describe('a chat row’s photo (X1; review-log X1-11)', () => {
+  it('names the other member only when the read says they have one', () => {
+    const other = base.otherMember;
+    if (other === null) throw new Error('the fixture has another member');
+    const rowOf = (thread: Conversation) => chatSections([thread], t)[0]?.rows[0];
+    expect(rowOf({ ...base, otherMember: { ...other, hasPhoto: true } })?.photo).toEqual({
+      memberId: other.id,
+    });
+    expect(rowOf(base)).not.toHaveProperty('photo');
+  });
+});

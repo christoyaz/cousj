@@ -272,7 +272,7 @@ export function RequestDetailScreen({
               testID="request-detail-header"
               style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.space['3'] }}
             >
-              <Avatar name={otherMember.name} />
+              <Avatar name={otherMember.name} photo={otherMember.photo ?? null} />
               <View style={{ flex: 1 }}>
                 <Pressable
                   accessible
