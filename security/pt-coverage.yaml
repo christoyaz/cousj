@@ -661,3 +661,24 @@ rows:
       - tools/pentest/bopla/pt-bopla.int.test.ts
       - supabase/tests/database/32-profile.test.sql
     note: 'No phone number in any answer the PT-BOPLA-03 sweep reads, as text or as a whole number (a Lebanese mobile as the app reads one, or an international number written with + or 00): searches, requests, invites, chat, trip day, the writes of the demo path, both forms of refine, live arrival, the export file, the photo link and the refusals to a member the ids are not about. No column of ours is meant for a phone number (checked by name). A member can still type a number into a chat message; the app warns them, which this row does not measure.'
+  # ---- PT-STO: storage (08 §6.9) ------------------------------------------------------------------------------
+  - id: PT-STO-01
+    area: Storage
+    status: proven
+    proof:
+      - tools/pentest/sto/pt-sto.int.test.ts
+    note: Anon, another member and the owner get no object name from a listing of the photo bucket.
+  - id: PT-STO-02
+    area: Storage
+    status: proven
+    proof:
+      - tools/pentest/sto/pt-sto.int.test.ts
+      - supabase/tests/database/93-photo-read.test.sql
+    note: No address without a signed link gives the bytes; a member signs, writes, replaces and deletes nothing; get-media-url refuses a member with no ride.
+  - id: PT-STO-03
+    area: Storage
+    status: proven
+    proof:
+      - tools/pentest/sto/pt-sto.int.test.ts
+      - supabase/functions/media-upload/upload.test.ts
+    note: An uploaded JPEG with an EXIF place is stored without its APP1 segment.

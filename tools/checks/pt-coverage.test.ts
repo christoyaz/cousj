@@ -39,6 +39,7 @@ const FAMILIES = {
   PEN: 3,
   AUTHZ: 1,
   EF: 1,
+  STO: 3,
 };
 
 describe('security/pt-coverage.yaml', () => {
