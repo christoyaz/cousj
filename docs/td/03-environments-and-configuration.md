@@ -13,7 +13,7 @@ Every variable named in a committed `.env.example` is listed in the generated [c
 | Staging     | `infra/compose` on one Google Cloud trial VM, `cousj-staging.duckdns.org` ([ADR 0017](../adr/0017-staging-host-and-stack.md)) | Keycloak                                                            | Host scripts and automatic deploy built |
 | Production  | The same compose files at USJ                                                                                                 | USJ's Microsoft Entra, registered by the university's IT department | Not built, never deployed               |
 
-Staging has been deployed to: row counts were read there on 22 Dec 2026 (step B23). No record in the repository shows a completed smoke test on the host or a phone signing in to it. The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner (decisions log, 24 Dec 2026). The earlier failed deploys and their fixes are recorded in the step B16c pull requests.
+Staging is deployed by [`deploy-staging`](../../.github/workflows/deploy-staging.yml), whose script runs its smoke checks on the host and rolls back when one fails (run 53192807135 of 1 Jan 2027 passed). An iPhone simulator signed a demo member in against it on 28 Dec 2026 ([issue 74](https://github.com/christoyaz/cousj/issues/74)); no record shows what a real phone did there. The first scheduled staging backup that passed ran on 24 Dec 2026 at 00:30 UTC, as reported by the project owner (decisions log, 24 Dec 2026). The earlier failed deploys and their fixes are recorded in the step B16c pull requests.
 
 ## Local development
 
@@ -71,7 +71,7 @@ A test WAF (Coraza with the OWASP rule set) runs only locally and on CI runners 
 
 There is no over-the-air update and no Expo Go.
 
-The workflow [`eas-android-build`](../../.github/workflows/eas-android-build.yml) starts one Android build in Expo (profile `development`, `e2e` or `staging`) from main, by hand, in the protected environment `eas-build`, where the Expo token is kept ([ADR 0029](../adr/0029-eas-cli-in-actions.md), `tools/ci/eas-build.test.ts`). The repository records no run of it.
+The workflow [`eas-android-build`](../../.github/workflows/eas-android-build.yml) starts one Android build in Expo (profile `development`, `e2e` or `staging`) from main, by hand, in the protected environment `eas-build`, where the Expo token is kept ([ADR 0029](../adr/0029-eas-cli-in-actions.md), `tools/ci/eas-build.test.ts`). It has run (run 52362491817, 28 Dec 2026, staging); the repository records no result of the build it started.
 
 ## Guards
 
