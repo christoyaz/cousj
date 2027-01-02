@@ -2,7 +2,7 @@
 
 > Sources: APP-CONCEPT §5 (later versions) and §6 (constraints), `docs/sd/known-issues.md`. Written at: B105 (complete), with the extras not shipped taken from B98's feature-freeze record. Drafted Wed 23 Dec 2026 from main at c746a93; re-verified at the B105/B106 sign-off.
 
-State of main on 1 Jan 2027. Step statuses in [steps.md](../steps.md) lag behind the code, so this list was checked against the code.
+State of main on 1 Jan 2027 (the Testing row: 2 Jan). Step statuses in [steps.md](../steps.md) lag behind the code, so this list was checked against the code.
 
 ## Limits of the product (by design)
 

@@ -63,15 +63,15 @@ The brief's other security lines (chat, notifications, reports, profiles, open s
 
 ## Evidence
 
-| Evidence                        | Where                                                                                    |
-| ------------------------------- | ---------------------------------------------------------------------------------------- |
-| Database and hook tests (pgTAP) | `supabase/tests/`                                                                        |
-| Access matrices                 | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml`                                   |
-| Sign-in and Realtime tests      | `tools/keycloak/`, `tools/realtime/`                                                     |
-| CI definition                   | `.github/workflows/pr-checks.yml`, `nightly.yml`                                         |
-| Step records and notes          | `evidence/steps/`, `docs/decisions-log.md`                                               |
-| Attack tests (local stack)      | `security/pt-coverage.yaml`, `tools/pentest/`                                            |
-| Penetration-test evidence       | The self-test is not done. One staging rate-limit check (`evidence/pentest/2026-12-26/`) |
+| Evidence                        | Where                                                                                                                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database and hook tests (pgTAP) | `supabase/tests/`                                                                                                                                                                  |
+| Access matrices                 | `security/rls-matrix.yaml`, `security/rpc-matrix.yaml`                                                                                                                             |
+| Sign-in and Realtime tests      | `tools/keycloak/`, `tools/realtime/`                                                                                                                                               |
+| CI definition                   | `.github/workflows/pr-checks.yml`, `nightly.yml`                                                                                                                                   |
+| Step records and notes          | `evidence/steps/`, `docs/decisions-log.md`                                                                                                                                         |
+| Attack tests (local stack)      | `security/pt-coverage.yaml`, `tools/pentest/`                                                                                                                                      |
+| Penetration-test evidence       | The self-test is not done. One staging rate-limit check (`evidence/pentest/2026-12-26/`); one local run of the automated cases, not the self-test (`evidence/pentest/2027-01-02/`) |
 
 ## How to re-run the checks
 

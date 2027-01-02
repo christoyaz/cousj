@@ -66,7 +66,7 @@ Partial coverage only, not a substitute for running the catalogue.
 | PT-AUTHZ                                  | the RLS and RPC matrix tests                                                                                                          |
 | PT-AUTH, SESS, BOLA, BOPLA, BFLA, RT, VIS | per case, with what stays partial or not built: `security/pt-coverage.yaml`                                                           |
 | PT-WAF-02, 03, 06; PT-LOG-01 (part)       | `tools/waf/lane.int.test.ts`, weekly `waf-lane` workflow and developer machines; PT-LOG-01 also in part by `tools/pentest/log/` in CI |
-| PT-LIVE (05 and 06 partial)               | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`)                                     |
+| PT-LIVE (05 partial)                      | database and Realtime tests, `native-guard`, the location lint rule (`packages/config/eslint.js`)                                     |
 | PT-RATE, INJ, XSS, ERR, ARR, PRIV, DL     | in part, per case: `security/pt-coverage.yaml`                                                                                        |
 | PT-CONF                                   | database configuration check, Splinter                                                                                                |
 | PT-SC (part)                              | dependency audit and secret scan in CI; SBOM by hand (chapter 14)                                                                     |
