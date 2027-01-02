@@ -2,7 +2,8 @@
 -- member who could see a scheduled trip, while the approved privacy sentence says only people linked to the trip
 -- read it (the rule of get_trip_vehicle). The car is now left out (null) for everyone else. The working carries the
 -- car's consumption to four decimals, which names the model in the public vehicle list, so for everyone else the
--- breakdown keeps only driver_mode, passengers and unavailable: the amount and the fuel price stay. No other function
+-- breakdown keeps only driver_mode, passengers and unavailable, and the fuel row (an electricity row says the car is
+-- electric) goes too: the amount stays. No other function
 -- changes.
 
 -- replaces: public.get_trip_price_breakdown 20261225364600
@@ -59,12 +60,12 @@ begin
         -- A stopped trip kept its figures: a car changed since is not the one they describe.
         and (t.final_paid_seats is null or (m.l_per_100km is not distinct from t.settle_l_per_100km
           and m.kwh_per_100km is not distinct from t.settle_kwh_per_100km))),
-    'fuel', coalesce(
+    'fuel', case when v_linked then coalesce(
       (select jsonb_build_object('source', f.source, 'effective_on', f.effective_on)
         from public.fuel_prices as f where f.id = (v ->> 'fuel_price_id')::bigint),
       -- Electricity rows are entered by an admin only.
       (select jsonb_build_object('source', 'admin', 'effective_on', e.period_month)
-        from public.electricity_prices as e where e.id = (v ->> 'electricity_price_id')::bigint)));
+        from public.electricity_prices as e where e.id = (v ->> 'electricity_price_id')::bigint)) end);
 end;
 $$;
 revoke all on function public.get_trip_price_breakdown(uuid) from public, anon, service_role;
