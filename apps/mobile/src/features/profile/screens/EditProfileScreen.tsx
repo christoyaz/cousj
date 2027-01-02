@@ -80,9 +80,11 @@ function ReadOnlyField({ label, value }: { label: string; value: string }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: theme.space['4'],
-        minHeight: tokens.layout.listRowTwoLine,
-        paddingHorizontal: tokens.layout.gutter,
+        minHeight: tokens.layout.listRowOneLine,
+        marginHorizontal: tokens.layout.gutter,
         paddingVertical: theme.space['2'],
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.chatBubbleTheirs,
       }}
     >
       <View style={{ flex: 1 }}>
@@ -190,7 +192,7 @@ export function EditProfileScreen({
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] }}>
       <View style={{ alignItems: 'center', paddingTop: theme.space['4'] }}>
-        <Avatar name={fullName} size="lg" />
+        <Avatar name={fullName} size="xl" testID="profile-edit-avatar" />
       </View>
       <SectionTitle title={t('profile.edit.fromUsj')} />
       <ReadOnlyField label={t('profile.edit.field.fullName')} value={fullName} />

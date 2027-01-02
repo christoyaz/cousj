@@ -108,7 +108,7 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
   if (cq.status === 'ready') {
     campus = {
       status: 'ready',
-      options: cq.campuses.map(({ id, name }) => ({ code: id, name })),
+      options: cq.campuses.map(({ id, short_name: shortName }) => ({ code: id, name: shortName })),
       selected: campusId,
       onSelect: setCampusChoice,
     };
