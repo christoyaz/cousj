@@ -2,9 +2,11 @@
 // change as the old value struck through → the new one (departure, pickup, "At CST by"), Keep my seat (filled) and
 // Cancel for free. Until the change is read neither action runs; a failed read has Try again. Fed by props.
 import type { TripChange } from '@cousj/api-client';
+import { tokens } from '@cousj/design-tokens';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { createElement, Fragment, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { resetConnection, setConnection } from '../../../lib/connection';
+import { textStyle } from '../../../ui/AppText';
 import { renderWithI18n } from '../../../test/render';
 import { TripChangeSheet, type TripChangeSheetProps } from '../screens/TripChangeSheet';
 
@@ -65,6 +67,18 @@ describe('TripChangeSheet (M32)', () => {
     expect(screen.getByLabelText('At CST Mar Roukoz by, was 08:05, now 08:15')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Pickup, now 07:47/)).toBeOnTheScreen();
     expect(screen.getByText('07:25')).toBeOnTheScreen();
+  });
+
+  it('makes the new value the larger one, the struck old one small (the M32 board)', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    const size = (text: string) => screen.getByText(text, { includeHiddenElements: true });
+    expect(size('07:25')).toHaveStyle({ fontSize: textStyle('secondary', 'ios').fontSize });
+    expect(size('07:35')).toHaveStyle({ fontSize: textStyle('cardTitle', 'ios').fontSize });
+  });
+
+  it('writes "Cancel for free" in red in its outlined button (the M32 board)', async () => {
+    await renderWithI18n(<TripChangeSheet {...props()} />);
+    expect(screen.getByText('Cancel for free')).toHaveStyle({ color: tokens.color.sys.error });
   });
 
   it('says so when only the seats or the note changed, and shows no row', async () => {

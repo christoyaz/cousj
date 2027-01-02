@@ -22,10 +22,11 @@ tags:
     env:
       PERSONA_USERNAME: 'maya.khoury'
 - tapOn: 'Profile.*'
-- extendedWaitUntil:
-    visible:
+# Below the fold on a small screen or at large text, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
       id: 'profile-row-privacyCentre'
-    timeout: 30000
+    timeout: 60000
 - tapOn:
     id: 'profile-row-privacyCentre'
 - extendedWaitUntil:

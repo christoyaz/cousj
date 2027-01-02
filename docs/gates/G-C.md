@@ -106,7 +106,7 @@ After approval these rows move into design 08 §21.
 
 ## Draft privacy labels (for the student's approval)
 
-**Draft. Not approved.** Built from design 08 §20.4 and `docs/data-inventory.yaml`. No advertising, no tracking, no
+**Draft. Not approved.** **Correction, Thu 31 Dec 2026:** the student approved the store privacy labels of [annex F](../sd/annex-f-store-compliance.md) on Thu 24 Dec (recorded late). The table below differs in two ways: it labels chat messages "Other User Content", where annex F and the app's privacy manifest declare them as messages (Emails or Text Messages), and it lacks "other data types", which both list. "Not approved" now applies to the table itself and its Google Play column. Built from design 08 §20.4 and `docs/data-inventory.yaml`. No advertising, no tracking, no
 analytics or crash-report SDK.
 
 | Data                                                | App Store label (linked to the member, app functionality)                                                                            | Google Play Data safety                                                                                      |

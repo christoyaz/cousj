@@ -1,10 +1,10 @@
 # 02 · As a passenger
 
-> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Wed 23 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 02); 03 (the request rules and the settings named below); 05 (M11, M17, M22, M23, M26, M27, M28, M29, M31); the app on `main` on Wed 23 Dec 2026. Screenshots without a map are in (09 §9.3); the ones with a map are to come. Written at: B52 (core draft), B109 (complete).
 
 CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver already makes. Nobody is sent to fetch you. A trip always has one campus and one direction: **to** a campus or **from** it.
 
-> **Status.** Everything below the line "Built on `main`" in each box was read in the code, not run on a phone. A sentence marked **Not built yet** describes the design only.
+> **Status.** Everything below the line "Built on `main`" in each box was read in the code. The pictures show some screens on a test phone; no other behaviour was checked on a device. A sentence marked **Not built yet** describes the design only.
 
 ## 2.1 Find a ride
 
@@ -13,19 +13,33 @@ CoUSJ looks like a taxi app but works as a carpool: you join a trip a driver alr
 3. Set the direction: the card shows your starting point and the campus, with a swap control. For a trip to a campus you give the time you must **Arrive at \<campus> by**; for a trip from a campus, **Leave \<campus> at**.
 4. Choose the day (today and the next seven days) and tap **Search**.
 
+![The campus list](img/02-campus.png)
+
+_Test phone with fictitious data._
+
+![Where to, with the pickup point, campus and day](img/02-trip-step.png)
+
+_Test phone with fictitious data._
+
+> **Picture to come:** Home. The screen shows a map, so it will be taken on a real phone.
+
 ### The pickup pin
 
 Your pickup (or drop-off) is a pin you place yourself on the map. Tap the map to move the pin; the plus and minus buttons zoom, so you never need to drag. The sheet below says where you are in one sentence ("near Kaslik, 22 minutes to the campus"). **Use my location** places the pin near you once; the app keeps only the pin you confirm, never your location history. If location is off you can still tap the map or pick a common spot; on Android, **Use my location** also offers to turn location services on. Choose a nearby corner or a landmark, not your front door: your driver and the people in the car see the exact point, but people searching see only an approximate area. Tap **Confirm this point**. If you saved a **Home** point (chapter 01), a search for a ride to a campus starts from it.
 
 > **Built on `main`:** the campus step, the pin page, the day and time fields, the **Every week** switch, the search. **Switched off:** Saved rides (an extra, [section 6.7](06-extras.md)).
 >
-> **Route estimates.** The road-routing server is in the project but not switched on yet. Until it is, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat them as rough.
+> **Route estimates.** Staging has had a road-routing server since 26 December 2026. Where there is none, or it does not answer, driving times, detours and arrival estimates are straight-line approximations, and the line on the map does not follow the roads. Treat those as rough.
+
+> **Picture to come:** the pickup pin. The screen shows a map, so it will be taken on a real phone.
 
 ## 2.2 Read the results
 
 The results read "3 drivers going to CST" (or "leaving"). They come in the order the server ranks them: the shortest detour for the driver first, then the closest time. The app never re-orders them. Each card shows the driver, the pickup range, the promised arrival time (**Arrives by**) and the seats left. When the server has only estimated the detours, the results say "Detour estimated". Tap a card to open the trip; tap the driver's row to see their person card. For a repeating trip, the driver's card on the trip page says which days it runs ("Drives this trip every Monday", or "Mon · Wed · Fri"), before you ask and after you are booked. The card opened from the trip day, a chat or a request does not show this line.
 
 If nothing matches, the page says so and names your window ("No driver matches yet for 07:30 – 08:30 to CST.").
+
+> **Picture to come:** the search results. The screen shows a map, so it will be taken on a real phone.
 
 ### Post my request and invites
 
@@ -38,7 +52,7 @@ A **✓ Verified** mark next to a name means that member has completed a ride (a
 ## 2.3 Request a seat
 
 1. On the trip page tap **Request a seat**.
-2. The sheet shows your pickup range (for example "7:40 – 7:44, adds 3 min for the driver"), your drop-off, and an optional **Note to the driver** (200 characters).
+2. The sheet shows your pickup range (for example "7:40 – 7:44 · adds 3 min for the driver"), your drop-off, and an optional **Note to the driver** (200 characters).
 3. On a repeating trip, switch on **Every Monday** (the trip's weekday) if you want the seat every week. It is already on if you searched with **Every week**.
 4. Tap **Request a seat** again to send it.
 
@@ -50,11 +64,17 @@ Follow it in the **Requests** tab, under **Sent**. Each request is **Pending**, 
 
 > **Built on `main`:** the request sheet, the send, the withdrawal and the Requests tab. The trip page for a requester reads the latest version of the trip.
 
+> **Picture to come:** the trip page, the Request a seat sheet and the pending request. The screen shows a map, so it will be taken on a real phone.
+
 ## 2.4 After the driver accepts
 
 - You are **booked**: the trip shows in **Trips** (Upcoming) as _Confirmed_ (the trip page says _You're booked_) and a **chat** with the driver opens (chapter 04).
 - If the driver changes the trip later, you are told and the row says _Changed · review_. On the trip page, the change opens in a sheet ("Karim Haddad changed Monday's trip", with the actual name and day) that lists the net changes since you last kept your seat: choose **Keep my seat** or **Cancel for free**.
 - From one hour before departure, the trip page has **Open trip day**, which opens the trip-day view (chapter 04).
+
+![My trips of a passenger, with confirmed seats](img/02-my-trips.png)
+
+_Test phone with fictitious data._
 
 ## 2.5 Notifications
 

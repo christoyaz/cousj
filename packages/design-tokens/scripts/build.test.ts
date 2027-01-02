@@ -475,6 +475,7 @@ describe('dist/tokens.ts: the typed tokens the app reads (07 §3.1, §11.1)', ()
         avatarSm: 32,
         avatarMd: 40,
         avatarLg: 64,
+        avatarXl: 80,
         mapRoute: { lineZ10: 4, lineZ16: 7, casingZ10: 8, casingZ16: 13, altLineZ10: 3.5 },
       });
     });

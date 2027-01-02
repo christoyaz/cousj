@@ -10,15 +10,17 @@ import { CampusMapPreview } from './CampusMapPreview';
 import { checkDraft, outlineOf, pointOf, type CampusDraft, type DraftField } from './draft';
 
 const LINE_FIELDS = [
-  'code',
   'name',
   'shortName',
+  'code',
   'aliases',
   'address',
   'latitude',
   'longitude',
   'sort',
 ] as const;
+// These take the whole width; the others stand two by two (design C07).
+const WIDE = new Set<string>(['name', 'aliases', 'address', 'sort']);
 
 export function CampusForm({
   campus,
@@ -57,9 +59,12 @@ export function CampusForm({
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <div className="grid max-w-2xl flex-1 basis-96 gap-4">
+      <div className="grid max-w-2xl flex-1 basis-96 content-start gap-4 rounded-lg bg-card p-4 shadow-card sm:grid-cols-2">
         {LINE_FIELDS.map((name) => (
-          <div key={name} className="grid gap-1">
+          <div
+            key={name}
+            className={`grid content-start gap-1 ${WIDE.has(name) ? 'sm:col-span-2' : ''}`}
+          >
             <label className="grid gap-1 text-sm font-medium">
               {t(`console.campuses.field.${name}`)}
               <Input
@@ -75,7 +80,7 @@ export function CampusForm({
         ))}
         {mappable ? (
           <a
-            className="inline-flex min-h-12 items-center underline"
+            className="inline-flex min-h-12 items-center underline sm:col-span-2"
             href={`https://www.openstreetmap.org/?mlat=${String(latitude)}&mlon=${String(longitude)}#map=18/${String(latitude)}/${String(longitude)}`}
             target="_blank"
             rel="noreferrer"
@@ -83,7 +88,7 @@ export function CampusForm({
             {t('console.campuses.viewOnMap')}
           </a>
         ) : null}
-        <div className="grid gap-1">
+        <div className="grid gap-1 sm:col-span-2">
           <label className="grid gap-1 text-sm font-medium">
             {t('console.campuses.field.outline')}
             <Textarea

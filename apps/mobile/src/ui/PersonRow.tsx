@@ -5,6 +5,7 @@
 // (no "New" tag). No role and no faculty: the props have neither. With onPress it is one button, at least
 // 48 dp, with a chevron, that opens the person card (M35); without it, one text read as the row. X1's car
 // line and X4's counts join it behind their flags. The TripCard's driver row is its own (07 §5.5).
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,7 @@ import { AppIcon } from './AppIcon';
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
 import { withAlpha } from './colour';
-import { RIPPLE } from './state';
+import { hiddenFromAccessibility, RIPPLE } from './state';
 import { VerifiedBadge } from './VerifiedBadge';
 
 // As TripCard draws its driver's name (copied, so TripCard is left as it is): a no-break space keeps the
@@ -32,9 +33,17 @@ export interface PersonRowProps {
   /** Opens the ride-context person card (M35); without it the row is not a button. */
   onPress?: () => void;
   testID?: string;
+  /** Drawn in the avatar's place (M26's driver sheet: the stop's number). It is not read. */
+  leading?: ReactNode;
 }
 
-export function PersonRow({ name, verified, onPress, testID = 'person-row' }: PersonRowProps) {
+export function PersonRow({
+  name,
+  verified,
+  onPress,
+  testID = 'person-row',
+  leading,
+}: PersonRowProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const label = verified ? t('person.row.verified.a11y', { name }) : name;
@@ -49,7 +58,11 @@ export function PersonRow({ name, verified, onPress, testID = 'person-row' }: Pe
 
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space['3'] }}>
-      <Avatar name={name} testID={`${testID}-avatar`} />
+      {leading === undefined ? (
+        <Avatar name={name} testID={`${testID}-avatar`} />
+      ) : (
+        <View {...hiddenFromAccessibility}>{leading}</View>
+      )}
       <View style={{ flex: 1 }}>
         <AppText role="cardTitle" style={{ color: theme.colors.onSurface }}>
           {breakAfterHyphens(name)}

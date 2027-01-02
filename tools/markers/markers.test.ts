@@ -49,6 +49,7 @@ describe('the marker set', () => {
       'mk-chip',
       'mk-other',
       'mk-cluster',
+      'mk-request',
     ]);
     expect([...SCALES]).toEqual([1, 2, 3]);
     expect(markerFiles().map((f) => f.path)).toEqual(
@@ -86,6 +87,11 @@ describe('the marker set', () => {
     expect(file('mk-chip.png')).toMatchObject({ width: 112, height: 36 });
     expect(file('mk-other.png')).toMatchObject({ width: 32, height: 32 });
     expect(hex(at(file('mk-chip.png'), 56, 18))).toBe(tokenColour('color.map.chip'));
+  });
+
+  it("draws the requester's point as a taupe teardrop, the size of my own (07 §6.2, S0-108)", () => {
+    expect(file('mk-request.png')).toMatchObject({ width: 42, height: 52 });
+    expect(hex(at(file('mk-request.png'), 21, 34))).toBe(tokenColour('color.map.pinOther'));
   });
 
   it('draws each number differently', () => {
@@ -145,6 +151,7 @@ describe('the marker set', () => {
         'color.map.pinDriver',
         'color.map.pinMine',
         'color.map.pinCampus',
+        'color.map.pinOther', // another member's request pin (07 §6.2)
         'color.map.routeAlt', // another driver's ring and car (07 §5.3)
         'color.sys.light.onPrimaryContainer',
       ].map(tokenColour),

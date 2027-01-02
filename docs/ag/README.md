@@ -25,7 +25,7 @@
 
 ## Screenshots
 
-Chapters 03, 04, 05 and 09 have console screenshots in `docs/ag/img/` (English, fictitious personas). `pnpm docs:screenshots` makes them: it resets the local database to the demo seed, builds the console, signs in as the demo moderator and administrator and writes the ten pictures over the old ones (`apps/console/e2e-shots`). It needs `pnpm dev:up` and Playwright's Chromium, and it **drops the local database**. No nightly run does it, so run it again after a console change (09 §9.3). No screenshot yet of the sign-in pages, Campuses, Sanctions, Rules or App settings.
+Chapters 02 to 09 have console screenshots in `docs/ag/img/` (English, fictitious personas). `pnpm docs:screenshots` makes them: it resets the local database to the demo seed, builds the console, signs in as the demo moderator and administrator and writes the pictures over the old ones (`apps/console/e2e-shots`). It needs `pnpm dev:up` and Playwright's Chromium, and it **drops the local database**. No nightly run does it, so run it again after a console change (09 §9.3). No screenshot of the second-factor page (it shows a secret key), of Car review (cars are not switched on in the demo) or of Wallet (the page shows an error until a fault is fixed, chapter 08).
 
 ## Sign-off
 

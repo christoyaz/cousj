@@ -16,7 +16,7 @@ Only signed-in members of the USJ community. Members looking for a ride see a dr
 Yes, from the trip's page. Cancelling your seat less than 2 hours before departure counts as a late cancellation, unless the driver changed the trip. Cancelling your trip as a driver less than 12 hours before departure counts as a late cancellation. The driver, or the trip's riders, are told.
 
 **What if my driver doesn't come?**
-From 15 minutes after your pickup time, tell CoUSJ from the trip's page that the driver didn't come. It is recorded on the driver's reliability, and the driver can contest it within 24 h.
+From 15 minutes after your pickup time, tell CoUSJ from the trip's page that the driver didn't come. It is recorded on the driver's reliability, and the driver can contest it within 24 h. Counts only: nothing happens automatically.
 
 **Why was my request declined?**
 A driver can decline any request and doesn't give a reason. Ask for a seat on another trip: several requests can be open at once.
@@ -56,4 +56,4 @@ From their person card, with **Block** or **Report**; a chat's **⋯** menu also
 **Profile**, then **Help & contact**, then **Contact support** (or **Report a problem with the app**). It opens your mail app with the support address, the app version and a support code, and nothing about you. The page also gives the demo address for reporting a problem or a person, privacy@demo.usj.test (answered within 2 working days).
 
 **Can I use CoUSJ in French or Arabic?**
-Not yet. The app is in English; **Settings** shows "English" with "More languages later" under it. The French quick-start of this guide is [synthese.fr.md](synthese.fr.md).
+Not yet. The app is in English; **Settings** shows "English · More languages later" under "Language". The French quick-start of this guide is [synthese.fr.md](synthese.fr.md).
