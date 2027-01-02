@@ -2,7 +2,7 @@
 // RouteMap as given, and nothing when there are none (M26, M23 draw no areas).
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useEffect, useState, type Ref } from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, I18nManager } from 'react-native';
 import { renderWithI18n } from '../../test/render';
 import { TripRouteMap } from '../TripRouteMap';
 import type { PinArea } from '../pin-areas';
@@ -169,5 +169,14 @@ describe('TripRouteMap on a sheet too tall to frame above', () => {
     // The camera's ViewPadding keys are physical (MapLibre's own), as in frame-padding.ts.
     // eslint-disable-next-line no-restricted-syntax
     expect(mockRoute.mock.calls.at(-1)?.[0].padding).toMatchObject({ left: 48, right: 104 });
+  });
+
+  it('puts that room on the left on a right-to-left phone, where the buttons are', async () => {
+    jest.replaceProperty(I18nManager, 'isRTL', true);
+    await renderWithI18n(<TripRouteMap data={data} sheetHeight={300} />);
+    // The camera's ViewPadding keys are physical (MapLibre's own), as in frame-padding.ts.
+    // eslint-disable-next-line no-restricted-syntax
+    expect(mockRoute.mock.calls.at(-1)?.[0].padding).toMatchObject({ left: 104, right: 48 });
+    jest.restoreAllMocks();
   });
 });

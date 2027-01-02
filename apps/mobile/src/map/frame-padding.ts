@@ -1,6 +1,6 @@
 // The camera's padding for a route map under a sheet (05 §4.9; issue 1418, publish-pin-7).
 import { useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { I18nManager, useWindowDimensions } from 'react-native';
 import { useTopOffset } from '../ui/RibbonFrame';
 
 /** Room kept around the drawn trip, in dp. */
@@ -14,14 +14,16 @@ export const frame = (top: number, bottom: number, mapHeight: number) => {
   // The margin above and below gives way before the map does.
   const spare = Math.floor((mapHeight - top - bottom - MIN_ROOM) / 2);
   const margin = Math.min(MARGIN, Math.max(0, spare));
+  // The buttons sit at the logical end, which a right-to-left phone puts on the left.
+  const end = bottom === 0 ? MARGIN : MARGIN + BUTTON_COLUMN;
+  const [left, right] = I18nManager.isRTL ? [end, MARGIN] : [MARGIN, end];
   return {
     top: top + margin,
-    // The camera's ViewPadding is physical, not a style (MapLibre's own keys): equal on both sides, so no
-    // right-to-left flip is lost.
+    // The camera's ViewPadding is physical, not a style (MapLibre's own keys), so the side is chosen above.
     // eslint-disable-next-line no-restricted-syntax
-    left: MARGIN,
+    left,
     // eslint-disable-next-line no-restricted-syntax
-    right: bottom === 0 ? MARGIN : MARGIN + BUTTON_COLUMN,
+    right,
     bottom: bottom + margin,
   };
 };
