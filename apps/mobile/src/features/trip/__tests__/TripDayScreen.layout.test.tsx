@@ -2,7 +2,8 @@
 // name over the place, the later stops as the same numbered rows, dividers and the campus mark. Fictitious personas.
 import type { DriverTrip, TripStop } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
-import { screen } from '@testing-library/react-native';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { textStyle } from '../../../ui/AppText';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
@@ -125,5 +126,24 @@ describe('TripDayScreen, the driver sheet as the M36 boards draw it', () => {
     expect(screen.queryByLabelText('Stop 2')).toBeNull();
     expect(screen.getByLabelText('Stop 2', { includeHiddenElements: true })).toHaveTextContent('2');
     expect(screen.getByTestId('tripday.campus-mark', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('asks the half for the room of its stops and the campus, so none is behind Start trip', async () => {
+    const draw = jest.spyOn(BottomSheet.prototype, 'render');
+    await show();
+    // The code field and the two buttons make the peek taller than the screen's middle.
+    const summary = screen.getByTestId('tripday.sheet-peek').children[0];
+    if (summary === undefined || typeof summary === 'string') throw new Error('no summary');
+    await fireEvent(summary, 'layout', { nativeEvent: { layout: { height: 600 } } });
+    await fireEvent(screen.getByTestId('tripday.rows'), 'layout', {
+      nativeEvent: { layout: { height: 150 } },
+    });
+    const { snapPoints } = (draw.mock.contexts.at(-1) as { props: { snapPoints: number[] } }).props;
+    expect((snapPoints[1] ?? 0) - (snapPoints[0] ?? 0)).toBe(150);
+    expect(screen.getByTestId('tripday.rows')).toContainElement(screen.getByText('Rami Fares'));
+    expect(screen.getByTestId('tripday.rows')).toContainElement(
+      screen.getByTestId('tripday.campus-mark', { includeHiddenElements: true }),
+    );
+    draw.mockRestore();
   });
 });
