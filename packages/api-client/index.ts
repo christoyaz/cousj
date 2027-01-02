@@ -828,3 +828,14 @@ export { searchPlaces, type PlaceHit, type PlaceSearchClient } from './src/place
 export * from './src/prices.ts';
 export * from './src/wallet.ts';
 export * from './src/admin-vehicle-reviews.ts';
+// B58: the member's own profile photo and the link to one they may see (05 M45).
+export {
+  getPhotoLink,
+  removePhoto,
+  uploadPhoto,
+  type PhotoFunctionClient,
+  type AvatarLink,
+  type PhotoOwner,
+  type PhotoPart,
+  type RemoveAvatarClient,
+} from './src/photo.ts';
