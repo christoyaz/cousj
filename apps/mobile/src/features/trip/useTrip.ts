@@ -47,9 +47,10 @@ const NO_ANSWER: ReadonlySet<AppError['code']> = new Set([
 ]);
 
 /**
- * An answer lost on its way: the connection dropped, or it broke off inside the body. Expo's Android fetch then hands
- * over an empty body, and the client makes a 404 with an empty body an empty success, which no trip reads from
- * (`unknown`; B27, run 53290788599). Not `timeout`: the member has waited the whole limit already.
+ * An answer lost on its way: no answer at all, or one whose body never came. Expo's Android fetch then hands over an
+ * empty body, and the client makes a 404 with an empty body an empty success, which no trip reads from (`unknown`; B27,
+ * likely in run 53290788599). `unknown` also holds a server error the app cannot name; reading again does no harm. Not
+ * `timeout`: the member has waited the whole limit already. Nor a 200 cut in its middle, which reads as `edge_blocked`.
  */
 const LOST: ReadonlySet<AppError['code']> = new Set(['network', 'unknown']);
 
