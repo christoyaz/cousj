@@ -4,7 +4,7 @@
 
 **Draft, not approved.** Blanks in `[square brackets]` are for the student. This repository is public, so no staff password and no private link goes in this file.
 
-CoUSJ is a competition prototype on a test server. Every person, trip and message in it is invented. The test server does **not** sign in with real USJ accounts: a demo identity provider stands in for USJ's Microsoft sign-in. Please do not enter real personal data or a real password.
+CoUSJ is a competition prototype on a test server. Every person, trip and message in it is invented. The test server does **not** sign in with real USJ accounts: a demo identity provider stands in for USJ's Microsoft sign-in ([deployment guide, chapter 5](../dg/05-identity.md) explains the stand-in and the switch to USJ's directory). Please do not enter real personal data or a real password.
 
 ## What you need
 
