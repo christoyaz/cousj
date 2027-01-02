@@ -388,7 +388,8 @@ rows:
     source: brief
     text: '« la gestion des trajets récurrents… » — recurring trips'
     status: in-progress
-    # open: weekly seat bookings (B37); pause and end screens (B29); a device run (phone session)
+    # run: weekly-next-week passed in android-e2e 53008821957 (31 Dec); it inserts the weekly seat as a row
+    # open: pausing or resuming a series and skipping one date (B29); a run of find/weekly-request; a device run (phone session)
     steps: [B23, B29, B37, B44] # index §8 recurring line; holidays: the table (B23), the calendar (B44)
     evidence:
       - supabase/tests/database/55-publish-repeat.test.sql
@@ -397,6 +398,11 @@ rows:
       - supabase/tests/database/47-trip-series-exceptions.test.sql
       - supabase/tests/database/80-series-manage.test.sql
       - e2e/maestro/publish/series-and-return.yaml
+      - supabase/tests/database/84-weekly-request.test.sql
+      - supabase/tests/database/84-weekly-accept.test.sql
+      - supabase/tests/database/89-weekly-cancel.test.sql
+      - e2e/maestro/find/weekly-next-week.yaml
+      - docs/fs/FS-13-weekly-bookings.md
   - id: O-13
     source: brief
     text: '« …et le support du multi-campus. » — multi-campus support'
@@ -441,7 +447,7 @@ rows:
     source: brief
     text: '« …les principales plateformes mobiles, au minimum… » — other platforms (web, PWA) are welcome'
     status: n/a
-    # read 1 Jan 2027: Optional ("at least Android and iOS"); no member web/PWA is built. Claude decision, log it.
+    # read 1 Jan 2027: Optional ("at least Android and iOS"); no member web/PWA is built (decision in docs/notes/b105-coverage-matrix.md).
     steps: [] # TODO(docs): the sources map no step; the only web surfaces are the console sign-in and the static pages (08 BR-C1)
     evidence: []
   - id: C-07
@@ -709,7 +715,7 @@ rows:
     text: '« Respect des bonnes pratiques de développement sécurisé (OWASP Top 10). » — follow OWASP Top 10 secure-development practice'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: ASVS/MASVS check (B99); the security run of 26 Dec is recorded (B50), with 16 non-blocking Semgrep findings not yet read; ZAP and testssl on staging, MobSF on the release candidate
+    # open: ASVS/MASVS verification (B99; sd/17 is a self-assessment only); a signed-in scan of staging, scans of a release candidate, MobSF, a passing Trivy run
     steps: [B02, B50, B99] # index §8 S9
     evidence:
       - tools/ci/semgrep.ts
@@ -717,6 +723,9 @@ rows:
       - .github/workflows/nightly.yml
       - docs/sd/02-standards-and-levels.md
       - evidence/security/b50-2026-12-26.md
+      - docs/sd/16-security-testing-and-evidence.md
+      - docs/sd/17-compliance-checklist.md
+      - evidence/security/semgrep-2027-01-02.md
   - id: S-17
     source: brief
     text: '« Protection contre les vulnérabilités courantes (injections, … » — protect against injection'
@@ -775,23 +784,29 @@ rows:
     text: '« …etc.). » — other common vulnerabilities'
     status: in-progress
     # CI: nightly 51503793813 (2026-12-24, main 4149e4ae): static, unit and db jobs green
-    # open: ZAP and testssl on staging, MobSF on the release candidate (B50); the self-pentest (B99)
+    # staging: testssl and ZAP's listening scan of the signed-out console, web-scan 53035910133 (31 Dec; docs/sd/16)
+    # open: a signed-in scan of staging, scans of the release candidate, MobSF (B50); the self-pentest (B99)
     steps: [B50, B99] # index §8 S10
     evidence:
       - tools/pentest/rate/pt-rate.int.test.ts
       - tools/pentest/sess/pt-sess.int.test.ts
       - security/pt-coverage.yaml
       - evidence/security/b50-2026-12-26.md
+      - docs/sd/16-security-testing-and-evidence.md
   - id: S-22
     source: brief
     text: "« Fourniture d'une description des mesures de sécurité mises en œuvre dans la documentation du projet. » — describe the security measures in the project documentation"
     status: in-progress
-    # open: SD annexes A, B, C, F are stubs; final SD (B51, B106); legal texts (student)
+    # open: annexes C and F are drafts, not approved; TODOs in other SD chapters; final SD (B51, B106); legal texts (student)
     steps: [B51, B106] # index §8 S11
     evidence:
       - docs/sd/00-summary.md
       - docs/sd/17-compliance-checklist.md
       - docs/sd/README.md
+      - docs/sd/annex-a-privacy-notice.md
+      - docs/sd/annex-b-charter.md
+      - docs/sd/annex-c-law-81-declaration.md
+      - docs/sd/annex-f-store-compliance.md
   - id: S-23
     source: brief
     text: "« Les projets informatiques sont soumis à une validation de sécurité par l'USJ avant toute mise en production. » — USJ security-validates IT projects before production"
@@ -849,7 +864,7 @@ rows:
     source: brief
     text: '« un guide utilisateur » — user guide'
     status: in-progress
-    # open: screenshots from a device and final UG (B109; phone session)
+    # open: pictures of the map screens and of Help & contact, and the final UG (B109; phone session)
     steps: [B52, B109] # index §8 deliverables line: draft (B52), final (B109)
     evidence:
       - docs/ug/
@@ -923,10 +938,12 @@ rows:
   - id: M-07
     source: brief
     text: "« Adoption officielle de l'application par l'USJ avec mention des auteurs » — official adoption, with the authors credited"
-    status: planned
-    # open: the About and Credits screen naming the author (B26)
+    status: in-progress
+    # open: official adoption is USJ's decision; the About screen names the authors only when the build is given them
     steps: [B04, B26] # About/Credits (M66b): the stub (B04), help and about (B26)
-    evidence: []
+    evidence:
+      - apps/mobile/src/features/settings/screens/AboutScreen.tsx
+      - apps/mobile/src/features/settings/__tests__/AboutScreen.test.tsx
   - id: M-08
     source: brief
     text: '« Collaboration avec le STI pour finaliser et déployer la solution » — work with STI to finish and deploy'
@@ -1022,12 +1039,14 @@ rows:
     text: '« …ergonomiques, … » — easy to use'
     status: in-progress
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): a11y/font-scale-2 passed; a11y/landscape is outside the core suite and did not run
-    # open: a11y/landscape run; usability tests and the accessibility pass (B53, B102, B103; student)
+    # emulator, later: a11y/landscape passed on 28 Dec (runs 52259751744 and 52280215007; docs/gates/G-C.md)
+    # open: usability tests and the accessibility pass (B53, B102, B103; student)
     steps: [B53, B102, B103] # usability tests (B53, B103), the accessibility pass (B102)
     evidence:
       - e2e/maestro/a11y/font-scale-2.yaml
       - e2e/maestro/a11y/landscape.yaml
       - packages/design-tokens/scripts/contrast.test.ts
+      - docs/gates/G-C.md
   - id: J-03
     source: brief
     text: '« …innovantes, … » — innovative'
@@ -1095,10 +1114,11 @@ rows:
   - id: J-10
     source: brief
     text: "« …et de tisser de nouveaux liens d'amitié entre personnes partageant des itinéraires communs. » — new friendships between people with shared routes"
-    status: planned
-    # open: argued in the deck (B112)
+    status: in-progress
+    # open: the final deck (B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
-    evidence: []
+    evidence:
+      - docs/presentation/deck/deck.md
   - id: J-11
     source: brief
     text: '« …imaginer une solution utile, responsable et fédératrice. » — useful, responsible, unifying'
@@ -1162,13 +1182,14 @@ rows:
     source: addendum
     text: "Appropriate security tests; compatibility with USJ's WAF and security mechanisms; data protection"
     status: in-progress
-    # read 1 Jan 2027: Dated security and WAF runs exist; missing: pentest report (B99), the three sub-rows, security results in SD 16.
+    # read 2 Jan 2027: Dated security and WAF runs exist and SD 16 tables them; missing: pentest report (B99), the three sub-rows, the generated results section of SD 16.
     steps: [B12, B16, B50a, B58, B99, B100, B106, B108] # the three sub-rows' steps, as index §8 lists them
     # At G-SUBMIT: the pentest report; the security test plan (SD Annex J); the SD.
     evidence:
       - security/pt-coverage.yaml
       - docs/sd/annex-j-security-test-plan.md
       - docs/sd/annex-i-waf-integration-summary.md
+      - docs/sd/16-security-testing-and-evidence.md
       - evidence/security/b50-2026-12-26.md
       - evidence/security/demo-attacks-2026-12-27.md
       - evidence/security/mobsf-android-2026-12-25.md
@@ -1278,7 +1299,7 @@ rows:
     source: addendum
     text: 'Configuration'
     status: in-progress
-    # read 1 Jan 2027: Missing: app_settings/feature defaults and owners in config reference, TD appendix full reference TODO, UNVERIFIED lines in DG 03/05.
+    # read 2 Jan 2027: Defaults are generated (settings.md); missing: EAS identifiers and each entry's owner and rotation runbook (TD appendix), UNVERIFIED lines in DG 03/05.
     steps: [B01, B16, B105]
     # 09 §9.2: TD 03; the configuration reference (CR); DG 03, 05; AG 07.
     evidence:
@@ -1345,7 +1366,7 @@ rows:
     source: addendum
     text: 'Every feature of the application'
     status: in-progress
-    # read 1 Jan 2027: FS cards written; missing: TD 11 extras sections TODO, UG member screenshots, UG/AG/FS sign-off.
+    # read 2 Jan 2027: FS cards and TD 11 written, member pictures from the emulator are in the UG; missing: the map screens' pictures, UG/AG/FS sign-off.
     steps: [B51, B105] # and every feature step (B23–B97), each with its FS card (BUILD-STEPS §10.3)
     # 09 §9.2: FS (one card per feature); UG (members); AG (staff).
     evidence:
