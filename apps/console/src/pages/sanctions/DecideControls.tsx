@@ -307,6 +307,7 @@ export function DecideControls({
         }
         allowUserMessage
         {...(suspension ? { category: categoryChoice(t) } : {})}
+        destructive={suspension}
         pending={apply.isPending}
         consequence={
           <div className="grid gap-1">

@@ -229,6 +229,10 @@ describe('CampusDetailPage', () => {
   it('closes an open campus with a reason, as its own save', async () => {
     const { writes } = setup();
     await press('Close campus');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Close campus' }).className).toContain(
+      'bg-destructive',
+    );
     await confirm('Close campus');
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]?.args).toEqual({
@@ -438,7 +442,11 @@ describe('CampusDetailPage', () => {
     failingReread(ok({ ...record, active: false, updated_at: '2026-12-18T08:00:00+00:00' }));
     await press('Close campus');
     await confirm('Close campus');
-    expect(await screen.findByRole('button', { name: 'Open campus' })).toBeTruthy();
+    await press('Open campus');
+    const opening = await screen.findByRole('dialog');
+    expect(within(opening).getByRole('button', { name: 'Open campus' }).className).not.toContain(
+      'bg-destructive',
+    );
   });
 
   it('keeps the edits when the read after a conflict fails', async () => {

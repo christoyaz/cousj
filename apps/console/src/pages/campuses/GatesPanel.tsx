@@ -319,6 +319,7 @@ export function GatesPanel({ campusId }: { campusId: string }) {
         }}
         title={title}
         confirmLabel={title}
+        destructive={action?.kind === 'active' && action.gate.active}
         pending={save.isPending}
         consequence={
           <div className="grid gap-1">

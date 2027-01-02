@@ -295,6 +295,9 @@ describe('warning', () => {
     fireEvent.change(screen.getByRole('textbox', { name: t('console.reason.userMessage') }), {
       target: { value: 'Please keep it civil.' },
     });
+    expect(confirmIn(title, 'console.sanctions.confirm.warn').className).not.toContain(
+      'bg-destructive',
+    );
     fireEvent.click(confirmIn(title, 'console.sanctions.confirm.warn'));
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.done.warn'));
@@ -392,6 +395,7 @@ describe('suspending and lifting', () => {
     fireEvent.change(reasonBox(), { target: { value: REASON } });
     const confirm = () =>
       confirmIn(t('console.sanctions.button.suspend_7d'), 'console.sanctions.confirm.suspend');
+    expect(confirm().className).toContain('bg-destructive');
     // The member is shown a category, so none is picked for the moderator and none is no answer (S0-82).
     for (const code of ['unsafeDriving', 'harassment', 'falseInformation', 'noShows', 'other']) {
       expect(radio(`console.sanctions.category.${code}`)).toHaveProperty('checked', false);
@@ -512,6 +516,7 @@ describe('banning from the sanctions page', () => {
       { target: { value: 'BAN' } },
     );
     fireEvent.click(radio('console.sanctions.category.harassment'));
+    expect(confirmIn(title, 'console.sanctions.ban.confirm').className).toContain('bg-destructive');
     fireEvent.click(confirmIn(title, 'console.sanctions.ban.confirm'));
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain(t('console.sanctions.ban.done'));

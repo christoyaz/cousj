@@ -89,6 +89,7 @@ function fillOff() {
     }),
     { target: { value: 'PAID RIDES OFF' } },
   );
+  expect(confirm.className).toContain('bg-destructive');
   return confirm;
 }
 

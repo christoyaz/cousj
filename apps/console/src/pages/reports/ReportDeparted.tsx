@@ -157,6 +157,7 @@ export function ReportDeparted({ d }: { d: ReportDetail }) {
         title={label}
         confirmLabel={label}
         {...(open === 'ban' ? { confirmWord: BAN_WORD } : {})}
+        destructive={open === 'ban' || open?.startsWith('suspend') === true}
         pending={send.isPending}
         consequence={
           <div className="grid gap-1">

@@ -126,7 +126,10 @@ async function confirmWithReason(confirm: RegExp) {
   fireEvent.change(within(dialog).getByRole('textbox', { name: /reason/i }), {
     target: { value: REASON },
   });
-  fireEvent.click(within(dialog).getByRole('button', { name: confirm }));
+  const button = within(dialog).getByRole('button', { name: confirm });
+  // Only a removal is drawn red: reading the conversation is not (look B).
+  expect(button.className.includes('bg-destructive')).toBe(confirm.test('Remove message'));
+  fireEvent.click(button);
 }
 
 /** The list item at `index`, which the test knows to be there. */

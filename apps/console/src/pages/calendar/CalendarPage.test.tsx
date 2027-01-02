@@ -305,6 +305,12 @@ describe('CalendarPage', () => {
     const save = screen.getByRole('button', { name: 'Save' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     type('Type CANCEL DAY to confirm', 'CANCEL DAY');
+    expect(save.className).toContain('bg-destructive');
+    // With the booked trips kept, the save cancels nothing and is not red.
+    fireEvent.click(box);
+    expect(save.className).not.toContain('bg-destructive');
+    fireEvent.click(box);
+    type('Type CANCEL DAY to confirm', 'CANCEL DAY');
     fireEvent.click(save);
     await waitFor(() => expect(writes(calls)).toHaveLength(2));
     expect(writes(calls)[1]?.args).toMatchObject({
@@ -349,6 +355,7 @@ describe('CalendarPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Armenian Christmas' }));
     expect(screen.getByText(/Trips already cancelled are not restored/)).toBeTruthy();
     type(/^Reason/, REASON);
+    expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('bg-destructive');
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(calls.find((c) => c.name === 'admin_delete_holiday')?.args).toEqual({

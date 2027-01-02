@@ -145,6 +145,9 @@ describe('cancel a trip for safety', () => {
         name: /message to everyone on the trip \(driver, passengers and requesters\)/i,
       }),
     ).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: BUTTON }).className).toContain(
+      'bg-destructive',
+    );
   });
 
   it('keeps the dialog and shows the refusal', async () => {

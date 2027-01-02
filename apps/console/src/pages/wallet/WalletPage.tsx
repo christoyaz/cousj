@@ -98,6 +98,7 @@ export function WalletPage() {
         title={t('console.wallet.off.title')}
         confirmLabel={t('console.wallet.off.confirm')}
         confirmWord={OFF_WORDS}
+        destructive
         pending={off.isPending}
         consequence={
           <div className="grid gap-1">

@@ -146,6 +146,7 @@ export function ReportPhoto({ d }: { d: ReportDetail }) {
         }}
         title={t('console.reports.photo.removeTitle')}
         confirmLabel={t('console.reports.photo.remove')}
+        destructive
         pending={remove.isPending}
         allowUserMessage
         consequence={

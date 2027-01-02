@@ -115,6 +115,7 @@ export function ReportSafetyCancel({ d }: { d: ReportDetail }) {
             onOpenChange={setOpen}
             title={t('console.reports.safety.button')}
             confirmLabel={t('console.reports.safety.button')}
+            destructive
             allowUserMessage
             userMessageLabel={t('console.reports.safety.userMessage')}
             pending={cancel.isPending}

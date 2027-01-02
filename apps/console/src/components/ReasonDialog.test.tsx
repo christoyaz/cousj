@@ -46,6 +46,22 @@ const reasonBox = () => screen.getByRole('textbox', { name: t('console.reason.la
 const confirm = () => screen.getByRole('button', { name: CONFIRM });
 
 describe('ReasonDialog', () => {
+  it('draws the confirm of what cannot be undone in red, and the others in navy (look B)', () => {
+    open({ destructive: true });
+    expect(confirm().className).toContain('bg-destructive');
+    cleanup();
+    open();
+    expect(confirm().className).toContain('bg-primary');
+  });
+
+  it('sits on the dialog shadow, with large category radios (look B)', () => {
+    open({ category: { legend: 'Category', options: [{ value: 'a', label: 'First' }] } });
+    expect(screen.getByRole('dialog').className).toContain('shadow-dialog');
+    const radio = screen.getByRole('radio', { name: 'First' });
+    expect(radio.className).toContain('size-5');
+    expect(radio.parentElement?.className).toContain('has-checked:bg-secondary');
+  });
+
   it('is a labelled modal dialog', () => {
     open();
     expect(screen.getByRole('dialog', { name: TITLE })).toBeTruthy();

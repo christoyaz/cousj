@@ -131,6 +131,7 @@ export function BanControl({
         title={title}
         confirmLabel={t('console.sanctions.ban.confirm')}
         confirmWord={BAN_WORD}
+        destructive
         allowUserMessage
         category={categoryChoice(t)}
         pending={apply.isPending}
