@@ -283,7 +283,7 @@ Root Stack  (app/_layout.tsx: providers, boot gate, notification-response and li
 ├─ [guard: needsOnboarding]    (onboarding)/age → charter → notifications   (M05b faculty step retired, 2 Oct 2026)
 └─ [guard: active]             (app)
      ├─ (tabs)   Home │ Trips │ Requests │ Chats │ Profile        (labels always visible, badges on Trips/Requests/Chats)
-     ├─ notifications                                         (bell in the Home and Trips headers)
+     ├─ notifications                                         (bell in the Home, Trips and Profile headers)
      ├─ publish/*  (modal stack)   find/*  (card stack)   pin (modal)
      ├─ trip/[tripId]/*   request/[requestId]
      ├─ chat/[conversationId]   person/[userId] (sheet)   report/new (sheet)   block/[userId] (sheet)   contest/new (sheet)
@@ -381,7 +381,7 @@ Route groups do not appear in URLs, so `/privacy/export` or `/legal/charter` res
 | Trips | calendar · "Trips" | count of my occurrences that need a decision (trip changed, contest to answer) | bell |
 | Requests | inbox · "Requests" | requests and invites **to answer** | — |
 | Chats | speech bubble · "Chats" | conversations with unread messages | — |
-| Profile | person · "Profile" | — | — |
+| Profile | person · "Profile" | — | bell (as the M15 board draws it, B30) |
 
 - Labels are always visible (not icon-only), the count badge has an accessible label ("Requests, 2 to answer"), and the tab bar is hidden inside modal flows. *Amended Fri 9 Oct 2026 (S0-62):* every count badge (on the Trips, Requests and Chats tabs and on Home's bell) is **red** on both phones: 07's `error` `#BA1A1A` with white numbers (`onError`, 6.46:1); on iOS it is set through `tabBarBadgeStyle`, because Apple's own badge red `#FF383C` reaches only 3.57:1; 16 dp on Android, 18 pt on iOS; the numbers in the `chip` role (12); at most "9+"; read with the tab as above. A badge on a card keeps 07 §5.5's navy-tint card badge (`primaryContainer`). The tab icons are 07 §4's `tab.*` glyphs, outline when inactive and filled when active (`tab.profile`'s selected glyph is `account-circle`, 07 §4). *Amended Sat 28 Nov 2026 (B25; ADR 0011):* the iPhone has no `tabBarBadgeStyle` (it is an option of the JS tab bar only); its native tab bar takes the badge red as the bar's `badgeBackgroundColor`, `error`, which in expo-router 57's `NativeTabs` reaches the selected tab too; the iPhone badge's size and font are the system's, not 18 pt and the `chip` role; Android keeps its 16 dp badge in the `chip` role (waiting for the student, decisions log).
 - **Large titles (S0-62, Fri 9 Oct 2026; option T2 on the S3-Shell board):** the four tab screens with a top bar (M12 Trips, M13 Requests, M14 Chats, M15 Profile) open with a large title: on Android the Material 3 medium top app bar (112 dp; the title in `headlineSmall` 24/32 400, navy, on the white `surface` bar), on iPhone Apple's Large Title (34/41 Bold, in the label colour). On scroll it collapses into the small bar (Android's small top app bar, title `titleLarge` 22/28; iPhone's inline title, Headline 17/22 Semibold). Pages under a tab keep the small bar. The title is 07's text role `screenTitleLarge` (tokens v1.9). Home (M11) has no top bar, only its header row over the map (the table above).
@@ -2034,6 +2034,8 @@ Local Android builds on Windows (`npx expo prebuild -p android` + Gradle) are th
 ### 19.2 Maestro E2E flows (`e2e/maestro/`)
 
 Common setup: `launchApp` with `clearState: true`; `setPermissions` pre-grants only where a flow is not about the prompt (on iOS it hides the prompt: research 09 §5); two-party flows script the other member through `runScript` HTTP calls to the staging API with that fictitious user's token (never against production); `setLocation` / `travel` for location; `setAirplaneMode` for offline (Android); `addMedia` for photos; `takeScreenshot` at each assertion point; videos recorded in CI.
+
+*As built (1 Jan 2027): on Android the setup runs `stopApp`, `clearState`, a 3 s pause and then `launchApp` without clearing (`common/start-dev-client.yaml`, `launch.yaml`): a launch right after the wipe could be killed by Android's removal of the old task.*
 
 | ID | File | Tier | Platforms | Lane | Proves |
 |---|---|---|---|---|---|

@@ -1,10 +1,10 @@
 # 01 · Getting started
 
-> Sources: 09 §9.2 (User guide, chapter 01); 05 (screens M02, M06, M08, M09, M10 and the first-run pages); the app on `main` on Wed 23 Dec 2026, read in the code and its English strings. Screenshots come from the Maestro flows (09 §9.3) and are not added yet. Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 01); 05 (screens M02, M06, M08, M09, M10 and the first-run pages); the app on `main` on Wed 23 Dec 2026, read in the code and its English strings. Screenshots come from the Maestro flows (09 §9.3). Written at: B52 (core draft), B109 (complete).
 
 This chapter takes a new member from the first launch to the first screen they can use. The examples use two made-up members: **Maya**, who rides, and **Karim**, who drives.
 
-> **How to read the "Status" boxes.** This is a draft written from the designs and from what is merged in the repository. It says what the code on `main` does, not what a phone does: nothing in it was seen on a device, and a step marked "not built yet" is designed but is not in the app today. Both are checked again at B109, with the screenshots.
+> **How to read the "Status" boxes.** This is a draft written from the designs and from what is merged in the repository. It says what the code on `main` does. The pictures show some of its screens on a test phone; no other behaviour was checked on a device, and a step marked "not built yet" is designed but is not in the app today. Both are checked again at B109, with the screenshots.
 
 ## 1.1 Who can use CoUSJ
 
@@ -25,7 +25,11 @@ Good to know:
 - If a moderator has suspended or closed your account, you see that instead of the app, with the end date for a suspension and the reason's category when the moderator's decision has one. Upcoming trips and bookings are cancelled.
 - During the build and the tests, the sign-in page is a stand-in run by the project, because the real USJ page is not connected yet. The steps are the same.
 
-> **Status.** Built on `main`: the welcome page, the hand-over to the browser and back, the "Signing you in" page, the update, maintenance and account-closed pages. Not seen on a phone yet; the real USJ page is connected only if USJ confirms it.
+> **Status.** Built on `main`: the welcome page, the hand-over to the browser and back, the "Signing you in" page, the update, maintenance and account-closed pages. Only the welcome page was seen on a test phone; the real USJ page is connected only if USJ confirms it.
+
+![The welcome page with its sign-in button](img/01-welcome.png)
+
+_Test phone with fictitious data._
 
 ## 1.3 The first run: "Before you start"
 
@@ -40,7 +44,11 @@ After it comes **About you**, where you choose your campus and faculty. Only you
 
 Then Home opens with a short sheet, **How CoUSJ works** (find or offer, request or invite, ride together). Tap **Got it** to close it.
 
-> **Status.** Built on `main`: "Before you start", "About you" and the "How CoUSJ works" sheet. Not seen on a phone.
+> **Status.** Built on `main`: "Before you start", "About you" and the "How CoUSJ works" sheet. None of the three was seen on a phone.
+
+![The charter page, as opened from Profile](img/01-charter.png)
+
+_Test phone with fictitious data._
 
 ## 1.4 Before you drive
 
@@ -55,10 +63,22 @@ When you publish (after "Before you drive", if it came up), a sheet asks for you
 
 > **Status.** Built on `main`: the "Before you drive" page and the live-location consent sheet. The app also asks again at **Start trip** if a newer version of the notice needs your consent. What happens to your position during a trip is in chapter 04.
 
+![Before you drive, with its two statements to tick](img/01-before-you-drive.png)
+
+_Test phone with fictitious data._
+
 ## 1.5 Moving around
 
 In **Profile**, **Edit profile**, under **Your rides · only you see these**, you can save a **Home** point (and **Remove home point**). For a ride to a campus, it fills in your pickup when you search and your start when you offer a ride. Choose a nearby corner or landmark rather than your front door, because others see the point of a trip or request that uses it.
 
-Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home and on **Trips** opens your notifications.
+Five tabs sit at the bottom: **Home**, **Trips**, **Requests**, **Chats**, **Profile**. A small number on a tab means something needs you: requests to answer, trips to review, unread chats. The bell on Home, **Trips** and **Profile** opens your notifications.
+
+![The Profile tab of a made-up member](img/01-profile.png)
+
+_Test phone with fictitious data. To be retaken after the next app update._
+
+![The Edit profile page with faculty, campus and home point](img/01-edit-profile.png)
+
+_Test phone with fictitious data._
 
 Next: [02 · As a passenger](02-as-a-passenger.md) or [03 · As a driver](03-as-a-driver.md).

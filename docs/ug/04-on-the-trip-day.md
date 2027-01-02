@@ -1,8 +1,8 @@
 # 04 · On the trip day
 
-> Sources: 09 §9.2 (User guide, chapter 04); 03 (trip-day and no-show rules, the settings named below); 05 (M36, M37, M42, M43); the app on `main` on Thu 24 Dec 2026. Screenshots are not added yet (09 §9.3). Written at: B52 (core draft), B109 (complete).
+> Sources: 09 §9.2 (User guide, chapter 04); 03 (trip-day and no-show rules, the settings named below); 05 (M36, M37, M42, M43); the app on `main` on Thu 24 Dec 2026. Screenshots come from the Maestro flows (09 §9.3). Written at: B52 (core draft), B109 (complete).
 
-> **Status.** Read in the code on `main`, not run on a phone, and no pickup or ride has been tried with real people. Live location sharing, the car on the passenger's map and automatic arrival are in the code and have not been seen on a device. The live pickup time range is in the code too and has not been seen on a device either. Times such as "5 minutes" are the design's default settings, which a USJ administrator can change.
+> **Status.** Read in the code on `main`. The pictures show some screens on a test phone; no other behaviour was checked on a device, and no pickup or ride has been tried with real people. Live location sharing, the car on the passenger's map and automatic arrival are in the code and have not been seen on a device. The live pickup time range is in the code too and has not been seen on a device either. Times such as "5 minutes" are the design's default settings, which a USJ administrator can change.
 
 ## 4.1 Before you leave
 
@@ -20,6 +20,18 @@ When a seat is accepted, a chat opens between the driver and the passenger. It l
 - The top of the chat opens the trip (**Show the trip**).
 
 The **⋯** menu of a chat has **Report** for the other member; **Block** is on their person card (chapter 05).
+
+![The Chats tab](img/04-chats.png)
+
+_Test phone with fictitious data._
+
+![A chat between a passenger and a driver](img/04-chat.png)
+
+_Test phone with fictitious data._
+
+![The notifications list](img/04-notifications.png)
+
+_Test phone with fictitious data._
 
 ## 4.3 The driver's trip day
 

@@ -1132,7 +1132,7 @@ describe('TripDayRoute: the wrap-up sheet (M40, S0-116)', () => {
     over();
     serve({ get_trip_wrap_up: () => ok(wrapUp()) });
     await renderWithI18n(<TripDayRoute />);
-    expect(await screen.findByText('Arrived at CST Mar Roukoz 08:21')).toBeOnTheScreen();
+    expect(await screen.findByText('Arrived at CST 08:21')).toBeOnTheScreen();
     expect(within(screen.getByTestId('wrapup')).getByText('Jad Tannous')).toBeOnTheScreen();
     expect(screen.getByText('6 min after your promise: a late-arrival mark')).toBeOnTheScreen();
     expect(calls('get_trip_wrap_up')).toHaveLength(1);

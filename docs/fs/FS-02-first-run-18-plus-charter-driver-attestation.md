@@ -7,13 +7,13 @@
 | Group | members-core |
 | Actors | member, driver |
 | Steps | B24 |
-| Screens | M06, M08 |
+| Screens | M06, M06b, M08 |
 | Console pages | — |
 | Settings | limits.consents_per_day |
 | Notifications | — |
 | Test flows | auth-01, onb-01 |
 | Brief and addendum rows | S-05, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

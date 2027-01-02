@@ -36,9 +36,10 @@ The private half of the deploy key is stored only where the deployment workflow 
 1. **Install the OS and confirm the clock.** A fresh Ubuntu 24.04 LTS. `chrony` keeps the time; containers run in UTC and the application converts to Asia/Beirut itself (design 03 §1.5).
 2. **Open the firewall** as in the table above, in the provider's console or STI's firewall. Docker publishes ports past the host's own firewall (`ufw`), so the host-side control is the audit in step 5, not a `ufw` rule.
 3. **Make two key pairs** away from the host: one for `deploy`, one for `admin` (a passphrase on the second). The `deploy` key must be an Ed25519 key (`ssh-keygen -t ed25519`) and its public file must hold exactly that one `ssh-ed25519` line: the bootstrap refuses an RSA or ECDSA key there. Copy only the two public files to the host.
-4. **Run the bootstrap** from a checkout of the `main` branch, as root. It is safe to run again:
+4. **Get the code** on the host, then **run the bootstrap** from that checkout of the `main` branch, as root. It is safe to run again. `git` comes first (`sudo apt-get update && sudo apt-get install -y git`, if the image lacks it):
 
    ```
+   git clone https://github.com/christoyaz/cousj.git ~/cousj && cd ~/cousj
    sudo infra/scripts/bootstrap-host.sh --deploy-key-file ~/cousj-deploy.pub --admin-key-file ~/cousj-admin.pub
    ```
 

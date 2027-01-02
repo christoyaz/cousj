@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useScreenReader } from '../lib/useScreenReader';
 import { UP_SHADOW } from './up-shadow';
 import { useAppTheme } from '../theme/theme';
 import { useTopOffset } from './RibbonFrame';
@@ -107,6 +108,11 @@ export interface AppBottomSheetProps {
    * row, 05 §4.9). `height` sizes the peek until the part is first measured.
    */
   peekOnly?: { node: ReactNode; height: number };
+  /**
+   * A first line of the peek, above `peek`, drawn at the peek height only (M26's date line, 05 §4.9). With a screen
+   * reader on it stays at every height: it is the sheet's heading. `height` as for `peekOnly`.
+   */
+  peekLead?: { node: ReactNode; height: number };
   /** The screen's ActionBar, pinned under the sheet at every height. */
   bar: ReactNode;
   /** The half and full content (lists), scrolling under the bar. */
@@ -124,6 +130,7 @@ export function AppBottomSheet({
   name,
   peek,
   peekOnly,
+  peekLead,
   bar,
   children,
   scrolls = true,
@@ -144,12 +151,17 @@ export function AppBottomSheet({
   const [barHeight, setBarHeight] = useState(FIRST_BAR);
   const [peekHeight, setPeekHeight] = useState(FIRST_PEEK);
   const [onlyHeight, setOnlyHeight] = useState<number>();
+  const [leadHeight, setLeadHeight] = useState<number>();
+  const reader = useScreenReader(); // also when it is turned on with the sheet open
   const snapPoints = sheetSnapPoints({
     screen,
     head,
     insetTop: insets.top,
     bar: barHeight,
-    peek: peekHeight + (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)),
+    peek:
+      peekHeight +
+      (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)) +
+      (peekLead === undefined ? 0 : (leadHeight ?? peekLead.height)),
   });
 
   // The screen hears the height the sheet rests at, again when a measure changes it.
@@ -236,8 +248,11 @@ export function AppBottomSheet({
 
   const summary = (
     <>
-      <View testID={`${testID}-peek`} onLayout={measure(setPeekHeight)}>
-        {peek}
+      <View testID={`${testID}-peek`}>
+        {peekLead === undefined || (index !== 0 && !reader) ? null : (
+          <View onLayout={measure(setLeadHeight)}>{peekLead.node}</View>
+        )}
+        <View onLayout={measure(setPeekHeight)}>{peek}</View>
       </View>
       {peekOnly === undefined || index !== 0 ? null : (
         <View onLayout={measure(setOnlyHeight)}>{peekOnly.node}</View>

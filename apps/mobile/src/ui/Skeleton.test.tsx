@@ -154,8 +154,8 @@ describe('Skeleton (07 §5.11 "Loading"; 05 §4.1 S-LOAD)', () => {
     expect(screen.getByLabelText('Loading Profile')).toBeOnTheScreen();
     expect(tiles()).toEqual([]);
     expect(screen.getByTestId(`${ID}-avatar`, hidden)).toHaveStyle({
-      width: tokens.size.avatarLg,
-      height: tokens.size.avatarLg,
+      width: tokens.size.avatarXl,
+      height: tokens.size.avatarXl,
       borderRadius: tokens.radius.full,
     });
     expect(screen.getByTestId(`${ID}-button`, hidden)).toHaveStyle({

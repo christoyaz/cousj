@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | find-01 |
 | Brief and addendum rows | O-01, O-02, S-11, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

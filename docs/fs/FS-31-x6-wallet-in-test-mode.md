@@ -11,9 +11,9 @@
 | Console pages | C02, C04, C05, C09, C15, C16, C17 |
 | Settings | features.wallet, wallet.enabled, wallet.withdrawals_paused, wallet.provider, wallet.legal.max_balance_minor, wallet.legal.max_inflow_month_minor, wallet.max_balance_minor, wallet.max_inflow_month_minor, wallet.topup_presets_minor, wallet.topup_min_minor, wallet.withdraw_min_minor, wallet.max_paid_trips_per_driver_day, wallet.step_up_max_age, wallet.adjust_second_approval_minor, cancel.passenger_late_fee_pct, late.half_refund_pct, release.t1_window, release.t2_window, series.max_unfunded_renewals, series.renewal_funds_deadline, limits.topups_per_day, limits.withdrawals_per_day |
 | Notifications | wallet.topup_completed, wallet.topup_failed, wallet.hold_created, wallet.released, wallet.refunded, wallet.release_blocked, wallet.withdrawal_completed, wallet.withdrawal_failed, wallet.disabled, request.needs_funds, booking.renewal_needs_funds, staff.release_blocked, staff.wallet_invariants_red |
-| Test flows | e6-01, e6-02, e6-03, wallet.spec |
+| Test flows | — |
 | Brief and addendum rows | O-00, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

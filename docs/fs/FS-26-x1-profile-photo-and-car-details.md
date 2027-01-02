@@ -13,7 +13,7 @@
 | Notifications | content.removed |
 | Test flows | e1-01, vehicles.spec |
 | Brief and addendum rows | O-01, O-02, O-03, ADD-SEC-WAF, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 

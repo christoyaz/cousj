@@ -13,7 +13,7 @@
 | Notifications | trip.started, live.started, driver.at_pickup, noshow.marked, driver_no_show.reported, arrival.recorded, late_arrival.marked, contest.opened, contest.resolved |
 | Test flows | day-01, day-02, day-03, day-04, day-05, arr-01, arr-02, map-01 |
 | Brief and addendum rows | S-09, S-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
