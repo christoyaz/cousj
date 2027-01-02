@@ -2,19 +2,21 @@
 // the member's area for one campus. The map moves under a fixed centre pin (the driver's navy car circle, or the
 // passenger's teal teardrop with its tip on the point); a tap on the map recentres it there, so no drag is ever
 // needed (WCAG 2.5.7), and + and − zoom it. The sheet (AppBottomSheet) shows at peek the place and the drive
-// time, read as one sentence ("Selected point: near Kaslik, 22 minutes to CST"); the privacy tip (open the
-// first 3 times with Got it, then an "About this point" row, which the route counts); a refused point at the
-// top; "Use my location", first of the tools. "Confirm this point" is the bar's. The map is hidden from
-// screen readers, whose path is Use my location, the place, then Confirm. No coordinate is ever shown. The route (B27 part 2) owns
+// time, read as one sentence ("Selected point: near Kaslik, 22 minutes to CST"), under the privacy tip the first
+// 3 times (with Got it; the route counts them), which is then an "About this point" row in the tools; a refused
+// point at the top; "Use my location", first of the tools. "Confirm this point" is the bar's. The map is hidden
+// from screen readers, whose path is Use my location, the place, then Confirm. No coordinate is ever shown. The
+// route (B27 part 2) owns
 // the point check, the location flow and the hand-back; this screen only draws what it is given.
 // Pin centre: the pin sits at the map's own centre, so the point under it is the camera's centre with no
-// padding to reconcile; at half and full height the sheet covers it while the member uses the lists.
+// padding to reconcile. The map ends at the sheet's top (under its rounded corners), so the pin stays in view
+// above it; at full, where the sheet covers the map, it keeps the size it had.
 import { tokens } from '@cousj/design-tokens';
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { tk } from '@cousj/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { Image, Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import pickupMarker from '../../../../assets/map/markers/mk-pickup.png';
 import type { PinPurpose } from '../../../lib/pin-result';
@@ -56,6 +58,8 @@ const ABOVE_ATTRIBUTION = tokens.space['2'] + tokens.space['6'] + tokens.space['
 const BACK_ROOM = tokens.space['9'] + tokens.space['2'];
 /** Before the sheet reports its height: the 104 dp bar and a one-line peek under the handle row. */
 const FIRST_SHEET = 208;
+/** The map is never shorter than this under the status bar, however tall the sheet (large text). */
+const MAP_MIN = 160;
 
 /** The check of the point under the pin (trip-quote's `pin` mode), as the route holds it. */
 export type PinCheck =
@@ -318,6 +322,9 @@ export function PinPickerScreen({
     setSheetIndex(sheetOpensAt);
   }
   const [sheetHeight, setSheetHeight] = useState(FIRST_SHEET);
+  // The sheet's height below full: what the map ends above.
+  const [underHeight, setUnderHeight] = useState(FIRST_SHEET);
+  const { height: screenHeight } = useWindowDimensions();
   const [searching, setSearching] = useState(false);
   // The full sheet hides the search bar, except where the sheet opens at full: a screen reader on, or no map, and
   // the search is then a way to choose without it. Hidden, it keeps what was typed.
@@ -390,29 +397,42 @@ export function PinPickerScreen({
       : pinName;
 
   const edge = theme.space['4'];
+  const mapBottom = Math.max(
+    0,
+    Math.min(underHeight - theme.radius.xl, screenHeight - insets.top - MAP_MIN),
+  );
+  // The two map buttons stand above the credit; with no room under the back button they would lie on it.
+  const controlsBottom = sheetHeight + ABOVE_SHEET + ABOVE_ATTRIBUTION;
+  const controlsRoom =
+    screenHeight - controlsBottom - (insets.top + theme.space['2'] * 2 + theme.size.touchMin);
+  const noRoomForControls = controlsRoom < theme.size.touchMin * 2 + theme.space['2'];
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <CousjMap
-        ref={map}
-        center={center}
-        zoom={15}
-        urls={mapUrls}
-        askLocation={askLocation}
-        // Under the Back button: 8 dp, its 48 dp, then 8 dp.
-        explainerTop={insets.top + theme.space['2'] * 2 + theme.size.touchMin}
-        hidePosition={hidePosition}
-        onLocationGranted={onLocationGranted}
-        attributionBottom={sheetHeight + ABOVE_SHEET}
-        onPress={goTo}
-        onMoveEnd={(point) => {
-          restedSince.current = true;
-          at.current = point;
-          onCenterChange?.(point);
-        }}
-        onLoadState={(state) => setMapFailed(state === 'failed')}
-        cover={mapFailed ? <MapUnavailable bottomInset={sheetHeight} /> : null}
-      />
-      {mapFailed ? null : <PinPlacer driver={driver} label={pinLabel} onMove={move} />}
+      <View testID="pin-map" style={[StyleSheet.absoluteFill, { bottom: mapBottom }]}>
+        <CousjMap
+          ref={map}
+          center={center}
+          zoom={15}
+          urls={mapUrls}
+          askLocation={askLocation}
+          // Under the Back button: 8 dp, its 48 dp, then 8 dp.
+          explainerTop={insets.top + theme.space['2'] * 2 + theme.size.touchMin}
+          hidePosition={hidePosition}
+          onLocationGranted={onLocationGranted}
+          attributionBottom={Math.max(0, sheetHeight + ABOVE_SHEET - mapBottom)}
+          onPress={goTo}
+          onMoveEnd={(point) => {
+            restedSince.current = true;
+            at.current = point;
+            onCenterChange?.(point);
+          }}
+          onLoadState={(state) => setMapFailed(state === 'failed')}
+          cover={
+            mapFailed ? <MapUnavailable bottomInset={Math.max(0, sheetHeight - mapBottom)} /> : null
+          }
+        />
+        {mapFailed ? null : <PinPlacer driver={driver} label={pinLabel} onMove={move} />}
+      </View>
       {/* While the search field is in use it takes the whole top row (the M17 search board). */}
       {searchShown && searching ? null : (
         <View
@@ -436,12 +456,12 @@ export function PinPickerScreen({
         style={{
           position: 'absolute',
           end: edge,
-          bottom: sheetHeight + ABOVE_SHEET + ABOVE_ATTRIBUTION,
+          bottom: controlsBottom,
         }}
         pointerEvents="box-none"
       >
         <MapControls
-          hidden={mapFailed || sheetIndex === 2}
+          hidden={mapFailed || sheetIndex === 2 || noRoomForControls}
           onZoomIn={() => map.current?.zoomBy(1)}
           onZoomOut={() => map.current?.zoomBy(-1)}
         />
@@ -453,6 +473,7 @@ export function PinPickerScreen({
         onIndexChange={(index, height) => {
           setSheetIndex(index);
           setSheetHeight(height);
+          if (index < 2) setUnderHeight(height);
         }}
         peek={
           <View
@@ -468,6 +489,25 @@ export function PinPickerScreen({
               ) : (
                 <StatusStrip kind="error" text={check.message} />
               ))}
+            {tip === 'open' ? (
+              <View
+                style={{
+                  gap: theme.space['2'],
+                  padding: theme.space['3'],
+                  borderRadius: theme.radius.md,
+                  backgroundColor: theme.colors.surfaceVariant,
+                }}
+              >
+                <View style={{ flexDirection: 'row', gap: theme.space['2'], alignItems: 'center' }}>
+                  <AppIcon name="pin.privacy" size="sm" color="primary" />
+                  <AppText role="sectionTitle">{t('pin.about.title')}</AppText>
+                </View>
+                <AppText role="body">{t(hint)}</AppText>
+                <View style={{ alignSelf: 'flex-end' }}>
+                  <AppButton label={t('common.gotIt')} variant="text" onPress={onDismissTip} />
+                </View>
+              </View>
+            ) : null}
             <View
               accessible={selected !== undefined}
               accessibilityLabel={selected}
@@ -527,7 +567,7 @@ export function PinPickerScreen({
               ) : null}
             </>
           ) : null}
-          {/* First of the tools (05 M17), so the first-time tip and the lists never push it off screen. */}
+          {/* First of the tools (05 M17), so the lists never push it off screen. */}
           <View style={{ marginHorizontal: -edge }}>
             <ListRow
               title={t('pin.useMyLocation')}
@@ -550,25 +590,11 @@ export function PinPickerScreen({
               testID="pin-use-my-location"
             />
           </View>
-          {tip === 'open' ? (
-            <View
-              style={{
-                gap: theme.space['2'],
-                padding: theme.space['3'],
-                borderRadius: theme.radius.md,
-                backgroundColor: theme.colors.surfaceVariant,
-              }}
-            >
-              <AppText role="body">{t(hint)}</AppText>
-              <View style={{ alignSelf: 'flex-end' }}>
-                <AppButton label={t('common.gotIt')} variant="text" onPress={onDismissTip} />
-              </View>
-            </View>
-          ) : (
+          {tip === 'row' ? (
             <View style={{ marginHorizontal: -edge }}>
               <ListRow title={t('pin.about.title')} onPress={onOpenTip} testID="pin-about" />
             </View>
-          )}
+          ) : null}
           <SpotList
             title={t('pin.commonSpots')}
             spots={commonSpots}
