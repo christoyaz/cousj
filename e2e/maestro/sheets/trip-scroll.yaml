@@ -1,0 +1,130 @@
+# sheets/paint-scroll: throwaway. A scrolled list at full height, before and after the one more paint (held back to 14 s).
+# sheets/results-loop (B27, ADR 0036): opens one sheet again and again, for the fault where a sheet is drawn for a frame and then
+# goes while its scrim stays (Android run 53188859582). The lane turns every system animation off, as that run had it.
+# Here: "Post my request" over the search results and their map, the sheet of that run, as rana.nassar.
+# It counts a sheet that is missing at a second look, after a wait of up to 5 s, and fails at the end if there was one; the runner never runs it a second time. Not counted: a sheet that comes back within the first wait, or goes
+# after the look. A tap that opened nothing counts too, and Back then leaves the page and ends the flow: only a
+# sheet-gone picture with the scrim and no sheet is the fault. By hand only (Actions, android-e2e, suite=sheets), never
+# part of core. Run it with the patch and without: the fault is rare, so a quiet run alone proves little. Android only.
+# Seen on the lane: run 53215858826 (2 Jan 2027, API 34, patched build) lost 1 of 200, opening 29: the scrim and no sheet.
+appId: app.cousj.dev
+tags:
+  - sheets-trip
+---
+- runFlow: ../common/start-dev-client.yaml
+# The seed's T1 leaves on the first day after the reset that is not a Monday; chip as find/search-to-campus's DAY.
+- evalScript: "${var at = Math.floor((Date.now() + 2 * 3600 * 1000) / 86400000) + 1; if (new Date(at * 86400000).getUTCDay() == 1) { at = at + 1 } var d = new Date(at * 86400000); var today = Math.floor((Date.now() + 2 * 3600 * 1000) / 86400000); output.day = at == today + 1 ? 'Tomorrow' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ',? ' + d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]}"
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: rana.nassar
+- extendedWaitUntil:
+    visible:
+      id: 'home.whereTo'
+    timeout: 30000
+- tapOn:
+    id: 'home.whereTo'
+- extendedWaitUntil:
+    visible:
+      id: 'find.campus'
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'find.campus.CST'
+- tapOn:
+    id: 'find.campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'find.route'
+    timeout: 30000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'find.route-swap'
+- tapOn: 'From · pickup point|From .*\. Change the pickup point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- extendedWaitUntil:
+    visible:
+      id: 'pin-peek'
+    timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'find.route'
+          timeout: 5000
+- tapOn: '${output.day}'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'find.time'
+      HOUR: '07'
+      MINUTE: '45'
+- tapOn:
+    id: 'find.action'
+- extendedWaitUntil:
+    visible:
+      id: 'results.list'
+    timeout: 60000
+- tapOn:
+    id: 'results.row.0-first-line'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.sheet-handle'
+    timeout: 30000
+- takeScreenshot: paint-trip-0-peek
+- repeat:
+    times: 2
+    while:
+      notVisible: 'Show less'
+    commands:
+      - tapOn:
+          id: 'trip.sheet-handle'
+- assertVisible: 'Show less'
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 3000
+    optional: true
+- takeScreenshot: paint-trip-1-full
+- swipe:
+    start: 30%,70%
+    end: 30%,40%
+    duration: 900
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: paint-trip-2-slow-swipe
+- swipe:
+    start: 60%,75%
+    end: 60%,35%
+    duration: 300
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: paint-trip-3-quick-swipe
+- swipe:
+    start: 60%,50%
+    end: 60%,30%
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: paint-trip-4-swipe-on-the-card
+- scrollUntilVisible:
+    element:
+      id: 'trip.seats'
+    centerElement: true
+    timeout: 20000
+    optional: true
+- takeScreenshot: paint-trip-5-scroll-until-seats

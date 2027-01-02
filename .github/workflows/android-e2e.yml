@@ -248,7 +248,7 @@ jobs:
           cat out/logs/sheetlog.txt
           echo '::endgroup::'
           # The pictures, as text, since a cloud thread cannot read the files of a run.
-          if [[ "$SUITE" == sheets-scroll || "$SUITE" == sheets-typing ]]; then
+          if [[ "$SUITE" == sheets-scroll || "$SUITE" == sheets-typing || "$SUITE" == sheets-trip ]]; then
             find out -name 'paint-*.png' | sort | while read -r picture; do
               echo "::group::picture $(basename "$picture")"; base64 -w 200 "$picture"; echo '::endgroup::'
             done
