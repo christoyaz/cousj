@@ -11,7 +11,7 @@
 | Console pages | — |
 | Settings | support.contact_email |
 | Notifications | — |
-| Test flows | — |
+| Test flows | ios-about |
 | Brief and addendum rows | M-07, ADD-DOC-FEAT |
 | Status | shipped |
 

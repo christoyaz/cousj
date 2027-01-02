@@ -11,7 +11,7 @@
 | Console pages | C02 |
 | Settings | — |
 | Notifications | — |
-| Test flows | — |
+| Test flows | overview.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
 | Status | shipped |
 
