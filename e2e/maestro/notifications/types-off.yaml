@@ -4,6 +4,7 @@
 # features.notification_preferences on. On the Android lane the runner does both (tools/ci/maestro-run.ts flowSql).
 # Not covered: that no push arrives, which an emulator cannot show. The server side of it (a switched-off kind queues
 # no push) is pgTAP 87-notification-preferences; the phone check is still owed.
+# The switches are read by id: the words also sit in a child that is never "checked". `enabled` waits for the save.
 # NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 2 Jan 2027.
 appId: app.cousj.dev
 tags:
@@ -28,14 +29,16 @@ tags:
     id: 'settings-row-notificationTypes'
 - extendedWaitUntil:
     visible:
-      text: 'Requests and invites'
+      id: 'settings-types-requests'
       checked: true
     timeout: 30000
-- tapOn: 'Requests and invites'
+- tapOn:
+    id: 'settings-types-requests'
 - extendedWaitUntil:
     visible:
-      text: 'Requests and invites'
+      id: 'settings-types-requests'
       checked: false
+      enabled: true
     timeout: 30000
 - assertVisible: 'Safety and account notices always come through\.'
 - takeScreenshot: x7-types-off
@@ -73,10 +76,10 @@ tags:
     id: 'settings-row-notificationTypes'
 - extendedWaitUntil:
     visible:
-      text: 'Requests and invites'
+      id: 'settings-types-requests'
       checked: false
     timeout: 60000
 - assertVisible:
-    text: 'Trip changes and cancellations'
+    id: 'settings-types-tripChanges'
     checked: true
 - takeScreenshot: x7-types-after-restart

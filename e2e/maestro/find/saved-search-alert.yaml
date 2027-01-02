@@ -18,6 +18,14 @@ tags:
       # The saved window is the half hour ending here; the seed's T1 is promised for 08:10.
       ARRIVE_HOUR: '08'
       ARRIVE_MINUTE: '15'
+# With one result the sheet opens low and shows only its first line: open it.
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - assertVisible:
     id: 'results.row.0'
 - tapOn: 'Alert me about new matches'
