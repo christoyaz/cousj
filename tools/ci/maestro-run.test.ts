@@ -674,4 +674,10 @@ describe('maestroRunEnv', () => {
   it('says 2.0 for the flow the runner always runs at 2.0', () => {
     expect(maestroRunEnv({}, 'a11y/font-scale-2.yaml', '1.0')['MAESTRO_FONT_SCALE']).toBe('2.0');
   });
+
+  it('is what the runner starts every flow with', () => {
+    expect(readFileSync(join(repoRoot, 'tools/ci/maestro-run.ts'), 'utf8')).toContain(
+      'env: maestroRunEnv(process.env, file, options.fontScale),',
+    );
+  });
 });
