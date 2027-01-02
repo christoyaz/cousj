@@ -13,7 +13,7 @@
 | Notifications | report.received |
 | Test flows | safe-01 |
 | Brief and addendum rows | O-06, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
@@ -52,9 +52,11 @@ Block:
 
 Staff are told of a new report with `staff.report_new` (`20261222320000_b40_report_new.sql`). (`80-report-new`)
 
+Reporting one message: a received chat bubble offers "Report message" (long press, or the accessibility action), and the report names that message; the chat menu reports the member, with the conversation attached if ticked. (`ChatBubble.test.tsx`, `useReportMember.test.tsx`, `39-reports`)
+
 Not built, or not reachable:
 
-- Reporting a trip or a single message: the server accepts `member`, `trip` and `message`, but the app files member reports only (`useReportMember.ts`; the chat menu attaches the conversation to a member report). (`39-reports`, `useReportMember.test.tsx`)
+- Reporting a trip: the server accepts `trip` reports, but the app files only member and message reports (`useReportMember.ts`). (`39-reports`, `useReportMember.test.tsx`)
 - Rating reports arrive with X4. (no test)
 
 <!-- /hand:flows -->

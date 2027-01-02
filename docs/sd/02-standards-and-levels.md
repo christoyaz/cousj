@@ -57,6 +57,6 @@ This should be re-examined before real money is added.
 
 ## Verification state
 
-Recorded scans: MobSF, static (25 Dec 2026, not the release candidate), and testssl with ZAP's listening scan on staging (31 Dec 2026); see [chapter 16](16-security-testing-and-evidence.md#results). No MASTG test or ASVS checklist run is recorded. The MASWE and MASTG v2 mapping is owed by step B50.
+Recorded scans: MobSF, static (25 Dec 2026, not the release candidate), and testssl with ZAP's listening scan on staging (31 Dec 2026); see [chapter 16](16-security-testing-and-evidence.md#results). No MASTG test run is recorded. [Chapter 17](17-compliance-checklist.md) is the project's own requirement-by-requirement ASVS and MASVS self-assessment (1 Jan 2027), not a verification. The MASWE and MASTG v2 mapping is owed by step B50.
 
-TODO(docs): per-requirement ASVS and MASVS results and the MASWE mapping, B50 and B106.
+TODO(docs): the MASWE mapping, B50 and B106.

@@ -1,8 +1,8 @@
 # 14 · Behind USJ's WAF and reverse proxy
 
-> Sources: design 01 §7.4 (the STI integration sheet), §7.2 (the client-IP chain, `/healthz`) and §7.1 (hostnames); design 08 §16.6 (the security rules and the evidence), §19.1 (WAF logs) and §25.4 (PT-WAF-01 to PT-WAF-06); design 09 §4.13 (load testing). `infra/caddy/Caddyfile.tmpl`, `infra/compose/docker-compose.cousj.yml`, `infra/compose/.env.example`, `infra/scripts/preflight.sh`, `smoke.sh`, `tools/ci/uptime-probe.ts`, `packages/api-client`. Written at: B50a (draft), B52 (this draft, from the design and the files as merged), B99 (measured values), B101 (the measured traffic profile, 09 §4.13), B108 (final). Updated Wed 23 Dec 2026 against `main`.
+> Sources: design 01 §7.4 (the STI integration sheet), §7.2 (the client-IP chain, `/healthz`) and §7.1 (hostnames); design 08 §16.6 (the security rules and the evidence), §19.1 (WAF logs) and §25.4 (PT-WAF-01 to PT-WAF-06); design 09 §4.13 (load testing). `infra/caddy/Caddyfile.tmpl`, `infra/compose/docker-compose.cousj.yml`, `infra/compose/.env.example`, `infra/scripts/preflight.sh`, `smoke.sh`, `tools/ci/uptime-probe.ts`, `packages/api-client`. Written at: B50a (draft), B52 (this draft, from the design and the files as merged), B99 (measured values), B101 (the measured traffic profile, 09 §4.13), B108 (final). Updated Fri 1 Jan 2027 against `main`.
 
-**Draft status.** This chapter is the STI integration sheet as the design sets it, checked against the files on `main`. Of the WAF lane (step B50a), the first part is built (Wed 23 Dec 2026): a test WAF that runs locally only (`infra/waf/`, `pnpm waf:test`, ADR 0026), in front of the edge configuration with a stand-in for the API. It shows that the request shapes listed in `tools/waf/corpus.ts` pass the OWASP CRS 4.25.3 with the exclusions of `infra/waf/cousj-exclusions.conf`, that a block reaches the client as `edge_blocked`, and that the client's address survives the WAF. The `waf-*` staging names, the app and console suites through the WAF and WebSocket measurements are not built (a weekly workflow, `waf-lane.yml`, runs the local test WAF and then the integration and sign-in suites through it; one local run is in `evidence/waf/2026-12-24/`), so most "measured" values below are still design values. A line marked UNVERIFIED has no run behind it, and a line marked NOT BUILT describes something the design asks for that the repository does not have yet. No WAF of STI's has seen CoUSJ.
+**Draft status.** This chapter is the STI integration sheet as the design sets it, checked against the files on `main`. Of the WAF lane (step B50a), the first part is built (Wed 23 Dec 2026): a test WAF that runs locally only (`infra/waf/`, `pnpm waf:test`, ADR 0026), in front of the edge configuration with a stand-in for the API. It shows that the request shapes listed in `tools/waf/corpus.ts` pass the OWASP CRS 4.25.3 with the exclusions of `infra/waf/cousj-exclusions.conf`, that a block reaches the client as `edge_blocked`, and that the client's address survives the WAF. The `waf-*` staging names, the app and console suites through the WAF and WebSocket measurements are not built (a weekly workflow, `waf-lane.yml`, runs the local test WAF and then the integration and sign-in suites through it; two local records are in `evidence/waf/2026-12-24/` and `evidence/waf/2026-12-28/`; 14.6), so most "measured" values below are still design values. A line marked UNVERIFIED has no run behind it, and a line marked NOT BUILT describes something the design asks for that the repository does not have yet. No WAF of STI's has seen CoUSJ.
 
 Who does what. CoUSJ delivers the application, the Caddy configuration and this sheet. STI owns its WAF or ADC, its certificates and its DNS. Which WAF STI runs is not known: the design only infers an F5 product from a block page on `usj.edu.lb` (design 01 §7.4; open question OQ-WAF-1). Nothing below depends on one product.
 
@@ -25,7 +25,7 @@ The network around Caddy: the host's firewall opens 22, 80 and 443 (chapter 02).
 
 ## 14.2 The sheet
 
-This is the page STI's security team configures its WAF from. Its one-page summary is the dossier's Annex I (`docs/sd/annex-i-waf-integration-summary.md`, still a stub). The values are the design's; the lane replaces the ones marked "to be measured" when B50a, B99 and B101 have run.
+This is the page STI's security team configures its WAF from. Its one-page summary is the dossier's Annex I (`docs/sd/annex-i-waf-integration-summary.md`). The values are the design's; the lane replaces the ones marked "to be measured" when B50a, B99 and B101 have run.
 
 **Hostnames.** `api.*`, `console.*`, `tiles.*` and `www.*`, all under the production base domain (chapter 04 lists them). `idp.*` never exists in production (`CADDY_IDP_SITE=off`, and `preflight.sh` refuses anything else). `pay.*` never exists either. The design also lists `errors.*` for an error-tracking server, but the project runs none (ADR 0017), so there is **no `errors.*` name** and the Sentry-envelope rows of the design do not apply. STI configures four names, not five.
 
@@ -109,12 +109,20 @@ What CoUSJ's own side logs is chapter 04's list (masked addresses, no query stri
 
 ## 14.6 The evidence
 
-The design's claim, from the WAF lane's last green run in blocking mode: "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", with the exclusions listed. It never says "compatible with USJ's WAF" before STI has tested it (design 08 §16.6). **NOT BUILT, so no such claim can be made yet.** What the lane will be (B50a, planned):
+The design allows one claim, from the WAF lane's last green run in blocking mode: "passes the OWASP CRS 4.25 LTS at paranoia level _n_ with _N_ documented exclusions", with the exclusions listed (design 08 §16.6). **That claim is not made yet**, and CoUSJ never says "compatible with USJ's WAF" before STI has tested it. **Nothing has run on the staging host, against USJ's WAF, or with the app or console screens behind a WAF.**
 
-- a second Caddy build with `coraza-caddy` and the Core Rule Set 4.25 LTS, on the `waf` Compose profile, staging only (never production: `preflight.sh` already refuses a `waf` profile when `APP_ENV` is production);
-- separate `waf-api`, `waf-console` and `waf-tiles` names, so the demo, the ZAP scan and the self-pentest keep testing the application without the WAF;
-- the full weekly lane (today `waf-lane.yml` runs the local test WAF's own cases, then the integration and sign-in suites through it in front of the local stack; no `waf-*` names, app or console suites, or k6): the Android suite and the console Playwright run through the `waf-*` names, the integration HTTP-surface suite, the `/healthz` probe and a short k6 smoke. PT-WAF-01 to PT-WAF-06 are its cases (attack payloads blocked at the WAF and still refused without it; the 64 KiB cap and the multipart photo; a spoofed `X-Forwarded-For`; ten idle minutes on a WebSocket and a live-location broadcast);
-- detection-only mode first, then blocking mode at the start of B99, aiming at paranoia level 2 on `waf-api` and `waf-console`.
+**As built** (ADR 0026): a test WAF, Coraza with the OWASP CRS 4.25.3 and the exclusions of `infra/waf/cousj-exclusions.conf`, in front of the edge configuration, on a developer machine or a CI runner only. `pnpm waf:test` runs its own cases against a stand-in for the API. The weekly workflow `waf-lane.yml` (also started by hand) runs those cases, then the integration and sign-in suites through the WAF in front of the local stack, and counts what the rules matched.
+
+**What the records show:**
+
+- [`evidence/waf/2026-12-24/`](../../evidence/waf/2026-12-24/README.md): the lane's own cases, 26 of 26 passed, detection and blocking mode, against the stand-in. They cover the request shapes of `tools/waf/corpus.ts` (PT-WAF-02), the client's address through the WAF (PT-WAF-03) and the block answer (PT-WAF-06), and that the WAF's log holds no token, coordinate or message text.
+- [`evidence/waf/2026-12-28/`](../../evidence/waf/2026-12-28/README.md): the integration and sign-in suites through the lane in front of the local stack. In **detection** mode: 278 integration tests and the sign-in suite passed, and the matched storage and server-error rows are sorted and explained. In **blocking** mode at paranoia level 2: the sign-in suite passed (85 of 85); the integration suite had 242 passes, **34 failures** and 2 skips, all failures in `tools/pentest`, most of them attack strings, broken bodies or direct table writes where the test expects the API's own answer. **Not every failure was read.** Signed photo and export downloads passed in blocking mode.
+
+**Still owed:**
+
+- the `waf-api`, `waf-console` and `waf-tiles` names and a `waf` profile on staging (never production);
+- the Android suite and the console's browser tests through the WAF, ten idle minutes on a WebSocket and a live-location broadcast, and a short load test (PT-WAF-01, 04 and 05 have not been run as the design writes them);
+- blocking mode at the start of B99, with every failure read, and the claim made from a green run.
 
 Two limits stay even then. The Coraza module does not inspect WebSocket frames, so the lane cannot show compatibility with a WAF's frame limits: the sheet gives the measured frame types and sizes instead. And no open-source WAF stands in for STI's product: only STI's own run closes the question.
 
@@ -122,7 +130,7 @@ The defence does not depend on the WAF: every control of design 08 §5 to §15 h
 
 ## 14.7 After a WAF policy change
 
-Until the full lane exists, the check is manual and short. After STI changes a WAF policy, a rule set or a certificate:
+Until the full lane exists, the check on a deployed host is manual and short. After STI changes a WAF policy, a rule set or a certificate:
 
 1. `https://api.<domain>/healthz` answers 200 through the WAF.
 2. Sign in on a phone and in the console (the `redirect_to` of rule 931130 is the usual victim).
@@ -135,7 +143,7 @@ When the lane exists, the same check is the integration suite run through the WA
 **What a production installation still needs** (each a change of its own):
 
 1. STI's answer on the TLS choice (14.1). The Caddy side of both choices is built; the answer sets `EDGE_TLS_MODE` and, for `http`, `EDGE_BIND_ADDRESS` (chapter 04).
-2. The WAF lane and its evidence (B50a), then blocking mode (B99).
+2. The rest of the WAF lane (14.6), then blocking mode (B99).
 3. The `wallet-webhook` function (extra X6), whose path the sheet already lists, and a test of `media-upload` (extra X1) through the WAF.
 4. The measured traffic profile (B101) and the edge limits fixed against STI's answer on campus NAT (B100).
 5. STI's answers to the open questions: which product, which egress ranges, which TLS choice, whether it runs its own monitor.

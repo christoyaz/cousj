@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | auth-01, auth-02, auth-03 |
 | Brief and addendum rows | F-01, S-01, S-02, S-03, C-07, ADD-AUTH, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

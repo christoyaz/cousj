@@ -13,7 +13,7 @@
 | Notifications | message.new |
 | Test flows | chat-01, chat-02, off-01 |
 | Brief and addendum rows | F-10, S-10, S-11, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

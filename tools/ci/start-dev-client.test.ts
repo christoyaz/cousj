@@ -22,4 +22,48 @@ describe('common/start-dev-client.yaml', () => {
   it('waits for the menu too, after the bundle loads', () => {
     expect(flow).toContain(`Continue|${MENU}|Sign in with your USJ account`);
   });
+
+  // Run 53192842703: launchApp with clearState starts the app about 1 s after the wipe, when Android's removal of
+  // the old task times out and kills the new process, which then sits on the opening logo.
+  it.each(['common/start-dev-client.yaml', 'launch.yaml'])(
+    '%s stops and clears the app, pauses, then launches it once without clearing',
+    (name) => {
+      const source = readFileSync(resolve(import.meta.dirname, '../../e2e/maestro', name), 'utf8');
+      const all = JSON.stringify(parseAllDocuments(source)[1]?.toJS());
+      const script = name === 'launch.yaml' ? 'common/pause.js' : 'pause.js';
+      const split = [
+        '"stopApp"',
+        '"clearState"',
+        JSON.stringify({ runScript: script }),
+        '{"launchApp":{"clearState":false',
+      ].map((step) => all.indexOf(step));
+      expect(split).toEqual([...split].sort((a, b) => a - b));
+      expect(split).not.toContain(-1);
+      // Once for Android; start-dev-client's other one is iOS's. A second launch would hide a hang on the logo.
+      expect(all.split('"launchApp"').length - 1).toBe(name === 'launch.yaml' ? 1 : 2);
+    },
+  );
+
+  it('launches once on Android, with the location denied, and never a second time', () => {
+    const android = (
+      steps as { runFlow?: { when?: { platform?: string }; commands?: unknown[] } }[]
+    )
+      .filter((step) => step.runFlow?.when?.platform === 'Android')
+      .flatMap((step) => step.runFlow?.commands ?? []);
+    expect(android).toEqual([
+      'stopApp',
+      'clearState',
+      { runScript: 'pause.js' },
+      { launchApp: { clearState: false, permissions: { location: 'deny' } } },
+    ]);
+    expect(JSON.stringify(android)).not.toContain('retry');
+  });
+
+  it('pauses for at least 3 seconds', () => {
+    const pause = readFileSync(
+      resolve(import.meta.dirname, '../../e2e/maestro/common/pause.js'),
+      'utf8',
+    );
+    expect(pause).toContain('Date.now() + 3000');
+  });
 });

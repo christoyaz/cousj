@@ -104,7 +104,7 @@ The files in [`docs/design/`](design/README.md) are the design-time record (Sepâ
 | User guide (UG), with the French quick-start | `CoUSJ-User-Guide-v<version>.pdf`                           | TODO(docs): B114          |
 | Administration & moderation guide (AG)       | `CoUSJ-Administration-and-Moderation-Guide-v<version>.pdf`  | TODO(docs): B114          |
 | Security & Privacy Dossier (SD)              | `CoUSJ-Security-and-Privacy-Dossier-v<version>.pdf`         | TODO(docs): B114          |
-| Requirements coverage matrix (RCM)           | TODO(docs): file name                                       | TODO(docs): B114          |
+| Requirements coverage matrix (RCM)           | `CoUSJ-Requirements-Coverage-Matrix-v<version>.pdf`         | TODO(docs): B114          |
 | Handover plan                                | `CoUSJ-Handover-Plan-v<version>.pdf`                        | TODO(docs): B114          |
 
 TODO(docs): `Reviewed by <student> on <date> for v<version>`, filled in at B114 (09 Â§9.4).

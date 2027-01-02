@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | audit.spec |
 | Brief and addendum rows | O-07, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
