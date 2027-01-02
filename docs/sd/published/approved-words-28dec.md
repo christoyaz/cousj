@@ -61,3 +61,5 @@ N1. Under "What we collect", Optional:
 
 N2. In "download your data":
 "The file includes your notification choices."
+
+_Correction, Mon 28 Dec 2026:_ later the same day the student approved a changed sentence in place of I1: "for each completed ride you took as a passenger, an estimate of the fuel, CO2 and money it saved."

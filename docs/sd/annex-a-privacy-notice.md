@@ -2,13 +2,13 @@
 
 > Sources: 08 §24 (annexes); 08 §20.13 (the privacy notice outline). Written at: B106 (every chapter and annex; `BUILD-STEPS.md` B106).
 
-The notice members see today is **`privacy@v4`**, published by the migration [`20261225355100_b43_demo_privacy_v4.sql`](../../supabase/migrations/20261225355100_b43_demo_privacy_v4.sql). The migration publishes it only on a database marked `staging` or `local`. The student approved it **for the demo with fictitious data only**. USJ has not approved it and no lawyer has reviewed it.
+The notice members see today is **`privacy@v5`**, published by the migration [`20261225368800_b43_demo_privacy_v5.sql`](../../supabase/migrations/20261225368800_b43_demo_privacy_v5.sql). The migration publishes it only on a database marked `staging` or `local`. The student approved it **for the demo with fictitious data only**. USJ has not approved it and no lawyer has reviewed it.
 
-**Approved, not yet published:** the version 5 text (ratings and car details; recorded in [G-X4](../gates/G-X4.md)) and the words for the extras ([28 December](published/approved-words-28dec.md), [31 December](published/approved-words-31dec.md)). Each part is published only when its feature goes on. None of it is part of the text below.
+**Approved, not yet published:** the ratings and car words (approved as the version 5 text before the emergency words took that number; recorded in [G-X4](../gates/G-X4.md)) and the words for the other extras ([28 December](published/approved-words-28dec.md), [31 December](published/approved-words-31dec.md)). Each part is published only when its feature goes on. None of it is part of the text below.
 
-The text below is copied from [published/privacy-v4.md](published/privacy-v4.md), with its headings moved down one level. Its words are unchanged.
+The text below is copied from [published/privacy-v5.md](published/privacy-v5.md), with its headings moved down one level. Its words are unchanged.
 
-## The published text (`privacy@v4`)
+## The published text (`privacy@v5`)
 
 CoUSJ is a carpool app for the USJ community. It is a student competition project. This text is a draft: USJ has not approved it, a lawyer has not reviewed it, and it does not claim that the app complies with any law.
 
@@ -41,7 +41,7 @@ We rely on your agreement. The app records it with the date and the version of t
 
 **Optional:** location for placing a point, and phone notifications. You can also write messages, send reports and block other members. If you skip an optional item, you can still use the app.
 
-**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; and a push address for your phone if you allow notifications.
+**Created while you use the app:** messages; in-app notifications; your "Verified" mark and its date; records of late cancellations, no-shows and late arrivals, and your answers to them; the start, end and arrival of a trip; records of who did what, including reads by staff; decisions by moderators about you; sign-in sessions; for moderators and administrators, the set-up of their second sign-in step; for each completed ride you took as a passenger, an estimate of the fuel, CO2 and money it saved; and a push address for your phone if you allow notifications.
 
 **What we do not ask for:** a phone number, date of birth, national ID, licence or insurance papers, gender, health details, your contacts or your photos. The app has no profile photo, car details, ratings or payments today. Anything you type yourself, in a note, a message or a report, is stored as you wrote it, so do not put a phone number or private details there unless you mean to.
 
@@ -71,6 +71,8 @@ If you save a home point, only you see it; it fills in your pickup or start, and
 - If you contest a no-show, the other person on that booking can have access to your reason and note. If you contest a late arrival, only you and the moderators can. A reason you type when you cancel can be shown to the people affected.
 
 **Moderators and administrators** can open member pages (name, faculty, account status, dates such as your last sign-in, your confirmations, reports about you and reports you sent, past decisions and their reasons, counts of no-shows, late cancellations and late arrivals, how many bookings your blocks cancelled, and staff roles), reports, with what the reporter wrote and a copy of what was attached when the report was sent (the reported person's name and faculty, a note they sent with a ride request, the messages if the reporter included them, and then also the trip's direction, time, status and note), and disagreements about marks. If a report has a conversation attached (the reporter included it, or reported a message in it), a moderator or administrator handling it can also open that conversation itself, up to its newest 500 messages and including later ones. They must give a reason and it is recorded. They can remove a message: you no longer see it, but its text is kept for staff. The e-mail address is shown to administrators only. Moderators see who sent a report. Moderators and administrators can also see which members searched unusually often on a day: their name and the number of searches, never where they searched. Administrators can also read the record of who did what, with the reasons given. Moderators and administrators need a second sign-in step (a code from an authenticator app) for this staff access. We record each time staff open a member page, search for members, open the daily list of members who searched unusually often, open a report or a disagreement, or read the record of who did what. We do not record when they look at the lists of reports and disagreements, which show names. Their screens do not show your position or your points.
+
+The emergency screen lets you call emergency numbers (today 112, 140 and 125) and share your trip details with anyone you choose, through your phone. A passenger's message names the driver; a driver's message names the passengers. It also gives the start, pickup or drop-off place, the campus, the times and a short trip reference, and, when car details are on, the car and, if you may see it, its plate. CoUSJ does not receive what you send or whom you send it to, and does not monitor trips.
 
 **The person running the server** has technical access to everything stored there.
 
@@ -110,6 +112,8 @@ Be aware that some data is **not yet removed automatically**.
 - route calculations made for one request: at the first nightly removal after 24 hours; saved routes not used for 30 days (routes between common places and campuses are kept).
 
 **Removed by an action:** your phone's push address when you sign out or when the push service says it no longer works; a block when you unblock; the ban record described below when a ban is lifted.
+
+Savings estimates are kept; after 12 months, or when you delete your account, without your name.
 
 Home point, if you save one: until you remove it or ask to delete your account
 

@@ -1533,6 +1533,8 @@ Each text has a version id (`<key>@v1`); a new version re-asks. Consents are sto
 
 *As built Sat 26 Dec 2026 (B43):* `privacy@v4` of the demo corrects what v3 says is removed automatically (the 30-day, 90-day and 12-month removals now on main, the audit log included), the kept list, the download line and the deletion confirmation. It does not re-ask.
 
+*As built Mon 28 Dec 2026 (B43):* `privacy@v5` of the demo adds the line about the emergency screen and Share trip details and the lines about savings records; it is landed only when the emergency extra is switched on.
+
 *Amended Sat 28 Nov 2026 (B24; the student's answer Q84 (d)): the first texts are charter version 1 and privacy notice version 1, stored as `charter@v1` and `privacy@v1` (02 §6.1.8's `legal_documents.version`); the `terms@v1` and `privacy@v2` ids in the table below are replaced by them. The current version of the charter, the privacy notice, the live-location notice and the wallet terms is their newest published `legal_documents` row; `age_18_plus@v1`, `driver_licence_insurance@v1`, `location_pin@v1` and `notifications@v1` are constants in the database (`private.attestation_version`, `private.consent_version`). A grant must name the current version; a withdrawal records the version of the grant it closes.*
 
 | Key | When | Text (current version) |
