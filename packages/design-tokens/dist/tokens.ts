@@ -585,6 +585,7 @@ export const tokens = {
     "avatarSm": 32,
     "avatarMd": 40,
     "avatarLg": 64,
+    "avatarXl": 80,
     "focusRing": 2
   },
   "radius": {

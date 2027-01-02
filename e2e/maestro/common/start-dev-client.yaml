@@ -11,8 +11,13 @@ appId: app.cousj.dev
     when:
       platform: Android
     commands:
+      # Cleared and started apart, with a pause: launchApp with clearState starts the app about 1 s after the wipe,
+      # just when Android gives up removing the old task and kills every process of the app (run 53192842703).
+      - stopApp
+      - clearState
+      - runScript: pause.js
       - launchApp:
-          clearState: true
+          clearState: false
           permissions:
             location: deny
 - runFlow:

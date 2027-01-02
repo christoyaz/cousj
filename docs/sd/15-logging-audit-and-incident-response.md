@@ -33,13 +33,13 @@ The design's test that searches all logs for e-mails, tokens and coordinates aft
 Limits:
 
 - The chain is tamper-evident against edits of some rows. It is not proof against someone with full database ownership rewriting all of it: no checkpoint hash is kept outside the database.
-- Nothing runs the verification on a schedule.
+- The nightly retention job runs the verification before it removes audit rows older than 12 months, and removes none if the chain is broken (`private.purge_audit_log`, migration `20261225357500`). No separate alert reports a broken chain.
 - The console's `/audit` page reads the trail through `admin_list_audit` (`apps/console/src/pages/audit/AuditPage.tsx`), and a report shows its own newest rows (`admin_entity_audit`). There is no export.
 
 ## Monitoring
 
 - `ops-health` function: database reachable, notification backlog, stale jobs, backup age and disk use, and the map router when configured. Token-protected (`supabase/functions/ops-health/`).
-- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it; no run is recorded here.
+- `uptime-probe` workflow: every two hours, host reachability and certificate dates; a failed run e-mails the maintainer. It runs only when the repository variables enable it; it has run against staging (for example [run 53149968031](https://github.com/christoyaz/cousj/actions/runs/53149968031), 1 Jan 2027, passed).
 - Nightly `core-invariants` job: compares seat counts and bookings and alerts administrators.
 - Hourly `export-sweep` records `files_overdue` if an export file outlives its life.
 - Not built: log-based alerting, rate-limit abuse alerts, a staff alert for a failed wallet check.

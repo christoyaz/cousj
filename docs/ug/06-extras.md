@@ -4,7 +4,7 @@
 
 The extras are seven optional features that come after the core loop. Each one is finished and tested on its own, one at a time, and each is behind its own switch that stays **off** until its checks pass. A chapter section tells a member how to use an extra. An extra that is not shipped has no section here, except car details, the cost share, ratings, the Emergency screen, the test wallet and the comforts, described below ahead of their checks.
 
-> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), the cost share and **Your impact**, ratings, the Emergency screen and the **See live traffic** button. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet (section 6.6) is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; sections 6.1, 6.3, 6.6 and 6.7 on 28 Dec; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
+> **Status.** On `main` on Mon 28 Dec 2026, **no extra is switched on**, so you see none of them. Parts of some are built behind their switch: cars (not the profile photo), the cost share and **Your impact**, ratings, the Emergency screen and the **See live traffic** button. A switch for each kind of notification is built too. Most comforts are built behind their switches (section 6.7); instant booking is not finished, and the test wallet (section 6.6) is partly built. None has been tried on a phone as part of this guide. The table below is only a map of what each extra is meant to add, from the design, so you know what is coming. Details may change. Sections 6.4 (ratings) and 6.5 (Emergency) were written on 27 Dec 2026 from the code and its English strings; sections 6.1, 6.3, 6.6 and 6.7 on 28 Dec; section 6.2 on 1 Jan 2027; the others are written when their extra passes its mini-gate (B109 checks the whole chapter).
 
 ## What is planned
 
@@ -24,6 +24,12 @@ Not switched on, and not tried on a phone. Written on Mon 28 Dec 2026 from the c
 
 - **Your cars.** **My cars** on your Profile holds up to 3 cars: model (or a category if yours is not listed), year, colour and plate. One is the default.
 - **Who sees the car.** People on your ride, and someone whose request is waiting, see the colour and model. Once prices are on, "How is this calculated?" also shows the make, model and year to a member looking at the trip. Your full plate is shown to passengers with a confirmed seat, until one hour after the trip, and is in the trip details you or they choose to share. Moderators see it masked.
+
+## 6.2 Live traffic button (switched off)
+
+Not switched on, and not tried on a phone. Written on Fri 1 Jan 2027 from the code and its English strings.
+
+On the trip day, **See live traffic** sits under "Estimate without live traffic", for the driver and the passenger, while that line shows (a passenger whose times include traffic does not see it). It opens Google Maps with its traffic layer on the trip's campus, outside CoUSJ. CoUSJ's own map shows no traffic, and no time shown in CoUSJ changes.
 
 ## 6.3 Cost share and Your impact (switched off)
 

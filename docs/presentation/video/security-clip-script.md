@@ -26,5 +26,10 @@ End card: "Nine refused, each next to the request that is allowed."
 
 ## Before recording
 
+- The attack list in `tools/security/demo-attacks.ts` has since grown: it also tries
+  the statistics, place search and notification switches, added after the last dated run
+  (`evidence/security/g-x4-attacks-2026-12-28.md`: nine refused, two NOT BUILT). Run it again and add a row for each
+  new line, or say in the clip that it shows a selection.
+
 - One full run of `security/demo-attacks.sh` whose output matches the table.
 - `pnpm security:all` summary: the command exists; add the closing shot only when a run passes.

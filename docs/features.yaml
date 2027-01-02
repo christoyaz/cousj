@@ -13,7 +13,8 @@
 # - settings: app_settings keys of 03 §1.6 (grouped on C09 and C10 by 06 §9.9 and §9.10), plus the
 #   keys a step card takes from another owner (index §5.10: 01 §6.1 C4, 04 §9, 06 §9.10, 08 §9, §14.2).
 # - notifications: the event types of 03 §3.20 (members) and 06 §12 (staff).
-# - flows: the Maestro ids of 05 §19.2 and the Playwright specs of 06 §13.3.
+# - flows: the Maestro ids of 05 §19.2 and the Playwright specs of 06 §13.3. Only a flow or spec that is on main is
+#   listed; a few have no id in those sections (find-weekly, ios-about, the specs named after console pages).
 # - rcm: rows of docs/rcm.yaml. 09 §9.2 maps the brief's six functions F1-F6 to cards; they resolve
 #   to research 01 §1.3's rows as index §8 words them: F1 = F-01; F2 = F-02, F-03, F-04;
 #   F3 = F-05, F-06; F4 = F-07, F-08, F-09; F5 = F-10; F6 = F-11, F-12. Other brief rows come from
@@ -25,7 +26,9 @@
 #   inventory and of security/rpc-matrix.yaml; another name is refused. The tables are the main ones, curated
 #   by hand: no check proves a list complete. Shared plumbing (rate limits,
 #   idempotency keys, the notification and audit writes every change makes) is mostly left out.
-# - status: designed for all 32 cards at B01b (BUILD-STEPS.md B01).
+# - status: the wording of docs/fs/_template.md. `shipped` = built into the app or console on main (not a
+#   release, and not a claim that a phone ran it); an extra whose switch is off is `designed, behind a flag,
+#   not enabled`. Parts still missing are stated on the card. Every card read `designed` from B01b until Fri 1 Jan 2027.
 version: 1
 features:
   # Members, core: FS-01 to FS-17 (09 §9.2).
@@ -61,7 +64,7 @@ features:
         public.consents,
       ]
     rpcs: [get_public_config, get_my_account_state]
-    status: designed
+    status: shipped
 
   - id: FS-02
     slug: first-run-18-plus-charter-driver-attestation
@@ -69,8 +72,7 @@ features:
     group: members-core
     actors: [member, driver]
     steps: [B24]
-    # TODO(docs): first run's "About you" page (faculty and campus, index S0-141) has no M-id in 05 §3.2.
-    screens: [M06, M08]
+    screens: [M06, M06b, M08]
     console: []
     settings: [limits.consents_per_day] # 08 §14.2 (B24)
     notifications: [] # none in 03 §3.20
@@ -98,7 +100,7 @@ features:
         list_faculties,
         update_my_profile,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-03
     slug: profile-person-card-and-the-verified-mark
@@ -123,7 +125,7 @@ features:
       ]
     rpcs:
       [get_my_profile, update_my_profile, update_my_preferences, get_person_card, list_faculties]
-    status: designed
+    status: shipped
 
   - id: FS-04
     slug: publish-a-one-day-trip
@@ -173,7 +175,7 @@ features:
         svc.read_route,
         svc.store_route,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-05
     slug: repeating-trips
@@ -208,7 +210,7 @@ features:
         skip_series_date,
         restore_series_date,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-06
     slug: where-to-search-and-ranked-results
@@ -260,7 +262,7 @@ features:
         set_my_home_point,
         svc.refine_context,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-07
     slug: trip-detail-and-the-request
@@ -290,7 +292,7 @@ features:
         private.pickup_codes,
       ]
     rpcs: [get_trip, get_person_card, create_ride_request, withdraw_ride_request, get_ride_request]
-    status: designed
+    status: shipped
 
   - id: FS-08
     slug: passenger-pins-and-invites
@@ -338,7 +340,7 @@ features:
         svc.invite_quote_context,
         svc.store_route_quote,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-09
     slug: accept-decline-stops-and-warnings
@@ -381,7 +383,7 @@ features:
         svc.insert_quote_context,
         svc.store_route_quote,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-10
     slug: notifications-inbox-push-and-reminders
@@ -411,7 +413,7 @@ features:
         svc.push_receipts_due,
         svc.prune_push_token,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-11
     slug: one-to-one-chat
@@ -434,7 +436,7 @@ features:
     rcm: [F-10, S-10, S-11, ADD-DOC-FEAT]
     tables: [public.conversations, public.messages]
     rpcs: [list_conversations, list_messages, send_message, mark_conversation_read]
-    status: designed
+    status: shipped
 
   - id: FS-12
     slug: my-trips-edits-and-cancellations
@@ -492,7 +494,7 @@ features:
         svc.edit_quote_context,
         svc.store_edit_quote,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-13
     slug: weekly-bookings
@@ -504,7 +506,7 @@ features:
     # through M31's scope choice.
     screens: [M12, M22, M27, M31]
     console: []
-    settings: [] # TODO(docs): 03 §1.6 names no core key for the weekly renewal (series.* are X6's).
+    settings: [] # none: 03 §1.6 names no core key for the weekly renewal (series.* belong to X6)
     notifications:
       [
         booking.renewed,
@@ -513,7 +515,7 @@ features:
         series_booking.week_skipped,
         series_booking.ended,
       ]
-    flows: [] # TODO(docs): B37's "every Monday" Maestro path has no id in 05 §19.2.
+    flows: [find-weekly] # e2e/maestro/find/weekly-*.yaml; 05 §19.2 gives it no id
     rcm: [F-07, F-08, F-09, O-12, ADD-DOC-FEAT]
     tables:
       [
@@ -531,7 +533,7 @@ features:
         end_series_booking,
         list_my_trips,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-14
     # 09 §9.2 adds "(live parts since S0-58)" to this title; the slug keeps only its first words.
@@ -605,7 +607,7 @@ features:
         get_navigation_stops,
         get_trip_wrap_up,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-15
     slug: report-and-block
@@ -639,7 +641,7 @@ features:
         list_blocked_users,
         get_block_effects,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-16
     slug: privacy-centre-consents-export-deletion
@@ -684,7 +686,7 @@ features:
         svc.export_sweep_keep,
         svc.delete_account,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-17
     slug: help-about-and-the-faq
@@ -696,12 +698,12 @@ features:
     console: []
     settings: [support.contact_email]
     notifications: [] # none in 03 §3.20
-    flows: [] # TODO(docs): 05 §19.2 names no flow for settings, help, about or the FAQ.
+    flows: [ios-about] # opens About (B06); only the look picture flow opens Settings and Help, and 05 §19.2 names none
     # M-07: research 01 §1.8 gives the app's About screen (M66b) as the evidence for the authors' credit.
     rcm: [M-07, ADD-DOC-FEAT]
     tables: [public.legal_documents, public.app_settings]
     rpcs: [get_public_config, get_legal_document]
-    status: designed
+    status: shipped
 
   # Console, core: FS-18 to FS-25 (09 §9.2).
 
@@ -715,7 +717,7 @@ features:
     console: [C01]
     settings: [] # none in 03 §1.6; MFA is the GUC app.staff_mfa_required (B19), not an app_settings key
     notifications: [] # none in 03 §3.20 or 06 §12
-    flows: [auth.spec]
+    flows: [sign-in-edges.spec, sign-out.spec]
     rcm: [O-07, ADD-AUTH, ADD-DOC-FEAT]
     tables:
       [
@@ -726,7 +728,7 @@ features:
         private.audit_log,
       ]
     rpcs: [admin_whoami, admin_session_start]
-    status: designed
+    status: shipped
 
   - id: FS-19
     slug: audit-log
@@ -742,7 +744,7 @@ features:
     rcm: [O-07, ADD-DOC-FEAT]
     tables: [private.audit_log, private.audit_checkpoints, private.audit_bridges, public.profiles]
     rpcs: [admin_list_audit, admin_entity_audit]
-    status: designed
+    status: shipped
 
   - id: FS-20
     slug: reports-and-moderation
@@ -797,7 +799,7 @@ features:
         admin_sanction_departed,
         admin_lift_departed_ban,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-21
     slug: users-staff-and-roles
@@ -809,7 +811,7 @@ features:
     console: [C05, C06]
     settings: [] # none in 03 §1.6
     notifications: [staff.admin_granted]
-    flows: [users-staff.spec]
+    flows: [users.spec, staff.spec]
     # S-03: 06 §1.1 meets the brief's role clause with the two staff roles managed here.
     rcm: [S-03, ADD-DOC-FEAT]
     tables:
@@ -825,7 +827,7 @@ features:
       ]
     rpcs:
       [admin_search_users, admin_get_user, admin_list_staff, admin_grant_role, admin_revoke_role]
-    status: designed
+    status: shipped
 
   - id: FS-22
     slug: contests
@@ -839,7 +841,7 @@ features:
     settings: [contest.window, moderation.contest_target_h]
     notifications: [staff.contest_new, contest.resolved]
     flows: [contests.spec]
-    rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the contests.
+    rcm: [ADD-DOC-FEAT] # no brief row of research 01 §1 names the contests
     tables:
       [
         public.disputes,
@@ -850,7 +852,7 @@ features:
         private.audit_log,
       ]
     rpcs: [admin_list_disputes, admin_get_dispute, admin_resolve_dispute]
-    status: designed
+    status: shipped
 
   - id: FS-23
     slug: campuses-places-and-calendar
@@ -863,7 +865,7 @@ features:
     console: [C07, C08]
     settings: [] # none in 03 §1.6
     notifications: [trip.holiday_prompt]
-    flows: [config.spec]
+    flows: [campuses.spec, campus-form.spec, calendar.spec]
     rcm: [O-12, O-13, ADD-DOC-FEAT]
     tables:
       [
@@ -884,7 +886,7 @@ features:
         admin_upsert_holiday,
         admin_delete_holiday,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-24
     slug: rules-app-settings-and-feature-flags
@@ -923,8 +925,8 @@ features:
       - features.offline_card
       - features.admin_stats
     notifications: [] # none in 03 §3.20 or 06 §12
-    flows: [config.spec]
-    rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the rules and settings pages.
+    flows: [settings.spec]
+    rcm: [ADD-DOC-FEAT] # no brief row of research 01 §1 names the rules and settings pages
     tables: [public.app_settings, public.faculties, public.legal_documents, private.audit_log]
     rpcs:
       [
@@ -936,7 +938,7 @@ features:
         admin_list_legal_documents,
         admin_publish_legal_document,
       ]
-    status: designed
+    status: shipped
 
   - id: FS-25
     slug: overview
@@ -948,8 +950,8 @@ features:
     console: [C02]
     settings: [] # none in 03 §1.6
     notifications: [] # none in 03 §3.20 or 06 §12
-    flows: [] # TODO(docs): 06 §13.3 names no Playwright spec for C02, which B46 checks with Playwright.
-    rcm: [ADD-DOC-FEAT] # TODO(docs): no brief row of research 01 §1 names the overview.
+    flows: [overview.spec]
+    rcm: [ADD-DOC-FEAT] # no brief row of research 01 §1 names the overview
     tables:
       [
         public.campuses,
@@ -962,7 +964,7 @@ features:
         public.app_settings,
       ]
     rpcs: [admin_overview, admin_list_search_flags]
-    status: designed
+    status: shipped
 
   # Extras: FS-26 to FS-32 (09 §9.2), each behind its flag until its mini-gate (BUILD-STEPS.md §0).
 
@@ -995,7 +997,7 @@ features:
         svc.photo_sweep_done,
         admin_remove_content,
       ]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-27
     # 09 §9.2: "the traffic provider; live location and arrival moved to FS-14, S0-58".
@@ -1012,9 +1014,7 @@ features:
     # is only the See live traffic button (05 M36).
     settings: [traffic.provider, traffic.monthly_cap, features.live_traffic]
     notifications: [] # none in 03 §3.20 or 06 §12
-    # config.spec covers 06 §9.10, which holds the traffic provider group.
-    # TODO(docs): no flow id covers C02's quota tile or B64's fallback with the key removed.
-    flows: [config.spec]
+    flows: [] # none: no flow or spec covers X2; LiveTrafficLink.test.tsx tests the button
     rcm: [O-00, C-08, C-09, ADD-DOC-FEAT]
     tables: [public.trips, public.trip_stops, private.route_quotes, private.route_cache]
     rpcs:
@@ -1024,7 +1024,7 @@ features:
         svc.store_recompute_quote,
         svc.apply_route_recompute,
       ]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-28
     slug: x3-fair-pricing-and-impact-usj
@@ -1032,8 +1032,8 @@ features:
     group: extras
     actors: [driver, passenger, member, moderator, admin, system]
     steps: [B68, B69, B70, B71, B72, B73]
-    # M15 holds "Your impact" (S0-130). TODO(docs): the Impact page it opens has no M-id in 05 §3.2.
-    screens: [M57, M11, M15, M19, M23, M26, M27, M29]
+    # M15 holds "Your impact" (S0-130); M15b is the Impact page it opens (05 §5).
+    screens: [M57, M11, M15, M15b, M19, M23, M26, M27, M29]
     console: [C02, C12, C13, C14]
     settings:
       [
@@ -1084,7 +1084,7 @@ features:
         svc.ingest_fuel_price,
         svc.fuel_fetch_failed,
       ]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-29
     slug: x4-ratings-and-reliability-counts
@@ -1101,11 +1101,11 @@ features:
       - ratings.prompt_after_arrival
       - reliability.window
     notifications: [rating.requested, rating.revealed]
-    flows: [e4-01] # TODO(docs): 06 §13.3 names no Playwright spec for X4's console parts (B76).
+    flows: [e4-01] # no Playwright spec covers X4's console parts (B76)
     rcm: [O-04, O-05, ADD-DOC-FEAT]
     tables: [public.ratings, public.reliability_events, public.bookings, public.profile_private]
     rpcs: [submit_rating, list_pending_ratings, get_my_rating_summary, get_person_card]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-30
     slug: x5-emergency
@@ -1117,12 +1117,11 @@ features:
     console: [C03, C10]
     settings: [features.urgence, urgence.numbers]
     notifications: [] # none in 03 §3.20 or 06 §12
-    # config.spec covers 06 §9.10, which holds the emergency numbers group.
-    flows: [e5-01, config.spec]
+    flows: [e5-01]
     rcm: [O-00, ADD-DOC-FEAT]
     tables: [public.app_settings, public.trips, public.bookings, public.campuses]
     rpcs: [get_trip_share_card]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-31
     slug: x6-wallet-in-test-mode
@@ -1186,7 +1185,7 @@ features:
       - booking.renewal_needs_funds
       - staff.release_blocked
       - staff.wallet_invariants_red
-    flows: [e6-01, e6-02, e6-03, wallet.spec]
+    flows: [] # none: no Maestro flow or Playwright spec for the wallet is on main (unit and database tests only)
     rcm: [O-00, ADD-DOC-FEAT]
     tables:
       [
@@ -1197,7 +1196,7 @@ features:
         public.bookings,
       ]
     rpcs: [get_wallet_summary, list_wallet_holds, list_wallet_history, admin_set_wallet_enabled]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
 
   - id: FS-32
     # 09 §9.2: "one section per comfort" (B90 to B96).
@@ -1217,8 +1216,8 @@ features:
       - features.offline_card
       - features.admin_stats
     notifications: [saved_search.match]
-    # config.spec covers 06 §9.7 and §9.10 (landmarks, the comfort flags); stats.spec covers C14.
-    flows: [e7-01, e7-02, e7-03, config.spec, stats.spec]
+    # stats.spec covers C14.
+    flows: [e7-01, stats.spec] # no flow on main covers the other comforts
     # F-05 (saved searches) and F-11 (choosing which notifications) from research 01 §1.3's text.
     rcm: [F-05, F-11, O-00, ADD-DOC-FEAT]
     tables:
@@ -1249,4 +1248,4 @@ features:
         search_places,
         admin_stats,
       ]
-    status: designed
+    status: 'designed, behind a flag, not enabled'
