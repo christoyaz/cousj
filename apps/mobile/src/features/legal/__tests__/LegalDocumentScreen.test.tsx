@@ -54,8 +54,8 @@ describe('LegalDocumentScreen: M66', () => {
 
   it('shows the member the number of the version the server publishes, not its id', async () => {
     const document = {
-      ...(READY as Extract<LegalDocumentState, { status: 'ready' }>).document,
-      version: 'privacy_notice@v4',
+      ...READY.document,
+      version: 'privacy@v4',
     };
     await renderScreen({ status: 'ready', document }).rendered;
     expect(screen.getByText('Version 4 · published 5 Oct 2026')).toBeOnTheScreen();
