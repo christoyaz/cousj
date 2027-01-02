@@ -105,7 +105,7 @@ Format assumed until USJ says otherwise (AT-7): a 10-minute pitch, a 5-minute li
 
 **Slide:** app and console → secure edge → backend → database; one code base; campuses are configuration.
 
-**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase, built on PostgreSQL, the database USJ recommends, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December, as we saw on our own phone, sign-in to the test server and a push notification worked.
+**Say:** One code base serves Android and iOS, and staff have a web console. The backend is Supabase, built on PostgreSQL, the database USJ recommends, and USJ can host it itself. Opening or closing a campus is a setting, not new code. What have we run? A chained flow of the demo passed on an Android emulator on 27 December. On an iPhone simulator, each of our four signed-in flows passed on 28 December, though not all in one run. And on 30 December we tried sign-in to the test server and a push notification on our own Android phone.
 
 **Source:**
 
