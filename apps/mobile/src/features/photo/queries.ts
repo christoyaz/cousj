@@ -37,28 +37,27 @@ export function usePhotoLink(owner: PhotoOwner | null): string | null {
 
   useEffect(() => {
     if (key === null) return;
-    const kept = links.get(key);
-    if (kept !== undefined && kept.until > Date.now()) {
-      setGot({ key, url: kept.url });
-      return;
-    }
-    setGot(null);
     const controller = new AbortController();
     let live = true;
     const whose: PhotoOwner =
       memberId === undefined
         ? { tripId: tripId ?? '' }
         : { memberId, ...(tripId === undefined ? {} : { tripId }) };
-    void withinLimit((signal) => getPhotoLink(getSupabase(), whose, signal), controller).then(
-      (result) => {
-        if (!live || result.error !== null) return;
-        links.set(key, {
-          url: result.data.url,
-          until: Date.parse(result.data.expiresAt) - EARLY_MS,
-        });
-        setGot({ key, url: result.data.url });
-      },
-    );
+    const read = async (): Promise<string | null> => {
+      const kept = links.get(key);
+      if (kept !== undefined && kept.until > Date.now()) return kept.url;
+      const result = await withinLimit(
+        (signal) => getPhotoLink(getSupabase(), whose, signal),
+        controller,
+      );
+      if (result.error !== null) return null;
+      const until = Date.parse(result.data.expiresAt) - EARLY_MS;
+      links.set(key, { url: result.data.url, until });
+      return result.data.url;
+    };
+    void read().then((url) => {
+      if (live) setGot(url === null ? null : { key, url });
+    });
     return () => {
       live = false;
       controller.abort();
@@ -73,8 +72,8 @@ export type PhotoOutcome = 'saved' | 'removed' | 'cancelled' | 'failed';
 export interface PhotoWrites {
   busy: boolean;
   error: AppError | null;
-  choose(): Promise<PhotoOutcome>;
-  remove(): Promise<PhotoOutcome>;
+  choose: () => Promise<PhotoOutcome>;
+  remove: () => Promise<PhotoOutcome>;
 }
 
 const UNKNOWN: AppError = { code: 'unknown', params: {} };

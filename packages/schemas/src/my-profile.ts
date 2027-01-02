@@ -29,6 +29,8 @@ export interface MyProfile {
   /** The member's own campus (S0-124), only ever returned to the member; null until it picks one. */
   homeCampusId: string | null;
   isDemo: boolean;
+  /** A photo exists and features.photos is on (B58); its link comes from get-media-url. */
+  hasPhoto: boolean;
 }
 
 // The identity row's own check (identity_links.email, B09): one @, no space; the server holds the real rule.
@@ -43,6 +45,8 @@ const schema = z.object({
   faculty: z.object({ code: z.string().min(1), name: z.string().min(1) }).nullable(),
   home_campus_id: z.uuid().nullable(),
   is_demo: z.boolean(),
+  // Absent from a server older than B58's migration: no photo.
+  has_photo: z.boolean().optional(),
 });
 
 /** Never throws; null when the answer is malformed. */
@@ -59,5 +63,6 @@ export function parseMyProfile(answer: unknown): MyProfile | null {
     faculty: d.faculty === null ? null : { code: d.faculty.code, name: d.faculty.name },
     homeCampusId: d.home_campus_id,
     isDemo: d.is_demo,
+    hasPhoto: d.has_photo ?? false,
   };
 }

@@ -10,6 +10,7 @@ export type FeatureName =
   | 'live_traffic'
   | 'notification_preferences'
   | 'offline_card'
+  | 'photos'
   | 'place_search'
   | 'pricing'
   | 'vehicles'

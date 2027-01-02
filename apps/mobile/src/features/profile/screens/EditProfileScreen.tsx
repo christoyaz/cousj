@@ -8,7 +8,7 @@
 // shown on the profile and the person card only. The Home row and its heading are drawn only when the caller
 // gives `onEditHome`: no home pin is stored yet, and M17 has no purpose for it. Campus is the same kind of
 // field (required too; only the member sees it). The Car row
-// (X1, S0-129) is drawn only with `onEditCar`; Change photo waits (decisions log, B26).
+// (X1, S0-129) is drawn only with `onEditCar`, and Change photo (→ M45) only with `onChangePhoto`.
 import { tokens } from '@cousj/design-tokens';
 import { ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -64,6 +64,10 @@ export interface EditProfileScreenProps {
   faculty?: FacultyChoice;
   /** The home campus, its `code` the campus id. Left out: no Campus section. */
   campus?: FacultyChoice;
+  /** The member's own photo's link; none shows the initials. */
+  photoUri?: string | null;
+  /** Opens M45's sheet. Left out: no Change photo (the extra is off). */
+  onChangePhoto?: () => void;
 }
 
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
@@ -184,13 +188,23 @@ export function EditProfileScreen({
   onEditCar,
   faculty,
   campus,
+  photoUri = null,
+  onChangePhoto,
 }: EditProfileScreenProps) {
   const theme = useAppTheme();
   const { t } = useTranslation();
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: theme.space['6'] }}>
       <View style={{ alignItems: 'center', paddingTop: theme.space['4'] }}>
-        <Avatar name={fullName} size="lg" />
+        <Avatar name={fullName} size="lg" uri={photoUri} />
+        {onChangePhoto === undefined ? null : (
+          <AppButton
+            variant="text"
+            label={t('profile.photo.change')}
+            onPress={onChangePhoto}
+            testID="profile-edit-photo"
+          />
+        )}
       </View>
       <SectionTitle title={t('profile.edit.fromUsj')} />
       <ReadOnlyField label={t('profile.edit.field.fullName')} value={fullName} />

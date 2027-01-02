@@ -54,6 +54,7 @@ const MAYA: MyProfile = {
   faculty: { code: 'FTEST', name: 'Faculty of Testing' },
   homeCampusId: null,
   isDemo: false,
+  hasPhoto: false,
 };
 
 function Stub() {

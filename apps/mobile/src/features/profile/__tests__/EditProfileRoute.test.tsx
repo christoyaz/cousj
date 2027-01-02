@@ -69,7 +69,7 @@ let mockFaculties: FacultiesQuery = { status: 'ready', faculties: FACULTIES };
 let mockSave: SaveMyProfile = { busy: false, error: null, save: jest.fn() };
 const mockPhotoChanged = jest.fn();
 jest.mock('../queries', () => ({
-  profilePhotoChanged: (...args: unknown[]) => mockPhotoChanged(...args),
+  profilePhotoChanged: (...args: unknown[]) => mockPhotoChanged(...args) as unknown,
   useMyProfile: (): MyProfileQuery => ({ state: mockProfile, retry: mockRetryProfile }),
   useSaveMyProfile: () => mockSave,
 }));

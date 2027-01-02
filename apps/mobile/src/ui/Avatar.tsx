@@ -1,12 +1,14 @@
 // Avatar (07 §5.13, 05 §4.6): Paper's Avatar.Text, the initials of a member's full name in the navy ink on
 // the navy tint (primaryContainer / onPrimaryContainer), 32, 40, 64 or 80 dp (M15's header). It always sits beside the name,
-// so the screen reader skips it. The photo of X1 (Avatar.Image, the initials as its fallback) comes with X1.
+// so the screen reader skips it. A photo (X1, `uri`: a link of get-media-url) takes the same circle, with the
+// initials as its fallback when it cannot be read.
 // The circle keeps its size at every text size and the full name beside it grows, so the initials keep
 // their 100 % size (a cap of 1) on the circle's own line height: at Android 200 % Paper's label grew to the
 // circle's width and was cut to "K…" (B05b large text). A cap of 1 is below 05 §14's ≥ 2, so it was the
 // student's to decide: kept on Wed 9 Dec 2026, and 07 §3.3 and 05 §14 now list it (decisions log Tue 1 Dec
 // 2026).
 import { tokens } from '@cousj/design-tokens';
+import { useState } from 'react';
 import { Platform } from 'react-native';
 import { Avatar as PaperAvatar } from 'react-native-paper';
 import { platformFace } from '../theme/android-medium';
@@ -52,16 +54,38 @@ export interface AvatarProps {
   size?: keyof typeof SIZE;
   /** Grey, for a row that can only be read (M14's Past). */
   muted?: boolean;
+  /** The photo's link; none, or one that fails, shows the initials. */
+  uri?: string | null;
   testID?: string;
 }
 
-export function Avatar({ name, size = 'md', muted = false, testID = 'avatar' }: AvatarProps) {
+export function Avatar({
+  name,
+  size = 'md',
+  muted = false,
+  uri = null,
+  testID = 'avatar',
+}: AvatarProps) {
   const theme = useAppTheme();
+  // The link that failed, so that a new link is tried again.
+  const [broken, setBroken] = useState<string | null>(null);
   // The chat list's row circle is 48 dp, which has no size token of its own (M14).
   const dp = theme.size[SIZE[size]] + (size === 'row' ? theme.space['2'] : 0);
   const { fontSize } = tokens.font.role[INITIALS[size]].android;
   // Medium initials on Android only (issue 1418, system-1); iOS keeps Paper's regular weight.
   const medium = Platform.OS === 'ios' ? undefined : platformFace({ fontWeight: '500' }, 'android');
+  if (uri !== null && uri !== broken) {
+    return (
+      <PaperAvatar.Image
+        source={{ uri }}
+        size={dp}
+        style={{ backgroundColor: theme.colors.primaryContainer }}
+        onError={() => setBroken(uri)}
+        testID={`${testID}-photo`}
+        {...hiddenFromAccessibility}
+      />
+    );
+  }
   return (
     <PaperAvatar.Text
       label={initials(name)}

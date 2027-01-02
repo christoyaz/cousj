@@ -36,6 +36,7 @@ const profile = {
   faculty: { code: 'FTEST', name: 'Faculty of Testing' },
   homeCampusId: 'a2800000-0000-4000-8000-000000000001',
   isDemo: false,
+  hasPhoto: false,
 };
 
 type Answer = { data: unknown; error: unknown; status: number };

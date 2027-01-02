@@ -101,6 +101,11 @@ async function withinLimit(
 /** The mounted useMyProfile hooks, each told of a saved profile. */
 const savedListeners = new Set<(profile: MyProfile) => void>();
 
+/** A photo was saved or removed (M45): every mounted useMyProfile shows it without reading again. */
+export function profilePhotoChanged(profile: MyProfile, hasPhoto: boolean): void {
+  for (const listener of savedListeners) listener({ ...profile, hasPhoto });
+}
+
 /** The member's own profile (M15, M44). The app's client when `client` is left out. */
 export function useMyProfile(client?: MyProfileClient): MyProfileQuery {
   const [state, setState] = useState<MyProfileState>({ kind: 'loading' });

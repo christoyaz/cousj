@@ -211,6 +211,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         resizeMode: 'contain',
       },
     ],
+    // The profile photo (B58; 05 M45; ADR 0036): the system's photo picker only. No camera, no microphone and no
+    // photo-library permission is declared or asked.
+    [
+      'expo-image-picker',
+      { photosPermission: false, cameraPermission: false, microphonePermission: false },
+    ],
     // MapLibre React Native 11.4.0 (ADR 0015): its library manifest brings foreground location, fine and
     // coarse (Q8b); its default location engine, no Google Play Services.
     '@maplibre/maplibre-react-native',

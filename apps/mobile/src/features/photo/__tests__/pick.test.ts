@@ -4,7 +4,7 @@ import { pickPhoto } from '../pick';
 
 const mockLaunch = jest.fn();
 jest.mock('expo-image-picker', () => ({
-  launchImageLibraryAsync: (options: unknown) => mockLaunch(options),
+  launchImageLibraryAsync: (options: unknown) => mockLaunch(options) as unknown,
 }));
 
 const mockSteps: unknown[][] = [];

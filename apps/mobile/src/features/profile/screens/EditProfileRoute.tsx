@@ -15,15 +15,17 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
 import { errorText } from '../../../lib/errors';
+import { useFeatureFlag } from '../../../lib/feature-flags';
 import { takePinResult } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
 import { ActionBar, AppIconButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { OfflineNotice } from '../../connection';
+import { PhotoSheet, usePhotoLink, usePhotoWrites, type PhotoOutcome } from '../../photo';
 import { setPinStart, useMyHomePoint } from '../../pin';
 import { carName, CATEGORY_KEYS, COLOUR_KEYS, useMyVehicles } from '../../vehicles';
 import { useFaculties } from '../profile-reads-queries';
-import { useMyProfile, useSaveMyProfile, type MyProfile } from '../queries';
+import { profilePhotoChanged, useMyProfile, useSaveMyProfile, type MyProfile } from '../queries';
 import { EditProfileScreen, type FacultyChoice } from './EditProfileScreen';
 
 /** The reference errors.unknown shows: this screen's id, until a request id exists (05 §4.4). */
@@ -125,6 +127,23 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
     campus = { status: 'loading' };
   }
 
+  // The photo (B58; M45): its own write, apart from Save.
+  const photos = useFeatureFlag('photos').state === 'on';
+  const photoUri = usePhotoLink(photos && profile.hasPhoto ? { memberId: profile.id } : null);
+  const photo = usePhotoWrites();
+  const [sheet, setSheet] = useState(false);
+  const [photoDone, setPhotoDone] = useState<'saved' | 'removed' | null>(null);
+  const onPhoto = (write: () => Promise<PhotoOutcome>) => {
+    setPhotoDone(null);
+    void write().then((outcome) => {
+      if (outcome !== 'saved' && outcome !== 'removed') return;
+      setSheet(false);
+      setPhotoDone(outcome);
+      profilePhotoChanged(profile, outcome === 'saved');
+    });
+  };
+  const photoRefusal = photo.error === null ? null : errorText(photo.error, REF);
+
   const changed = selected !== current || campusId !== profile.homeCampusId;
 
   const onSave = () => {
@@ -155,6 +174,15 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
                   });
                 }
           }
+          photoUri={photoUri}
+          onChangePhoto={
+            photos
+              ? () => {
+                  setPhotoDone(null);
+                  setSheet(true);
+                }
+              : undefined
+          }
           carLabel={carLabel}
           onEditCar={cars.status === 'ready' ? () => router.push('/profile/vehicles') : undefined}
           onRemoveHome={
@@ -183,8 +211,30 @@ function EditForm({ profile, goBack }: { profile: MyProfile; goBack: () => void 
             onDismiss={() => setHomeFailed(false)}
             testID="profile-edit-home-failed"
           />
+          <AppSnackbar
+            visible={photoDone !== null}
+            message={
+              photoDone === null
+                ? ''
+                : photoDone === 'saved'
+                  ? t('profile.photo.saved')
+                  : t('profile.photo.removed')
+            }
+            onDismiss={() => setPhotoDone(null)}
+            testID="profile-edit-photo-done"
+          />
         </View>
       </View>
+      <PhotoSheet
+        visible={sheet}
+        onDismiss={() => setSheet(false)}
+        hasPhoto={profile.hasPhoto}
+        busy={photo.busy}
+        disabled={offline}
+        error={photoRefusal === null ? null : t(photoRefusal.key, photoRefusal.params)}
+        onChoose={() => onPhoto(photo.choose)}
+        onRemove={() => onPhoto(photo.remove)}
+      />
       <ActionBar
         primary={{
           label: t('profile.edit.save'),

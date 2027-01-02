@@ -7,14 +7,14 @@ const mockUpload = jest.fn();
 const mockRemove = jest.fn();
 const mockLink = jest.fn();
 jest.mock('@cousj/api-client', () => ({
-  uploadPhoto: (...args: unknown[]) => mockUpload(...args),
-  removePhoto: (...args: unknown[]) => mockRemove(...args),
-  getPhotoLink: (...args: unknown[]) => mockLink(...args),
+  uploadPhoto: (...args: unknown[]) => mockUpload(...args) as unknown,
+  removePhoto: (...args: unknown[]) => mockRemove(...args) as unknown,
+  getPhotoLink: (...args: unknown[]) => mockLink(...args) as unknown,
 }));
 jest.mock('../../../lib/supabase', () => ({ getSupabase: () => 'client' }));
 
 const mockPick = jest.fn();
-jest.mock('../pick', () => ({ pickPhoto: () => mockPick() }));
+jest.mock('../pick', () => ({ pickPhoto: () => mockPick() as unknown }));
 
 const ok = { data: true, error: null };
 const part = { name: 'avatar.jpg' };
@@ -95,8 +95,9 @@ it('reads a link once while it lasts, and again after a change', async () => {
   const second = await renderHook(() => usePhotoLink(ME));
   expect(second.result.current).toBe('https://x.test/1');
   expect(mockLink).toHaveBeenCalledTimes(1);
-  await act(async () => {
+  await act(() => {
     forgetPhotoLinks();
+    return Promise.resolve();
   });
   expect(mockLink.mock.calls.length).toBeGreaterThan(1);
 });
