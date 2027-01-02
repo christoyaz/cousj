@@ -1,6 +1,6 @@
 // Takes the screenshots of the administrator guide from the demo seed (supabase/seed, fictitious personas only):
 // signed in as the seeded moderator and admin. Run by `pnpm docs:screenshots`, which resets the demo data first. It
-// takes one report (as the moderator) and switches the Stats page on; every other dialog is photographed and closed.
+// takes one report (as the moderator) and switches the Stats page and the car reviews page on; every other dialog is photographed and closed.
 import type { Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { signInAsStaff } from '../e2e-stack/totp-sign-in';
@@ -30,6 +30,8 @@ async function visit(page: Page, key: string, name: string) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('main').getByText(/^Loading/)).toHaveCount(0);
+  // A page that could not be read must not become a picture.
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await shoot(page, name);
 }
 
@@ -108,6 +110,10 @@ test('the moderator’s pages: overview, reports, contests and members', async (
   await section(page, 'console.campuses.title').click();
   await expect(page.getByRole('main').getByRole('table')).toBeVisible();
   await shoot(page, '06-campuses');
+  await page.getByRole('main').getByRole('table').getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/campuses\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState('networkidle');
+  await shoot(page, '06-campus-page', { whole: true });
   await visit(page, 'console.calendar.title', '06-calendar');
   await visit(page, 'console.rules.title', '07-rules');
   await visit(page, 'console.searchFlags.title', '08-unusual-searching');
@@ -140,9 +146,12 @@ test('the admin’s pages: staff and roles', async ({ page }) => {
   await shoot(page, '09-grant-dialog');
   await page.keyboard.press('Escape');
 
+  await visit(page, 'console.auditLog.title', '09-audit-log');
+  await visit(page, 'console.wallet.title', '10-wallet');
   await visit(page, 'console.settings.title', '07-app-settings');
   // The Stats page ships switched off: switch it on in the local demo stack, as an admin does.
   await page.getByRole('checkbox', { name: 'features.admin_stats' }).check();
+  await page.getByRole('checkbox', { name: 'features.vehicles' }).check();
   await page.getByRole('button', { name: en('console.settings.review') }).click();
   const review = page.getByRole('dialog');
   await review
@@ -160,4 +169,6 @@ test('the admin’s pages: staff and roles', async ({ page }) => {
 test('the admin’s Stats page', async ({ page }) => {
   await signInAsStaff(page, { persona: 'admin', totpSecrets });
   await visit(page, 'console.stats.title', '08-stats');
+  await shoot(page, '08-stats-whole', { whole: true });
+  await visit(page, 'console.carReviews.title', '03-car-reviews');
 });
