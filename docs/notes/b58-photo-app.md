@@ -21,3 +21,4 @@ The app's side of the profile photo, switched off.
 | -------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
 | Sat 2 Jan 2027 | B58-APP-01 | Library only until the student answers on "Take a photo"; expo-image is not added; both libraries at 57.0.8.                                                           | ADR 0036         |
 | Sat 2 Jan 2027 | B58-APP-02 | A search row's photo is asked by the trip alone and answered as the picture itself, so no driver id reaches a searcher; `features.photos` becomes editable, still off. | design 05 M45    |
+| Sat 2 Jan 2027 | B58-APP-03 | The line shown when adding a photo (design 08 §20.8 `photo.explainer`) now names search results too; the student reads it with the notice.                             | design 08 §20.8  |

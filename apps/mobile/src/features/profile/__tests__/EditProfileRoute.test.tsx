@@ -432,7 +432,7 @@ describe('EditProfileRoute: the photo (B58; 05 M44, M45)', () => {
     // Who sees it, said before a photo is chosen (08 §20.8; search results show it too, X1-9).
     expect(
       screen.getByText(
-        'Shown to members you share a ride, a request or a chat with, and to members who find your trip in search.',
+        'Optional. Shown to members you share a ride, a request or a chat with, and to members who find your trip in search. We remove location and camera details from the file.',
       ),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();

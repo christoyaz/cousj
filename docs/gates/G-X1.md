@@ -130,3 +130,10 @@ Decided by:
 Date:
 
 Tag `v0.4.0` (the student):
+
+## Correction, Sat 2 Jan 2027
+
+The lines above that say photos "stay not editable" and "Photo in the app: not built" are out of date on the photo's
+app branch: the app has the photo screen and shows photos on ride screens (`features/photo`), and
+`20261225369400` makes `features.photos` editable. It stays off. Nothing of this is proven on a phone or an emulator
+yet, and the privacy notice must change first.
