@@ -1,7 +1,7 @@
 // Avatar (07 §5.13, 05 §4.6): Paper's Avatar.Text with the initials of a full name on primaryContainer,
 // 32 / 40 / 64 dp; it sits beside the name, so the screen reader skips it.
 import { tokens } from '@cousj/design-tokens';
-import { isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import { fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { Dimensions, Platform, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { renderWithI18n } from '../test/render';
 import { Avatar, initials } from './Avatar';
@@ -87,5 +87,22 @@ describe('Avatar (07 §5.13)', () => {
         expect(style.lineHeight).toBe(dp);
       },
     );
+  });
+});
+
+describe('Avatar with a photo (X1; 05 M45)', () => {
+  const uri = 'https://api.example.test/storage/v1/photo';
+
+  it('draws the photo in the same circle, skipped by the screen reader', async () => {
+    await renderWithI18n(<Avatar name="Maya Khoury" size="lg" uri={uri} />);
+    const photo = screen.getByTestId('avatar-photo', { includeHiddenElements: true });
+    expect(isHiddenFromAccessibility(photo)).toBe(true);
+    expect(screen.queryByText('MK', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('falls back to the initials when the picture cannot be read', async () => {
+    await renderWithI18n(<Avatar name="Maya Khoury" uri={uri} />);
+    await fireEvent(screen.getByTestId('avatar-photo', { includeHiddenElements: true }), 'error');
+    expect(screen.getByText('MK', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 });

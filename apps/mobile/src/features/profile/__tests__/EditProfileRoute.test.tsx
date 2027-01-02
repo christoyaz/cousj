@@ -25,6 +25,7 @@ const MAYA: MyProfile = {
   faculty: { code: 'FTEST', name: 'Faculty of Testing' },
   homeCampusId: CAMPUS,
   isDemo: false,
+  hasPhoto: false,
 };
 const OTHER_CAMPUS = 'a2800000-0000-4000-8000-000000000002';
 const CAMPUSES = [
@@ -66,7 +67,9 @@ const mockRetryFaculties = jest.fn();
 let mockProfile: MyProfileState = { kind: 'ready', profile: MAYA };
 let mockFaculties: FacultiesQuery = { status: 'ready', faculties: FACULTIES };
 let mockSave: SaveMyProfile = { busy: false, error: null, save: jest.fn() };
+const mockPhotoChanged = jest.fn();
 jest.mock('../queries', () => ({
+  profilePhotoChanged: (...args: unknown[]) => mockPhotoChanged(...args),
   useMyProfile: (): MyProfileQuery => ({ state: mockProfile, retry: mockRetryProfile }),
   useSaveMyProfile: () => mockSave,
 }));
@@ -78,6 +81,29 @@ const mockRetryCampuses = jest.fn();
 let mockCampuses: unknown = { status: 'ready', campuses: CAMPUSES };
 jest.mock('../../campuses', () => ({
   useActiveCampuses: () => ({ query: mockCampuses as CampusesQuery, retry: mockRetryCampuses }),
+}));
+
+// The photo (B58; 05 M45): its switch, its calls and its link.
+let mockPhotos: 'on' | 'off' = 'off';
+jest.mock('../../../lib/feature-flags', () => ({
+  useFeatureFlag: () => ({ state: mockPhotos, retry: jest.fn() }),
+}));
+const mockChoose = jest.fn<Promise<string>, []>();
+const mockRemovePhoto = jest.fn<Promise<string>, []>();
+let mockPhotoError: AppError | null = null;
+jest.mock('../../photo', () => ({
+  ...jest.requireActual<object>('../../photo/screens/PhotoSheet'),
+  usePhotoLink: () => null,
+  usePhotoWrites: () => ({
+    busy: false,
+    error: mockPhotoError,
+    choose: mockChoose,
+    remove: mockRemovePhoto,
+  }),
+}));
+jest.mock('../../../ui/ModalSheet', () => ({
+  ModalSheet: ({ visible, children }: { visible: boolean; children: unknown }) =>
+    visible ? children : null,
 }));
 
 let mockCars: unknown = { status: 'off' };
@@ -100,6 +126,10 @@ beforeEach(() => {
   mockSave = { busy: false, error: null, save };
   mockHome = { status: 'loading' };
   mockCars = { status: 'off' };
+  mockPhotos = 'off';
+  mockPhotoError = null;
+  mockChoose.mockResolvedValue('saved');
+  mockRemovePhoto.mockResolvedValue('removed');
   mockSaveHome.mockResolvedValue(true);
 });
 
@@ -381,5 +411,52 @@ describe('EditProfileRoute: the Car row (05 S0-129)', () => {
     };
     await renderWithI18n(<EditProfileRoute />);
     expect(screen.getByRole('button', { name: 'Car, Compact, Red' })).toBeOnTheScreen();
+  });
+});
+
+describe('EditProfileRoute: the photo (B58; 05 M44, M45)', () => {
+  const open = () => fireEvent.press(screen.getByRole('button', { name: 'Change photo' }));
+
+  it('shows nothing of it while the switch is off', async () => {
+    await renderWithI18n(<EditProfileRoute />);
+    expect(screen.queryByRole('button', { name: 'Change photo' })).toBeNull();
+  });
+
+  it('chooses from the photos, then tells the profile', async () => {
+    mockPhotos = 'on';
+    await renderWithI18n(<EditProfileRoute />);
+    await open();
+    expect(
+      screen.getByText('A clear photo of your face helps your co-riders recognise you.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose from your photos' }));
+    expect(mockChoose).toHaveBeenCalledTimes(1);
+    expect(mockPhotoChanged).toHaveBeenCalledWith(MAYA, true);
+    expect(screen.queryByRole('button', { name: 'Choose from your photos' })).toBeNull();
+    expect(screen.getByText('Photo saved.')).toBeOnTheScreen();
+  });
+
+  it('removes the photo a member has', async () => {
+    mockPhotos = 'on';
+    mockProfile = { kind: 'ready', profile: { ...MAYA, hasPhoto: true } };
+    await renderWithI18n(<EditProfileRoute />);
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(mockRemovePhoto).toHaveBeenCalledTimes(1);
+    expect(mockPhotoChanged).toHaveBeenCalledWith({ ...MAYA, hasPhoto: true }, false);
+    expect(screen.getByText('Photo removed.')).toBeOnTheScreen();
+  });
+
+  it('keeps the sheet and says why when the upload is refused', async () => {
+    mockPhotos = 'on';
+    mockChoose.mockResolvedValue('failed');
+    mockPhotoError = { code: 'rate_limited', params: { retry_after_s: 60 } };
+    await renderWithI18n(<EditProfileRoute />);
+    await open();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose from your photos' }));
+    expect(mockPhotoChanged).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Choose from your photos' })).toBeOnTheScreen();
+    expect(screen.getByTestId('photo-sheet-error')).toBeOnTheScreen();
   });
 });

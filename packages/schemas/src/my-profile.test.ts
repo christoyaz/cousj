@@ -1,6 +1,6 @@
 // get_my_profile()'s answer (B26; 02 §7.1; 05 M15, M44; 08 §6.3): the caller's own profile, which
 // update_my_profile also returns. The answer is parsed before use: a malformed one is null, and the parsed value
-// keeps only the eight fields the migration builds, so a badge, a role, a status or the Verified date the server
+// keeps only the nine fields the migration builds, so a badge, a role, a status or the Verified date the server
 // might add never reaches the app (02 §5.5: the mark leaves the database only as the boolean `verified`).
 import { describe, expect, it } from 'vitest';
 import { parseMyProfile } from './my-profile.ts';
@@ -28,7 +28,14 @@ describe('parseMyProfile', () => {
       faculty: { code: 'FTEST', name: 'Faculty of Testing' },
       homeCampusId: 'a2800000-0000-4000-8000-000000000001',
       isDemo: false,
+      hasPhoto: false,
     });
+  });
+
+  it('has a photo only when the answer says so (B58, has_photo)', () => {
+    expect(parseMyProfile({ ...answer, has_photo: true })?.hasPhoto).toBe(true);
+    expect(parseMyProfile({ ...answer, has_photo: false })?.hasPhoto).toBe(false);
+    expect(parseMyProfile({ ...answer, has_photo: 'true' })).toBeNull();
   });
 
   it('reads a profile with no faculty and no home campus (both optional, null clears)', () => {
@@ -57,6 +64,7 @@ describe('parseMyProfile', () => {
       'email',
       'faculty',
       'firstName',
+      'hasPhoto',
       'homeCampusId',
       'id',
       'isDemo',
