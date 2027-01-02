@@ -6,11 +6,7 @@
 
 The matrix is [`docs/rcm.yaml`](../rcm.yaml): one row for each line of the brief and of the addendum, with its steps, status and evidence paths. `pnpm rcm-check` checks that each row has a status and that the evidence of a finished row exists.
 
-On 31 Dec 2026 it holds 115 rows, 14 of them addendum rows (`ADD-*`): 9 marked done, 75 in progress, 31 planned. **These statuses lag behind the code** and are not a measure of what is built.
-
-The generated matrix table (`tools/docs/rcm.ts`, design 09 §9.3) is not built yet.
-
-TODO(docs): the generated RCM table with current statuses (B105).
+The table of every row with its current status is generated from that file by `tools/docs/rcm.ts` (design 09 §9.3): [the coverage matrix](../generated/rcm.md), which follows this appendix in the PDF. A row that is not marked done is not claimed as built.
 
 ## B · Architecture decision records
 

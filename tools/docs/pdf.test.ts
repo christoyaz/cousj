@@ -95,6 +95,7 @@ describe('docs:pdf', () => {
       ['CoUSJ-Functional-Specification', 'Spécification fonctionnelle'],
       ['CoUSJ-Administration-and-Moderation-Guide', "Guide d'administration et de modération"],
       ['CoUSJ-Handover-Plan', 'Plan de passation'],
+      ['CoUSJ-Requirements-Coverage-Matrix', 'Matrice de couverture des exigences'],
     ]);
   });
 
@@ -145,6 +146,14 @@ describe('docs:pdf', () => {
     }
   });
 
+  // 09 §9.5: the matrix is also a document of its own, opened by its generated « Synthèse ».
+  it('builds the coverage matrix on its own', () => {
+    expect(sourcesOf('CoUSJ-Requirements-Coverage-Matrix')).toEqual([
+      'docs/generated/rcm/synthese.fr.md',
+      'docs/generated/rcm.md',
+    ]);
+  });
+
   it('opens the handover plan with the plan itself', () => {
     expect(sourcesOf('CoUSJ-Handover-Plan')).toEqual(
       ['synthese.fr', 'handover-plan', 'accounts-inventory', 'first-week-for-sti'].map(
@@ -184,8 +193,9 @@ describe('docs:pdf', () => {
 
   // The chapters point to these generated pages: they travel inside the TD.
   it('gives the TD its generated pages as annexes, before the configuration reference', () => {
-    expect(sourcesOf('CoUSJ-Technical-Documentation').slice(-7)).toEqual(
+    expect(sourcesOf('CoUSJ-Technical-Documentation').slice(-8)).toEqual(
       [
+        'rcm',
         'erd',
         'data-inventory',
         'rpc-catalogue',
