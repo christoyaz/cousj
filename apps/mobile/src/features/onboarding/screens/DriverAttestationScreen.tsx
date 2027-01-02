@@ -5,7 +5,7 @@
 // back do is the caller's.
 import type { AppIconName } from '@cousj/design-tokens/icons';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
@@ -59,7 +59,16 @@ export function DriverAttestationScreen({
       }}
     >
       {onBack === undefined ? null : (
-        <View style={{ paddingHorizontal: theme.space['1'], alignItems: 'flex-start' }}>
+        <View
+          testID="driver-back-row"
+          style={{
+            paddingHorizontal: theme.space['1'],
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            // The small top bar's height on Android (07 §5.12), as the M08 board leaves room for it.
+            minHeight: Platform.OS === 'ios' ? theme.size.touchMin : 64,
+          }}
+        >
           <AppIconButton
             icon="back"
             accessibilityLabel={t('common.back.a11y')}

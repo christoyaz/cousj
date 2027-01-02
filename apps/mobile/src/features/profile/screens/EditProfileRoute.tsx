@@ -10,14 +10,14 @@
 // sets and removes the home point (02 S0-124b).
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useConnection } from '../../../lib/connection';
 import { errorText } from '../../../lib/errors';
 import { takePinResult } from '../../../lib/pin-result';
 import { useAppTheme } from '../../../theme/theme';
-import { ActionBar, AppIconButton, AppSnackbar, AppText, ErrorState, Skeleton } from '../../../ui';
+import { ActionBar, AppSnackbar, ErrorState, Skeleton, SmallTopBar } from '../../../ui';
 import { useActiveCampuses } from '../../campuses';
 import { OfflineNotice } from '../../connection';
 import { setPinStart, useMyHomePoint } from '../../pin';
@@ -201,7 +201,7 @@ export function EditProfileRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top, bottom } = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
   const profile = useMyProfile();
   const { state } = profile;
 
@@ -244,32 +244,12 @@ export function EditProfileRoute() {
   }
   return (
     <View testID="profile-edit" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <View
-        style={{
-          paddingTop: top,
-          paddingHorizontal: theme.space['1'],
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.space['1'],
-        }}
-      >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back.a11y')}
-          onPress={goBack}
-          testID="profile-edit-back"
-        />
-        {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}
-        <AppText
-          role="screenTitle"
-          style={{
-            flex: 1,
-            color: Platform.OS === 'ios' ? theme.colors.onSurface : theme.colors.primary,
-          }}
-        >
-          {t('profile.edit')}
-        </AppText>
-      </View>
+      <SmallTopBar
+        title={t('profile.edit')}
+        onBack={goBack}
+        backLabel={t('common.back.a11y')}
+        backTestID="profile-edit-back"
+      />
       <OfflineNotice loaded={state.kind === 'ready'} />
       {body}
     </View>
