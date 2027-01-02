@@ -19,6 +19,6 @@ phone: that the app's own camera moves are not reported as the member's, which w
 
 ## decisions-log
 
-| Date            | Id   | Decision                                                                                                                                                                                                |
-| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sat 02 Jan 2027 | B05b | Manager, List I of issue 1418: a sheet raised to half moves the map so the route stays above it. Before, only the closed sheet did. A full sheet and a map the member moved are still left as they are. |
+| Date            | Id   | Decision                                                                                                                                                                                                | Recorded in full |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sat 02 Jan 2027 | B05b | Manager, List I of issue 1418: a sheet raised to half moves the map so the route stays above it. Before, only the closed sheet did. A full sheet and a map the member moved are still left as they are. | This note        |
