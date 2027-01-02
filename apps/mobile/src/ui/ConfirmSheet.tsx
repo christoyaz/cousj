@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
+import { SheetContent, type SheetContentHandle } from './SheetContent';
 import { SheetHandle } from './SheetHandle';
 import { sheetTitleRole } from './SheetTitle';
 import { hiddenFromAccessibility } from './state';
@@ -107,6 +108,7 @@ export function ConfirmSheet({
   const insets = useSafeAreaInsets();
   const foot = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
+  const inside = useRef<SheetContentHandle>(null);
   const heading = useRef<View>(null);
   // Mounted from the moment it opens until the library says the closing animation ended.
   const [mounted, setMounted] = useState(visible);
@@ -181,6 +183,7 @@ export function ConfirmSheet({
       onDismiss={dismissed}
       // The content is drawn once the sheet starts to open: focus its title when it is open.
       onChange={(index) => {
+        inside.current?.changed(index);
         if (index >= 0) focusTitle();
       }}
       enablePanDownToClose={!busy}
@@ -205,7 +208,8 @@ export function ConfirmSheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View
+        <SheetContent
+          ref={inside}
           testID={testID}
           style={{
             paddingHorizontal: tokens.layout.gutter,
@@ -254,7 +258,7 @@ export function ConfirmSheet({
               testID={`${testID}-cancel`}
             />
           </View>
-        </View>
+        </SheetContent>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );

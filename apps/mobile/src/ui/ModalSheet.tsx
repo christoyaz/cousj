@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
+import { SheetContent, type SheetContentHandle } from './SheetContent';
 import { SheetTitleContext } from './SheetTitle';
 import { SheetHandle } from './SheetHandle';
 import { hiddenFromAccessibility } from './state';
@@ -59,6 +60,7 @@ export function ModalSheet({
   const insets = useSafeAreaInsets();
   const foot = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
+  const inside = useRef<SheetContentHandle>(null);
   const [mounted, setMounted] = useState(visible);
   const latest = useRef({ visible, busy, onDismiss });
   useEffect(() => {
@@ -78,7 +80,8 @@ export function ModalSheet({
   const holdTitle = useCallback((node: View | null) => {
     title.current = node;
   }, []);
-  const focusTitle = useCallback((index: number) => {
+  const changed = useCallback((index: number) => {
+    inside.current?.changed(index);
     if (index >= 0 && title.current !== null)
       AccessibilityInfo.sendAccessibilityEvent(title.current, 'focus');
   }, []);
@@ -129,7 +132,7 @@ export function ModalSheet({
     <BottomSheetModal
       ref={sheet}
       onDismiss={dismissed}
-      onChange={focusTitle}
+      onChange={changed}
       enablePanDownToClose={!busy}
       topInset={insets.top}
       // Back down once the keyboard goes (B06).
@@ -149,9 +152,13 @@ export function ModalSheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View testID={testID} style={{ paddingBottom: foot + tokens.layout.gutter / 2 }}>
+        <SheetContent
+          ref={inside}
+          testID={testID}
+          style={{ paddingBottom: foot + tokens.layout.gutter / 2 }}
+        >
           <SheetTitleContext.Provider value={holdTitle}>{children}</SheetTitleContext.Provider>
-        </View>
+        </SheetContent>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
