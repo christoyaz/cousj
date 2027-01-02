@@ -325,6 +325,8 @@ const FLOW_FLAGS: Record<string, string> = {
   'e1/photo-and-car.yaml': 'features.vehicles',
   'e4/double-blind.yaml': 'features.ratings',
   'e5/emergency.yaml': 'features.urgence',
+  'e3/impact-alone.yaml': 'features.impact',
+  'notifications/types-off.yaml': 'features.notification_preferences',
 };
 
 /** SQL that turns on the switches a run was asked for; a name with no switch divides by zero. */

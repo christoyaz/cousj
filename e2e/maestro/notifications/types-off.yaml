@@ -1,0 +1,82 @@
+# x7-notifications (05 M65; G-X7): a member turns one kind of phone notification off, and it stays off after the app
+# starts again; the other kinds stay on. Persona: karim.haddad (the default).
+# State it needs: the local stack; a fresh `pnpm demo:reset --target local`; then, on the LOCAL database only,
+# features.notification_preferences on. On the Android lane the runner does both (tools/ci/maestro-run.ts flowSql).
+# Not covered: that no push arrives, which an emulator cannot show. The server side of it (a switched-off kind queues
+# no push) is pgTAP 87-notification-preferences; the phone check is still owed.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 2 Jan 2027.
+appId: app.cousj.dev
+tags:
+  - x7
+  - notification-types
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- tapOn:
+    id: 'tabs.profile'
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-settings'
+    timeout: 60000
+- tapOn:
+    id: 'profile-row-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'settings-row-notificationTypes'
+    timeout: 30000
+- tapOn:
+    id: 'settings-row-notificationTypes'
+- extendedWaitUntil:
+    visible:
+      text: 'Requests and invites'
+      checked: true
+    timeout: 30000
+- tapOn: 'Requests and invites'
+- extendedWaitUntil:
+    visible:
+      text: 'Requests and invites'
+      checked: false
+    timeout: 30000
+- assertVisible: 'Safety and account notices always come through\.'
+- takeScreenshot: x7-types-off
+# The app is started again, still signed in: what it shows now was read from the server.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible: 'DEVELOPMENT SERVERS'
+    commands:
+      - openLink: 'cousj-dev://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081'
+- extendedWaitUntil:
+    visible:
+      id: 'home.bell'
+    timeout: 120000
+- tapOn:
+    id: 'tabs.profile'
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-settings'
+    timeout: 60000
+- tapOn:
+    id: 'profile-row-settings'
+- extendedWaitUntil:
+    visible:
+      id: 'settings-row-notificationTypes'
+    timeout: 30000
+- tapOn:
+    id: 'settings-row-notificationTypes'
+- extendedWaitUntil:
+    visible:
+      text: 'Requests and invites'
+      checked: false
+    timeout: 60000
+- assertVisible:
+    text: 'Trip changes and cancellations'
+    checked: true
+- takeScreenshot: x7-types-after-restart

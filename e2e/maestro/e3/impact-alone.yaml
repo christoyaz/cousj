@@ -1,0 +1,56 @@
+# e3-02 (05 M15b; G-X3): "Your impact" with prices off. A passenger with finished rides opens Profile, Your impact,
+# finds their own figures, changes how they would otherwise travel, and reads how it is calculated.
+# Persona: maya.khoury (two finished rides as a passenger in the demo seed).
+# State it needs: the local stack; a fresh `pnpm demo:reset --target local`; then, on the LOCAL database only,
+# features.impact on. On the Android lane the runner does both (tools/ci/maestro-run.ts flowSql).
+# Not covered: the money figure and USJ's totals, which depend on the fuel price on the host.
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 2 Jan 2027.
+appId: app.cousj.dev
+tags:
+  - impact
+  - e3-02
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: maya.khoury
+- tapOn:
+    id: 'tabs.profile'
+- scrollUntilVisible:
+    element:
+      id: 'profile-row-impact'
+    timeout: 60000
+- tapOn:
+    id: 'profile-row-impact'
+- extendedWaitUntil:
+    visible:
+      id: 'impact'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: 'Rides shared, [1-9][0-9]*'
+    timeout: 30000
+- assertVisible: 'CO₂ saved, about .*'
+- assertNotVisible: 'Not available yet'
+- takeScreenshot: e3-02-impact
+- scrollUntilVisible:
+    element:
+      id: 'impact-answer-drive_alone'
+    timeout: 60000
+- tapOn:
+    id: 'impact-answer-drive_alone'
+- extendedWaitUntil:
+    visible:
+      id: 'impact-answer-drive_alone'
+      checked: true
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: 'impact-how'
+    timeout: 60000
+- tapOn:
+    id: 'impact-how'
+- scrollUntilVisible:
+    element: 'CO₂: 2\.348 kg for each litre of petrol.*'
+    timeout: 60000
+- takeScreenshot: e3-02-how
