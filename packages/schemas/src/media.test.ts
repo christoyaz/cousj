@@ -27,8 +27,14 @@ describe('parseAvatarLink', () => {
     });
   });
 
+  it('reads the picture itself, as a search row’s driver gets it', () => {
+    const url = 'data:image/jpeg;base64,/9j/4A==';
+    expect(parseAvatarLink({ ...link, url })?.url).toBe(url);
+  });
+
   it.each([
     null,
+    { ...link, url: 'data:text/html;base64,PGI+' },
     { ...link, url: 'file:///etc/passwd' },
     { ...link, url: 'content://x' },
     { ...link, expires_at: 'soon' },

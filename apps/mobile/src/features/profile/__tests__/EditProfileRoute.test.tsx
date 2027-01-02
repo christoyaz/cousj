@@ -429,6 +429,12 @@ describe('EditProfileRoute: the photo (B58; 05 M44, M45)', () => {
     expect(
       screen.getByText('A clear photo of your face helps your co-riders recognise you.'),
     ).toBeOnTheScreen();
+    // Who sees it, said before a photo is chosen (08 §20.8; search results show it too, X1-9).
+    expect(
+      screen.getByText(
+        'Shown to members you share a ride, a request or a chat with, and to members who find your trip in search.',
+      ),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Choose from your photos' }));
     expect(mockChoose).toHaveBeenCalledTimes(1);

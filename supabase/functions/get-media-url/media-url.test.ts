@@ -248,14 +248,79 @@ Deno.test('a browser can read every answer, a refusal too', async () => {
   }
 });
 
-Deno.test(
-  'the trip alone: the database is asked for its driver, with no member named',
-  async () => {
-    const { status, calls } = await run({ body: { kind: 'avatar', trip_id: TRIP } });
-    assert.equal(status, 200);
-    assert.deepEqual(JSON.parse(calls[0]?.body ?? ''), { p_member_id: null, p_trip_id: TRIP });
-  },
-);
+const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+/** The trip alone: begin (the member's token), the server's read of the name, then the file itself. */
+async function byTrip(init: { begin?: Response; path?: unknown; file?: Response } = {}) {
+  const calls: { path: string; headers: Headers; body: string }[] = [];
+  const handler = mediaUrlHandler({
+    config: {
+      supabaseUrl: 'http://kong:8000',
+      publicKey: 'pub',
+      serverKey: 'secret',
+      publicApiUrl: 'https://api.test',
+    },
+    log: () => {},
+    now: () => new Date('2026-12-24T12:00:00.000Z'),
+    fetch: async (input, requestInit) => {
+      const request = new Request(input, requestInit);
+      const { pathname } = new URL(request.url);
+      calls.push({ path: pathname, headers: request.headers, body: await request.text() });
+      if (pathname.endsWith('/rpc/begin_trip_photo')) return init.begin ?? Response.json(MEMBER);
+      if (pathname.endsWith('/rpc/get_trip_photo_path'))
+        return Response.json(init.path === undefined ? PATH : init.path);
+      return init.file ?? new Response(BYTES, { headers: { 'content-type': 'image/jpeg' } });
+    },
+  });
+  const response = await handler(
+    new Request('http://fn.test/get-media-url', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ kind: 'avatar', trip_id: TRIP }),
+    }),
+  );
+  const text = await response.text();
+  return { status: response.status, text, calls };
+}
+
+Deno.test('the trip alone: the picture itself, and no id of the driver', async () => {
+  const { status, text, calls } = await byTrip();
+  assert.equal(status, 200);
+  assert.deepEqual(JSON.parse(text), {
+    url: 'data:image/jpeg;base64,/9j/4A==',
+    expires_at: '2026-12-24T12:10:00.000Z',
+    cache_key: PATH.split('/')[1],
+  });
+  assert.ok(!text.includes(PATH.split('/')[0] ?? ''));
+  assert.deepEqual(
+    calls.map((call) => call.path),
+    [
+      '/rest/v1/rpc/begin_trip_photo',
+      '/rest/v1/rpc/get_trip_photo_path',
+      `/storage/v1/object/avatars/${PATH}`,
+    ],
+  );
+  assert.equal(calls[0]?.headers.get('authorization'), `Bearer ${TOKEN}`);
+  assert.equal(calls[1]?.headers.get('apikey'), 'secret');
+  assert.deepEqual(JSON.parse(calls[1]?.body ?? ''), { p_uid: MEMBER, p_trip_id: TRIP });
+});
+
+Deno.test('the trip alone: a refusal or no name reads no file', async () => {
+  const begin = Response.json({ message: 'not_found', details: '{}' }, { status: 404 });
+  const refused = await byTrip({ begin });
+  assert.equal(refused.status, 404);
+  assert.equal(refused.calls.length, 1);
+  const none = await byTrip({ path: null });
+  assert.equal(none.status, 404);
+  assert.equal(none.calls.length, 2);
+});
+
+Deno.test('the trip alone: a file that cannot be read, or is too large, is an error', async () => {
+  const gone = await byTrip({ file: new Response('no', { status: 404 }) });
+  assert.equal(gone.status, 502);
+  const large = await byTrip({ file: new Response(new Uint8Array(2 * 1024 * 1024 + 1)) });
+  assert.equal(large.status, 502);
+});
 
 Deno.test('neither a member nor a trip: no call at all', async () => {
   const { status, calls } = await run({ body: { kind: 'avatar' } });

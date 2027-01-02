@@ -8,6 +8,7 @@ jest.mock('expo-image-picker', () => ({
 }));
 
 const mockSteps: unknown[][] = [];
+let mockBroken = false;
 jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },
   ImageManipulator: {
@@ -23,12 +24,14 @@ jest.mock('expo-image-manipulator', () => ({
           return context;
         },
         renderAsync: () =>
-          Promise.resolve({
-            saveAsync: (options: unknown) => {
-              mockSteps.push(['save', options]);
-              return Promise.resolve({ uri: 'file:///cache/out.jpg' });
-            },
-          }),
+          mockBroken
+            ? Promise.reject(new Error('broken'))
+            : Promise.resolve({
+                saveAsync: (options: unknown) => {
+                  mockSteps.push(['save', options]);
+                  return Promise.resolve({ uri: 'file:///cache/out.jpg' });
+                },
+              }),
       };
       return context;
     },
@@ -37,6 +40,16 @@ jest.mock('expo-image-manipulator', () => ({
 
 const mockDeleted: string[] = [];
 jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file:///cache' },
+  Directory: class {
+    uri: string;
+    constructor(parent: string, name: string) {
+      this.uri = `${parent}/${name}/`;
+    }
+    delete() {
+      mockDeleted.push(this.uri);
+    }
+  },
   File: class {
     uri: string;
     constructor(path: string) {
@@ -88,11 +101,27 @@ it('crops the middle square, makes it 512 and saves a JPEG at 0.8', async () => 
 it('deletes the picker’s copy and the made file when discarded', async () => {
   const picked = await pickPhoto();
   picked?.discard();
-  expect(mockDeleted).toEqual(['file:///cache/out.jpg', 'file:///cache/in.jpg']);
+  // The folder too: on Android the crop step leaves a first copy there, with the picture's place in it.
+  expect(mockDeleted).toEqual([
+    'file:///cache/out.jpg',
+    'file:///cache/in.jpg',
+    'file:///cache/ImagePicker/',
+  ]);
 });
 
 it('is null when the member cancels', async () => {
   mockLaunch.mockResolvedValue({ canceled: true, assets: null });
   expect(await pickPhoto()).toBeNull();
   expect(mockSteps).toEqual([]);
+});
+
+it('deletes the picker’s copies when the picture cannot be prepared', async () => {
+  mockLaunch.mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: 'file:///cache/broken.jpg', width: Number.NaN, height: 1 }],
+  });
+  mockBroken = true;
+  await expect(pickPhoto()).rejects.toThrow('broken');
+  mockBroken = false;
+  expect(mockDeleted).toEqual(['file:///cache/broken.jpg', 'file:///cache/ImagePicker/']);
 });

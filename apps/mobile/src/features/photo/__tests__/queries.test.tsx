@@ -131,3 +131,20 @@ it('drops the kept links at sign-out, and only then', async () => {
   });
   expect(mockLink).toHaveBeenCalledTimes(1);
 });
+
+it('does not keep a link that arrives after a sign-out', async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockLink.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  const first = await renderHook(() => usePhotoLink(ME));
+  await act(() => Promise.resolve());
+  await act(() => {
+    answer({ data: { url: 'https://x.test/old', expiresAt: later(), cacheKey: 'a' }, error: null });
+    forgetPhotoLinks();
+    return Promise.resolve();
+  });
+  await first.unmount();
+  mockLink.mockImplementation(() => Promise.resolve({ data: null, error: { code: 'not_found' } }));
+  const next = await renderHook(() => usePhotoLink(ME));
+  await act(() => Promise.resolve());
+  expect(next.result.current).toBeNull();
+});
