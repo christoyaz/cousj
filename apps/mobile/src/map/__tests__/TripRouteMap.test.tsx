@@ -103,14 +103,16 @@ describe('TripRouteMap buttons and frame', () => {
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
   });
 
-  it('follows the closed sheet, and stays put when the sheet is raised', async () => {
+  it('follows the sheet to half, so the route stays above it, and stays put at full (List I)', async () => {
     await renderWithI18n(<OnSheet />);
     expect(paddingBottom()).toBe(48);
     await act(() => setSheet(300));
     expect(paddingBottom()).toBe(348);
     await act(() => setSheet(700, 1));
-    expect(paddingBottom()).toBe(348);
+    expect(paddingBottom()).toBe(748);
     await act(() => setSheet(900, 2));
+    expect(paddingBottom()).toBe(748);
+    await act(() => setSheet(300));
     expect(paddingBottom()).toBe(348);
   });
 });

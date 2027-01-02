@@ -231,7 +231,7 @@ function TripDayView({
   const { t } = useTranslation();
   const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
-  // Below the floating Back, above the closed sheet.
+  // Below the floating Back, above the sheet.
   const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight, sheetIndex);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());

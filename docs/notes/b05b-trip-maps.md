@@ -12,6 +12,13 @@ phone: that the app's own camera moves are not reported as the member's, which w
 
 ## AI-USAGE
 
-| Date            | Step | What Claude did                                                          |
-| --------------- | ---- | ------------------------------------------------------------------------ |
-| Fri 01 Jan 2027 | B05b | Reframes the route once the sheet is measured; map buttons, tests first. |
+| Date            | Step | What Claude did                                                           |
+| --------------- | ---- | ------------------------------------------------------------------------- |
+| Fri 01 Jan 2027 | B05b | Reframes the route once the sheet is measured; map buttons, tests first.  |
+| Sat 02 Jan 2027 | B05b | Frames the driver's trip-day map too, and follows a sheet raised to half. |
+
+## decisions-log
+
+| Date            | Id   | Decision                                                                                                                                                                                                |
+| --------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sat 02 Jan 2027 | B05b | Manager, List I of issue 1418: a sheet raised to half moves the map so the route stays above it. Before, only the closed sheet did. A full sheet and a map the member moved are still left as they are. |

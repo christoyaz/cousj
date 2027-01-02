@@ -16,14 +16,12 @@ export const frame = (top: number, bottom: number) => ({
 });
 
 /**
- * The camera's padding on a page with a sheet: above the closed sheet. Later drags of the sheet leave
- * the map where it is; the fit button frames above the sheet as it stands.
+ * The camera's padding on a page with a sheet: above the sheet at peek and at half, so the route stays in view.
+ * A full sheet leaves no map to frame, so the map stays where it was.
  */
 export function useFramePadding(topCover: number, sheetHeight: number, sheetIndex: 0 | 1 | 2 = 0) {
-  // The closed sheet is followed: its first height is a guess, made before its summary is measured. A raised
-  // sheet leaves the map where it is, and a full one leaves no map to frame.
+  // The height last framed. The first one is a guess, made before the sheet's summary is measured.
   const [measured, setMeasured] = useState(0);
-  const follows = sheetIndex === 0 || (sheetIndex === 1 && measured === 0);
-  if (follows && sheetHeight > 0 && sheetHeight !== measured) setMeasured(sheetHeight);
+  if (sheetIndex !== 2 && sheetHeight > 0 && sheetHeight !== measured) setMeasured(sheetHeight);
   return useMemo(() => frame(topCover, measured), [topCover, measured]);
 }
