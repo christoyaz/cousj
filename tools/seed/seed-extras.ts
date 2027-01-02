@@ -263,7 +263,8 @@ select private.evaluate_late(${lit(t0.id)}::uuid, ${seeded}::timestamptz);
   out.push(`-- The inbox (B23 part 2): a row for each seeded seat (both sides) and each invite.
 insert into public.notifications (user_id, type, ctx, dedupe_key, read_at, created_at)
 select case e.type when 'request.created' then b.driver_id else b.passenger_id end, e.type,
-  jsonb_build_object('request_id', r.id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction)
+  jsonb_build_object('request_id', r.id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction,
+    'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
     || case e.type when 'request.accepted' then jsonb_build_object('booking_id', b.id) else '{}'::jsonb end,
   'seed:' || e.type || ':' || b.id, ${seeded}::timestamptz,
   case e.type when 'request.created' then r.created_at else b.confirmed_at end
@@ -273,7 +274,8 @@ join public.trips as t on t.id = b.trip_id
 cross join (values ('request.created'), ('request.accepted')) as e (type);
 insert into public.notifications (user_id, type, ctx, dedupe_key, created_at)
 select r.passenger_id, 'invite.created',
-  jsonb_build_object('request_id', r.id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction),
+  jsonb_build_object('request_id', r.id, 'trip_id', t.id, 'campus_id', t.campus_id, 'direction', t.direction,
+    'departure_at', to_char(t.departure_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')),
   'seed:invite.created:' || r.id, r.created_at
 from public.ride_requests as r join public.trips as t on t.id = r.trip_id
 where r.kind = 'invite';
