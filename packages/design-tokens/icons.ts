@@ -108,6 +108,8 @@ export const icons = {
   report: { mdi: 'flag-outline', lucide: 'flag', mirrorInRtl: false },
   block: { mdi: 'cancel', lucide: 'ban', mirrorInRtl: false },
   privacy: { mdi: 'shield-lock-outline', lucide: 'shield', mirrorInRtl: false },
+  // M17's privacy tip (the board): a shield with a person.
+  'pin.privacy': { mdi: 'shield-account-outline', lucide: null, mirrorInRtl: false },
   emergency: { mdi: 'alert-octagon-outline', lucide: 'alert-octagon', mirrorInRtl: false },
   call: { mdi: 'phone', lucide: 'phone', mirrorInRtl: false },
   // M50's three services (S0-127: a red disc with the service's icon).
