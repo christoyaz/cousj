@@ -17,10 +17,8 @@ export const SIGNED_OUT = [
 const page = ({
   name,
   path,
-}: {
-  name: string;
-  path: string;
-}): string => `- openLink: 'cousj-dev://${path}'
+  heading,
+}: (typeof SIGNED_OUT)[number]): string => `- openLink: 'cousj-dev://${path}'
 # iOS asks before it opens an app from a link.
 - extendedWaitUntil:
     visible: 'Open'
