@@ -340,7 +340,7 @@ async function main(): Promise<void> {
       shell('input', 'keyevent', 'KEYCODE_BACK');
       pause(1500);
     } else if ('flow' in step) {
-      if (!flow(join('look', step.flow))) return `the flow ${step.flow} failed`;
+      if (!flow(join('common', step.flow))) return `the flow ${step.flow} failed`;
     } else if ('wait' in step) {
       if (!waitFor({ id: step.wait })) return `${step.wait} never showed`;
     } else if ('ifThere' in step) {
@@ -419,7 +419,7 @@ async function main(): Promise<void> {
       continue;
     }
     if (walk.welcome) visit(walk.welcome);
-    if (!flow('look/tour-sign-in.yaml', { PERSONA_USERNAME: walk.persona })) {
+    if (!flow('common/tour-sign-in.yaml', { PERSONA_USERNAME: walk.persona })) {
       skip('the sign-in failed');
       continue;
     }

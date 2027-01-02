@@ -30,7 +30,7 @@ describe('the plan', () => {
       .flatMap((step) => ('flow' in step ? step.flow : []));
     expect(
       [...flows, 'tour-sign-in.yaml'].filter(
-        (flow) => !existsSync(join(repoRoot, 'e2e/maestro/look', flow)),
+        (flow) => !existsSync(join(repoRoot, 'e2e/maestro/common', flow)),
       ),
     ).toEqual([]);
   });

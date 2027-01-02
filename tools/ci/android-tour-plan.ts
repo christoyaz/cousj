@@ -12,7 +12,7 @@ export type Step =
   | { say: string }
   /** The same, but nothing happens when it is not there. */
   | { ifThere: string }
-  /** Run a Maestro flow of e2e/maestro/look. */
+  /** Run a Maestro flow of e2e/maestro/common. */
   | { flow: string }
   | { back: true }
   /** Wait for a resource-id. */

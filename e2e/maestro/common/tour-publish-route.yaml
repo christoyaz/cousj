@@ -1,5 +1,5 @@
 # The Android tour (tools/ci/android-tour.ts): from Home to the first publish page, filled in, as a driver. The
-# tour takes its picture and goes on by itself. The steps are those of look/driver.yaml. No tag. Android only.
+# tour takes its picture and goes on by itself. The steps are those of look/driver.yaml. A sub-flow: no suite runs common/ on its own. Android only.
 appId: app.cousj.dev
 ---
 - tapOn:
