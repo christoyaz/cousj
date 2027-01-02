@@ -1,0 +1,356 @@
+diff --git a/Common/cpp/reanimated/Fabric/ReanimatedCommitHook.cpp b/Common/cpp/reanimated/Fabric/ReanimatedCommitHook.cpp
+index 0aba75eb08824911327ba75ed2ea47178ea8e89c..c19c857db4b0613dd669c5752650dbde15233b4c 100644
+--- a/Common/cpp/reanimated/Fabric/ReanimatedCommitHook.cpp
++++ b/Common/cpp/reanimated/Fabric/ReanimatedCommitHook.cpp
+@@ -3,6 +3,7 @@
+ #include <reanimated/Fabric/ShadowTreeCloner.h>
+ #include <reanimated/Tools/FeatureFlags.h>
+ #include <reanimated/Tools/ReanimatedSystraceSection.h>
++#include <reanimated/Tools/SheetLog.h>
+ 
+ #include <memory>
+ #include <unordered_map>
+@@ -91,6 +92,14 @@ RootShadowNode::Unshared ReanimatedCommitHook::shadowTreeWillCommit(
+ 
+     PropsMap propsMap = updatesRegistryManager_->collectProps();
+     updatesRegistryManager_->cancelCommitAfterPause();
++#ifdef ANDROID
++    SHEETLOG("us=%lld react-commit registry=%zu", sheetlog::us(), propsMap.size());
++    for (const auto &[family, propsVector] : propsMap) {
++      for (const auto &props : propsVector) {
++        sheetlog::style("react-commit", family->getTag(), props.operator folly::dynamic());
++      }
++    }
++#endif
+ 
+     rootNode = cloneShadowTreeWithNewProps(*rootNode, propsMap);
+     // If the commit comes from React Native then pause commits from
+diff --git a/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp b/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
+index f4e2ca37637e7b2a51245f9a4f22bb32d5ccb476..ce631cce00035eb6926a6c72fd0a0fc394c29942 100644
+--- a/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
++++ b/Common/cpp/reanimated/Fabric/ReanimatedMountHook.cpp
+@@ -1,6 +1,7 @@
+ #include <reanimated/Fabric/ReanimatedCommitShadowNode.h>
+ #include <reanimated/Fabric/ReanimatedMountHook.h>
+ #include <reanimated/Tools/ReanimatedSystraceSection.h>
++#include <reanimated/Tools/SheetLog.h>
+ 
+ #include <memory>
+ 
+@@ -54,7 +55,12 @@ void ReanimatedMountHook::shadowTreeDidMount(
+       // When a commit from React Native has finished, we reset the skip commit
+       // flag in order to allow Reanimated to commit its tree.
+       updatesRegistryManager_->unpauseReanimatedCommits();
+-      if (updatesRegistryManager_->shouldCommitAfterPause()) {
++      // shouldCommitAfterPause() clears the flag: read it once only.
++      const bool flush = updatesRegistryManager_->shouldCommitAfterPause();
++#ifdef ANDROID
++      SHEETLOG("us=%lld unpause flush=%d", sheetlog::us(), flush ? 1 : 0);
++#endif
++      if (flush) {
+         requestFlush_();
+       }
+     }
+diff --git a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
+index 9402e3e5ba4859ed344901b8b5884b9f708dd82b..b745a512d4d06fe99ce5db18bb589957f9630315 100644
+--- a/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
++++ b/Common/cpp/reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.cpp
+@@ -1,4 +1,5 @@
+ #include <reanimated/LayoutAnimations/LayoutAnimationsProxy_Legacy.h>
++#include <reanimated/Tools/SheetLog.h>
+ 
+ #include <react/debug/react_native_assert.h>
+ #include <react/renderer/mounting/ShadowViewMutation.h>
+@@ -66,6 +67,18 @@ std::optional<MountingTransaction> LayoutAnimationsProxy_Legacy::pullTransaction
+ 
+   addOngoingAnimations(surfaceId, filteredMutations);
+ 
++#ifdef ANDROID
++  SHEETLOG("us=%lld pull n=%lld rev=%d mutations=%zu", sheetlog::us(), static_cast<long long>(transactionNumber), telemetry.getRevisionNumber(), filteredMutations.size());
++  for (const auto &mutation : filteredMutations) {
++    if (mutation.type == ShadowViewMutation::Type::Update) {
++      sheetlog::view("pull", static_cast<long long>(transactionNumber), "update", mutation.newChildShadowView);
++    } else if (mutation.type == ShadowViewMutation::Type::Insert) {
++      sheetlog::view("pull", static_cast<long long>(transactionNumber), "insert", mutation.newChildShadowView);
++    }
++  }
++  SHEETLOG("us=%lld pulled n=%lld", sheetlog::us(), static_cast<long long>(transactionNumber));
++#endif
++
+   return MountingTransaction{surfaceId, transactionNumber, std::move(filteredMutations), telemetry};
+ }
+ 
+diff --git a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
+index cf531e8cb9295880fcd8ac00116e083c13e93185..da8e0432e5a6241f8654ea106153b8119e1c0777 100644
+--- a/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
++++ b/Common/cpp/reanimated/NativeModules/ReanimatedModuleProxy.cpp
+@@ -21,6 +21,7 @@
+ #include <reanimated/Tools/FeatureFlags.h>
+ #include <reanimated/Tools/ReaJSIUtils.h>
+ #include <reanimated/Tools/ReanimatedSystraceSection.h>
++#include <reanimated/Tools/SheetLog.h>
+ 
+ #ifdef __ANDROID__
+ #include <fbjni/fbjni.h>
+@@ -805,6 +806,12 @@ void ReanimatedModuleProxy::performOperations() {
+     // which will be applied in ReanimatedCommitHook.
+     if (!updatesBatch.empty()) {
+       updatesRegistryManager_->pleaseCommitAfterPause();
++#ifdef ANDROID
++      SHEETLOG("us=%lld rea-commit paused", sheetlog::us());
++      for (const auto &[family, props] : updatesBatch) {
++        sheetlog::style("rea-paused", family->getTag(), props);
++      }
++#endif
+     }
+     return;
+   }
+@@ -1007,6 +1014,9 @@ void ReanimatedModuleProxy::applySynchronousUpdates(UpdatesBatch &updatesBatch,
+   auto [synchronousUpdatesBatch, shadowTreeUpdatesBatch] = partitionUpdates(updatesBatch, allowPartialUpdates);
+ 
+ #ifdef ANDROID
++  for (const auto &[family, props] : synchronousUpdatesBatch) {
++    sheetlog::style("direct-write", family->getTag(), props);
++  }
+   if (!synchronousUpdatesBatch.empty()) {
+     serializeSynchronousPropsToBuffers(
+         synchronousUpdatesBatch, synchronousPropsIntBuffer_, synchronousPropsDoubleBuffer_);
+@@ -1071,6 +1081,13 @@ void ReanimatedModuleProxy::commitUpdates(jsi::Runtime &rt, const UpdatesBatch &
+   }
+ 
+   for (auto const &[surfaceId, propsMap] : propsMapBySurface) {
++#ifdef ANDROID
++    for (const auto &[family, propsVector] : propsMap) {
++      for (const auto &props : propsVector) {
++        sheetlog::style(flushRegistry ? "rea-flush" : "rea-commit", family->getTag(), props.operator folly::dynamic());
++      }
++    }
++#endif
+     shadowTreeRegistry.visit(surfaceId, [&](ShadowTree const &shadowTree) {
+       const auto status = shadowTree.commit(
+           [&](RootShadowNode const &oldRootShadowNode) -> RootShadowNode::Unshared {
+@@ -1093,6 +1110,7 @@ void ReanimatedModuleProxy::commitUpdates(jsi::Runtime &rt, const UpdatesBatch &
+            /* .mountSynchronously = */ true});
+ 
+ #ifdef ANDROID
++      SHEETLOG("us=%lld rea-commit %s", sheetlog::us(), status == ShadowTree::CommitStatus::Succeeded ? "succeeded" : "cancelled");
+       if (status == ShadowTree::CommitStatus::Succeeded) {
+         auto lock = updatesRegistryManager_->lock();
+         updatesRegistryManager_->clearPropsToRevert(surfaceId);
+diff --git a/Common/cpp/reanimated/Tools/SheetLog.h b/Common/cpp/reanimated/Tools/SheetLog.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb2f3b48799e58ad3f847f58581d9ac74935693e
+--- /dev/null
++++ b/Common/cpp/reanimated/Tools/SheetLog.h
+@@ -0,0 +1,71 @@
++#pragma once
++// Throwaway log lines for the vanishing sheet (never merged). Tag SHEETLOG; us = CLOCK_MONOTONIC in microseconds;
++// logcat itself prints the thread id.
++#ifdef ANDROID
++#include <android/log.h>
++#include <folly/dynamic.h>
++#include <folly/json.h>
++#include <react/renderer/components/view/ViewProps.h>
++#include <react/renderer/core/ShadowNodeFamily.h>
++#include <react/renderer/mounting/ShadowView.h>
++#include <time.h>
++
++#include <string>
++
++namespace reanimated::sheetlog {
++
++inline long long us() {
++  timespec ts{};
++  clock_gettime(CLOCK_MONOTONIC, &ts);
++  return static_cast<long long>(ts.tv_sec) * 1000000LL + ts.tv_nsec / 1000;
++}
++
++// A style as the registry holds it: only one with both an opacity and a transform (the sheet's body has both).
++inline void style(const char *where, int tag, const folly::dynamic &props) {
++  if (!props.isObject() || props.find("transform") == props.items().end() ||
++      props.find("opacity") == props.items().end()) {
++    return;
++  }
++  __android_log_print(
++      ANDROID_LOG_INFO,
++      "SHEETLOG",
++      "us=%lld %s tag=%d opacity=%s transform=%s",
++      us(),
++      where,
++      tag,
++      folly::toJson(props["opacity"]).c_str(),
++      folly::toJson(props["transform"]).c_str());
++}
++
++// A view's props in a mount: only one that is moved up or down.
++inline void view(const char *where, long long number, const char *kind, const facebook::react::ShadowView &shadowView) {
++  const auto *props = dynamic_cast<const facebook::react::ViewProps *>(shadowView.props.get());
++  if (props == nullptr) {
++    return;
++  }
++  // The workaround's forced React commit: the sheet's content got a new nativeID.
++  if (props->nativeId.rfind("sheet-paint-", 0) == 0) {
++    __android_log_print(
++        ANDROID_LOG_INFO, "SHEETLOG", "us=%lld paint n=%lld %s tag=%d id=%s", us(), number, kind, shadowView.tag, props->nativeId.c_str());
++  }
++  for (const auto &operation : props->transform.operations) {
++    if (operation.type == facebook::react::TransformOperationType::Translate) {
++      __android_log_print(
++          ANDROID_LOG_INFO,
++          "SHEETLOG",
++          "us=%lld %s n=%lld %s tag=%d opacity=%.3f y=%.3f",
++          us(),
++          where,
++          number,
++          kind,
++          shadowView.tag,
++          static_cast<double>(props->opacity),
++          static_cast<double>(operation.y.value));
++    }
++  }
++}
++
++} // namespace reanimated::sheetlog
++
++#define SHEETLOG(...) __android_log_print(ANDROID_LOG_INFO, "SHEETLOG", __VA_ARGS__)
++#endif
+diff --git a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
+index 67a85b8ee0dccd089482bb511ec7a00f987a17d3..02faad0e1136301a4f9d8460b67fb30dc0ea0e21 100644
+--- a/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
++++ b/android/src/main/java/com/swmansion/reanimated/NodesManager.kt
+@@ -20,6 +20,7 @@ import java.util.ArrayList
+ import java.util.concurrent.ConcurrentLinkedQueue
+ import java.util.concurrent.atomic.AtomicBoolean
+ 
++@OptIn(com.facebook.react.common.annotations.UnstableReactNativeAPI::class)
+ class NodesManager(
+     context: ReactApplicationContext,
+ ) : EventDispatcherListener {
+@@ -43,6 +44,7 @@ class NodesManager(
+     private var lastFrameTimeMs = 0.0
+     private var mFabricUIManager: FabricUIManager
+     private val mDrawPassDetector: DrawPassDetector
++    private val mSheetLog = SheetLog(context)
+ 
+     private var mNativeProxy: NativeProxy? = null
+ 
+@@ -70,6 +72,7 @@ class NodesManager(
+         mNativeProxy = NativeProxy(context, this)
+         mFabricUIManager = uiManager as FabricUIManager
+         mFabricUIManager.eventDispatcher.addListener(this)
++        mFabricUIManager.addUIManagerEventListener(mSheetLog)
+     }
+ 
+     fun invalidate() {
+@@ -81,6 +84,7 @@ class NodesManager(
+         mDrawPassDetector.invalidate()
+ 
+         mFabricUIManager.eventDispatcher.removeListener(this)
++        mFabricUIManager.removeUIManagerEventListener(mSheetLog)
+     }
+ 
+     fun onHostPause() {
+diff --git a/android/src/main/java/com/swmansion/reanimated/SheetLog.kt b/android/src/main/java/com/swmansion/reanimated/SheetLog.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..dbd76b4c4e878bb616a65ba1458a49b5803d5e4f
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/reanimated/SheetLog.kt
+@@ -0,0 +1,98 @@
++package com.swmansion.reanimated
++
++import android.util.Log
++import android.view.View
++import android.view.ViewGroup
++import android.widget.EditText
++import com.facebook.react.bridge.ReactApplicationContext
++import com.facebook.react.bridge.UIManager
++import com.facebook.react.bridge.UIManagerListener
++import com.facebook.react.R as ReactR
++import com.facebook.react.common.annotations.UnstableReactNativeAPI
++
++/** Throwaway (never merged): the real place of the sheet's body after each mount, read from the Android views. */
++@OptIn(UnstableReactNativeAPI::class)
++class SheetLog(
++    private val context: ReactApplicationContext,
++) : UIManagerListener {
++    private var content: View? = null
++    private var last = ""
++
++    override fun willDispatchViewUpdates(uiManager: UIManager) = Unit
++
++    override fun willMountItems(uiManager: UIManager) = Unit
++
++    override fun didDispatchMountItems(uiManager: UIManager) = Unit
++
++    override fun didScheduleMountItems(uiManager: UIManager) = Unit
++
++    override fun didMountItems(uiManager: UIManager) {
++        val root = context.currentActivity?.window?.decorView ?: return
++        var view = content
++        if (view == null || !view.isAttachedToWindow) view = find(root)
++        watch(root)
++        content = view
++        val now = if (view == null) "no sheet" else describe(view)
++        if (now == last) return
++        last = now
++        Log.i("SHEETLOG", "us=${System.nanoTime() / 1000} real $now")
++    }
++
++    private var watched: View? = null
++    private var lastDrawn = ""
++    private var lastTyped = -1
++    private val spot = IntArray(2)
++
++    /** Each frame about to be drawn: where the content is on the screen, and how many characters the field holds. */
++    private fun watch(root: View) {
++        if (watched === root) return
++        watched = root
++        root.viewTreeObserver.addOnPreDrawListener {
++            val view = content
++            if (view != null && view.isAttachedToWindow) {
++                view.getLocationInWindow(spot)
++                var alpha = 1f
++                var parent: View? = view
++                while (parent != null) {
++                    alpha *= parent.alpha
++                    parent = parent.parent as? View
++                }
++                val now = "content=${view.id} y=${spot[1]} alpha=$alpha"
++                if (now != lastDrawn) {
++                    lastDrawn = now
++                    Log.i("SHEETLOG", "us=${System.nanoTime() / 1000} drawn $now")
++                }
++            }
++            val typed = (root.findFocus() as? EditText)?.text?.length ?: -1
++            if (typed != lastTyped) {
++                lastTyped = typed
++                Log.i("SHEETLOG", "us=${System.nanoTime() / 1000} field characters=$typed")
++            }
++            true
++        }
++    }
++
++    private fun find(view: View): View? {
++        if (view.getTag(ReactR.id.react_test_id) in NAMES) return view
++        if (view !is ViewGroup) return null
++        for (i in view.childCount - 1 downTo 0) find(view.getChildAt(i))?.let { return it }
++        return null
++    }
++
++    /** Every parent that is moved or see-through, nearest first, up to the sheet's body and a little beyond. */
++    private fun describe(content: View): String {
++        val parts = ArrayList<String>()
++        var view: View? = content
++        while (view != null) {
++            if (view.translationY != 0f || view.alpha != 1f) {
++                parts.add("tag=${view.id} alpha=${view.alpha} y=${view.translationY} top=${view.top} h=${view.height}")
++            }
++            view = view.parent as? View
++        }
++        return if (parts.isEmpty()) "content=${content.id} nothing moved" else "content=${content.id} " + parts.joinToString(" | ")
++    }
++
++    private companion object {
++        val NAMES = setOf("find.post.sheet", "confirm-sheet", "modal-sheet", "mandatory-sheet", "trip.sheet-content")
++    }
++}

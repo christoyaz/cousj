@@ -44,6 +44,19 @@ function Opens({ label, children }: { label: string; children: (close: () => voi
   );
 }
 
+/** Throwaway (never merged): a field to type in while the sheet is painted again. */
+function ProofField() {
+  const [text, setText] = useState('');
+  return (
+    <ui.AppTextField
+      label={S.noteToTheDriver}
+      value={text}
+      onChangeText={setText}
+      testID="proof-field"
+    />
+  );
+}
+
 /** A busy sheet lets nobody out (07 §5.10), so this one leaves by itself. */
 function BusySheet({ close }: { close: () => void }) {
   useEffect(() => {
@@ -391,6 +404,7 @@ export const catalogue: Record<string, ComponentType> = {
     <Opens label={S.showTheSheet}>
       {(close) => (
         <ui.ModalSheet visible onDismiss={close}>
+          <ProofField />
           <ui.AppButton variant="text" label={S.close} onPress={close} />
         </ui.ModalSheet>
       )}

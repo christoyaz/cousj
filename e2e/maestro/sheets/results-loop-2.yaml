@@ -1,0 +1,8 @@
+# sheets/results-loop-2 (B27, ADR 0036): results-loop once more, after its own reset of the data, so one run of the suite
+# sheets-compare opens the sheet 1200 times (six flows of 200, three on each runner). Only for the comparison of the build with and
+# without the Reanimated patch; goes away with it. NOT RUN: never run on a device or an emulator.
+appId: app.cousj.dev
+tags:
+  - sheets-compare
+---
+- runFlow: results-loop.yaml

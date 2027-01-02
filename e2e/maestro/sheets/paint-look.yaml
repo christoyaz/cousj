@@ -1,0 +1,76 @@
+# sheets/paint-look: throwaway. Each gallery sheet before and after its one more paint (held back to 8 s for this suite).
+appId: app.cousj.dev
+tags:
+  - sheets-look
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- openLink: 'cousj-dev://gallery'
+- extendedWaitUntil:
+    visible:
+      id: 'gallery'
+    timeout: 30000
+- tapOn:
+    id: 'gallery-page-components'
+- tapOn:
+    id: 'gallery-still'
+- scrollUntilVisible:
+    element: 'Show the confirm sheet'
+    timeout: 120000
+    centerElement: true
+- tapOn: 'Show the confirm sheet'
+- extendedWaitUntil:
+    visible:
+      id: 'confirm-sheet'
+    timeout: 5000
+- takeScreenshot: paint-confirm-sheet-before
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 9000
+    optional: true
+- takeScreenshot: paint-confirm-sheet-after
+- tapOn: 'Keep it'
+- extendedWaitUntil:
+    notVisible:
+      id: 'confirm-sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element: 'Show the mandatory sheet'
+    timeout: 120000
+    centerElement: true
+- tapOn: 'Show the mandatory sheet'
+- extendedWaitUntil:
+    visible:
+      id: 'mandatory-sheet'
+    timeout: 5000
+- takeScreenshot: paint-mandatory-sheet-before
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 9000
+    optional: true
+- takeScreenshot: paint-mandatory-sheet-after
+- tapOn: 'Accept'
+- extendedWaitUntil:
+    notVisible:
+      id: 'mandatory-sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element: 'Show the sheet'
+    timeout: 120000
+    centerElement: true
+- tapOn: 'Show the sheet'
+- extendedWaitUntil:
+    visible:
+      id: 'modal-sheet'
+    timeout: 5000
+- takeScreenshot: paint-modal-sheet-before
+- extendedWaitUntil:
+    visible: 'wait-only-never-shown'
+    timeout: 9000
+    optional: true
+- takeScreenshot: paint-modal-sheet-after
+- tapOn: 'Close'
+- extendedWaitUntil:
+    notVisible:
+      id: 'modal-sheet'
+    timeout: 10000

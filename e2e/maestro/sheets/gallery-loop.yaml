@@ -1,0 +1,75 @@
+# sheets/gallery-loop (B27, ADR 0036): opens one sheet again and again, for the fault where a sheet is drawn for a frame and then
+# goes while its scrim stays (Android run 53188859582). The lane turns every system animation off, as that run had it.
+# Here: the confirm sheet of the developer gallery, with no map under it.
+# It counts a sheet that is missing at a second look, after a wait of up to 5 s, and fails at the end if there was one; the runner never runs it a second time. Not counted: a sheet that comes back within the first wait, or goes
+# after the look. A tap that opened nothing counts too, and Back then leaves the page and ends the flow: only a
+# sheet-gone picture with the scrim and no sheet is the fault. By hand only (Actions, android-e2e, suite=sheets), never
+# part of core. Run it with the patch and without: the fault is rare, so a quiet run alone proves little. Android only.
+# Seen on the lane: run 53215858826 (2 Jan 2027, API 34, patched build) passed, 200 openings and none lost.
+appId: app.cousj.dev
+tags:
+  - sheets-once
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- openLink: 'cousj-dev://gallery'
+- extendedWaitUntil:
+    visible:
+      id: 'gallery'
+    timeout: 30000
+- tapOn:
+    id: 'gallery-page-components'
+# A looping spinner never lets the screen settle.
+- tapOn:
+    id: 'gallery-still'
+- scrollUntilVisible:
+    element: 'Show the confirm sheet'
+    timeout: 120000
+    centerElement: true
+- evalScript: ${output.opened = 0}
+- evalScript: ${output.gone = 0}
+- evalScript: ${output.lost = ''}
+- repeat:
+    times: 200
+    commands:
+      - tapOn: 'Show the confirm sheet'
+      - evalScript: ${output.opened = output.opened + 1}
+      - extendedWaitUntil:
+          visible:
+            id: 'confirm-sheet'
+          timeout: 5000
+          optional: true
+      # Looked at again a moment later: the fault takes the sheet away after it was drawn.
+      - waitForAnimationToEnd:
+          timeout: 1000
+      # A short look, not `when: visible`, which waits up to 7 s and would miss a sheet that comes back.
+      - evalScript: ${output.there = false}
+      - runFlow:
+          optional: true
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  id: 'confirm-sheet'
+                timeout: 500
+            - evalScript: ${output.there = true}
+      - runFlow:
+          when:
+            true: ${!output.there}
+          commands:
+            - evalScript: ${output.gone = output.gone + 1}
+            - evalScript: ${output.lost = output.lost + ' ' + output.opened}
+            - takeScreenshot: sheet-gone-${output.opened}
+      - pressKey: back
+      - extendedWaitUntil:
+          notVisible:
+            id: 'confirm-sheet'
+          timeout: 10000
+      # Each time, so a flow stopped at its time limit keeps its count (maestro.log).
+      - evalScript: ${console.log('sheets opened ' + output.opened + ', gone ' + output.gone)}
+# The text is never on the screen: it puts the count and the openings in the job's log, which the cloud can read.
+- runFlow:
+    when:
+      true: ${output.gone > 0}
+    commands:
+      - assertVisible: "${'sheets gone ' + output.gone + ' of ' + output.opened + ', at' + output.lost}"
+- assertTrue: ${output.gone == 0}

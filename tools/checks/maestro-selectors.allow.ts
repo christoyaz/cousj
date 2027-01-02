@@ -83,6 +83,14 @@ export const ALLOW: Allow[] = [
     '(?i).*\\b(student|teacher|psg staff|moderator|admin|faculty)\\b.*',
     '(?i).*\\b(nudge|move the pin (up|down|left|right))\\b.*',
   ),
+  ...because(
+    "a sample's label in the developer gallery, which has no translation (sheets/gallery-loop.yaml)",
+    'Show the confirm sheet',
+    'Show the mandatory sheet',
+    'Show the sheet',
+    'Keep it',
+    '.*one two three four five six seven eight nine ten.*',
+  ),
   ...because('a text that never shows, used only to wait', 'wait-only-never-shown'),
   ...because(
     "the fixed pieces of the Google Maps link the e2e build shows under its ribbon (Navigate's googleMapsUrl in features/trip/navigate.ts; a URL, not app text)",

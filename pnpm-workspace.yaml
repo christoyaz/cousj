@@ -30,7 +30,6 @@ minimumReleaseAgeExclude:
 
 # Unreviewed dependency build scripts fail the install; each entry is reviewed in the PR that adds it.
 strictDepBuilds: true
-allowBuilds: {}
 
 # Refuse a version whose publishing trust evidence is weaker than an earlier version's (a sign of a
 # hijacked package), and sub-dependencies from git or tarball URLs (S0-152; Semgrep's OWASP pack).
@@ -126,6 +125,7 @@ patchedDependencies:
   decode-uri-component@0.5.1: patches/decode-uri-component@0.5.1.patch
   expo-task-manager@57.0.24: patches/expo-task-manager@57.0.24.patch
   jest-runtime@29.7.0: patches/jest-runtime@29.7.0.patch
+  react-native-reanimated@4.5.1: patches/react-native-reanimated@4.5.1.patch
   react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
   test-exclude@6.0.0: patches/test-exclude@6.0.0.patch
 

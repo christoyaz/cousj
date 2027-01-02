@@ -174,7 +174,7 @@ jobs:
           "$adb" shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
           "$adb" shell am set-debug-app --persistent com.android.chrome
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-            "$adb" shell settings put global "$scale" 0
+            "$adb" shell settings put global "$scale" "$([[ "$SUITE" == sheets-moving ]] && echo 1 || echo 0)"
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
@@ -188,6 +188,11 @@ jobs:
           set -euo pipefail
           key="$(pnpm exec supabase status -o env | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p')"
           [[ -n "$key" ]] || { echo 'the stack gave no publishable key'; exit 1; }
+          # Throwaway: this suite holds the paint back to 8 s, to picture and to type across it.
+          if [[ "$SUITE" == sheets-look ]]; then
+            sed -i 's/PAINT_AGAIN_MS = 250;/PAINT_AGAIN_MS = 8000;/' apps/mobile/src/ui/SheetContent.tsx
+            grep 'PAINT_AGAIN_MS = 8000;' apps/mobile/src/ui/SheetContent.tsx
+          fi
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$key" nohup pnpm mobile:dev > "$RUNNER_TEMP/metro.log" 2>&1 &
           timeout 180 bash -c 'until curl -sf http://127.0.0.1:8081/status > /dev/null; do sleep 2; done'
           # Bundle once now, so the first flow is not charged with the cold build.
@@ -229,7 +234,26 @@ jobs:
         env:
           # The one password of every fictitious persona of the local realm (infra/keycloak/personas.example.md).
           MAESTRO_PERSONA_PASSWORD: cousj-demo
-        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out
+        # Throwaway branch: the SHEETLOG lines are kept and printed at the end, since a cloud thread reads only this log.
+        run: |
+          set -uo pipefail
+          mkdir -p out/logs
+          adb logcat -G 16M
+          adb logcat -v threadtime -v year -s SHEETLOG ActivityManager:E > out/logs/sheetlog.txt &
+          reader=$!
+          code=0
+          node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out || code=$?
+          kill "$reader"
+          echo '::group::sheetlog'
+          cat out/logs/sheetlog.txt
+          echo '::endgroup::'
+          # The pictures, as text, since a cloud thread cannot read the files of a run.
+          if [[ "$SUITE" == sheets-look || "$SUITE" == sheets-moving ]]; then
+            find out -name 'paint-*.png' | sort | while read -r picture; do
+              echo "::group::picture $(basename "$picture")"; base64 -w 200 "$picture"; echo '::endgroup::'
+            done
+          fi
+          exit "$code"
 
       # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs
