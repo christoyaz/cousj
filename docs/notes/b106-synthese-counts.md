@@ -7,7 +7,8 @@ The French summary of the security dossier gives today's table and function coun
 ### Fixed
 
 - Security dossier, French summary: the permission matrices hold 67 tables and 219 functions, 32 of them for the
-  server only (it still said 55, 178 and 28).
+  server only (it still said 55, 178 and 28). Chapter 5 splits the 219 into 127 member, 60 console and 32 server
+  functions.
 
 ## AI-USAGE
 
