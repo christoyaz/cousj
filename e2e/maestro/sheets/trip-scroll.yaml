@@ -80,6 +80,13 @@ tags:
     visible:
       id: 'results.list'
     timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: 'results.peek'
+    commands:
+      - tapOn:
+          id: 'results.sheet-handle'
 - tapOn:
     id: 'results.row.0-first-line'
 - extendedWaitUntil:
