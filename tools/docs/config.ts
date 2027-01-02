@@ -25,7 +25,8 @@ export function parseEnvExample(text: string): { name: string; notes: string }[]
   return entries;
 }
 
-// Markdown reads <name> as an HTML tag and drops it, on GitHub and in the PDFs: escaped outside code spans.
+// Markdown reads <name> as an HTML tag and GitHub drops it (the PDFs keep it, by pdf-code.lua): escaped
+// outside code spans.
 const plain = (value: string): string =>
   value
     .split(/(`[^`]*`)/)

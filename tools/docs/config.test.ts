@@ -70,9 +70,11 @@ describe('renderConfigReference', () => {
   });
 
   it('escapes an angle bracket, or Markdown reads <name> as an HTML tag and drops the word', () => {
-    const text = '# https://idp.<domain>/x, then `add <name>`, and 2 < 3\nA=\n';
+    const text = '# https://idp.<domain>/x, then `add <name>`, <pc>.<tailnet> and 2 < 3\nA=\n';
     const md3 = renderConfigReference([{ file: 'x/.env.example', text }]);
-    expect(md3).toContain('| `A` | https://idp.\\<domain>/x, then `add <name>`, and 2 < 3 |');
+    expect(md3).toContain(
+      '| `A` | https://idp.\\<domain>/x, then `add <name>`, \\<pc>.\\<tailnet> and 2 < 3 |',
+    );
   });
 });
 
