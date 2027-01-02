@@ -10,14 +10,16 @@
 import type { PassengerTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime, pickupRange } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
-import { useFramePadding } from '../../../map/frame-padding';
+import type { CousjMapHandle } from '../../../map/CousjMap';
+import { useFramePadding, usePageHeight } from '../../../map/frame-padding';
+import { MapButtons } from '../../../map/MapButtons';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -97,8 +99,11 @@ export function PassengerDayScreen({
   const { t } = useTranslation();
   const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const map = useRef<CousjMapHandle>(null);
+  const pageHeight = usePageHeight();
+  const topCover = insets.top + tokens.size.touchMin;
   // Below the floating Back, above the sheet as measured.
-  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight, sheetIndex);
+  const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   const day = passengerDay(trip, now);
   const edge = tokens.layout.gutter;
   const route = useMemo(
@@ -239,6 +244,7 @@ export function PassengerDayScreen({
     <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
       {campusAt === undefined ? null : (
         <RouteMap
+          ref={map}
           route={route}
           {...(departure === undefined ? {} : { departure })}
           {...(myPoint === undefined ? {} : { myStop: myPoint })}
@@ -254,6 +260,7 @@ export function PassengerDayScreen({
           testID="tripday.map"
         />
       )}
+      <MapButtons map={map} mapHeight={pageHeight} topCover={topCover} sheetHeight={sheetHeight} />
       <View
         style={{
           position: 'absolute',

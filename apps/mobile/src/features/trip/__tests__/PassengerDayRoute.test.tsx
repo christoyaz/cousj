@@ -290,6 +290,14 @@ describe('TripDayRoute for a booked passenger', () => {
       expect(padding.bottom).toBeGreaterThan(48);
     });
 
+    it('has zoom and whole-route buttons on the map (05 M36, S0-66)', async () => {
+      await renderWithI18n(<TripDayRoute />);
+      await screen.findByText('Pickup');
+      for (const name of ['Zoom in', 'Zoom out', 'Show the whole route']) {
+        expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+      }
+    });
+
     it('writes no campus chip on the way home', async () => {
       mockTrip = page({ direction: 'from_campus' });
       await renderWithI18n(<TripDayRoute />);

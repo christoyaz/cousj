@@ -2,6 +2,7 @@
 // RouteMap as given, and nothing when there are none (M26, M23 draw no areas).
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useEffect, useState, type Ref } from 'react';
+import { Dimensions } from 'react-native';
 import { renderWithI18n } from '../../test/render';
 import { TripRouteMap } from '../TripRouteMap';
 import type { PinArea } from '../pin-areas';
@@ -130,5 +131,35 @@ describe('TripRouteMap and what else is on the page', () => {
     await layout(700);
     // 700 - 420 - 48 leaves 232 dp: the buttons and the credit's line need 208, the top row 56 more.
     expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+  });
+});
+
+// Critique, Sat 2 Jan: padding as tall as the map leaves no room and the camera zooms out to a continent.
+describe('TripRouteMap on a sheet too tall to frame above', () => {
+  const vertical = () => {
+    const padding = mockRoute.mock.calls.at(-1)?.[0].padding as { top: number; bottom: number };
+    return padding.top + padding.bottom;
+  };
+  const MAP = Dimensions.get('window').height;
+
+  it('always leaves the route 120 dp of map', async () => {
+    await renderWithI18n(<OnSheet />);
+    for (const sheet of [300, MAP - 300, MAP - 200, MAP - 88, MAP]) {
+      await act(() => setSheet(sheet));
+      expect(MAP - vertical()).toBeGreaterThanOrEqual(120);
+    }
+  });
+
+  it('keeps the last frame that fitted', async () => {
+    await renderWithI18n(<OnSheet />);
+    await act(() => setSheet(300));
+    await act(() => setSheet(MAP - 88));
+    expect(paddingBottom()).toBe(348);
+  });
+
+  it('frames below the floating Back on a page with no title bar', async () => {
+    await renderWithI18n(<TripRouteMap data={data} sheetHeight={300} />);
+    // 8 dp, the 48 dp button, then the 48 dp margin (no inset in tests).
+    expect(mockRoute.mock.calls.at(-1)?.[0].padding).toMatchObject({ top: 104 });
   });
 });

@@ -3,19 +3,16 @@
 // under the sheet, and is hidden from screen readers like every map.
 import { tokens } from '@cousj/design-tokens';
 import { useRef, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MapControls } from '../ui/MapControls';
 import type { CousjMapHandle } from './CousjMap';
-import { frame, useFramePadding } from './frame-padding';
+import { useFramePadding } from './frame-padding';
+import { MapButtons } from './MapButtons';
 import type { PinArea } from './pin-areas';
 import { RouteMap } from './RouteMap';
 import type { TripMapData } from './trip-map';
 
 const FILL = { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 } as const;
-
-/** Three 48 dp buttons and two gaps. */
-const BUTTONS = 3 * tokens.size.touchMin + 2 * tokens.space['2'];
 
 export interface TripRouteMapProps {
   data: TripMapData;
@@ -38,17 +35,15 @@ export function TripRouteMap({
   requestAreas,
   onSelectArea,
 }: TripRouteMapProps) {
-  const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
+  // Under a sheet a floating Back sits over the map too, on the pages with no title bar.
+  const insets = useSafeAreaInsets();
+  const top =
+    sheetHeight === 0
+      ? topCover
+      : Math.max(topCover, insets.top + tokens.space['2'] + tokens.size.touchMin);
+  const padding = useFramePadding(top, sheetHeight, sheetIndex);
   const map = useRef<CousjMapHandle>(null);
   const [height, setHeight] = useState(0);
-  // Hidden when the sheet leaves no room for them, which is the full sheet (05 §4.9).
-  // The page's own top row (Back, Emergency) is kept clear too, and the credit wraps at large text.
-  const { fontScale } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const top = Math.max(topCover, insets.top + tokens.space['2'] + tokens.size.touchMin);
-  const credit = tokens.space['6'] * fontScale * (fontScale >= 1.3 ? 2 : 1);
-  const aboveCredit = tokens.space['2'] + credit + tokens.space['2'];
-  const room = height - top - sheetHeight - tokens.space['2'] - aboveCredit;
   return (
     <View
       style={FILL}
@@ -72,23 +67,7 @@ export function TripRouteMap({
         attributionBottom={sheetHeight + tokens.space['2']}
         testID="trip.map"
       />
-      {sheetHeight === 0 ? null : (
-        <View
-          style={{
-            position: 'absolute',
-            end: tokens.space['2'],
-            bottom: sheetHeight + tokens.space['2'] + aboveCredit,
-          }}
-          pointerEvents="box-none"
-        >
-          <MapControls
-            hidden={room < BUTTONS}
-            onZoomIn={() => map.current?.zoomBy(1)}
-            onZoomOut={() => map.current?.zoomBy(-1)}
-            onFitRoute={() => map.current?.fitRoute(frame(topCover, sheetHeight))}
-          />
-        </View>
-      )}
+      <MapButtons map={map} mapHeight={height} topCover={top} sheetHeight={sheetHeight} />
     </View>
   );
 }

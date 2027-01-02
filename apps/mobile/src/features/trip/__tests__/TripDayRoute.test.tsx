@@ -317,6 +317,14 @@ describe('TripDayRoute', () => {
     expect(padding?.bottom).toBeGreaterThan(48);
   });
 
+  it('has zoom and whole-route buttons on its map (05 M36, S0-66)', async () => {
+    await renderWithI18n(<TripDayRoute />);
+    await screen.findByText('Next stop · 07:46');
+    for (const name of ['Zoom in', 'Zoom out', 'Show the whole route']) {
+      expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+    }
+  });
+
   it('numbers the drop-offs on the map of a trip from the campus', async () => {
     const at = (seq: number, kind: string, label: string) => stop(seq, kind, label, '07:46');
     current = page({

@@ -1,27 +1,45 @@
 // The camera's padding for a route map under a sheet (05 §4.9; issue 1418, publish-pin-7).
 import { useMemo, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useTopOffset } from '../ui/RibbonFrame';
 
 /** Room kept around the drawn trip, in dp. */
 const MARGIN = 48;
+/** The least map a route is framed in: padding as tall as the map zooms the camera out to a continent. */
+const MIN_ROOM = 120;
 
-export const frame = (top: number, bottom: number) => ({
-  top: top + MARGIN,
-  // The camera's ViewPadding is physical, not a style (MapLibre's own keys): equal on both sides, so no
-  // right-to-left flip is lost.
-  // eslint-disable-next-line no-restricted-syntax
-  left: MARGIN,
-  // eslint-disable-next-line no-restricted-syntax
-  right: MARGIN,
-  bottom: bottom + MARGIN,
-});
+export const frame = (top: number, bottom: number, mapHeight: number) => {
+  // The margin above and below gives way before the map does.
+  const spare = Math.floor((mapHeight - top - bottom - MIN_ROOM) / 2);
+  const margin = Math.min(MARGIN, Math.max(0, spare));
+  return {
+    top: top + margin,
+    // The camera's ViewPadding is physical, not a style (MapLibre's own keys): equal on both sides, so no
+    // right-to-left flip is lost.
+    // eslint-disable-next-line no-restricted-syntax
+    left: MARGIN,
+    // eslint-disable-next-line no-restricted-syntax
+    right: MARGIN,
+    bottom: bottom + margin,
+  };
+};
+
+/** The height of a map that fills the page under the environment ribbon. */
+export function usePageHeight() {
+  return useWindowDimensions().height - useTopOffset();
+}
 
 /**
  * The camera's padding on a page with a sheet: above the sheet at peek and at half, so the route stays in view.
- * A full sheet leaves no map to frame, so the map stays where it was.
+ * A full sheet, or one too tall to leave a usable map, leaves the map where it was.
  */
 export function useFramePadding(topCover: number, sheetHeight: number, sheetIndex: 0 | 1 | 2 = 0) {
+  const mapHeight = usePageHeight();
   // The height last framed. The first one is a guess, made before the sheet's summary is measured.
   const [measured, setMeasured] = useState(0);
-  if (sheetIndex !== 2 && sheetHeight > 0 && sheetHeight !== measured) setMeasured(sheetHeight);
-  return useMemo(() => frame(topCover, measured), [topCover, measured]);
+  const fits = mapHeight - topCover - sheetHeight >= MIN_ROOM;
+  if (sheetIndex !== 2 && fits && sheetHeight > 0 && sheetHeight !== measured) {
+    setMeasured(sheetHeight);
+  }
+  return useMemo(() => frame(topCover, measured, mapHeight), [topCover, measured, mapHeight]);
 }

@@ -9,14 +9,16 @@
 import type { DriverTrip } from '@cousj/api-client';
 import { tokens } from '@cousj/design-tokens';
 import { tk } from '@cousj/i18n';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { decodePolyline } from '../../../lib/polyline';
 import { formatTime } from '../../../lib/time';
 import { RouteMap, type LatLng } from '../../../map';
-import { useFramePadding } from '../../../map/frame-padding';
+import type { CousjMapHandle } from '../../../map/CousjMap';
+import { useFramePadding, usePageHeight } from '../../../map/frame-padding';
+import { MapButtons } from '../../../map/MapButtons';
 import { useAppTheme } from '../../../theme/theme';
 import {
   ActionBar,
@@ -231,8 +233,11 @@ function TripDayView({
   const { t } = useTranslation();
   const [sheetIndex, setSheetIndex] = useState<0 | 1 | 2>(0);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const map = useRef<CousjMapHandle>(null);
+  const pageHeight = usePageHeight();
+  const topCover = insets.top + tokens.size.touchMin;
   // Below the floating Back, above the sheet.
-  const padding = useFramePadding(insets.top + tokens.size.touchMin, sheetHeight, sheetIndex);
+  const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   // A seat the passenger boarded whose code the server closed has nothing left for the driver either.
@@ -380,6 +385,7 @@ function TripDayView({
     >
       {day.campus !== null && campusAt !== undefined ? (
         <RouteMap
+          ref={map}
           route={route}
           {...(departure === undefined ? {} : { departure })}
           stops={stops}
@@ -390,6 +396,7 @@ function TripDayView({
           testID="tripday.map"
         />
       ) : null}
+      <MapButtons map={map} mapHeight={pageHeight} topCover={topCover} sheetHeight={sheetHeight} />
       <View
         style={{
           position: 'absolute',
