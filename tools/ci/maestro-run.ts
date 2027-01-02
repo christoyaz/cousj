@@ -280,6 +280,19 @@ $$;
 `;
 
 /**
+ * What a flow's Maestro run sees: the pinned settings, and the run's text size as MAESTRO_FONT_SCALE (Maestro gives a
+ * flow the shell's MAESTRO_ variables). a11y/font-scale-2 is always run at 2.0.
+ */
+export const maestroRunEnv = (
+  env: NodeJS.ProcessEnv,
+  file: string,
+  fontScale: string,
+): NodeJS.ProcessEnv => ({
+  ...maestroEnv(env),
+  MAESTRO_FONT_SCALE: file === 'a11y/font-scale-2.yaml' ? '2.0' : fontScale,
+});
+
+/**
  * SQL run on the local database after the reset and before the flow (its header says why); only with --reset.
  * No flow can wait out a request's life (03 RQ-5), so the trip tick's expiry job runs with a later p_now. An extra
  * ships switched off, so its flow turns its flag on; the next flow's reset turns it off again.
@@ -773,7 +786,7 @@ async function main(): Promise<void> {
       // takeScreenshot writes into the debug folder, or relative to this one when there is none.
       {
         cwd: join(out, 'screenshots'),
-        env: maestroEnv(process.env),
+        env: maestroRunEnv(process.env, file, options.fontScale),
         stdio: 'inherit',
         timeout: flowTimeoutMs(path),
       },
