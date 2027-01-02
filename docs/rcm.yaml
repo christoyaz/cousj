@@ -907,10 +907,12 @@ rows:
   - id: M-05
     source: brief
     text: "« Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact"
-    status: planned
-    # read 1 Jan 2027: Open: a dated record of the e-mail of Mon 28 Sep 2026, or the student sets the row n/a.
+    status: done
+    # read 2 Jan 2027: E-mail 1 of Mon 28 Sep 2026 was sent, as confirmed by the student on 1 Oct 2026 (the
+    # concept's schedule row). The e-mail itself is not in the repository.
     steps: [B00] # B00 scope (4): the e-mail sent on Mon 28 Sep 2026
-    evidence: []
+    evidence:
+      - docs/concept/APP-CONCEPT.md
   - id: M-06
     source: brief
     text: '« Prix … 2000$ » — a US$2,000 prize'

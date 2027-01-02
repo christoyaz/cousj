@@ -8,8 +8,8 @@ du cahier des charges en français.
 
 | État | Exigences |
 | --- | --- |
-| Satisfaite (done) | 17 |
+| Satisfaite (done) | 18 |
 | En cours (in-progress) | 81 |
-| Prévue (planned) | 13 |
+| Prévue (planned) | 12 |
 | Sans objet (n/a) | 4 |
 | Total | 115 |

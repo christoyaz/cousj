@@ -87,7 +87,7 @@ build or deliver.
 | M-02 | « …individuellement ou en équipe. » — individual or team entry | planned | B114 | — |
 | M-03 | « La date limite pour soumettre le projet finalisé avec tous les livrables est le lundi 18 janvier 2027 à 13h00 » — deadline: Monday 18 January 2027, 13:00 | planned | B114 | — |
 | M-04 | Submit the finished project with every deliverable by e-mail to the organiser named in the brief | planned | B114 | — |
-| M-05 | « Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact | planned | B00 | — |
+| M-05 | « Pour toute information ou demande d'explication, prière de contacter … » — questions go to the same contact | done | B00 | [`docs/concept/APP-CONCEPT.md`](../concept/APP-CONCEPT.md) |
 | M-06 | « Prix … 2000$ » — a US$2,000 prize | n/a | — | — |
 | M-07 | « Adoption officielle de l'application par l'USJ avec mention des auteurs » — official adoption, with the authors credited | planned | B04, B26 | — |
 | M-08 | « Collaboration avec le STI pour finaliser et déployer la solution » — work with STI to finish and deploy | in-progress | B113 | [`docs/handover/handover-plan.md`](../handover/handover-plan.md) |
