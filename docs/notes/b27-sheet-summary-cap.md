@@ -6,7 +6,9 @@ text, such a summary is now capped: three separate heights, the summary scrollin
 left alone, so that the pick-up code and buttons stay in view as they open. Where the bar is so tall that full would
 leave no room to scroll, the sheet is as before. Checked by unit tests only, not yet on a phone or a run. Run
 53022163681 also showed "Cancel my seat" out of reach; whether this changes that is not known until that flow is run
-again.
+again. `find/search-request` is still expected to fail at 200%: the trip sheet's peek does not reach the
+driver's row, and a flow that raised the sheet only then would also hide that fault at normal size. It needs the
+runner to tell the flow the text size.
 
 ## CHANGELOG
 
