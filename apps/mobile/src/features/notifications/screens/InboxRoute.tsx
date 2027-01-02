@@ -13,16 +13,16 @@
 // (openRoute).
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import type { InboxNotification } from '@cousj/api-client';
 import { errorText } from '../../../lib/errors';
 import type { LinkResult } from '../../../lib/links';
 import { openRoute } from '../../../lib/notification-route';
 import { getSupabase } from '../../../lib/supabase';
 import { useAppTheme } from '../../../theme/theme';
-import { AppIconButton, AppText } from '../../../ui';
+import { SmallTopBar } from '../../../ui';
 import { NotFoundScreen } from '../../boot';
 import { useActiveCampuses } from '../../campuses';
 import type { NotificationCtx } from '../inbox-text';
@@ -58,7 +58,6 @@ export function InboxRoute() {
   const router = useRouter();
   const theme = useAppTheme();
   const { t } = useTranslation();
-  const { top } = useSafeAreaInsets();
   const client = useMemo(() => getSupabase(), []);
   const inbox = useInbox(client);
   const { state, markAllSeen } = inbox;
@@ -127,36 +126,16 @@ export function InboxRoute() {
 
   return (
     <View testID="inbox.route" style={{ flex: 1, backgroundColor: theme.colors.surface }}>
-      <View
-        style={{
-          paddingTop: top,
-          paddingHorizontal: theme.space['1'],
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.space['1'],
+      <SmallTopBar
+        title={t('notifications.title')}
+        backLabel={t('common.back')}
+        backTestID="inbox.back"
+        onBack={() => {
+          if (nowhere) setNowhere(false);
+          else if (router.canGoBack()) router.back();
+          else router.replace('/');
         }}
-      >
-        <AppIconButton
-          icon="back"
-          accessibilityLabel={t('common.back')}
-          onPress={() => {
-            if (nowhere) setNowhere(false);
-            else if (router.canGoBack()) router.back();
-            else router.replace('/');
-          }}
-          testID="inbox.back"
-        />
-        {/* Navy on Android, the label colour on the iPhone (07 §5.12, S0-62). */}
-        <AppText
-          role="screenTitle"
-          style={{
-            flex: 1,
-            color: Platform.OS === 'ios' ? theme.colors.onSurface : theme.colors.primary,
-          }}
-        >
-          {t('notifications.title')}
-        </AppText>
-      </View>
+      />
       <OfflineNotice loaded={state.kind === 'ready'} />
       {/* The rows stay mounted under M68, so Back finds the list, with its scroll place
           (05 M43). M68 covers them and hides them from a screen reader. */}

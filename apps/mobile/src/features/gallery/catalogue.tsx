@@ -483,6 +483,7 @@ export const catalogue: Record<string, ComponentType> = {
     return <ui.SeatStepper label={S.seats} value={seats} onChange={setSeats} />;
   },
   SectionHeader: () => <ui.SectionHeader title={S.upcoming} />,
+  SmallTopBar: () => <ui.SmallTopBar title={S.upcoming} backLabel={S.back} onBack={noop} />,
   StarPicker: () => {
     const { seats, setSeats } = useSample();
     return (
