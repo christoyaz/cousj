@@ -14,6 +14,7 @@ import {
   type TripDirection,
 } from './search.ts';
 import { TRIP_STATUSES, type TripStatus } from './trip.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** One end of the trip, its start or its campus, exact (S0-100; the campus's point is public). */
 export interface RequesterTripEnd {
@@ -52,7 +53,13 @@ export interface RequesterTrip {
   /** The route as precision-5 polylines in the trip's order (`route`, or B33 part 2d's `route_parts`); [] before it is known. */
   routeParts: readonly string[];
   /** The driver's id, full name and mark; null when the server hides them (a block or a sanction). */
-  driver: { id: string; firstName: string; lastName: string; verified: boolean } | null;
+  driver: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    verified: boolean;
+    hasPhoto?: boolean;
+  } | null;
   /** The trip's start, then its end. */
   ends: readonly [RequesterTripEnd, RequesterTripEnd];
   /** The other riders' pickups and drop-offs, as the search shows them. */
@@ -125,7 +132,13 @@ const requesterTrip = z
     route: text.nullable().optional(),
     route_parts: z.array(text).min(1).optional(),
     driver: z
-      .object({ id: z.uuid(), first_name: text, last_name: text, verified: z.boolean() })
+      .object({
+        id: z.uuid(),
+        first_name: text,
+        last_name: text,
+        verified: z.boolean(),
+        ...hasPhotoShape,
+      })
       .nullable(),
     ends: z.tuple([end, end]),
     stops: z.array(z.unknown()),
@@ -183,6 +196,7 @@ export function parseRequesterTrip(answer: unknown): RequesterTrip | null {
             firstName: d.driver.first_name,
             lastName: d.driver.last_name,
             verified: d.driver.verified,
+            ...toHasPhoto(d.driver),
           },
     ends: [toEnd(d.ends[0]), toEnd(d.ends[1])],
     stops: stops as (SearchAreaStop | SearchPointStop)[],

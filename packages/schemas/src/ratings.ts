@@ -3,6 +3,7 @@
 // rate, and what a rating answers. A malformed answer is null and keeps nothing the server sent.
 import { z } from 'zod';
 import { TRIP_DIRECTIONS, type TripDirection } from './search.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** The tags a member may give a driver; a passenger takes the first two only (03 §3.14). */
 export const DRIVER_RATING_TAGS = ['punctual', 'safe_driving', 'friendly', 'clean_car'] as const;
@@ -15,7 +16,7 @@ export interface PendingRating {
   tripId: string;
   /** The other member's part on the ride. */
   rateeRole: RatedRole;
-  other: { userId: string; name: string; verified: boolean };
+  other: { userId: string; name: string; verified: boolean; hasPhoto?: boolean };
   direction: TripDirection;
   campusCode: string;
   departureAt: string;
@@ -38,6 +39,7 @@ const pending = z.array(
       first_name: z.string().min(1),
       last_name: z.string().min(1),
       verified: z.boolean(),
+      ...hasPhotoShape,
     }),
     direction: z.enum(TRIP_DIRECTIONS),
     campus_code: z.string().min(1),
@@ -56,6 +58,7 @@ export function parsePendingRatings(answer: unknown): PendingRating[] | null {
       userId: r.other.user_id,
       name: `${r.other.first_name} ${r.other.last_name}`,
       verified: r.other.verified,
+      ...toHasPhoto(r.other),
     },
     direction: r.direction,
     campusCode: r.campus_code,

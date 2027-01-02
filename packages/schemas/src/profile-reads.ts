@@ -5,6 +5,7 @@
 // ever sent one (08 §6.4; 02 §7.1's "never" column). A malformed answer is null.
 import { z } from 'zod';
 import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** The faculty_kind enum (02 §6.1.9), in its order. */
 export const FACULTY_KINDS = ['faculty', 'school', 'institute', 'service'] as const;
@@ -13,6 +14,8 @@ export type FacultyKind = (typeof FACULTY_KINDS)[number];
 
 /** Another member's card (05 M35). The faculty is the one the member chose, or null (S0-20, S0-36). */
 export interface PersonCard extends MemberRatings {
+  /** They have a photo the caller may ask for (B58). */
+  hasPhoto?: boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -44,6 +47,7 @@ const card = z.object({
   faculty: z.object({ code, name }).nullable(),
   is_demo: z.boolean(),
   ...memberRatingsShape,
+  ...hasPhotoShape,
 });
 
 const faculties = z.array(
@@ -66,6 +70,7 @@ export function parsePersonCard(answer: unknown): PersonCard | null {
     verified: d.verified,
     faculty: d.faculty === null ? null : { code: d.faculty.code, name: d.faculty.name },
     isDemo: d.is_demo,
+    ...toHasPhoto(d),
     ...toMemberRatings(d),
   };
 }

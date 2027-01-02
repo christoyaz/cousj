@@ -7,8 +7,11 @@
 import { z } from 'zod';
 import { TRIP_DIRECTIONS, seriesWeekdays, type LatLng, type TripDirection } from './search.ts';
 import { SEAT_STATUSES, TRIP_STATUSES, type SeatStatus, type TripStatus } from './trip.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 export interface PassengerTripPerson {
+  /** They have a photo the caller may ask for (B58). */
+  hasPhoto?: boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -70,12 +73,19 @@ const text = z.string().min(1);
 const count = z.int().min(0);
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 
-const person = z.object({ id: z.uuid(), first_name: text, last_name: text, verified: z.boolean() });
+const person = z.object({
+  id: z.uuid(),
+  first_name: text,
+  last_name: text,
+  verified: z.boolean(),
+  ...hasPhotoShape,
+});
 const toPerson = (p: z.infer<typeof person>): PassengerTripPerson => ({
   id: p.id,
   firstName: p.first_name,
   lastName: p.last_name,
   verified: p.verified,
+  ...toHasPhoto(p),
 });
 
 const stop = z.object({

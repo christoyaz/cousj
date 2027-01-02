@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { BOOKING_STATUSES, type BookingStatus } from './my-trips.ts';
 import { TRIP_DIRECTIONS, type TripDirection } from './search.ts';
 import { TRIP_STATUSES, type TripStatus } from './trip.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 interface OccurrenceBase {
   tripId: string;
@@ -42,7 +43,13 @@ export interface RidingOccurrence extends OccurrenceBase {
   /** An edit of the trip the passenger has not seen yet ("Changed · review"). */
   changed: boolean;
   /** The driver's id, full name and mark; null when the server hides them (a block or a sanction). */
-  driver: { id: string; firstName: string; lastName: string; verified: boolean } | null;
+  driver: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    verified: boolean;
+    hasPhoto?: boolean;
+  } | null;
   pickupEtaAt: string | null;
   promisedPickupAt: string | null;
 }
@@ -92,7 +99,13 @@ const ridingRow = z.object({
   seats_left: z.null(),
   changed: z.boolean(),
   driver: z
-    .object({ id: z.uuid(), first_name: text, last_name: text, verified: z.boolean() })
+    .object({
+      id: z.uuid(),
+      first_name: text,
+      last_name: text,
+      verified: z.boolean(),
+      ...hasPhotoShape,
+    })
     .nullable(),
   pickup_eta_at: instant.nullable(),
   promised_pickup_at: instant.nullable(),
@@ -154,6 +167,7 @@ export function parseHome(answer: unknown): Home | null {
                     firstName: r.driver.first_name,
                     lastName: r.driver.last_name,
                     verified: r.driver.verified,
+                    ...toHasPhoto(r.driver),
                   },
             pickupEtaAt: r.pickup_eta_at,
             promisedPickupAt: r.promised_pickup_at,

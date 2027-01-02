@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
 import { TRIP_DIRECTIONS, type LatLng, type TripDirection } from './search.ts';
 import { TRIP_STATUSES, type TripStatus } from './trip.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 export const RIDE_REQUEST_BOXES = ['to_answer', 'sent', 'history'] as const;
 /** M13's three boxes (05): requests on my trips, requests I sent, closed ones of the last 7 days. */
@@ -26,6 +27,8 @@ export type RideRequestStatus = (typeof RIDE_REQUEST_STATUSES)[number];
 
 /** Another member as a ride context shows them (02 §7.1): the full name and the mark. */
 export interface RideRequestMember extends MemberRatings {
+  /** They have a photo the caller may ask for (B58). */
+  hasPhoto?: boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -91,6 +94,7 @@ const member = z
     last_name: text,
     verified: z.boolean(),
     ...memberRatingsShape,
+    ...hasPhotoShape,
   })
   .nullable();
 
@@ -150,6 +154,7 @@ const toMember = (m: z.infer<typeof member>): RideRequestMember | null =>
         firstName: m.first_name,
         lastName: m.last_name,
         verified: m.verified,
+        ...toHasPhoto(m),
         ...toMemberRatings(m),
       };
 

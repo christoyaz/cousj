@@ -7,6 +7,7 @@
 import { z } from 'zod';
 
 import { TRIP_DIRECTIONS } from './search.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** One USJ campus and one direction per trip (03 DL-18); the directions are B30's, from search.ts. */
 export type TripDirectionValue = (typeof TRIP_DIRECTIONS)[number];
@@ -106,7 +107,13 @@ export interface DriverTripSeat {
    * Who sits in it: the person fields every ride context shows (02 §7.1, full name and the boolean mark). Null where the
    * server shows none (a block between the two, DM-7, or a suspended or banned rider) and while an older server omits it.
    */
-  rider: { id: string; firstName: string; lastName: string; verified: boolean } | null;
+  rider: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    verified: boolean;
+    hasPhoto?: boolean;
+  } | null;
 }
 
 /** get_trip's answer for the trip's driver (05 M26, driver view). */
@@ -195,6 +202,7 @@ const seat = z.object({
       first_name: z.string().min(1),
       last_name: z.string().min(1),
       verified: z.boolean(),
+      ...hasPhotoShape,
     })
     .nullable()
     .optional(),
@@ -315,6 +323,7 @@ export function parseDriverTrip(answer: unknown): DriverTrip | null {
               firstName: x.rider.first_name,
               lastName: x.rider.last_name,
               verified: x.rider.verified,
+              ...toHasPhoto(x.rider),
             },
     })),
   };

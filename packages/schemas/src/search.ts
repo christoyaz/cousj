@@ -8,6 +8,7 @@
 // a seq or a time, makes the whole answer null, so a screen never draws a passenger's point from an area row.
 import { z } from 'zod';
 import { memberRatingsShape, toMemberRatings, type MemberRatings } from './member-ratings.ts';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** A trip's direction (02 `trip_direction`). */
 export const TRIP_DIRECTIONS = ['to_campus', 'from_campus'] as const;
@@ -81,7 +82,12 @@ export interface SearchTrip {
    */
   routeParts: readonly string[];
   /** The driver's full name and the earned mark, a boolean only (S0-35); no id. */
-  driver: { firstName: string; lastName: string; verified: boolean } & MemberRatings;
+  driver: {
+    firstName: string;
+    lastName: string;
+    verified: boolean;
+    hasPhoto?: boolean;
+  } & MemberRatings;
   estDetourS: number;
   timeDeltaS: number;
   routeFraction: number;
@@ -182,6 +188,7 @@ const row = z
       last_name: text,
       verified: z.boolean(),
       ...memberRatingsShape,
+      ...hasPhotoShape,
     }),
     est_detour_s: z.int().min(0),
     time_delta_s: z.int(),
@@ -236,6 +243,7 @@ export function parseSearchTrips(answer: unknown): readonly SearchTrip[] | null 
         firstName: r.driver.first_name,
         lastName: r.driver.last_name,
         verified: r.driver.verified,
+        ...toHasPhoto(r.driver),
         ...toMemberRatings(r.driver),
       },
       estDetourS: r.est_detour_s,

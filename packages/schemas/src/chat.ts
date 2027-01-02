@@ -8,6 +8,7 @@
 // body and no code (03 §3.15): the app shows its own string. Timestamps stay ISO 8601 strings; a message id is a
 // whole number (a bigint identity, below 2^53 for the life of the app).
 import { z } from 'zod';
+import { hasPhotoShape, toHasPhoto } from './has-photo.ts';
 
 /** 05 §13.4's quick replies (messages_quick_reply_code_chk). */
 export const QUICK_REPLY_CODES = [
@@ -26,6 +27,8 @@ export type MessageKind = 'text' | 'quick_reply' | 'system';
 
 /** The other member of a thread (02 §7.1's person); null when a block, a sanction or a deletion hides them. */
 export interface ChatPerson {
+  /** They have a photo the caller may ask for (B58). */
+  hasPhoto?: boolean;
   id: string;
   firstName: string;
   lastName: string;
@@ -153,6 +156,7 @@ const person = z.object({
   first_name: name,
   last_name: name,
   verified: z.boolean(),
+  ...hasPhotoShape,
 });
 
 const trip = z.object({
@@ -247,6 +251,7 @@ const toPerson = (p: z.infer<typeof person>): ChatPerson => ({
   firstName: p.first_name,
   lastName: p.last_name,
   verified: p.verified,
+  ...toHasPhoto(p),
 });
 
 const toTrip = (t: z.infer<typeof trip>): ChatThreadTrip => ({
