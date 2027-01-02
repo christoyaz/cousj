@@ -6,7 +6,7 @@ B36, lane 4's finding: the price breakdown named the driver's car to any member 
 
 ### Fixed
 
-- "How is this calculated?" names the driver's car only to the driver and to people linked to the trip.
+- "How is this calculated?" names the driver's car, and the working that would give it away, only to the driver and to people linked to the trip.
 
 ## AI-USAGE
 
@@ -16,6 +16,6 @@ B36, lane 4's finding: the price breakdown named the driver's car to any member 
 
 ## decisions-log
 
-| Date           | Id  | Decision                                                                                                                                                                                     | Recorded in full                                      |
-| -------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Sat 2 Jan 2027 | B36 | Decided by Claude (coordinator's choice): the breakdown's car goes only to the driver and people linked to the trip, as the approved privacy sentence says; no new privacy words are needed. | `docs/design/x3-pricing-impact.md` (as built, 2 Jan). |
+| Date           | Id  | Decision                                                                                                                                                                                               | Recorded in full                                      |
+| -------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Sat 2 Jan 2027 | B36 | Decided by Claude (coordinator's choice): the breakdown's car and working go only to the driver and people linked to the trip, as the approved privacy sentence says; no new privacy words are needed. | `docs/design/x3-pricing-impact.md` (as built, 2 Jan). |
