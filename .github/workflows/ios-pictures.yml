@@ -1,0 +1,78 @@
+# iPhone pictures on GitHub's free macOS runner (work order of 2 Jan 2027, lane 7; ADR 0003's fallback; the
+# amendment of the ADR comes with step 2). Step 1: does the simulator build fit the machine? No secret and no
+# server: the two values below are placeholders, so the app shows its signed-out screens and reaches nothing.
+# Simulator only. The push trigger is for the trial branch and goes before this file lands.
+name: ios-pictures
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [step/b06-ios-pictures]
+
+permissions: {}
+
+concurrency:
+  group: ios-pictures-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      APP_ENV: e2e
+      EXPO_PUBLIC_SUPABASE_URL: https://no-server.invalid
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_no_server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup-pnpm
+
+      - name: The machine, before
+        run: |
+          sw_vers
+          sysctl -n hw.ncpu hw.memsize
+          df -h /
+          java -version
+          ls /Applications | grep Xcode
+
+      - name: Xcode 26.6 (ADR 0003)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          node tools/ci/ios-sim-run.ts --check-xcode 26.6
+
+      - name: Prebuild the e2e profile
+        run: GIT_COMMIT="$GITHUB_SHA" node tools/expo.ts e2e prebuild -p ios --clean
+
+      - name: Build for the simulator
+        working-directory: apps/mobile/ios
+        run: >-
+          GIT_COMMIT="$GITHUB_SHA" xcodebuild -quiet -workspace CoUSJE2E.xcworkspace -scheme CoUSJE2E
+          -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+
+      - name: Start it and picture the signed-out screens
+        run: |
+          node tools/ci/ios-tour.ts out/tour
+          node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator \
+            --suite ios-tour --flows out/tour --devices "iPhone 17" --junit out/junit.xml
+
+      - name: The machine, after
+        if: always()
+        run: df -h /
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-pictures-simulator
+          # Pictures only: Maestro's logs beside them are never uploaded.
+          path: |
+            out/ios/**/*.png
+            *.png
+          if-no-files-found: error
+          retention-days: 14

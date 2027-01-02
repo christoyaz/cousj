@@ -7,7 +7,7 @@
 // It needs macOS and Xcode; the logic is tested with a fake simctl (ios-sim-run.test.ts).
 // Usage: node tools/ci/ios-sim-run.ts --check-xcode 26.6
 //        node tools/ci/ios-sim-run.ts --app <.app or its folder> --suite <tag> [--devices "iPhone 17,small"]
-//          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging]
+//          [--record] [--junit out/junit.xml] [--runtime 26.5] [--variant staging] [--flows <dir>]
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -48,6 +48,8 @@ export type Options =
       out: string;
       /** `staging`: the flows are run against the staging app. */
       variant?: 'staging';
+      /** A folder of flows written for this run, in place of e2e/maestro. */
+      flows?: string;
     };
 
 type RunOptions = Extract<Options, { mode: 'run' }>;
@@ -72,6 +74,7 @@ export function parseArgs(argv: string[]): Options {
         '--junit',
         '--runtime',
         '--variant',
+        '--flows',
       ].includes(arg)
     ) {
       values.set(arg, argv[index + 1]);
@@ -100,6 +103,10 @@ export function parseArgs(argv: string[]): Options {
   if (!junit.endsWith('.xml')) fail('--junit must end in .xml');
   const variant = values.has('--variant') ? (values.get('--variant') ?? '') : undefined;
   if (variant !== undefined && variant !== 'staging') fail('--variant takes staging only');
+  const flows = values.get('--flows');
+  if (values.has('--flows') && (flows === undefined || variant !== undefined)) {
+    fail('--flows takes a folder, and not with --variant (the staging copy is of e2e/maestro)');
+  }
   return {
     mode: 'run',
     app,
@@ -110,6 +117,7 @@ export function parseArgs(argv: string[]): Options {
     runtime,
     out: 'out/ios',
     ...(variant === 'staging' ? { variant } : {}),
+    ...(flows === undefined ? {} : { flows }),
   };
 }
 
@@ -725,7 +733,7 @@ async function main(): Promise<void> {
   const env = maestroEnv(process.env);
   const deps: Deps = {
     maestro: bin,
-    flows: flowsDir(options.variant, options.out),
+    flows: options.flows ?? flowsDir(options.variant, options.out),
     run(command, args) {
       const result = spawnSync(command, args, {
         encoding: 'utf8',
