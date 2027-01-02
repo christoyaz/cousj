@@ -140,6 +140,43 @@ describe('checkLayout', () => {
   });
 });
 
+describe('what is drawn over on purpose', () => {
+  const icon = '\u{F009C}';
+
+  it('allows a badge on its button or on an icon, and still finds one on a text', () => {
+    const bell = button('home.bell', [900, 200, 1040, 340]);
+    const badge = words('2', [980, 200, 1040, 260]);
+    expect(kinds(screen(bell, { ...badge, id: 'home.bell.badge' }))).toEqual([]);
+    const glyph = words(icon, [400, 2000, 480, 2080]);
+    const count = { ...words('3', [450, 1990, 500, 2040]), id: 'tabs.requests.badge' };
+    expect(kinds(screen(glyph, count))).toEqual([]);
+    expect(kinds(screen(words('Requests', [400, 2000, 600, 2080]), count))).toEqual(['overlap']);
+  });
+
+  it('allows a field\u2019s floating label and placeholder, and no other text on the field', () => {
+    const field = button('find.time-face-input', [63, 600, 1017, 760]);
+    const over = (id: string): string =>
+      screen(field, { ...words('Arrive by', [100, 620, 400, 680]), id });
+    expect(kinds(over('find.time-face-input-label-inactive'))).toEqual([]);
+    expect(kinds(over('find.time-face-input-placeholder'))).toEqual([]);
+    expect(kinds(over('find.other-label-inactive'))).toEqual(['overlap']);
+  });
+
+  it('leaves a list\u2019s rows that run behind the navigation bar, not the status bar or a fixed button', () => {
+    const list = (box: N['box'], kid: N): N => ({
+      cls: 'android.widget.ScrollView',
+      scroll: true,
+      box,
+      kids: [kid],
+    });
+    const row = words('Maya', [63, 2250, 500, 2330]);
+    expect(kinds(screen(list([0, 300, 1080, 2400], row)))).toEqual([]);
+    expect(kinds(screen(row))).toEqual(['under-bar']);
+    const top = words('Maya', [63, 60, 500, 140]);
+    expect(kinds(screen(list([0, 0, 1080, 2000], top)))).toEqual(['under-bar']);
+  });
+});
+
 describe('accepted findings', () => {
   const found = checkLayout(screen(button('close', [100, 300, 180, 380])), DISPLAY);
 
@@ -162,6 +199,17 @@ describe('accepted findings', () => {
     expect(() => parseAccepted('- {screen: a, kind: cut, node: a, reason: x, why: y}\n')).toThrow(
       'why',
     );
+  });
+
+  it('can name the other node too, so that only that pair is accepted', () => {
+    const pair = checkLayout(
+      screen(button('trip.day', [0, 300, 600, 500]), button('send', [300, 300, 900, 500])),
+      DISPLAY,
+    );
+    const entry = (other: string) =>
+      parseAccepted(`- {screen: a, kind: overlap, node: trip.day, other: ${other}, reason: x}\n`);
+    expect(applyAccepted(pair, 'a', entry('send')).open).toEqual([]);
+    expect(applyAccepted(pair, 'a', entry('else')).open).toHaveLength(1);
   });
 
   it('reads an empty list', () => {

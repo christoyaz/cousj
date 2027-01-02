@@ -145,6 +145,7 @@ function fake(script: Fake) {
   let frame = 0;
   const saved: string[] = [];
   const done: string[] = [];
+  const said: string[] = [];
   const device: Device = {
     shell: (...args) => {
       const [first, second] = args;
@@ -174,9 +175,11 @@ function fake(script: Fake) {
     save: (path) => {
       saved.push(path);
     },
-    say: () => undefined,
+    say: (line) => {
+      said.push(line);
+    },
   };
-  return { device, saved, done };
+  return { device, saved, done, said };
 }
 
 const node = (id: string, x: number, said = ''): string =>
@@ -253,7 +256,7 @@ describe('a walk', () => {
   });
 
   it('says what it could not reach, and skips what followed on from it', () => {
-    const { device, done, saved } = fake({
+    const { device, done, saved, said } = fake({
       screens,
       start: 'home',
       moving: ['home'],
@@ -283,6 +286,7 @@ describe('a walk', () => {
       ['wrong', 'x is not on screen'],
     ]);
     expect(done).toContain('swipe');
+    expect(said).toContain('  on screen: home.bell; tabs.trips; tabs.home');
     expect(saved).toContain('shots/missed-wrong.png');
   });
 

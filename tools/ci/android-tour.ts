@@ -24,6 +24,7 @@ import { installMaestro, MAESTRO, maestroEnv } from './ios-sim-run.ts';
 import {
   applyAccepted,
   checkLayout,
+  nameOf,
   parseAccepted,
   parseDump,
   type Accepted,
@@ -131,7 +132,9 @@ const escape = (text: string): string =>
     .replaceAll('"', '&quot;');
 
 export function findingLine(f: Finding): string {
-  return [f.kind, f.node, f.other === undefined ? '' : `with ${f.other}`, f.detail ?? '']
+  const { x1, y1, x2, y2 } = f.box;
+  const at = `at ${String(x1)},${String(y1)}-${String(x2)},${String(y2)}`;
+  return [f.kind, f.node, f.other === undefined ? '' : `with ${f.other}`, f.detail ?? '', at]
     .filter(Boolean)
     .join(' | ');
 }
@@ -289,6 +292,19 @@ export function createTour(device: Device, display: Display, accepted: readonly 
     return undefined;
   };
 
+  const onScreenNames = (): string[] => {
+    const names = new Set<string>();
+    const walkNodes = (nodes: readonly UiNode[]): void => {
+      for (const n of nodes) {
+        if (n.id !== '' || n.text !== '' || n.desc !== '') names.add(nameOf(n));
+        if (n.id === '' && n.desc !== '') names.add(`desc "${n.desc.slice(0, 60)}"`);
+        walkNodes(n.children);
+      }
+    };
+    walkNodes(parseDump(dumpXml()));
+    return [...names].slice(0, 60);
+  };
+
   const miss = (stop: Stop, why: string): void => {
     misses.push({ name: stop.name, board: stop.board, why });
   };
@@ -311,6 +327,8 @@ export function createTour(device: Device, display: Display, accepted: readonly 
     miss(stop, why);
     device.save(`shots/missed-${stop.name}.png`, device.screencap());
     say(`${stop.name}: not reached: ${why}`);
+    // What was there instead, so that the log alone shows which selector was wrong.
+    say(`  on screen: ${onScreenNames().join('; ')}`);
     return false;
   };
 
@@ -448,7 +466,11 @@ async function main(): Promise<void> {
       spawnSync('docker', MAP_SETTING_ARGS, run).status !== 0
     )
       return 'the demo reset failed';
-    if (extras.length > 0) psql(switchSql(extras));
+    try {
+      if (extras.length > 0) psql(switchSql(extras));
+    } catch {
+      return 'an extra could not be switched on';
+    }
     adb(CLEAR_BROWSER);
     return device.flow('common/start-dev-client.yaml') ? undefined : 'the app did not start';
   };

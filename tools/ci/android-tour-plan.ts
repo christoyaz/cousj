@@ -69,11 +69,23 @@ export const PLAN: Walk[] = [
         steps: [{ tap: 'home\\.whereTo' }],
         expect: 'find\\.campus',
       },
+      // The swap button says where a press leads: "from <campus>" while the trip is to it.
+      {
+        name: 'where-to-trip-from',
+        board: 'M22-trip-step-from-campus',
+        from: 'here',
+        steps: [
+          { tap: 'find\\.campus\\.CST' },
+          { wait: 'find\\.route' },
+          { ifThere: 'Swap the direction: from .*' },
+        ],
+        expect: 'find\\.route',
+      },
       {
         name: 'where-to-trip',
         board: 'M22-trip-step-to-campus',
         from: 'here',
-        steps: [{ tap: 'find\\.campus\\.CST' }],
+        steps: [{ ifThere: 'Swap the direction: to .*' }],
         expect: 'find\\.route',
       },
       {
@@ -120,10 +132,18 @@ export const PLAN: Walk[] = [
         expect: 'person-card|trip\\.driver\\.sheet',
       },
       {
+        name: 'block-sheet',
+        board: 'M63-default',
+        from: 'here',
+        steps: [{ tap: 'person-block' }],
+        expect: 'person-block.*|.*block.*sheet.*',
+      },
+      {
         name: 'trip-prospect-peek',
         board: 'M26-prospect-peek-stop-badge',
         from: 'here',
-        steps: [{ back: true }],
+        // Out of the block sheet, then out of the card.
+        steps: [{ back: true }, { back: true }],
         expect: 'trip\\.sheet',
       },
       {
@@ -255,7 +275,7 @@ export const PLAN: Walk[] = [
         board: 'M21-default',
         from: 'here',
         steps: [{ tap: 'publish-review-action.*' }, { ifThere: 'Not now' }],
-        expect: 'publish-done.*',
+        expect: 'published-body',
       },
       {
         name: 'profile',
@@ -308,6 +328,13 @@ export const PLAN: Walk[] = [
         from: 'here',
         steps: [{ tap: 'trips\\.row\\..*' }],
         expect: 'trip\\.sheet.*',
+      },
+      {
+        name: 'cancel-seat',
+        board: 'M31-late-seat-cancel-core',
+        from: 'here',
+        steps: [{ tap: 'trip\\.cancelSeat' }],
+        expect: 'trip\\.cancel\\..*',
       },
       { name: 'chats-passenger', from: 'home', steps: [tab('chats')], expect: 'chats' },
     ],

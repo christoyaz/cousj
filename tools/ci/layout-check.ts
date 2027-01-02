@@ -118,6 +118,16 @@ function itemsOf(roots: readonly UiNode[]): Item[] {
 
 const holds = (outer: Item, inner: Item): boolean => inner.above.includes(outer.node);
 
+/** An icon of the icon font: private-use characters only. */
+const isIcon = (node: UiNode): boolean => /^[\p{Co}]+$/u.test(node.text);
+
+/** True when `a` is drawn over `b` by design: a count badge, or a text field's own label. */
+function onPurpose(a: UiNode, b: UiNode): boolean {
+  if (a.id.endsWith('.badge')) return a.id === `${b.id}.badge` || isIcon(b);
+  const field = /^(.+?)-(?:label-(?:in)?active|placeholder)$/.exec(a.id)?.[1];
+  return field !== undefined && field === b.id;
+}
+
 /** The nearest list above the node, if it has one. */
 const listOf = (item: Item): UiNode | undefined => item.above.findLast((n) => n.scrollable);
 
@@ -147,8 +157,10 @@ export function checkLayout(xml: string, display: Display): Finding[] {
 
   for (const item of items) {
     const { x1, y1, x2, y2 } = item.node.box;
-    if (y1 < display.top - slack || y2 > display.height - display.bottom + slack)
-      add('under-bar', item);
+    // A list runs behind the navigation bar on purpose: what is there now scrolls clear. Whether its last row
+    // can is not to be seen in one still screen.
+    const low = y2 > display.height - display.bottom + slack && listOf(item) === undefined;
+    if (y1 < display.top - slack || low) add('under-bar', item);
     for (const handle of handles) {
       const edge = handle.node.box.y1;
       if (item === handle || holds(item, handle) || holds(handle, item)) continue;
@@ -173,6 +185,7 @@ export function checkLayout(xml: string, display: Display): Finding[] {
   for (const [at, a] of items.entries()) {
     for (const b of items.slice(at + 1)) {
       if (holds(a, b) || holds(b, a)) continue;
+      if (onPurpose(a.node, b.node) || onPurpose(b.node, a.node)) continue;
       const wide = Math.min(a.node.box.x2, b.node.box.x2) - Math.max(a.node.box.x1, b.node.box.x1);
       const tall = Math.min(a.node.box.y2, b.node.box.y2) - Math.max(a.node.box.y1, b.node.box.y1);
       if (wide <= slack || tall <= slack) continue;
@@ -189,6 +202,8 @@ export interface Accepted {
   screen: string;
   kind: Kind;
   node: string;
+  /** Only the finding with this second node; without it, every one of the kind on the node. */
+  other?: string;
   reason: string;
 }
 
@@ -202,7 +217,7 @@ export function parseAccepted(text: string): Accepted[] {
     if (typeof entry !== 'object' || entry === null) throw bad('not a mapping');
     const fields = entry as Record<string, unknown>;
     const extra = Object.keys(fields).find(
-      (key) => !['screen', 'kind', 'node', 'reason'].includes(key),
+      (key) => !['screen', 'kind', 'node', 'other', 'reason'].includes(key),
     );
     if (extra !== undefined) throw bad(`unknown key ${extra}`);
     for (const key of ['screen', 'kind', 'node', 'reason']) {
@@ -226,7 +241,8 @@ export function applyAccepted(
       (a) =>
         (a.screen === '*' || a.screen === screen) &&
         a.kind === finding.kind &&
-        a.node === finding.node,
+        a.node === finding.node &&
+        (a.other === undefined || a.other === finding.other),
     );
     if (entry === undefined) open.push(finding);
     else dropped.push({ finding, reason: entry.reason });
