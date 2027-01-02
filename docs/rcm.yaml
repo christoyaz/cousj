@@ -447,7 +447,7 @@ rows:
     source: brief
     text: '« …les principales plateformes mobiles, au minimum… » — other platforms (web, PWA) are welcome'
     status: n/a
-    # read 1 Jan 2027: Optional ("at least Android and iOS"); no member web/PWA is built (decision in docs/notes/b105-coverage-matrix.md).
+    # read 1 Jan 2027: Optional ("at least Android and iOS"); no member web/PWA is built (decided Fri 1 Jan 2027, B105).
     steps: [] # TODO(docs): the sources map no step; the only web surfaces are the console sign-in and the static pages (08 BR-C1)
     evidence: []
   - id: C-07
@@ -864,7 +864,7 @@ rows:
     source: brief
     text: '« un guide utilisateur » — user guide'
     status: in-progress
-    # open: pictures of the map screens and of Help & contact, and the final UG (B109; phone session)
+    # open: pictures of the map screens, Help & contact and the extras (UG 06), and the final UG (B109; phone session)
     steps: [B52, B109] # index §8 deliverables line: draft (B52), final (B109)
     evidence:
       - docs/ug/
@@ -938,8 +938,8 @@ rows:
   - id: M-07
     source: brief
     text: "« Adoption officielle de l'application par l'USJ avec mention des auteurs » — official adoption, with the authors credited"
-    status: in-progress
-    # open: official adoption is USJ's decision; the About screen names the authors only when the build is given them
+    status: planned
+    # open: official adoption is USJ's decision, nothing shows it; the About screen can name the authors when the build is given them (B26)
     steps: [B04, B26] # About/Credits (M66b): the stub (B04), help and about (B26)
     evidence:
       - apps/mobile/src/features/settings/screens/AboutScreen.tsx
@@ -1039,7 +1039,7 @@ rows:
     text: '« …ergonomiques, … » — easy to use'
     status: in-progress
     # emulator: android-e2e 51633323061 (2026-12-24, main 5eb8fa81, Android emulator, test map; the run as a whole failed on map/no-map only): a11y/font-scale-2 passed; a11y/landscape is outside the core suite and did not run
-    # emulator, later: a11y/landscape passed on 28 Dec (runs 52259751744 and 52280215007; docs/gates/G-C.md)
+    # emulator, later: a11y/landscape passed on 28 Dec (runs 52259751744 and 52280215007; docs/gates/G-C.md); run 52259757772, on the first run's commit, failed it twice, the second pass is after #1424
     # open: usability tests and the accessibility pass (B53, B102, B103; student)
     steps: [B53, B102, B103] # usability tests (B53, B103), the accessibility pass (B102)
     evidence:
@@ -1115,10 +1115,11 @@ rows:
     source: brief
     text: "« …et de tisser de nouveaux liens d'amitié entre personnes partageant des itinéraires communs. » — new friendships between people with shared routes"
     status: in-progress
-    # open: the final deck (B112)
+    # open: the deck only names "meeting and helping each other" (slide 3); the argument for new friendships is to be written (B112)
     steps: [] # TODO(docs): the sources map no step to this judging row
     evidence:
       - docs/presentation/deck/deck.md
+      - docs/presentation/demo-script.md
   - id: J-11
     source: brief
     text: '« …imaginer une solution utile, responsable et fédératrice. » — useful, responsible, unifying'
@@ -1366,7 +1367,7 @@ rows:
     source: addendum
     text: 'Every feature of the application'
     status: in-progress
-    # read 2 Jan 2027: FS cards and TD 11 written, member pictures from the emulator are in the UG; missing: the map screens' pictures, UG/AG/FS sign-off.
+    # read 2 Jan 2027: FS cards and TD 11 written, member pictures from the emulator are in the UG; missing: pictures of the map screens, Help & contact and the extras (UG 06), UG/AG/FS sign-off.
     steps: [B51, B105] # and every feature step (B23–B97), each with its FS card (BUILD-STEPS §10.3)
     # 09 §9.2: FS (one card per feature); UG (members); AG (staff).
     evidence:
