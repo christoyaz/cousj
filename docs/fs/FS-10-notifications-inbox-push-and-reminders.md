@@ -13,7 +13,7 @@
 | Notifications | reminder.t60, reminder.t15 |
 | Test flows | notif-01, link-01 |
 | Brief and addendum rows | F-11, F-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

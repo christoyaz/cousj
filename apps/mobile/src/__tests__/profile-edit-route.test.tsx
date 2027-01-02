@@ -1,6 +1,6 @@
 // The Edit profile route file (05 §3.2: `(app)/profile/edit.tsx`, M44; B26): expo-router's SDK 57 helper
 // renders the real route file, which only re-exports the feature's screen. The two reads are a fake client.
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import EditProfile from '../app/(app)/profile/edit';
 import { TestRootLayout } from '../test/TestRootLayout';
 
@@ -49,7 +49,8 @@ describe('the Edit profile route (05 §3.2, M44; B26)', () => {
     const rendered = renderRouter(ROUTES, { initialUrl: '/profile/edit' });
     await Promise.resolve(rendered);
     expect(await screen.findByLabelText('Full name, Maya Khoury')).toBeOnTheScreen();
-    expect(await screen.findByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
+    await fireEvent.press(await screen.findByTestId('profile-edit-faculty-field'));
+    expect(screen.getByRole('radio', { name: 'Faculty of Testing' })).toBeOnTheScreen();
     expect(rendered.getPathname()).toBe('/profile/edit');
   });
 });

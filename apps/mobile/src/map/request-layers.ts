@@ -1,10 +1,11 @@
 // The request map's extra overlays (05 M29 as amended by S0-108; 07 §6.2, §6.4; B33): the route through the new
 // stop, dashed in teal (`map.routeDetourPreview`, dash [2, 1.5]) on the same white casing as every route, drawn
-// above the solid current route, and the requester's exact point as a taupe dot (`map.pinOther`) with the white
-// ring every marker of ours carries. No new image: the dot is a circle layer. Plain data, checked by
+// under the current route so that the kept part stays solid and only the detour shows dashed (the M29 board),
+// and the requester's exact point as the taupe request teardrop (`mk-request`). Plain data, checked by
 // request-layers.test.ts. A coordinate is never logged (CLAUDE.md).
 import type { tokens } from '@cousj/design-tokens';
 import type { LatLng } from './CousjMap';
+import { MARKER_IMAGE, PIN_TIP_OFFSET } from './route-layers';
 
 type MapColors = typeof tokens.color.map;
 type RouteSizes = typeof tokens.size.mapRoute;
@@ -16,30 +17,27 @@ export const REQUEST_LAYER_IDS = [
 ] as const;
 export type RequestLayerId = (typeof REQUEST_LAYER_IDS)[number];
 
-/** The white ring round a marker (07 §6.2: 2.5 dp); the requester's dot is 16 dp across. */
-const RING = 2.5;
-const DOT_RADIUS = 8;
-
 type Expression = readonly unknown[];
-export type RequestLayerStyle =
-  | {
-      type: 'line';
-      layout: { 'line-cap': 'butt'; 'line-join': 'round' };
-      paint: {
-        'line-color': string;
-        'line-width': Expression;
-        'line-dasharray'?: readonly number[];
-      };
-    }
-  | {
-      type: 'circle';
-      paint: {
-        'circle-color': string;
-        'circle-radius': number;
-        'circle-stroke-color': string;
-        'circle-stroke-width': number;
-      };
-    };
+type LineStyle = {
+  type: 'line';
+  layout: { 'line-cap': 'butt'; 'line-join': 'round' };
+  paint: {
+    'line-color': string;
+    'line-width': Expression;
+    'line-dasharray'?: readonly number[];
+  };
+};
+type PinStyle = {
+  type: 'symbol';
+  layout: {
+    'icon-image': string;
+    'icon-anchor': 'bottom';
+    'icon-offset': readonly [number, number];
+    'icon-allow-overlap': true;
+    'icon-ignore-placement': true;
+  };
+};
+export type RequestLayerStyle = LineStyle | PinStyle;
 
 const byZoom = (z10: number, z16: number): Expression => [
   'interpolate',
@@ -54,13 +52,13 @@ const BUTT = { 'line-cap': 'butt', 'line-join': 'round' } as const;
 // The paint keys, named once: the app's colour rule reads a quoted key ending in "color" as a colour literal,
 // while the values here are always tokens (07 §3.1).
 const LINE_COLOR = 'line-color';
-const CIRCLE_COLOR = 'circle-color';
-const CIRCLE_RING_COLOR = 'circle-stroke-color';
 
 export function requestLayerStyles(
   colors: MapColors,
   sizes: RouteSizes,
-): Record<RequestLayerId, RequestLayerStyle> {
+): Record<Exclude<RequestLayerId, 'cousj-request-pin'>, LineStyle> & {
+  'cousj-request-pin': PinStyle;
+} {
   return {
     'cousj-preview-casing': {
       type: 'line',
@@ -80,12 +78,14 @@ export function requestLayerStyles(
       },
     },
     'cousj-request-pin': {
-      type: 'circle',
-      paint: {
-        [CIRCLE_COLOR]: colors.pinOther,
-        'circle-radius': DOT_RADIUS,
-        [CIRCLE_RING_COLOR]: colors.routeCasing,
-        'circle-stroke-width': RING,
+      type: 'symbol',
+      layout: {
+        'icon-image': MARKER_IMAGE.request,
+        'icon-anchor': 'bottom',
+        // The teardrop's tip is above the image's bottom edge (route-layers.ts).
+        'icon-offset': [0, PIN_TIP_OFFSET],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
     },
   };

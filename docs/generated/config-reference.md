@@ -23,14 +23,14 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | For a phone on the same Wi-Fi as the PC: start the stack with COUSJ_LAN_IP set to the PC's private IPv4 address, then `pnpm dev:lan` prints this value and the one below for the same address. |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | — |
-| `EXPO_PUBLIC_IDP_END_SESSION_URL` | Keycloak's end-session endpoint (<issuer>/protocol/openid-connect/logout), on the test server only: Sign out then also opens its logout page. Leave it empty in the production build (Entra). |
+| `EXPO_PUBLIC_IDP_END_SESSION_URL` | Keycloak's end-session endpoint (\<issuer>/protocol/openid-connect/logout), on the test server only: Sign out then also opens its logout page. Leave it empty in the production build (Entra). |
 | `EXPO_PUBLIC_AUTHORS` | The name or names on About's authors line ("Made by ..."), as they should read. Public: it is inlined into the app. Never commit a real name here. Leave it empty and About shows no authors line. |
 
 ## `infra/compose/.env.example`
 
 | Name | Notes |
 | --- | --- |
-| `COMPOSE_FILE` | Docker compose override files to layer on top of docker-compose.yml. Native docker compose COMPOSE_FILE: colon-separated list, base file first. Manage with: ./run.sh config add\|remove <name> Examples: COMPOSE_FILE=docker-compose.yml COMPOSE_FILE=docker-compose.yml:docker-compose.pg17.yml |
+| `COMPOSE_FILE` | Docker compose override files to layer on top of docker-compose.yml. Native docker compose COMPOSE_FILE: colon-separated list, base file first. Manage with: ./run.sh config add\|remove \<name> Examples: COMPOSE_FILE=docker-compose.yml COMPOSE_FILE=docker-compose.yml:docker-compose.pg17.yml |
 | `POSTGRES_PASSWORD` | Postgres |
 | `JWT_SECRET` | Legacy symmetric HS256 key |
 | `ANON_KEY` | Legacy API keys (HS256-signed JWTs) |
@@ -105,7 +105,7 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | `COUSJ_KEYCLOAK_REALM` | Left empty: the host scripts name the copy of Keycloak's realm file that is mounted (a path that does not change between releases) |
 | `COUSJ_DATA_DIR` | the host's state folder (01 §5.4.2): /opt/cousj/data; the stack's volumes live under it, never in a release |
 | `COMPOSE_PROFILES` | staging sets (01 §5.4.4): full, lean or PC; production never includes idp-dev, mockwallet or waf (profile-guard) |
-| `PUBLIC_BASE_DOMAIN` | the free DuckDNS name (options a/b) or <pc>.<tailnet>.ts.net (option c); never a bought domain |
+| `PUBLIC_BASE_DOMAIN` | the free DuckDNS name (options a/b) or \<pc>.\<tailnet>.ts.net (option c); never a bought domain |
 | `PUBLIC_HOST_MODE` | subdomains \| single (single only with the PC host; preflight refuses it in production) |
 | `DUCKDNS_TOKEN` | secret; options a/b only; used by dns-update.sh |
 | `ACME_EMAIL` | Let's Encrypt contact (the project account address) |
@@ -114,11 +114,11 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | `KEYCLOAK_ENABLED` | — |
 | `KEYCLOAK_CLIENT_ID` | — |
 | `KEYCLOAK_SECRET` | secret |
-| `KEYCLOAK_ISSUER_URL` | https://idp.<domain>/realms/usj-dev |
+| `KEYCLOAK_ISSUER_URL` | https://idp.\<domain>/realms/usj-dev |
 | `AZURE_ENABLED` | — |
 | `AZURE_CLIENT_ID` | — |
 | `AZURE_SECRET` | secret |
-| `AZURE_TENANT_URL` | https://login.microsoftonline.com/<tenant-id> |
+| `AZURE_TENANT_URL` | https://login.microsoftonline.com/\<tenant-id> |
 | `AUTH_ALLOWED_PROVIDERS` | comma-separated providers the auth hooks accept (keycloak, azure), written to app.auth_allowed_providers (B09) |
 | `AUTH_ALLOWED_TIDS` | comma-separated tenant GUIDs, written to app.auth_allowed_tids |
 | `AUTH_ALLOWED_EMAIL_DOMAINS` | defence in depth only; never used for authorisation; written to app.auth_allowed_email_domains |
@@ -137,7 +137,7 @@ each entry, who changes it, how, and its rotation runbook (09 §9.3).
 | `INTERNAL_FUNCTIONS_SECRET` | secret; 32+ random bytes, also stored in Vault for pg_net callers |
 | `BAN_HASH_KEY` | secret; 32+ random bytes, the Vault's ban_hash_key (08 §13.3), written there by deploy.sh |
 | `OPS_HEALTH_TOKEN` | secret; the watchdog probe sends it to ops-health |
-| `RESTIC_REPOSITORY` | Encrypted backups to Azure Blob (infra/scripts/backup.sh; B17; docs/runbooks/backups.md) restic's repository: azure:<blob container>:/<folder>, staging: azure:cousj-backups:/staging |
+| `RESTIC_REPOSITORY` | Encrypted backups to Azure Blob (infra/scripts/backup.sh; B17; docs/runbooks/backups.md) restic's repository: azure:\<blob container>:/\<folder>, staging: azure:cousj-backups:/staging |
 | `RESTIC_PASSWORD` | secret; 20+ letters or digits (gen-secrets.sh prints one); lose it and the backups cannot be read: keep a second copy |
 | `AZURE_ACCOUNT_NAME` | the Azure storage account's name (3 to 24 lower-case letters or digits) |
 | `AZURE_ACCOUNT_SAS` | secret; the SAS token of the backup container (read, add, create, write, delete, list; expiry after 18 Jan 2027). Preferred: it reaches one container only. When set, AZURE_ACCOUNT_KEY is ignored. |

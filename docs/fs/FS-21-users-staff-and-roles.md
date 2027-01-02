@@ -11,9 +11,9 @@
 | Console pages | C05, C06 |
 | Settings | — |
 | Notifications | staff.admin_granted |
-| Test flows | users-staff.spec |
+| Test flows | users.spec, staff.spec |
 | Brief and addendum rows | S-03, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

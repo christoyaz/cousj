@@ -13,7 +13,7 @@
 | Notifications | staff.contest_new, contest.resolved |
 | Test flows | contests.spec |
 | Brief and addendum rows | ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 

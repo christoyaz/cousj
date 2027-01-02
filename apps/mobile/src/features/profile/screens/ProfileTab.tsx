@@ -16,6 +16,7 @@ import { errorText } from '../../../lib/errors';
 import { useAppTheme } from '../../../theme/theme';
 import { ConfirmSheet, ErrorState, Skeleton } from '../../../ui';
 import { useImpactRow } from '../../impact';
+import { BellButton, useHomeBell } from '../../home';
 import { signOutHere } from '../../restricted';
 import { useMyVehicles } from '../../vehicles';
 import { useWalletRow } from '../../wallet';
@@ -52,6 +53,7 @@ export function ProfileTab() {
   const { t } = useTranslation();
   const profile = useMyProfile();
   const impact = useImpactRow();
+  const unread = useHomeBell();
   const wallet = useWalletRow();
   const { state } = profile;
   const cars = useMyVehicles();
@@ -138,7 +140,14 @@ export function ProfileTab() {
   }
   return (
     <>
-      <Stack.Screen options={{ title: t('profile.title') }} />
+      <Stack.Screen
+        options={{
+          title: t('profile.title'),
+          headerRight: () => (
+            <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+          ),
+        }}
+      />
       <View
         style={{ flex: 1 }}
         accessibilityElementsHidden={asking}

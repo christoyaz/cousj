@@ -32,5 +32,5 @@ An admin can do everything a moderator can. Everyone else is a member and has no
 - Nobody acts on themselves, or on a report or contest they are a party to (chapters 03 and 04).
 - Every decision needs a written reason of 10 to 500 characters.
 - Decisions, and the opening of a member or a report, are written to the audit log (chapter 09).
-- The console has no chat reader, no live map and no member list.
+- The console has no chat reader outside a report, no live map and no member list.
 - Before getting a role, a person signs USJ's staff confidentiality commitment. The server cannot check this; the admin who grants the role does.

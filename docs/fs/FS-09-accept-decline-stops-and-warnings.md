@@ -13,7 +13,7 @@
 | Notifications | request.accepted, request.declined, request.auto_withdrawn, invite.accepted, invite.declined |
 | Test flows | req-01, req-02 |
 | Brief and addendum rows | F-07, F-08, F-09, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
@@ -63,7 +63,7 @@ Other effects: the passenger's other pending requests for the same direction and
 | Pickup shift that notifies passengers | `route.shift_notify_threshold_s` = 300 s (`database/28-accept.test.sql`) |
 | Cool-down after a decline | `request.decline_cooldown_days` = 7 (`database/58-invite-decline-withdraw.test.sql`) |
 
-The cancellation, no-show, contest and late rules in force are copied into the booking at acceptance (`rules_snapshot`). No price is locked (pricing is not built). (`database/28-accept.test.sql`)
+The cancellation, no-show, contest and late rules in force are copied into the booking at acceptance (`rules_snapshot`). No price is locked while pricing is switched off; the amount lock is built and switched off ([FS-28](FS-28-x3-fair-pricing-and-impact-usj.md)). (`database/28-accept.test.sql`)
 
 <!-- /hand:rules -->
 
