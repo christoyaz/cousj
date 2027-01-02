@@ -11,8 +11,9 @@ import {
   CLEAR_BROWSER,
   RESET_ARGS,
   resetArgs,
-  flowEnv,
   flowTimeoutMs,
+  flowEnv,
+  maestroRunEnv,
   flowSql,
   switchSql,
   sceneVideos,
@@ -654,5 +655,23 @@ describe('sceneVideos (the demo wants one green video per scene, B111)', () => {
 
   it('keeps nothing for a flow of no scene', () => {
     expect(sceneVideos(flow('launch.yaml', 'core'), 'launch-1')).toEqual([]);
+  });
+});
+
+// find/search-request at text size 2.0 needs to know the size (issue 1418): the runner tells every flow.
+describe('maestroRunEnv', () => {
+  it('tells the flow the text size of the run, over whatever the shell had', () => {
+    const env = maestroRunEnv(
+      { PATH: '/usr/bin', MAESTRO_FONT_SCALE: '9' },
+      'find/search-request.yaml',
+      '1.3',
+    );
+    expect(env['MAESTRO_FONT_SCALE']).toBe('1.3');
+    expect(env['PATH']).toBe('/usr/bin');
+    expect(env['MAESTRO_CLI_NO_ANALYTICS']).toBeDefined();
+  });
+
+  it('says 2.0 for the flow the runner always runs at 2.0', () => {
+    expect(maestroRunEnv({}, 'a11y/font-scale-2.yaml', '1.0')['MAESTRO_FONT_SCALE']).toBe('2.0');
   });
 });
