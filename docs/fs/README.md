@@ -26,7 +26,7 @@ The brief's six functions map to FS-01 (F1); FS-04, FS-05, FS-12 (F2); FS-06, FS
 
 ## The `fs-coverage` gate
 
-`docs:check` blocks a PR when a `docs/features.yaml` entry has no card, a shipped M-id or C-id is named by no card, or a card names no `rcm.yaml` row (09 §9.4). Since B01b it also refuses a card that no entry generates; the M-id and C-id part joins when the first screen ships (TODO(docs): that step).
+`docs:check` blocks a PR when a `docs/features.yaml` entry is malformed or has no card, when two entries share an id, when an entry names no `rcm.yaml` row or an unknown one, when a card has no entry, or when a generated card is out of date. It does not check that every screen (M-id) or console page (C-id) is on a card: 09 §9.4 asks for that, and it is not built.
 
 ## French « Synthèse »
 

@@ -49,6 +49,8 @@ export interface WrapUpHostProps {
   direction: 'to_campus' | 'from_campus';
   /** The trip's campus, short name. */
   campus: string;
+  /** Its code, shown in the title. */
+  campusCode?: string;
   /** Done was pressed: the route keeps this, so a failed re-read of the trip does not open the sheet again. */
   closed: boolean;
   onDone: () => void;
@@ -91,6 +93,7 @@ export function WrapUpHost({
   viewer,
   direction,
   campus,
+  campusCode,
   closed,
   onDone,
   onRate,
@@ -141,9 +144,17 @@ export function WrapUpHost({
   const rows = useMemo(
     () =>
       query.status === 'ready'
-        ? wrapUpView(query.wrapUp, { viewer, campus, direction, now, contested, lateContested })
+        ? wrapUpView(query.wrapUp, {
+            viewer,
+            campus,
+            campusCode,
+            direction,
+            now,
+            contested,
+            lateContested,
+          })
         : null,
-    [query, viewer, campus, direction, now, contested, lateContested],
+    [query, viewer, campus, campusCode, direction, now, contested, lateContested],
   );
   const needsContests =
     over &&
@@ -166,6 +177,7 @@ export function WrapUpHost({
         ? wrapUpView(query.wrapUp, {
             viewer,
             campus,
+            campusCode,
             direction,
             now,
             contested,
@@ -173,7 +185,7 @@ export function WrapUpHost({
             contests,
           })
         : null,
-    [query, viewer, campus, direction, now, contested, lateContested, contests],
+    [query, viewer, campus, campusCode, direction, now, contested, lateContested, contests],
   );
   const [refusal, setRefusal] = useState<ErrorText | null>(null);
   const [withdrawRefusal, setWithdrawRefusal] = useState<ErrorText | null>(null);

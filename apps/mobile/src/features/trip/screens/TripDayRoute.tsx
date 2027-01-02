@@ -101,6 +101,7 @@ function PassengerDayRoute({
         viewer="passenger"
         direction={trip.direction}
         campus={trip.campus.shortName}
+        campusCode={trip.campus.code}
         absent={absent}
         early={early}
         completedSeat={early}
@@ -229,6 +230,7 @@ export function TripDayRoute() {
         completedSeat={completedSeat}
         direction={query.trip.direction}
         campus={query.trip.campus.shortName}
+        campusCode={query.trip.campus.code}
         closed={wrapUp.closed}
         onDone={wrapUp.onDone}
         onRate={wrapUp.onRate}

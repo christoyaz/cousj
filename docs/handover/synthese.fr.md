@@ -21,7 +21,7 @@ Le code avec ses tests et sa chaîne d'intégration ; les documents d'installati
 
 ## Séances proposées
 
-1. Semaine 1 : séance de passation (produit, architecture, limites connues, comptes), avec une présentation enregistrée de 15 minutes (**pas encore enregistrée**).
+1. Semaine 1 : séance de passation (produit, architecture, limites connues, comptes), avec une présentation enregistrée de 15 minutes (script rédigé, **pas encore enregistrée**).
 2. Semaines 1 à 2 : installation locale et façon de modifier et de vérifier le code.
 3. Semaines 2 à 3 : déploiement sur un serveur de test de la STI, sauvegarde et restauration.
 4. Semaines 3 à 4 : enregistrement de CoUSJ dans l'annuaire Microsoft de l'USJ, fait par la STI.
@@ -35,7 +35,7 @@ La proposition : la STI ne reprend pas les comptes de l'étudiant. Elle crée le
 
 ## Ce qui n'est pas encore construit
 
-Parmi les principaux points : un premier essai des procédures de rotation des clés, d'incident et de mise à jour (écrites, pour la plupart jamais exécutées) ; l'automatisation des versions ; l'analyse des images de conteneurs ; l'outil de restauration de la sauvegarde prise avant un déploiement ; pour la suppression de compte (la partie serveur existe), les pages de l'application et du web, l'outil pour le personnel et la réexécution après une restauration. Il n'existe aucun serveur de production, et la connexion avec le vrai annuaire de l'USJ n'a jamais été essayée.
+Parmi les principaux points : un premier essai des procédures de rotation des clés, d'incident et de mise à jour (écrites, pour la plupart jamais exécutées) ; une première version publiée (le processus est écrit mais n'a jamais été exécuté) ; l'analyse planifiée des images de conteneurs (le script se lance à la main) ; un script de restauration de la sauvegarde prise avant un déploiement. Pour la suppression de compte, l'écran de l'application et le traitement côté serveur existent ; la page web publique est rédigée mais non publiée, le personnel n'a pas d'outil dans la console, et après une restauration les suppressions sont rejouées à la main. Il n'existe aucun serveur de production, et la connexion avec le vrai annuaire de l'USJ n'a jamais été essayée.
 
 ## Décisions attendues de la STI et du service juridique
 

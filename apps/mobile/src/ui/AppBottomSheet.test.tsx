@@ -249,7 +249,8 @@ describe('AppBottomSheet', () => {
         <Text>{LIST}</Text>
       </AppBottomSheet>,
     );
-    await fireEvent(screen.getByTestId('app-bottom-sheet-peek'), 'layout', {
+    // The measure is on the view around the summary; the event reaches it from the summary's own text.
+    await fireEvent(screen.getByText(PEEK), 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 500 } },
     });
     expect((lastSheet(draw) as unknown as { snapPoints: number[] }).snapPoints[0]).toBe(expected);
