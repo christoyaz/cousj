@@ -79,11 +79,12 @@ const MIGRATIONS_ABOUT_LEGAL_TEXTS = [
   '20261225347100_b43_demo_privacy_v3.sql',
   '20261225355100_b43_demo_privacy_v4.sql',
   '20261225368800_b43_demo_privacy_v5.sql',
+  '20261225369100_b43_demo_privacy_v6.sql',
 ];
 
 describe('the copy kept with the security documents', () => {
   it('is the published privacy notice, word for word', () => {
-    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v5.md'), 'utf8');
+    const copy = readFileSync(join(ROOT, 'docs/sd/published/privacy-v6.md'), 'utf8');
     expect(copy).toBe(published.get('privacy_notice')?.bodyMd);
   });
 });
@@ -243,13 +244,14 @@ describe("the account-deletion page is not reachable (published with the Play li
         "a trip in progress, a seat of yours that is under a disagreement staff have not decided, and a late arrival or no-show that you or the other person can still contest.",
         "What is deleted, and what stays.",
         "Deleted:",
-        "your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you.",
+        "your account and sign-in, your profile (name, faculty, home campus), your saved home point (it goes the moment you ask, not at the end), your saved rides, with their places and times (they also go the moment you ask), your blocks, push addresses, notifications, the messages you sent (a copy attached to a report stays with the report), your records of cancellations, no-shows and late arrivals, and the sign-in service's own log entries about you; your cars are deleted too, when the deletion is completed.",
         "The exact points of your own trips and of your ride requests are removed.",
         "What stays:",
         "finished trips and bookings, without your name (the privacy notice says what happens to them after 12 months);",
         "reports and disagreements involving you, which stay for staff without your name on the record (a copy of what was filed, with names as filed, stays inside a report until it is deleted, 12 months after it is closed);",
         "moderators' decisions;",
         "your consent records, without your name, marked withdrawn, for 12 months as proof;",
+        "ratings you gave or received, without your name;",
         "and records of who did what, which hold only a number that points to nobody.",
         "If a report about you is still open, a suspension is still running or you are banned, we keep a one-way code, with no name and no e-mail, so a new account cannot start while it stands.",
         "The code is removed within an hour after that.",
