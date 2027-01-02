@@ -147,6 +147,7 @@ describe('the flows that open a trip-change notice', () => {
 
   it.each([
     'trips/edit-time.yaml',
+    'trips/edit-pin.yaml',
     'trips/edit-notifies-free-cancel.yaml',
     'notifications/inbox-routes.yaml',
   ])('%s taps the title that names the driver and the day', (name) => {

@@ -1,0 +1,108 @@
+# trips-05 (05 §19.2, M30, M17, M32; brief: "modifier un trajet"): Karim moves the start point of T1 on the map from
+# Edit trip; Maya, told by the inbox, sees the change and keeps her seat. One flow, two personas: the app is cleared
+# and Maya signs in with CLEAR_CHROME=yes (an emulator only: it deletes all of Chrome's data). The arrival promise is
+# set to 09:00, far enough that no late warning is due on an estimated route. The new point is a tap on the map
+# (never a swipe, never a drag: S0-92), well away from the old one, so the server's 1 m rule counts it as a move.
+# State it needs: `pnpm demo:reset --target local`, the routing server up (the edit quote routes the new point), a
+# clean Chrome. Not covered: the "Every ..." series scope (the point is for this day only; a jest test holds it).
+# NOT RUN: never run on a device or an emulator; ids and strings were read from the code on 2 Jan 2027. Android only.
+appId: app.cousj.dev
+tags:
+  - trips
+  - core
+  - scene:DS-09
+---
+- runFlow: ../common/start-dev-client.yaml
+- runFlow: ../common/sign-in.yaml
+- runFlow:
+    file: ../common/open-trip.yaml
+    env:
+      WAIT_ID: 'trip.driver.sheet'
+# A small screen or large text puts it below the fold, where Maestro does not see it.
+- scrollUntilVisible:
+    element:
+      id: 'trip.driver.edit'
+    timeout: 60000
+- tapOn:
+    id: 'trip.driver.edit'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.edit'
+    timeout: 30000
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'trip.edit.arrive-by'
+      HOUR: '09'
+      MINUTE: '00'
+- scrollUntilVisible:
+    element:
+      id: 'trip.edit.point'
+    timeout: 30000
+- takeScreenshot: trips-05-edit
+- tapOn:
+    id: 'trip.edit.point'
+# The map's own explainer shows on a clean install: "Not now" keeps the OS prompt away.
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+# The sheet opens at its peek, so the map is above it: a tap places the new point.
+- tapOn:
+    point: '50%,30%'
+- assertVisible:
+    id: 'pin-peek'
+- takeScreenshot: trips-05-picked
+- tapOn:
+    id: 'pin.action'
+# Back on Edit trip, which now holds the new point: saving quotes it first, then saves it with the trip.
+- extendedWaitUntil:
+    visible:
+      id: 'trip.edit'
+    timeout: 30000
+- tapOn:
+    id: 'trip.edit.action'
+- extendedWaitUntil:
+    visible:
+      id: 'trip.driver.sheet'
+    timeout: 60000
+- assertNotVisible:
+    id: 'trip.edit.refusal'
+- assertNotVisible:
+    id: 'trip.edit.error'
+- takeScreenshot: trips-05-saved
+- runFlow: ../common/start-dev-client.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      PERSONA_USERNAME: 'maya.khoury'
+      CLEAR_CHROME: 'yes'
+- tapOn:
+    id: 'home.bell'
+- extendedWaitUntil:
+    visible:
+      id: 'inbox.list'
+    timeout: 30000
+- tapOn: ".*changed .*'s trip.*"
+- extendedWaitUntil:
+    visible:
+      id: 'trip.changes.sheet'
+    timeout: 30000
+- takeScreenshot: trips-05-changes
+# The pin moved the driver's start, so Maya's pickup is re-promised: the sheet lists her new pickup time.
+- assertVisible:
+    id: 'trip.changes.row'
+    text: '.*Pickup.*now .*'
+- tapOn:
+    id: 'trip.changes.keep'
+- extendedWaitUntil:
+    notVisible:
+      id: 'trip.changes.sheet'
+    timeout: 30000
+- takeScreenshot: trips-05-kept
