@@ -65,11 +65,18 @@ jobs:
       - name: Small copies in the log
         if: always()
         run: |
-          for file in out/ios/*.png; do
+          for file in out/ios/*.png ./*.png; do
             [ -f "$file" ] || continue
             sips -Z 800 -s format jpeg -s formatOptions 60 "$file" --out "$RUNNER_TEMP/small.jpg" >/dev/null
             echo "PICTURE $(basename "$file" .png) $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
           done
+
+      # Trial branch only. No account and no server in this run, so Maestro's step lines hold nothing private.
+      - name: Where the flow stopped
+        if: failure()
+        run: |
+          find out/ios/debug -name '*.png' | sed 's/^/STEPPICTURE /'
+          grep -rhE 'COMPLETED|FAILED|WARNED|SKIPPED|Assertion|Exception' out/ios/debug --include=maestro.log | cut -c1-240 | tail -80
 
       - name: The machine, after
         if: always()
