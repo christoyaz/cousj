@@ -6,7 +6,7 @@ At half, the driver's trip day shows the other stops and the campus above the bu
 
 ### Fixed
 
-- B38: on the trip day, the other stops and the campus no longer stay behind Start trip when the driver opens the sheet to half.
+- B38: on the trip day, the other stops and the campus no longer stay behind Start trip when the driver opens the sheet to half, as far as the screen has room.
 
 ## AI-USAGE
 
