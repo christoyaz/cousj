@@ -902,6 +902,10 @@ Tabs: **Fuel price queue**, **Fuel history**, **Electricity**, **Exchange rate**
 **Acceptance:** [ ] the seeded period gives the known totals, for every campus together and for each seeded campus; [ ] the "By campus" rows add up to the all-campus totals for trip counts; [ ] no response field is per-user; [ ] a 3-member cell by role shows "< 5", and a 3-trip campus leaves the trip and seat figures of every campus "hidden".
 
 ### 9.15 Wallet: overview, kill switch, limits (X6, admin)
+
+*As built (noted Sat 2 Jan 2027):* the console page is the switch of paid rides only, and no build step turns
+`features.wallet` on (`docs/design/review-log.md`, X6-6). This replaces "set by the X6 step's migration" below.
+
 **Header:** « MODE TEST — fictitious money (MockWallet) » whenever the provider is the mock (R-14).
 
 **Kill switch** (`wallet.enabled`, 03 §3.19, DL-15):

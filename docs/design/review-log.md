@@ -404,3 +404,53 @@ Sonnet 5.5, on the first draft (the same day), checked against `main`. Taken:
 - X1-12: one flag, on after both parts. X1-15: the logging test.
 Not taken: no photo on search rows. The review round showed APP-CONCEPT lists search results among the ride contexts
 where the photo shows, so X1-9 gives search its own branch instead.
+
+## X6 · Wallet in TEST MODE (B81), Thu 24 Dec 2026, brought to what was built on Sat 2 Jan 2027
+
+**Not signed.** The design pass of 24 Dec was made by Claude (Sonnet) under the student's delegation and never
+reached `main`. Card B81 also asks for a 3-person mini hallway test, which needs people: the signature and the test
+are owed. The wallet was then built in a small form (balance, hold, pay, refund, history; [G-X6](../gates/G-X6.md),
+which is a draft and has not passed), with `features.wallet` and `wallet.enabled` off. What follows is the part of the
+pass that still holds, and says where the code differs. The card was not re-run.
+
+**Boards drawn on 24 Dec** (07 §12.6 item 4, S0-161), default state only, in `docs/design/screens`: M53, M54, M55,
+M55b, M56b (Android), C16 and C17 (web). They show the full design. Only the held amounts (M54) and history (M55)
+screens exist in the app; top-up (M53), the entry detail (M55b), withdrawal (M56b), Payment disputes (C16) and the
+booking's journals (C17) are not built.
+
+### Decisions, as they stand
+
+**X6-1 · TEST MODE everywhere.** Every wallet screen and console wallet page carries the TEST MODE label or strip,
+and every amount reads "(test)" (08 W-4, 05 §5.I, 06 R-14). The visible English string is "TEST MODE" (as on the
+student's S0-132 boards); « MODE TEST » in the older text names the same marker.
+
+**X6-2 · Call shapes.** Amounts are `*_minor`, never `*_cents`, and the only provider value is `mock`. As built,
+`get_wallet_summary()` returns `available_minor`, `held_minor`, `currency` and `test_mode` (no pending withdrawal, no
+limits), and `list_wallet_history(p_cursor)` takes no filter. The fuller summary and the top-up and withdrawal calls
+are not built.
+
+**X6-3 · M55's filter** as one text button that opens a menu (S0-131) is not built: the history is one list.
+
+**X6-4 · Migrations.** A new enum value (`booking_status` `awaiting_funds`, `payment_mode` `wallet`) goes in a
+migration of its own, before any migration that uses it. Neither value has been added: a hold is taken on a booked
+seat, and a short balance refuses the booking with `insufficient_funds`.
+
+**X6-6 · The flags.** `admin_set_wallet_enabled` turns paid rides on only when `features.pricing` and `features.wallet`
+are on and the wallet checks are green. No migration turns `features.wallet` on or makes it editable, so how the gate
+turns it on for staging is still to be built; `private.enable_demo_wallet_flag()`, which the pass proposed, does not
+exist.
+
+**X6-7 · Deleting an account with test money.** The student decided on Wed 23 Dec that a test-wallet balance does not
+block deletion. As built (`private.wallet_close_member`, run before the profile is deleted): every hold of the member,
+as payer or payee, that is not settled is settled by the booking's state (the driver's due share, or `price_final` or
+the held amount, for a completed or no-show booking without one; otherwise nothing, so the money returns to the payer);
+a balance left is moved to `platform_writeoff` by one `admin_adjust` journal with the reason `account_deleted`; then
+the member's accounts are closed. A busy ledger refuses that member until the job's next run. There is no withdrawal
+or top-up to cancel, since neither is built.
+
+**X6-8 · The smaller version is what was built** (no top-up, no withdrawal, no payment disputes page). Each demo
+member gets US$20.00 once, as a balanced `topup_credit` journal, when a hold first concerns them. The wallet holds
+money only between two demo members.
+
+Dropped from the pass: its list of what `main` had before the build, and X6-5 (the functions to re-create for
+`awaiting_funds`, which was not added).

@@ -1190,6 +1190,9 @@ Format per screen: **Route** · i18n namespace · test-ID prefix; **Purpose**; *
 
 ### 5.I Wallet (X6, MockWallet in TEST MODE) and price explanation (X3)
 
+*As built (noted Sat 2 Jan 2027):* the app has the Wallet, Held amounts and History screens only; see
+`docs/design/review-log.md`, X6.
+
 All wallet screens show the TEST MODE banner (§4.7) and suffix amounts with "(test)". Kill switch (`paid_rides_enabled = false`): banner "Paid rides are paused. All rides are free for now."; top-up disabled; withdraw still allowed.
 
 #### M51 · Wallet · X6
