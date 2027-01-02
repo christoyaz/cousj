@@ -15,7 +15,7 @@ import { ErrorState } from '../../../ui';
 import { lockedLine, useTripCosts } from '../../cost-share';
 import { BellButton, useHomeBell } from '../../home';
 import { usePendingRatings } from '../../ratings/usePendingRatings';
-import { TabShell } from '../../shell';
+import { TabShell, tabHeader } from '../../shell';
 import { useMyTrips } from '../useMyTrips';
 import { TripsList, type TripsFilter, type TripsStatus } from './TripsList';
 import { OfflineNotice } from '../../connection';
@@ -71,12 +71,9 @@ export function TripsScreen() {
   }
   const header = (
     <Stack.Screen
-      options={{
-        title: t('trips.title'),
-        headerRight: () => (
-          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
-        ),
-      }}
+      options={tabHeader(t('trips.title'), () => (
+        <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+      ))}
     />
   );
 

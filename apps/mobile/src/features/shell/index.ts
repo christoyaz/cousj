@@ -2,3 +2,4 @@
 export { TabShell, type TabShellProps } from './TabShell';
 export { TabStack } from './TabStack';
 export { TabsLayout } from './TabsLayout';
+export { tabHeader } from './tabHeader';

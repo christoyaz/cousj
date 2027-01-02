@@ -17,6 +17,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: () => undefined }),
   useFocusEffect: () => undefined,
 }));
+// The header's bell reads its own count (B25): none here.
+jest.mock('../../home', () => ({ BellButton: () => null, useHomeBell: () => 0 }));
 jest.mock('../../chat/queries', () => ({
   useChats: () => ({
     query: { status: 'loading' },

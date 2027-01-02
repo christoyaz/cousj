@@ -10,6 +10,8 @@ const mockRefresh = jest.fn();
 jest.mock('../queries', () => ({
   useChats: () => ({ query: { status: 'loading' }, retry: jest.fn(), refresh: mockRefresh }),
 }));
+// The header's bell reads its own count (B25): none here.
+jest.mock('../../home', () => ({ BellButton: () => null, useHomeBell: () => 0 }));
 jest.mock('expo-router', () => ({
   ...jest.requireActual<object>('expo-router'),
   Stack: { Screen: () => null },

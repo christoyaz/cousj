@@ -11,7 +11,7 @@ import {
   screen,
   waitFor,
 } from 'expo-router/testing-library';
-import { AppState, View, type AppStateStatus } from 'react-native';
+import { AppState, View, type AppStateStatus, Platform } from 'react-native';
 import { resetConnection, setConnection } from '../../../lib/connection';
 import { signalNotification } from '../../../lib/notification-signal';
 import { TestRootLayout } from '../../../test/TestRootLayout';
@@ -27,6 +27,7 @@ let mockRespond: (call: Call) => Promise<Answer>;
 const mockQuotes: unknown[] = [];
 let mockQuote: () => Promise<{ data: unknown; error: unknown; response?: unknown }>;
 
+jest.mock('../../home/home-queries', () => ({ useHomeBell: () => 2 }));
 jest.mock('../../../lib/supabase', () => ({
   getSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => ({
@@ -145,6 +146,7 @@ function renderRequests() {
       'requests/index': RequestsTab,
       'request/[requestId]': () => <View testID="request-stub" />,
       help: () => <View testID="help-stub" />,
+      notifications: () => <View testID="notifications-stub" />,
       other: () => <View testID="other-stub" />,
     },
     { initialUrl: '/requests' },
@@ -153,9 +155,17 @@ function renderRequests() {
 
 afterEach(async () => {
   await cleanup();
+  jest.restoreAllMocks();
 });
 
 describe('RequestsTab (M13) wired to list_ride_requests', () => {
+  it('holds the bell in its header, which opens the notifications (M13 board)', async () => {
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(rendered.getPathname()).toBe('/notifications');
+  });
+
   it('reads the three boxes, each under 10 s, and shows the empty state with no row', async () => {
     const rendered = renderRequests();
     await Promise.resolve(rendered);
@@ -554,6 +564,24 @@ describe('RequestsTab (M13) wired to list_ride_requests', () => {
       await pass(60_000);
       expect(card()).toBeNull();
     });
+  });
+
+  it('on Android: the bell in our header opens the notifications', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(rendered.getPathname()).toBe('/notifications');
+  });
+
+  it('on Android: hides the header bell from the reader while the remove sheet is open', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockRespond = boxes({ pins: [PIN] });
+    const rendered = renderRequests();
+    await Promise.resolve(rendered);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove my request' }));
+    await screen.findByTestId('requests.remove');
+    expect(screen.queryByRole('button', { name: 'Notifications, 2 unread' })).toBeNull();
   });
 
   it('shows my ride request under Sent and removes it only after I confirm (S0-99)', async () => {

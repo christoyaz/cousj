@@ -1,11 +1,12 @@
 // The stack of a tab with a top bar, Trips, Requests, Chats and Profile (05 §3.3, S0-62): the native
 // stack, so its pages keep the bar under the tab. On iOS it gives Apple's Large Title, which collapses
-// into the inline title on scroll, in the label colour. On Android it is the native small bar, white with
-// a navy title, until AppTopBar brings Material's 112 dp medium bar and its collapse (07 §5.12, D4).
+// into the inline title on scroll, in the label colour. On Android the bar is ours (LargeTitleBar), 112 dp
+// with the action on its own row; it does not collapse on scroll yet (07 §5.12, D4). It has no back button: each
+// tab stack holds its tab screen only.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 import { useAppTheme } from '../../theme/theme';
-import { AppText } from '../../ui';
+import { LargeTitleBar } from './LargeTitleBar';
 
 export function TabStack() {
   const theme = useAppTheme();
@@ -13,21 +14,15 @@ export function TabStack() {
   return (
     <Stack
       screenOptions={{
-        headerLargeTitleEnabled: true,
-        headerLargeTitleStyle: { color: theme.colors.onSurface },
-        // Android's stopgap until AppTopBar: Material's 24 sp regular title on a flat bar (07 §5.12).
         ...(ios
-          ? { headerTitleStyle: { color: theme.colors.onSurface } }
+          ? {
+              headerLargeTitleEnabled: true,
+              headerLargeTitleStyle: { color: theme.colors.onSurface },
+              headerTitleStyle: { color: theme.colors.onSurface },
+            }
           : {
-              headerTitleStyle: { color: theme.colors.primary },
-              // Our own text: the phone drew the toolbar's title in medium whatever its style said.
-              headerTitle: ({ children }: { children: string }) => (
-                <AppText role="screenTitleLarge" style={{ color: theme.colors.primary }}>
-                  {children}
-                </AppText>
-              ),
-              headerShadowVisible: false,
-              headerStyle: { backgroundColor: theme.colors.surface },
+              // A screen with an action brings its own through tabHeader.
+              header: ({ options }) => <LargeTitleBar title={options.title ?? ''} />,
             }),
         contentStyle: { backgroundColor: theme.colors.background },
       }}
