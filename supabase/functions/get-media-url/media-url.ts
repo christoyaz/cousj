@@ -109,12 +109,15 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     let args: Record<string, unknown>;
     let missing: string;
     if (kind === 'avatar') {
-      if (typeof member !== 'string' || !UUID.test(member)) return badRequest('member_id');
+      // A search row has no driver id: the trip alone names its driver (X1-9).
+      const byTrip = member === undefined && trip !== null;
+      if (!byTrip && (typeof member !== 'string' || !UUID.test(member)))
+        return badRequest('member_id');
       if (trip !== null && (typeof trip !== 'string' || !UUID.test(trip)))
         return badRequest('trip_id');
       [rpc, args, missing] = [
         'get_photo_path',
-        { p_member_id: member, p_trip_id: trip },
+        { p_member_id: member ?? null, p_trip_id: trip },
         'member_id',
       ];
     } else if (kind === 'report_photo') {
