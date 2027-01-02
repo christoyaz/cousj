@@ -63,8 +63,8 @@ const FIRST_SHEET = 208;
  * Where the open tip fits in the peek: a screen this tall, with text no larger than this. Below it the sheet would
  * cover the Back button, the map and the location explainer, so the tip stays among the tools.
  */
-const TIP_PEEK_SCREEN = 700;
-const TIP_PEEK_FONT = 1.15;
+const TIP_PEEK_SCREEN = 740;
+const TIP_PEEK_FONT = 1;
 
 /** The check of the point under the pin (trip-quote's `pin` mode), as the route holds it. */
 export type PinCheck =
@@ -520,9 +520,10 @@ export function PinPickerScreen({
             >
               {/* While the first check runs, an empty line keeps the peek's height. */}
               <AppText role="cardTitle">{place ?? ' '}</AppText>
-              {drive !== null && (
+              {/* Under the tip the map ends at the peek, so a check keeps this line too. */}
+              {(drive !== null || (tipInPeek && check.status === 'checking')) && (
                 <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {drive}
+                  {drive ?? ' '}
                 </AppText>
               )}
             </View>

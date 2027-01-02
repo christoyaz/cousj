@@ -192,6 +192,8 @@ describe('the first-time tip at the opening height (S0-92, the M17 board)', () =
   it.each([
     ['a small phone', { width: 320, height: 640 }],
     ['large text', { fontScale: 2 }],
+    ['a screen just too short', { height: 739 }],
+    ['text one step larger', { fontScale: 1.15 }],
     ['a phone held sideways', { width: 800, height: 360 }],
   ])('stays among the tools on %s, where it would cover the screen', async (_, window) => {
     phone(window);
@@ -206,6 +208,15 @@ describe('the first-time tip at the opening height (S0-92, the M17 board)', () =
       0,
     );
     expect(screen.getByRole('button', { name: 'Got it' })).toBeOnTheScreen();
+  });
+
+  it('keeps the drive line while a point is checked, so the map is not resized on each move', async () => {
+    await renderWithI18n(<PinPickerScreen {...props({ check: { status: 'checking' } })} />);
+    const checking = within(screen.getByTestId('pin-peek')).getAllByText(' ', {
+      ...HIDDEN,
+      normalizer: (text) => text,
+    });
+    expect(checking).toHaveLength(2);
   });
 
   it('ends the map at the sheet, so the pin stays in view above it', async () => {
