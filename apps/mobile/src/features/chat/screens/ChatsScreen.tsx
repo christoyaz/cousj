@@ -5,6 +5,8 @@
 // children, so its few lines are kept here. The rows run the full width (they pad themselves); the empty,
 // loading and error states take TabShell's padding in ChatsList. The tab reads again when it regains focus. A tap opens the thread at M42's route (05 §3.2,
 // `(app)/chat/[conversationId]`, which part 3c adds).
+import { tabHeader } from '../../shell';
+import { BellButton, useHomeBell } from '../../home';
 import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
 import { ScrollView } from 'react-native';
@@ -27,6 +29,7 @@ export function ChatsScreen() {
   const theme = useAppTheme();
   const router = useRouter();
   const { t } = useTranslation();
+  const unread = useHomeBell();
   const chats = useChats();
   const { query, retry } = chats;
   const { groups, refresh: refreshGroups } = useGroupChats();
@@ -67,7 +70,11 @@ export function ChatsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('chats.title') }} />
+      <Stack.Screen
+        options={tabHeader(t('chats.title'), () => (
+          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+        ))}
+      />
       <ScrollView
         testID="chats"
         contentInsetAdjustmentBehavior="automatic"

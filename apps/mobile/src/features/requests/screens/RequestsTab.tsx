@@ -3,6 +3,8 @@
 // request (M29, `/request/<id>`, B33 Z3); Withdraw on a request I sent takes it back and reads the boxes again. Find a
 // ride, on the empty screen and under an empty Sent, opens M22 (05 M13). "Remove my request" on my ride request asks
 // first (S0-99); the screen behind is hidden from the reader then.
+import { tabHeader } from '../../shell';
+import { BellButton, useHomeBell } from '../../home';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -27,6 +29,7 @@ const REF = 'M13';
 
 export function RequestsTab() {
   const { t } = useTranslation();
+  const unread = useHomeBell();
   const router = useRouter();
   const { state, refetch } = useRideRequests();
   const { submitting, withdraw } = useWithdrawRequest();
@@ -55,7 +58,11 @@ export function RequestsTab() {
   const toAnswer = useRowEffects(state.status === 'ready' ? state.toAnswer : NONE, quoter);
   return (
     <>
-      <Stack.Screen options={{ title: t('requests.title') }} />
+      <Stack.Screen
+        options={tabHeader(t('requests.title'), () => (
+          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+        ))}
+      />
       <View style={{ flex: 1 }} {...(asking === null ? {} : hiddenFromAccessibility)}>
         <RequestsScreen
           state={state.status === 'ready' ? { ...state, toAnswer } : state}

@@ -8,6 +8,7 @@
 // and goes to the index, where the boot gate sends a signed-out member to sign-in. The push token's removal
 // (05 M15 "Accept") comes with the notifications step. The member's e-mail is read with the profile but never
 // shown here.
+import { tabHeader } from '../../shell';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AppState, ScrollView, View } from 'react-native';
@@ -141,12 +142,9 @@ export function ProfileTab() {
   return (
     <>
       <Stack.Screen
-        options={{
-          title: t('profile.title'),
-          headerRight: () => (
-            <BellButton count={unread} onOpen={() => router.push('/notifications')} />
-          ),
-        }}
+        options={tabHeader(t('profile.title'), () => (
+          <BellButton count={unread} onOpen={() => router.push('/notifications')} />
+        ))}
       />
       <View
         style={{ flex: 1 }}
