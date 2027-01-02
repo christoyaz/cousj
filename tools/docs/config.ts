@@ -25,7 +25,13 @@ export function parseEnvExample(text: string): { name: string; notes: string }[]
   return entries;
 }
 
-const cell = (value: string): string => (value === '' ? '—' : value.replace(/\|/g, '\\|'));
+// Markdown reads <name> as an HTML tag and drops it, on GitHub and in the PDFs: escaped outside code spans.
+const plain = (value: string): string =>
+  value
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(/<(?=[A-Za-z/!])/g, '\\<')))
+    .join('');
+const cell = (value: string): string => (value === '' ? '—' : plain(value).replace(/\|/g, '\\|'));
 
 /** A database setting that deploy.sh sets for the whole database, and where its value comes from. */
 export interface Guc {
