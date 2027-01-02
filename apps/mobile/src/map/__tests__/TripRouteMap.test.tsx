@@ -166,6 +166,8 @@ describe('TripRouteMap on a sheet too tall to frame above', () => {
   it('frames clear of the button column at the end side', async () => {
     await renderWithI18n(<TripRouteMap data={data} sheetHeight={300} />);
     // The 48 dp margin, then the 48 dp buttons and their 8 dp inset.
+    // The camera's ViewPadding keys are physical (MapLibre's own), as in frame-padding.ts.
+    // eslint-disable-next-line no-restricted-syntax
     expect(mockRoute.mock.calls.at(-1)?.[0].padding).toMatchObject({ left: 48, right: 104 });
   });
 });
