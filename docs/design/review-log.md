@@ -408,8 +408,8 @@ where the photo shows, so X1-9 gives search its own branch instead.
 ## X6 · Wallet in TEST MODE (B81), Thu 24 Dec 2026, brought to what was built on Sat 2 Jan 2027
 
 **Not signed.** The design pass of 24 Dec was made by Claude (Sonnet) under the student's delegation and never
-reached `main`. Card B81 also asks for a 3-person mini hallway test, which needs people: the signature and the test
-are owed. The wallet was then built in a small form (balance, hold, pay, refund, history; [G-X6](../gates/G-X6.md),
+reached `main`. Card B81 also asks for a 3-person mini hallway test, which needs people: the signature is owed, and the
+test is recorded as not done (the student, 26 Dec). The wallet was then built in a small form (balance, hold, pay, refund, history; [G-X6](../gates/G-X6.md),
 which is a draft and has not passed), with `features.wallet` and `wallet.enabled` off. What follows is the part of the
 pass that still holds, and says where the code differs. The card was not re-run.
 

@@ -81,12 +81,12 @@ Maps every screen ID of 05 (mobile, `M01`–`M71` with the `b` variants and `M02
 | M50 | Emergency (« Urgence ») | X5 | `(public)/emergency.tsx` (modal) | S11-Safety | [`M50-default-android.png`](screens/M50-default-android.png)<br>[`M50-default-ios.png`](screens/M50-default-ios.png) |  |
 | M51 | Wallet | X6 | `(app)/wallet/index.tsx` | S12-Wallet | [`M51-default-android.png`](screens/M51-default-android.png)<br>[`M51-default-ios.png`](screens/M51-default-ios.png) | S0-132 (index line 1440): the balance in a navy card with a small TEST MODE label inside it. The amounts lack "(test)": see "Drawn details that a source overrides". |
 | M52 | Top up | X6 | `(app)/wallet/top-up/index.tsx` | S12-Wallet | [`M52-default-android.png`](screens/M52-default-android.png)<br>[`M52-default-ios.png`](screens/M52-default-ios.png) | The banner reads "TEST MODE · no real money" and the amounts lack "(test)": see "Drawn details that a source overrides". |
-| M53 | Top-up status | X6 | `(app)/wallet/top-up/[topupId].tsx` | [`M53-default-android.png`](screens/M53-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
-| M54 | Held amounts | X6 | `(app)/wallet/holds.tsx` | [`M54-default-android.png`](screens/M54-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
-| M55 | History | X6 | `(app)/wallet/history/index.tsx` | [`M55-default-android.png`](screens/M55-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
-| M55b | History entry | X6 | `(app)/wallet/history/[entryId].tsx` | [`M55b-default-android.png`](screens/M55b-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| M53 | Top-up status | X6 | `(app)/wallet/top-up/[topupId].tsx` | B81 (review-log) | [`M53-default-android.png`](screens/M53-default-android.png) | Drawn 24 Dec from the design (review log, X6). |
+| M54 | Held amounts | X6 | `(app)/wallet/holds.tsx` | B81 (review-log) | [`M54-default-android.png`](screens/M54-default-android.png) | Drawn 24 Dec from the design (review log, X6). |
+| M55 | History | X6 | `(app)/wallet/history/index.tsx` | B81 (review-log) | [`M55-default-android.png`](screens/M55-default-android.png) | Drawn 24 Dec from the design (review log, X6). |
+| M55b | History entry | X6 | `(app)/wallet/history/[entryId].tsx` | B81 (review-log) | [`M55b-default-android.png`](screens/M55b-default-android.png) | Drawn 24 Dec from the design (review log, X6). |
 | M56 | Withdraw | X6 | `(app)/wallet/withdraw/index.tsx` | S12-Wallet | [`M56-default-android.png`](screens/M56-default-android.png) | The banner reads "TEST MODE · no real money" and the amounts lack "(test)": see "Drawn details that a source overrides". |
-| M56b | Withdrawal status | X6 | `(app)/wallet/withdraw/[withdrawalId].tsx` | [`M56b-default-android.png`](screens/M56b-default-android.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| M56b | Withdrawal status | X6 | `(app)/wallet/withdraw/[withdrawalId].tsx` | B81 (review-log) | [`M56b-default-android.png`](screens/M56b-default-android.png) | Drawn 24 Dec from the design (review log, X6). |
 | M57 | "How is this calculated?" | X3 | `(app)/trip/[tripId]/price.tsx` (sheet) | S12-Price | [`M57-default-android.png`](screens/M57-default-android.png)<br>[`M57-default-ios.png`](screens/M57-default-ios.png) | The fuel line's source reads "Official price, …", built as "Official fuel price, …": see "Drawn details that a source overrides". |
 | M58 | Privacy centre | Core | `(account)/privacy/index.tsx` | S11-Privacy | [`M58-default-android.png`](screens/M58-default-android.png)<br>[`M58-default-ios.png`](screens/M58-default-ios.png) |  |
 | M59 | Consents | Core | `(account)/privacy/consents.tsx` | S11-Privacy | [`M59-default-android.png`](screens/M59-default-android.png) |  |
@@ -126,8 +126,8 @@ Maps every screen ID of 05 (mobile, `M01`–`M71` with the `b` variants and `M02
 | C13 | Vehicle review | X3 | `/vehicles/review` | S13-Ops | [`C13-default-web.png`](screens/C13-default-web.png) | No « MODE TEST » banner (see C11). |
 | C14 | Stats and Impact USJ | X3, X7 | `/stats` | **no artboard** | — |  |
 | C15 | Wallet: overview, kill switch, limits | X6 | `/wallet` | S13-Ops | [`C15-default-web.png`](screens/C15-default-web.png) | Shows a small "TEST MODE" chip, not 06 §8.1's « MODE TEST — fictitious money » banner (see C11), and "$412.50" without the " (test)" of 06's `MoneyText` (line 464). |
-| C16 | Wallet: disputes and blocked releases | X6 | `/wallet/disputes` | [`C16-default-web.png`](screens/C16-default-web.png) | — | Drawn 24 Dec from the design (review log, X6). |
-| C17 | Wallet: ledger explorer | X6 | `/wallet/ledger` | [`C17-default-web.png`](screens/C17-default-web.png) | — | Drawn 24 Dec from the design (review log, X6). |
+| C16 | Wallet: disputes and blocked releases | X6 | `/wallet/disputes` | B81 (review-log) | [`C16-default-web.png`](screens/C16-default-web.png) | Drawn 24 Dec from the design (review log, X6). |
+| C17 | Wallet: ledger explorer | X6 | `/wallet/ledger` | B81 (review-log) | [`C17-default-web.png`](screens/C17-default-web.png) | Drawn 24 Dec from the design (review log, X6). |
 
 ## Drawn details that a source overrides
 

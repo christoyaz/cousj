@@ -8,7 +8,7 @@ Documents and boards only.
 ### Added
 
 - B81: the wallet boards (M53, M54, M55, M55b, M56b, C16, C17) and the X6 section of the design review log, marked
-  against what was built. The signature is owed.
+  against what was built. The signature is owed; the hallway test is not done.
 
 ## AI-USAGE
 
@@ -30,5 +30,5 @@ Documents and boards only.
 steps:
   B81:
     status: in-progress
-    notes: 'Design and boards on main, cut to what was built; signature and hallway test owed.'
+    notes: 'Design and boards on main, cut to what was built; signature owed; hallway test recorded as not done (the student, 26 Dec).'
 ```
