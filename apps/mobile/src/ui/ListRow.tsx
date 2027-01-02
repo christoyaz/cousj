@@ -1,13 +1,14 @@
 // ListRow (05 §4.6): a whole-row press target whose one accessible name is its visible text, the title and
 // then the supporting line (WCAG 2.5.3); `spokenTitle` only re-words the title's marks for the screen reader
-// (05 §4.3: a time range). 56 dp with one line and 72
-// with two (layout.listRowOneLine and layout.listRowTwoLine, 07 §3.4), a leading node the screen reader
+// (05 §4.3: a time range). 56 dp with one line
+// (layout.listRowOneLine, 07 §3.4) and 60 with two, as the boards draw them (issue 1418 list I), a leading node the screen reader
 // skips (an icon tile, an avatar), a title that wraps to two lines and then ends in an ellipsis (07 §3.3:
 // names and place labels; the full value stays in the name), and a chevron at the end. Press feedback is
 // Paper's ripple (07 §3.8); disabled draws the whole content, the leading node and the chevron with it, at
 // 38 % (07 §3.8), as Card does. Two forms the S11-Profile board draws (B26): `overline`, a field shown as a
 // row (M44's Home), the label small and muted over the title and read first; `destructive`, an action that
-// opens nothing (M15's Sign out), the title in the error colour and no chevron.
+// opens nothing (M15's Sign out), the title in the error colour and no chevron, unless the row opens a page and
+// asks for it (M58's Delete my account).
 import { tokens } from '@cousj/design-tokens';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -27,13 +28,13 @@ export interface ListRowProps {
   overline?: string;
   /** Decorative beside the title: an IconTile in its row size, or an Avatar. */
   leading?: ReactNode;
-  /** The title in the error colour and no chevron; the caller colours its leading icon to match. */
+  /** The title in the error colour and, unless `chevron` asks for it, no chevron; the caller colours its leading icon to match. */
   destructive?: boolean;
   onPress: () => void;
   accessibilityHint?: string;
   disabled?: boolean;
   testID?: string;
-  /** Left out on a row that acts in place and opens no page. */
+  /** The chevron at the end: on by default, off on a destructive row; false on a row that opens no page. */
   chevron?: boolean;
   /** A hairline under the row, for a list drawn with dividers; 'inset' keeps 16 dp clear at both ends (M15, M64). */
   divider?: boolean | 'inset';
@@ -69,7 +70,7 @@ export function ListRow({
   accessibilityHint,
   disabled = false,
   testID = 'list-row',
-  chevron = true,
+  chevron = !destructive,
   divider = false,
   tint,
 }: ListRowProps) {
@@ -87,7 +88,7 @@ export function ListRow({
       accessibilityState={{ disabled }}
       testID={testID}
       style={{
-        minHeight: lines.length === 1 ? tokens.layout.listRowOneLine : tokens.layout.listRowTwoLine,
+        minHeight: tokens.layout.listRowOneLine + (lines.length === 1 ? 0 : theme.space['1']),
         minWidth: theme.size.touchMin,
         justifyContent: 'center',
         paddingVertical: theme.space['2'],
@@ -131,7 +132,7 @@ export function ListRow({
             </AppText>
           )}
         </View>
-        {destructive || !chevron ? null : <AppIcon name="chevron.next" />}
+        {!chevron ? null : <AppIcon name="chevron.next" />}
       </View>
     </TouchableRipple>
   );

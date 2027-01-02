@@ -112,7 +112,7 @@ export function HelpScreen(props: HelpScreenProps) {
                 android_ripple={{ color: ripple }}
                 style={({ pressed }) => ({
                   backgroundColor: pressed && Platform.OS === 'ios' ? ripple : undefined,
-                  minHeight: tokens.size.touchMin,
+                  minHeight: tokens.layout.listRowOneLine,
                   minWidth: tokens.size.touchMin,
                   paddingHorizontal: gutter,
                   paddingVertical: theme.space['3'],

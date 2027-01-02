@@ -177,7 +177,7 @@ export function SettingsScreen({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: theme.space['4'],
-                minHeight: tokens.layout.listRowTwoLine,
+                minHeight: tokens.layout.listRowOneLine + theme.space['1'],
                 paddingHorizontal: theme.space['4'],
                 paddingVertical: theme.space['2'],
               }}

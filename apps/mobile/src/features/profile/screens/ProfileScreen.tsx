@@ -17,6 +17,7 @@ import { co2Amount, type ImpactRow } from '../../impact';
 import type { WalletRow } from '../../wallet';
 import { useAppTheme } from '../../../theme/theme';
 import { AppButton, AppIcon, AppText, Avatar, ListRow, VerifiedBadge } from '../../../ui';
+import { InsetDivider } from '../../../ui/ListRow';
 import { OfflineNotice } from '../../connection';
 
 export type ProfileDestination =
@@ -194,6 +195,8 @@ export function ProfileScreen({
           />
         </View>
       </View>
+      <View testID="profile-edit-gap" style={{ height: theme.space['2'] }} />
+      <InsetDivider testID="profile-edit-divider" />
       {groups.map((group) => (
         <View key={group.title} style={{ paddingTop: theme.space['2'] }}>
           <AppText

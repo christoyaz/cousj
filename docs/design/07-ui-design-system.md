@@ -510,7 +510,7 @@ Every marker of ours also carries a white 2.5 dp ring or stroke and a soft shado
 | `layout.cardPadding` | 16 dp |
 | `layout.cardGap` (between cards) | 12 dp |
 | `layout.sectionGap` | 24 dp |
-| `layout.listRow.min` | 56 dp one-line, 72 dp two-line |
+| `layout.listRow.min` | 56 dp one-line, 72 dp two-line; `ListRow` itself draws two lines at 60 dp, as M58, M59 and M64 show it (issue 1418 list I, 2 Jan 2027) |
 | `layout.maxContentWidth` | 600 dp (content centred on tablets and in landscape) |
 | `size.touch.min` | **48 dp** for every interactive element (visual can be smaller; `hitSlop` fills the rest) |
 | `size.icon.sm / md / lg` | 18 / 24 / 32 dp. *Amended Fri 27 Nov 2026, B05b part 5 (tokens v1.13):* the `StatusStrip`'s two icon sizes, 16 and 20, are their own tokens (next row) |
