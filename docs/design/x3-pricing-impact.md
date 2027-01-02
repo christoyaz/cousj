@@ -278,6 +278,8 @@ Two member calls instead of re-creating `search_trips`, `get_trip` and `list_my_
 
 *As built Sun 27 Dec 2026 (B71), M57:* a sheet over the trip page, opened from the amount under the driver, with no route of its own yet. M19's sheet has the link too: it swaps to the receipt built from `preview_seat_share`'s breakdown, which names no source for the fuel price, so that line has no date. A driver whose car was rejected publishes as `free`, the one mode the server takes.
 
+*As built Sat 2 Jan 2027 (B36, lane 4's finding):* `get_trip_price_breakdown` names the car (`car`: model, year, source) only to the driver and to people linked to the trip (`private.rls_trip_linked`, the audience of `get_trip_vehicle`, a seat cancelled within 24 hours included). A member who only looks at a scheduled trip reads the amount, the fuel price and the working, and `car` is null, so the receipt shows no car line. This keeps the approved privacy sentence (only people linked to the trip see the car).
+
 *As built Sun 27 Dec 2026 (B71), `create_ride_request`:* `p_expected_price_minor` is checked against the amount the insert keeps; a dearer one raises `price_changed` with `detail.price_minor` and keeps nothing. With the flag off it stays `not_available` and the answer's `price_seen_minor` is null. A weekly request is checked on its first date.
 
 *As built Sun 27 Dec 2026 (B71):* a live request reads `least(price_seen, price)` the same way, so never more than acceptance can lock, and one that kept no amount reads as free. The breakdown still shows today's working.
