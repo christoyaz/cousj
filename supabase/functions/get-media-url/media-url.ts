@@ -3,11 +3,14 @@
 // verifies and which decides who may see it; only then does the server key
 // sign that one object. No name, id or link is logged.
 import { projectFetch } from '../_shared/project-fetch.ts';
+import { svcRpc } from '../_shared/svc.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
 export const LINK_SECONDS = 600;
 const MAX_BODY = 1024;
+/** As media-upload's limit: nothing larger was ever stored. */
+const MAX_PHOTO = 2 * 1024 * 1024;
 // What each kind takes. `report_photo` is the staff read of the photo a report kept (06 §9.3, B59).
 const KEYS: Record<string, readonly string[]> = {
   avatar: ['kind', 'member_id', 'trip_id'],
@@ -73,6 +76,30 @@ async function refusal(response: Response): Promise<Answer> {
   return { status: 502, body: { code: 'upstream_error' } };
 }
 
+/** The body, or null when it is longer than `limit`. */
+async function upTo(response: Response, limit: number): Promise<Uint8Array | null> {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of response.body ?? []) {
+    total += chunk.length;
+    if (total > limit) return null;
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  return bytes;
+}
+
+function base64(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) => Promise<Response> {
   // 08 §15.5: the project's own API only, and no redirect is followed with a key or a token.
   const doFetch = projectFetch(options.config.supabaseUrl, options.fetch);
@@ -109,17 +136,15 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
     let args: Record<string, unknown>;
     let missing: string;
     if (kind === 'avatar') {
-      // A search row has no driver id: the trip alone names its driver (X1-9).
+      // A search row has no driver id: the trip alone stands for its driver (X1-9).
       const byTrip = member === undefined && trip !== null;
       if (!byTrip && (typeof member !== 'string' || !UUID.test(member)))
         return badRequest('member_id');
       if (trip !== null && (typeof trip !== 'string' || !UUID.test(trip)))
         return badRequest('trip_id');
-      [rpc, args, missing] = [
-        'get_photo_path',
-        { p_member_id: member ?? null, p_trip_id: trip },
-        'member_id',
-      ];
+      [rpc, args, missing] = byTrip
+        ? ['begin_trip_photo', { p_trip_id: trip }, 'trip_id']
+        : ['get_photo_path', { p_member_id: member, p_trip_id: trip }, 'member_id'];
     } else if (kind === 'report_photo') {
       if (typeof report !== 'string' || !UUID.test(report)) return badRequest('report_id');
       [rpc, args, missing] = ['admin_get_report_photo', { p_report_id: report }, 'report_id'];
@@ -135,12 +160,47 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
       signal: AbortSignal.timeout(15_000),
     });
     if (!found.ok) return await refusal(found);
-    const path: unknown = await found.json();
+    let path: unknown = await found.json();
+    // The first answer is then the caller's own id, checked by the database; the name is the server's to read.
+    const picture = rpc === 'begin_trip_photo';
+    if (picture) {
+      path = await svcRpc({ url: base, key: serverKey, fetch: options.fetch })(
+        'get_trip_photo_path',
+        { p_uid: path, p_trip_id: trip },
+      );
+    }
     if (path === null) {
       return { status: 404, body: { code: 'not_found', detail: { field: missing } } };
     }
     if (typeof path !== 'string' || !PATH.test(path)) {
       return { status: 502, body: { code: 'upstream_error' } };
+    }
+
+    const server: Record<string, string> = {
+      apikey: serverKey,
+      ...(serverKey.split('.').length === 3 ? { authorization: `Bearer ${serverKey}` } : {}),
+    };
+    const ends = new Date(now().getTime() + LINK_SECONDS * 1000).toISOString();
+
+    // A link names the file, and the file its owner: for a trip alone the picture itself is sent (X1-9).
+    if (picture) {
+      const file = await doFetch(`${base}/storage/v1/object/avatars/${path}`, {
+        headers: server,
+        signal: AbortSignal.timeout(15_000),
+      });
+      const bytes = file.ok ? await upTo(file, MAX_PHOTO) : null;
+      if (bytes === null) {
+        if (!file.ok) await file.body?.cancel();
+        return { status: 502, body: { code: 'upstream_error' } };
+      }
+      return {
+        status: 200,
+        body: {
+          url: `data:image/jpeg;base64,${base64(bytes)}`,
+          expires_at: ends,
+          cache_key: path.split('/')[1],
+        },
+      };
     }
 
     // Checked here, after the database has judged the token: a host with no public address signs nothing.
@@ -152,11 +212,7 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
 
     const signed = await doFetch(`${base}/storage/v1/object/sign/avatars/${path}`, {
       method: 'POST',
-      headers: {
-        apikey: serverKey,
-        ...(serverKey.split('.').length === 3 ? { authorization: `Bearer ${serverKey}` } : {}),
-        'content-type': 'application/json',
-      },
+      headers: { ...server, 'content-type': 'application/json' },
       body: JSON.stringify({ expiresIn: LINK_SECONDS }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -172,7 +228,7 @@ export function mediaUrlHandler(options: MediaUrlOptions): (request: Request) =>
       status: 200,
       body: {
         url: `${publicApiUrl.replace(/\/+$/, '')}/storage/v1${link}`,
-        expires_at: new Date(now().getTime() + LINK_SECONDS * 1000).toISOString(),
+        expires_at: ends,
         cache_key: path,
       },
     };

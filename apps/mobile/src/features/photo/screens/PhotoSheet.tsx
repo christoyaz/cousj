@@ -47,6 +47,9 @@ export function PhotoSheet({
         <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('profile.photo.guidance')}
         </AppText>
+        <AppText role="secondary" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('photo.explainer')}
+        </AppText>
         {error === null ? null : (
           <AppText
             role="body"

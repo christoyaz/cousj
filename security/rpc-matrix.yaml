@@ -3208,6 +3208,22 @@ rpcs:
       U-NEW: not_found
       U-BAN: not_found
     others: invalid_input
+  begin_trip_photo: # get-media-url's first call for a search row's driver (B58, X1-9); off, as seeded
+    call: 'public.begin_trip_photo(:U-DRV)'
+    allow: []
+    deny:
+      anon: '42501'
+      svc: '42501'
+      U-SUS: not_found
+      U-NEW: not_found
+      U-BAN: not_found
+    others: invalid_input
+  svc.get_trip_photo_path: # the name, for the server alone (B58): a member never gets it from a trip id
+    call: 'svc.get_trip_photo_path(:U-ACC, :U-ACC)'
+    allow: [svc]
+    deny:
+      anon: '42501'
+    others: '42501'
   begin_photo_upload: # media-upload's first call, with the member's token; off, as seeded
     call: 'public.begin_photo_upload()'
     allow: []

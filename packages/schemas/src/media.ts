@@ -13,8 +13,11 @@ export interface AvatarLink {
 const uploaded = z.object({ has_photo: z.literal(true) });
 
 const link = z.object({
-  // Only a web address is ever handed to an image: no file or content URI from the network.
-  url: z.url({ protocol: /^https?$/ }),
+  // A web address, or a JPEG itself (a search row's driver): no file or content URI from the network.
+  url: z.union([
+    z.url({ protocol: /^https?$/ }),
+    z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/),
+  ]),
   expires_at: z.iso.datetime({ offset: true }),
   cache_key: z.string().min(1),
 });

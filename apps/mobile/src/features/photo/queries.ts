@@ -14,9 +14,12 @@ const UPLOAD_MS = 60_000;
 
 const links = new Map<string, { url: string; until: number }>();
 const readers = new Set<() => void>();
+/** Counts the drops, so that a link asked for before one is never kept after it. */
+let drops = 0;
 
 /** Drops every kept link and has the shown ones read again (a new or removed photo, another member signing in). */
 export function forgetPhotoLinks(): void {
+  drops += 1;
   links.clear();
   for (const read of readers) read();
 }
@@ -60,11 +63,12 @@ export function usePhotoLink(owner: PhotoOwner | null): string | null {
       const kept = links.get(key);
       if (kept !== undefined && kept.until > Date.now()) return kept.url;
       watchSignOut();
+      const asked = drops;
       const result = await withinLimit(
         (signal) => getPhotoLink(getSupabase(), whose, signal),
         controller,
       );
-      if (result.error !== null) return null;
+      if (result.error !== null || asked !== drops) return null;
       const until = Date.parse(result.data.expiresAt) - EARLY_MS;
       links.set(key, { url: result.data.url, until });
       return result.data.url;

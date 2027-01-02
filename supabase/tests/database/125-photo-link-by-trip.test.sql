@@ -56,7 +56,7 @@ select ok(not has_function_privilege('authenticated', 'svc.get_trip_photo_path(u
 update public.app_settings set value = 'true' where key = 'features.photos';
 select tests.authenticate_as('U-UNR');
 select is(public.get_photo_path(null, :t1), null, 'the member''s own read names nothing by the trip alone');
-select is(public.begin_trip_photo(:t1), pg_temp.uid('U-UNR'), 'the first step answers the caller''s own id only');
+select is(public.begin_trip_photo(:t1), (select auth.uid()), 'the first step answers the caller''s own id only');
 reset role;
 
 select * from finish();

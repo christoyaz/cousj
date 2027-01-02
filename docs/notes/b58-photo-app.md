@@ -17,7 +17,7 @@ The app's side of the profile photo, switched off.
 
 ## decisions-log
 
-| Date           | Id         | Decision                                                                                                                   | Recorded in full |
-| -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sat 2 Jan 2027 | B58-APP-01 | Library only until the student answers on "Take a photo"; expo-image is not added; both libraries at 57.0.8.               | ADR 0036         |
-| Sat 2 Jan 2027 | B58-APP-02 | A search row's photo link is asked by the trip alone (it has no member id); `features.photos` becomes editable, still off. | design 05 M45    |
+| Date           | Id         | Decision                                                                                                                                                               | Recorded in full |
+| -------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sat 2 Jan 2027 | B58-APP-01 | Library only until the student answers on "Take a photo"; expo-image is not added; both libraries at 57.0.8.                                                           | ADR 0036         |
+| Sat 2 Jan 2027 | B58-APP-02 | A search row's photo is asked by the trip alone and answered as the picture itself, so no driver id reaches a searcher; `features.photos` becomes editable, still off. | design 05 M45    |
