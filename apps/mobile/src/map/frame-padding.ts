@@ -7,6 +7,8 @@ import { useTopOffset } from '../ui/RibbonFrame';
 const MARGIN = 48;
 /** The least map a route is framed in: padding as tall as the map zooms the camera out to a continent. */
 const MIN_ROOM = 120;
+/** The map buttons' column at the end side: 48 dp and their 8 dp inset (MapButtons, drawn under a sheet). */
+const BUTTON_COLUMN = 56;
 
 export const frame = (top: number, bottom: number, mapHeight: number) => {
   // The margin above and below gives way before the map does.
@@ -19,7 +21,7 @@ export const frame = (top: number, bottom: number, mapHeight: number) => {
     // eslint-disable-next-line no-restricted-syntax
     left: MARGIN,
     // eslint-disable-next-line no-restricted-syntax
-    right: MARGIN,
+    right: bottom === 0 ? MARGIN : MARGIN + BUTTON_COLUMN,
     bottom: bottom + margin,
   };
 };
