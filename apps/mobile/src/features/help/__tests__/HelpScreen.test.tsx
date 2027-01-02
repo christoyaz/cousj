@@ -56,11 +56,16 @@ describe('HelpScreen', () => {
 
   it('says where reports go and how soon they are answered (the student, 24 Dec)', async () => {
     await renderWithI18n(<HelpScreen {...props()} />);
-    expect(
-      screen.getByText(
-        'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
-      ),
-    ).toBeOnTheScreen();
+    const line = screen.getByText(/^Report a problem or a person to/);
+    // The words are unchanged, and a screen reader hears them without the joiners.
+    expect(line).toHaveProp(
+      'accessibilityLabel',
+      'Report a problem or a person to privacy@demo.usj.test. We answer within 2 working days.',
+    );
+    // The address holds together: nothing may break it around its "@" or its dots.
+    expect(line).toHaveTextContent(
+      /privacy\u2060@\u2060demo\u2060\.\u2060usj\u2060\.\u2060test\. /,
+    );
   });
 
   it('lists every question, closed, each a button with its expanded state', async () => {

@@ -213,7 +213,7 @@ export function ProfileScreen({
               supporting={row.supporting}
               leading={row.icon === undefined ? undefined : <AppIcon name={row.icon} />}
               onPress={() => onOpen(row.destination)}
-              divider
+              divider="inset"
               testID={`profile-row-${row.destination}`}
             />
           ))}

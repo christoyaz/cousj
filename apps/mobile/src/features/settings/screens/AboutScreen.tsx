@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { wholeAddress } from '../../../ui/whole-address';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBuildInfo } from '../../../lib/buildInfo';
 import { getAuthors } from '../../../lib/env';
@@ -120,8 +121,12 @@ export function AboutScreen() {
             {t('settings.about.aiUse')}
           </AppText>
         </View>
-        <AppText role="body" style={[ink, { paddingTop: theme.space['4'] }]}>
-          {t('common.reportsContact')}
+        <AppText
+          role="body"
+          style={[ink, { paddingTop: theme.space['4'] }]}
+          accessibilityLabel={t('common.reportsContact')}
+        >
+          {wholeAddress(t('common.reportsContact'))}
         </AppText>
       </View>
     </ScrollView>

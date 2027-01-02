@@ -77,7 +77,9 @@ describe('ProfileScreen (M15)', () => {
       width: 80,
       height: 80,
     });
-    expect(screen.getByTestId('profile-row-settings')).toHaveStyle({ borderBottomWidth: 1 });
+    expect(
+      screen.getByTestId('profile-row-settings-divider', { includeHiddenElements: true }),
+    ).toHaveStyle({ marginStart: 16, marginEnd: 16, height: 1 });
   });
 
   it.each(ROWS)('"%s" opens its page (%s)', async (name, destination) => {

@@ -10,6 +10,7 @@ import { tokens } from '@cousj/design-tokens';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { wholeAddress } from '../../../ui/whole-address';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/theme';
 import { withAlpha } from '../../../ui/colour';
@@ -152,8 +153,9 @@ export function HelpScreen(props: HelpScreenProps) {
             paddingHorizontal: gutter,
             paddingVertical: theme.space['3'],
           }}
+          accessibilityLabel={t('common.reportsContact')}
         >
-          {t('common.reportsContact')}
+          {wholeAddress(t('common.reportsContact'))}
         </AppText>
       </ScrollView>
       {unavailable ? (
