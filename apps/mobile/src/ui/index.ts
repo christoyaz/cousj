@@ -35,6 +35,7 @@ export { EnvRibbon, type EnvRibbonProps } from './EnvRibbon';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { IconTile, type IconTileProps } from './IconTile';
 export { ListRow, type ListRowProps } from './ListRow';
+export { RowDisc, type RowDiscProps } from './RowDisc';
 export { NotificationRow, type NotificationRowProps } from './NotificationRow';
 export { MapControls, type MapControlsProps } from './MapControls';
 export { MapUnavailable, type MapUnavailableProps } from './MapUnavailable';

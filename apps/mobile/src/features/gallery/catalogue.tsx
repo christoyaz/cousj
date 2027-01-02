@@ -457,6 +457,12 @@ export const catalogue: Record<string, ComponentType> = {
       </Stack>
     );
   },
+  RowDisc: () => (
+    <Stack>
+      <ui.RowDisc icon="navigate" />
+      <ui.RowDisc icon="cancel" danger />
+    </Stack>
+  ),
   RouteCard: () => (
     <Stack>
       <ui.RouteCard

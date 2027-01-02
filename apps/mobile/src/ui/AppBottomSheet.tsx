@@ -71,6 +71,8 @@ export interface SnapInput {
   bar: number;
   /** The peek content's height, under the handle row. */
   peek: number;
+  /** What the half shows under the peek at least (M26's action rows). */
+  room?: number;
 }
 
 /**
@@ -85,11 +87,15 @@ export function sheetSnapPoints({
   bar,
   peek,
   head = 0,
+  room = 0,
 }: SnapInput): [number, number, number] {
   const peekHeight = Math.round(HANDLE_ROW + peek + bar);
   const full = Math.min(Math.max(Math.round(screen - insetTop - 96), peekHeight + 2), screen);
   const small = Math.min(peekHeight, full - 2);
-  const half = Math.min(Math.max(Math.round((screen + head) / 2), small + 1), full - 1);
+  const half = Math.min(
+    Math.max(Math.round((screen + head) / 2), small + Math.max(room, 1)),
+    full - 1,
+  );
   return [small, half, full];
 }
 
@@ -113,6 +119,11 @@ export interface AppBottomSheetProps {
    * reader on it stays at every height: it is the sheet's heading. `height` as for `peekOnly`.
    */
   peekLead?: { node: ReactNode; height: number };
+  /**
+   * The height of the first rows under the peek that the half must show (M26's actions, as its half boards draw
+   * them): the half is then taller than the middle of the screen when the peek needs it. At normal text size.
+   */
+  halfRoom?: number;
   /** The screen's ActionBar, pinned under the sheet at every height. */
   bar: ReactNode;
   /** The half and full content (lists), scrolling under the bar. */
@@ -131,6 +142,7 @@ export function AppBottomSheet({
   peek,
   peekOnly,
   peekLead,
+  halfRoom = 0,
   bar,
   children,
   scrolls = true,
@@ -158,6 +170,7 @@ export function AppBottomSheet({
     head,
     insetTop: insets.top,
     bar: barHeight,
+    room: halfRoom,
     peek:
       peekHeight +
       (peekOnly === undefined ? 0 : (onlyHeight ?? peekOnly.height)) +

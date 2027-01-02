@@ -21,6 +21,7 @@ import {
   AppIcon,
   AppText,
   ListRow,
+  RowDisc,
   StatusStrip,
   StopList,
   TripCard,
@@ -62,6 +63,8 @@ export type TripDetailViewer =
 
 /** The title line's height until it is measured: the card title's 22 dp line. */
 const TITLE_HEIGHT = 22;
+/** An action's row with its line. */
+const ROW_HEIGHT = tokens.layout.listRowOneLine + 1;
 
 export interface TripDetailSheetProps {
   /** The trip as the card shows it, with its departure for the title's day. */
@@ -117,6 +120,7 @@ export function TripDetailSheet({
         : viewer.role === 'booked' && viewer.onMessage !== undefined
           ? {
               label: t('tripday.message', { name: trip.driver.name }),
+              icon: 'tab.chats' as const,
               onPress: viewer.onMessage ?? (() => undefined),
               disabled: viewer.onMessage === null,
             }
@@ -137,7 +141,8 @@ export function TripDetailSheet({
           : viewer.status === 'completed'
             ? t('trip.state.completed')
             : undefined;
-  // The boards draw the day and the campus at the peek height only (issue 1418 list C).
+  // The boards draw the day and the campus at the peek height only before a seat is booked (issue 1418 list C), and
+  // at every height for a booked passenger (S0-110; M26's booked half board, list I).
   const lead = (
     <View style={{ paddingHorizontal: tokens.layout.gutter }}>
       <AppText
@@ -149,6 +154,8 @@ export function TripDetailSheet({
       </AppText>
     </View>
   );
+  const booked = viewer.role === 'booked';
+  const rows = (onTripDay === undefined ? 0 : 1) + (cancel === undefined ? 0 : 1);
   const underTitle =
     notice !== undefined ||
     offline ||
@@ -157,6 +164,7 @@ export function TripDetailSheet({
     change !== undefined;
   const peek = (
     <View>
+      {booked ? lead : null}
       <View
         style={{
           paddingHorizontal: tokens.layout.gutter,
@@ -199,7 +207,8 @@ export function TripDetailSheet({
     <AppBottomSheet
       testID="trip.sheet"
       name={t('sheet.name.trip.a11y')}
-      peekLead={{ node: lead, height: TITLE_HEIGHT }}
+      peekLead={booked ? undefined : { node: lead, height: TITLE_HEIGHT }}
+      halfRoom={rows * ROW_HEIGHT}
       peek={peek}
       onIndexChange={(_index, height) => onSheetHeight?.(height)}
       bar={
@@ -242,13 +251,21 @@ export function TripDetailSheet({
         </View>
       )}
       {onTripDay === undefined ? null : (
-        <ListRow title={t('trip.actions.tripDay')} onPress={onTripDay} testID="trip.day" />
+        <ListRow
+          title={t('trip.actions.tripDay')}
+          onPress={onTripDay}
+          leading={<RowDisc icon="navigate" testID="trip.day-disc" />}
+          divider="inset"
+          testID="trip.day"
+        />
       )}
       {cancel === undefined ? null : (
         <ListRow
           title={t('trip.actions.cancelSeat')}
           destructive
           onPress={cancel}
+          leading={<RowDisc icon="cancel" danger testID="trip.cancelSeat-disc" />}
+          divider="inset"
           testID="trip.cancelSeat"
         />
       )}
