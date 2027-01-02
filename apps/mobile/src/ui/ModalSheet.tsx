@@ -12,7 +12,14 @@ import {
   type BottomSheetBackgroundProps,
 } from '@gorhom/bottom-sheet';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, StyleSheet, View, Keyboard } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  View,
+  Keyboard,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { SheetTitleContext } from './SheetTitle';
@@ -23,10 +30,44 @@ import { useBottomInset } from './useBottomInset';
 /** No label: null removes the library's English "Bottom Sheet" (an absent one keeps it, "" names it). */
 const NO_LABEL = null;
 
+// Throwaway (never merged): one press changes one real host prop (nativeID) of the sheet's content, so React makes one
+// commit. Outside the sheet's body, so it can be pressed when the body is gone.
+let poke: (() => void) | undefined;
+
+function PokedContent({
+  testID,
+  style,
+  children,
+}: {
+  testID: string;
+  style: object;
+  children: ReactNode;
+}) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    poke = () => {
+      setCount((now) => now + 1);
+    };
+    return () => {
+      poke = undefined;
+    };
+  }, []);
+  return (
+    <View testID={testID} nativeID={`poke-${String(count)}`} style={style}>
+      {children}
+    </View>
+  );
+}
+
 function ModalLayer({ children }: { children?: ReactNode }) {
   return (
     <View accessibilityViewIsModal pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {children}
+      <Pressable
+        testID="sheet-poke"
+        onPress={() => poke?.()}
+        style={{ position: 'absolute', top: 120, start: 0, width: 48, height: 48 }}
+      />
     </View>
   );
 }
@@ -149,9 +190,9 @@ export function ModalSheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View testID={testID} style={{ paddingBottom: foot + tokens.layout.gutter / 2 }}>
+        <PokedContent testID={testID} style={{ paddingBottom: foot + tokens.layout.gutter / 2 }}>
           <SheetTitleContext.Provider value={holdTitle}>{children}</SheetTitleContext.Provider>
-        </View>
+        </PokedContent>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );

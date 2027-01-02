@@ -229,7 +229,20 @@ jobs:
         env:
           # The one password of every fictitious persona of the local realm (infra/keycloak/personas.example.md).
           MAESTRO_PERSONA_PASSWORD: cousj-demo
-        run: node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out
+        # Throwaway branch: the SHEETLOG lines are kept and printed at the end, since a cloud thread reads only this log.
+        run: |
+          set -uo pipefail
+          mkdir -p out/logs
+          adb logcat -G 16M
+          adb logcat -v threadtime -v year -s SHEETLOG ActivityManager:E > out/logs/sheetlog.txt &
+          reader=$!
+          code=0
+          node tools/ci/maestro-run.ts --suite "$SUITE" --retry 1 --record --reset --minutes 80 --part "$PART/2" --map test --font-scale "$FONT_SCALE" --out out || code=$?
+          kill "$reader"
+          echo '::group::sheetlog'
+          cat out/logs/sheetlog.txt
+          echo '::endgroup::'
+          exit "$code"
 
       # Every command here has a limit: `adb logcat` waits for ever when no emulator was made.
       - name: Keep the logs

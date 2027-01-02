@@ -115,6 +115,21 @@ tags:
             - evalScript: ${output.gone = output.gone + 1}
             - evalScript: ${output.lost = output.lost + ' ' + output.opened}
             - takeScreenshot: sheet-gone-${output.opened}
+            # Throwaway: one forced React commit, then a second look one second later.
+            - evalScript: ${output.back = false}
+            - tapOn:
+                id: 'sheet-poke'
+                optional: true
+            - runFlow:
+                optional: true
+                commands:
+                  - extendedWaitUntil:
+                      visible:
+                        id: 'find.post.sheet'
+                      timeout: 1000
+                  - evalScript: ${output.back = true}
+            - evalScript: "${output.lost = output.lost + (output.back ? ' (back after the forced commit)' : ' (still gone after the forced commit)')}"
+            - takeScreenshot: sheet-poked-${output.opened}
       - pressKey: back
       - extendedWaitUntil:
           notVisible:
