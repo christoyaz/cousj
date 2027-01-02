@@ -1,0 +1,5 @@
+# The Android tour's sign-in (tools/ci/android-tour.ts): the app is open on the sign-in page; this signs
+# PERSONA_USERNAME in and leaves it on Home. No tag: no suite runs it. Android only.
+appId: app.cousj.dev
+---
+- runFlow: ../common/sign-in.yaml

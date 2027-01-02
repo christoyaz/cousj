@@ -1,0 +1,70 @@
+# The Android tour (tools/ci/android-tour.ts): from Home to the first publish page, filled in, as a driver. The
+# tour takes its picture and goes on by itself. The steps are those of look/driver.yaml. No tag. Android only.
+appId: app.cousj.dev
+---
+- tapOn:
+    id: 'home.offerRide'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-route'
+    timeout: 30000
+- tapOn: '(To|From) · campus|(To|From) .*\. Change the campus'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-campus'
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: 'publish-campus.CST'
+    timeout: 20000
+- tapOn:
+    id: 'publish-campus.CST'
+- extendedWaitUntil:
+    visible:
+      id: 'publish-leave-at'
+    timeout: 20000
+- runFlow:
+    when:
+      visible: 'Swap the direction: to .*'
+    commands:
+      - tapOn:
+          id: 'publish-route-swap'
+- tapOn: 'From · your start|To · where you.re heading|Where do you start\? Choose the point|Where are you heading\? Choose the point|From .*\. Change the point|To .*\. Change the point'
+- extendedWaitUntil:
+    visible:
+      id: 'pin.action'
+    timeout: 30000
+- runFlow:
+    when:
+      visible:
+        id: 'map-location-explainer'
+    commands:
+      - tapOn: 'Not now'
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    point: '50%,30%'
+- waitForAnimationToEnd:
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          id: 'pin.action'
+      - extendedWaitUntil:
+          visible:
+            id: 'publish-route'
+          timeout: 5000
+- tapOn: 'Tomorrow'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-leave-at'
+      HOUR: '12'
+      MINUTE: '00'
+- runFlow:
+    file: ../common/set-time.yaml
+    env:
+      FIELD: 'publish-arrive-by'
+      HOUR: '13'
+      MINUTE: '30'
