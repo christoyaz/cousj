@@ -858,10 +858,12 @@ describe('TripRoute (M26 wired)', () => {
     mockRespond = () => Promise.resolve(noAnswer);
     await renderWithI18n(<TripRoute />);
     const retry = await screen.findByRole('button', { name: 'Try again' });
+    // The first read, and its one silent retry (useTrip).
+    expect(mockCalls).toHaveLength(2);
     mockRespond = () => Promise.resolve(ok(driverPage));
     await fireEvent.press(retry);
     expect(await screen.findByText(/^Leaves \d\d:\d\d · at CST by \d\d:\d\d$/)).toBeOnTheScreen();
-    expect(mockCalls).toHaveLength(2);
+    expect(mockCalls).toHaveLength(3);
   });
 
   it('an error has Get help, which opens M67 (B26)', async () => {
