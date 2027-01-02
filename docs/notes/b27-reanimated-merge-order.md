@@ -11,7 +11,7 @@ The suite `sheets` (by hand only) opens two sheets, up to 200 times each, to loo
 ### Fixed
 
 - B27: on Android, a view that gets two animated updates at once shows the newer one (a patch for Reanimated;
-  it does not cure the bottom sheet that vanishes while its scrim stays).
+  it does not cure the bottom sheet that vanishes while its scrim stays: run 53215858826 lost one with it).
 
 ## AI-USAGE
 

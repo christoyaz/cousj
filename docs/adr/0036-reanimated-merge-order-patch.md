@@ -54,6 +54,7 @@ No retry, no longer wait and no override of reduced motion is added.
   sheet, the same fault). The confirm sheet of the developer gallery: 200 openings, none lost.
 - So the patch does not cure the fault, or not alone; the cause is open. One loss in 200 here and about one in 210
   before the patch cannot tell the two builds apart.
-- **Comparison planned:** the same loop, six times per run (suite `sheets-compare`), three runs on this branch and
+- **Comparison, held back:** a run with log lines comes first (the order in which mounts reach Android); this follows only
+  if it still answers something. Plan: the same loop, six times per run (suite `sheets-compare`), three runs on this branch and
   three on a branch without the patch: 3600 openings each. That finds a fourfold difference about 8 times in 10 and
   a twofold one only about 1 time in 3 (two-sided 5 %, at 1 loss in 200 without the patch).
