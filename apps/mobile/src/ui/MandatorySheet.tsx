@@ -17,6 +17,7 @@ import { BackHandler, StyleSheet, View, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 import { hiddenFromAccessibility } from './state';
+import { SheetContent, type SheetContentHandle } from './SheetContent';
 import { SheetHandle } from './SheetHandle';
 import { useBottomInset } from './useBottomInset';
 
@@ -58,6 +59,7 @@ export function MandatorySheet({
   const insets = useSafeAreaInsets();
   const bottom = useBottomInset();
   const sheet = useRef<BottomSheetModal>(null);
+  const inside = useRef<SheetContentHandle>(null);
   const [mounted, setMounted] = useState(visible);
   const latest = useRef({ visible, onOpen });
   useEffect(() => {
@@ -111,6 +113,7 @@ export function MandatorySheet({
       ref={sheet}
       onDismiss={dismissed}
       onChange={(index) => {
+        inside.current?.changed(index);
         if (index >= 0) latest.current.onOpen?.();
       }}
       enablePanDownToClose={false}
@@ -135,9 +138,9 @@ export function MandatorySheet({
     >
       {/* Scrolls when large text makes it taller than the window; a button works with the keyboard up. */}
       <BottomSheetScrollView keyboardShouldPersistTaps="handled" bounces={false}>
-        <View testID={testID} style={{ paddingBottom: bottom }}>
+        <SheetContent ref={inside} testID={testID} style={{ paddingBottom: bottom }}>
           {children}
-        </View>
+        </SheetContent>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
