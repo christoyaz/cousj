@@ -9,6 +9,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 import { renderWithI18n, visibleTexts } from '../../../test/render';
 import { expectTouchTarget, touchTarget } from '../../../test/touch-target';
@@ -136,5 +137,14 @@ describe('DriverAttestationScreen: M08 (S0-79, S0-81)', () => {
     await renderWithI18n(<DriverAttestationScreen onConfirm={jest.fn()} />, { pseudo: true });
     expect(words()).toHaveLength(7);
     for (const text of words()) expect(text).toMatch(/^\[[^A-Za-z]*\]$/);
+  });
+});
+
+describe('the back row (the M08 board)', () => {
+  it("is as tall as the Android small bar, so the headline isn't crowded", async () => {
+    await renderWithI18n(<DriverAttestationScreen onBack={jest.fn()} onConfirm={jest.fn()} />);
+    expect(screen.getByTestId('driver-back-row')).toHaveStyle({
+      minHeight: Platform.OS === 'ios' ? tokens.size.touchMin : 64,
+    });
   });
 });
