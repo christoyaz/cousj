@@ -26,6 +26,20 @@ describe('the signed-out screens', () => {
     }
   });
 
+  // A link that opened nothing would leave the last screen up and picture it again.
+  it('are each waited for by their own heading, a string of the app, before the picture', () => {
+    const english = readFileSync(join(repoRoot, 'packages/i18n/en.json'), 'utf8');
+    const flow = tourFlow();
+    for (const { name, heading } of SIGNED_OUT) {
+      expect(english).toContain(`"${heading}"`);
+      const wait = flow.indexOf(`visible: '${heading}'`);
+      expect([name, wait >= 0 && wait < flow.indexOf(`takeScreenshot: ios-${name}\n`)]).toEqual([
+        name,
+        true,
+      ]);
+    }
+  });
+
   it('are each opened by a link and pictured, after the Welcome screen', () => {
     expect(header).toEqual({ appId: 'app.cousj.dev', tags: ['ios-tour'] });
     expect(values('openLink')).toEqual(SIGNED_OUT.map(({ path }) => `cousj-dev://${path}`));

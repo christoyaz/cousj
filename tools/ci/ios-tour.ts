@@ -5,13 +5,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** The pages a signed-out visitor may open (05 §3.1): the path of each, and the name of its picture. */
+/** The pages a signed-out visitor may open (05 §3.1): the path, the picture's name and the page's heading. */
 export const SIGNED_OUT = [
-  { name: 'about', path: 'settings/about' },
-  { name: 'help', path: 'help' },
-  { name: 'emergency', path: 'emergency' },
-  { name: 'privacy', path: 'legal/privacy' },
-  { name: 'charter', path: 'legal/charter' },
+  { name: 'about', path: 'settings/about', heading: 'About' },
+  { name: 'help', path: 'help', heading: 'Help & contact' },
+  { name: 'emergency', path: 'emergency', heading: 'Emergency' },
+  { name: 'privacy', path: 'legal/privacy', heading: 'Privacy notice' },
+  { name: 'charter', path: 'legal/charter', heading: 'Community charter' },
 ];
 
 const page = ({
@@ -31,6 +31,9 @@ const page = ({
       visible: 'Open'
     commands:
       - tapOn: 'Open'
+- extendedWaitUntil:
+    visible: '${heading}'
+    timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: ios-${name}
 `;

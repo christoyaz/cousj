@@ -61,6 +61,16 @@ jobs:
           node tools/ci/ios-sim-run.ts --app apps/mobile/ios/build/Build/Products/Release-iphonesimulator \
             --suite ios-tour --flows out/tour --devices "iPhone 17" --junit out/junit.xml
 
+      # Trial branch only: the cloud sessions cannot download artifacts, so small copies go into the log.
+      - name: Small copies in the log
+        if: always()
+        run: |
+          for file in out/ios/*.png; do
+            [ -f "$file" ] || continue
+            sips -Z 800 -s format jpeg -s formatOptions 60 "$file" --out "$RUNNER_TEMP/small.jpg" >/dev/null
+            echo "PICTURE $(basename "$file" .png) $(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
+
       - name: The machine, after
         if: always()
         run: df -h /
