@@ -77,7 +77,7 @@ const TITLES = {
   wallet_terms: tk('privacy.consents.wallet'),
 } as const;
 
-/** The board's icon of each row; the wallet terms, not drawn, read as a document. */
+/** Each row's icon, as the board draws it (live: the app's own `live` glyph, 07 §4); wallet terms, not drawn: a document. */
 const ICONS = {
   charter: 'consent.charter',
   privacy_notice: 'document',

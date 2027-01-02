@@ -7,12 +7,12 @@
 
 ## AI-USAGE
 
-| Date           | Step | What was done                                                                |
-| -------------- | ---- | ---------------------------------------------------------------------------- |
-| Sat 2 Jan 2027 | B43  | Row icons on the privacy pages, dates with a year, shorter live-location row |
+| Date           | Step | What was done                                     |
+| -------------- | ---- | ------------------------------------------------- |
+| Sat 2 Jan 2027 | B43  | Row icons on the privacy pages, dates with a year |
 
 ## decisions-log
 
-| Date           | Id  | Decision                                                                                                                                                         | Recorded in full |
-| -------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Sat 2 Jan 2027 | B43 | The live-location row not yet given reads "Asked when you offer a ride" (it wrapped to one lone word); the wallet terms row, not drawn, takes the document icon. | this row         |
+| Date           | Id  | Decision                                                                                                                                                                                                 | Recorded in full |
+| -------------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Sat 2 Jan 2027 | B43 | Consent dates keep the year, so the given live-location line may wrap (the board draws it without one). The "asked when you offer one" wording stays: the student decided it (24 Dec, demo scene DS-11). | this row         |

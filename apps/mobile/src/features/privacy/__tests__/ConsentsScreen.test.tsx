@@ -119,7 +119,9 @@ describe('ConsentsScreen (M59)', () => {
       />,
     );
     expect(button('Location for pins, Not given · Open settings')).toBeOnTheScreen();
-    expect(button('Live location sharing, Asked when you offer a ride')).toBeDisabled();
+    expect(
+      button('Live location sharing, Needed to offer rides · asked when you offer one'),
+    ).toBeDisabled();
   });
 
   it.each([
