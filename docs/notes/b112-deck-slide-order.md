@@ -1,7 +1,7 @@
 # b112-deck-slide-order
 
 The deck's limits slide moves from place 13 to place 11, its times move with it, and the spoken line on the real-phone
-result says it is what we saw on our own phone. Slide numbers in the brief coverage follow.
+result says only that it was tried on our own phone. Slide numbers in the brief coverage follow.
 
 ## CHANGELOG
 
