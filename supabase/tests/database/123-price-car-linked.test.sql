@@ -4,7 +4,7 @@
 begin;
 \set cousj_fixtures true
 \ir ../fixtures/personas.sql
-select plan(7);
+select plan(11);
 set local search_path = "$user", public, extensions;
 
 create function pg_temp.uid(p_code text) returns uuid
@@ -64,6 +64,13 @@ select is(pg_temp.breakdown('U-DRV') #>> '{car,make}', (select m.make from publi
 -- A member who only looks at the scheduled trip (no seat, no request) gets the figures but no car.
 select is(pg_temp.breakdown('U-PIN') ->> 'per_seat_minor' is not null, true, 'an unlinked member still reads the amount');
 select is(pg_temp.breakdown('U-PIN') ->> 'car', null, 'an unlinked member is not told the car');
+-- The working names the car too (its consumption to four decimals is one model's in the public vehicle list).
+select is(pg_temp.breakdown('U-PIN') -> 'breakdown' ?| array['energy_per_100km', 'distance_m', 'energy_cost_lbp', 'raw_minor'],
+  false, 'nor the working that gives it away');
+select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.breakdown('U-PIN') -> 'breakdown') as k
+  where k not in ('driver_mode', 'passengers', 'unavailable')), null, 'only the roster and the reason are left');
+-- A member with a pending request on the trip is linked.
+select isnt(pg_temp.breakdown('U-REQ') ->> 'car', null, 'a member with a pending request reads the car');
 select is(pg_temp.breakdown('U-PIN')::text !~* (select m.make || '|' || m.model from public.vehicles as v
   join public.vehicle_models as m on m.id = v.vehicle_model_id where v.id = 'a5700000-0000-4000-8000-000000000001'),
   true, 'nor its make or model anywhere in the answer');
@@ -75,6 +82,7 @@ select t.id, pg_temp.uid('U-PIN'), t.driver_id, 'confirmed', 'Jounieh highway ex
 from public.trips as t where t.id = 'a2800000-0000-4000-8000-000000000001';
 select is(pg_temp.breakdown('U-PIN') #>> '{car,year}', (select v.model_year::text from public.vehicles as v
   where v.id = 'a5700000-0000-4000-8000-000000000001'), 'a passenger with a seat reads the car');
+select isnt(pg_temp.breakdown('U-PIN') #>> '{breakdown,energy_per_100km}', null, 'and the working');
 -- A seat cancelled today keeps the link for 24 hours (rls_trip_linked), then it is gone.
 select isnt(pg_temp.breakdown('U-ACC') ->> 'car', null, 'a seat cancelled today still reads it');
 update public.bookings set cancelled_at = now() - interval '25 hours'
