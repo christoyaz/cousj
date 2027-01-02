@@ -1,9 +1,16 @@
 // The next ride as M11's boards draw it (issue 1418, list B): a booked seat is one box, not a box in a box; the
 // status line is plain grey with a clock; a trip driven says "Driving", with a divider and a group mark. The names,
 // places and times are fictitious.
-import { screen } from '@testing-library/react-native';
-import { AccessibilityInfo, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { screen, within } from '@testing-library/react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
 import { renderWithI18n } from '../../../test/render';
+import { BellButton } from '../components/HomeBell';
 import { NextRide, type NextRideProps } from '../components/NextRide';
 
 const riding: NextRideProps['next'] = {
@@ -98,6 +105,47 @@ describe('a trip driven', () => {
       '2026-12-15T05:15:00Z',
     );
     expect(screen.getByText('Tomorrow · Driving from CST Mar Roukoz')).toBeOnTheScreen();
+  });
+});
+
+describe('the details of list I (issue 1418)', () => {
+  const sizeOf = (text: string) =>
+    StyleSheet.flatten(screen.getByText(text).props['style'] as TextStyle).fontSize;
+
+  it("draws a driver's arrival time small, beside the big departure", async () => {
+    await draw(driving, '2026-12-15T05:15:00Z');
+    expect(sizeOf('07:55')).toBeLessThan(sizeOf('07:20') ?? 0);
+    expect(screen.queryByRole('header', { name: '07:55' })).toBeNull();
+  });
+
+  it('keeps Open trip day inside the box of the trip driven, as a button of its own', async () => {
+    await draw(driving, '2026-12-16T05:15:00Z');
+    const box = screen.getByTestId('home.nextRide');
+    expect(styleOf('home.nextRide')).toMatchObject({ borderWidth: 1 });
+    expect(within(box).getByRole('button', { name: 'Open trip day' })).toBeOnTheScreen();
+    expect(within(box).getByRole('button', { name: /leaves at/ })).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['a booked seat', riding],
+    ['a trip driven', driving],
+  ])('leaves 4 dp more under %s, so Where to? sits 12 dp below', async (_name, next) => {
+    await draw(next, '2026-12-16T05:15:00Z');
+    expect(styleOf('home.nextRide')).toMatchObject({ marginBottom: 4 });
+  });
+
+  it('puts the count on the shoulder of a bare bell, and on the corner of the white one', async () => {
+    const place = () =>
+      StyleSheet.flatten(
+        screen.getByTestId('home.bell.badge-place', { includeHiddenElements: true }).props[
+          'style'
+        ] as ViewStyle,
+      );
+    await renderWithI18n(<BellButton count={2} onOpen={noop} />);
+    expect(place()).toMatchObject({ top: 8, end: 8 });
+    await screen.unmount();
+    await renderWithI18n(<BellButton count={2} onOpen={noop} floating />);
+    expect(place()).toMatchObject({ top: 0, end: 0 });
   });
 });
 
