@@ -101,7 +101,7 @@ export function PassengerDayScreen({
   const [sheetHeight, setSheetHeight] = useState(0);
   const map = useRef<CousjMapHandle>(null);
   const pageHeight = usePageHeight();
-  const topCover = insets.top + tokens.size.touchMin;
+  const topCover = insets.top + tokens.space['2'] + tokens.size.touchMin;
   // Below the floating Back, above the sheet as measured.
   const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   const day = passengerDay(trip, now);
@@ -260,7 +260,14 @@ export function PassengerDayScreen({
           testID="tripday.map"
         />
       )}
-      <MapButtons map={map} mapHeight={pageHeight} topCover={topCover} sheetHeight={sheetHeight} />
+      {campusAt !== undefined ? (
+        <MapButtons
+          map={map}
+          mapHeight={pageHeight}
+          topCover={topCover}
+          sheetHeight={sheetHeight}
+        />
+      ) : null}
       <View
         style={{
           position: 'absolute',

@@ -235,7 +235,7 @@ function TripDayView({
   const [sheetHeight, setSheetHeight] = useState(0);
   const map = useRef<CousjMapHandle>(null);
   const pageHeight = usePageHeight();
-  const topCover = insets.top + tokens.size.touchMin;
+  const topCover = insets.top + tokens.space['2'] + tokens.size.touchMin;
   // Below the floating Back, above the sheet.
   const padding = useFramePadding(topCover, sheetHeight, sheetIndex);
   // Seats the passenger boarded whose code the driver left with « Not now » (this screen only; the server keeps it open).
@@ -396,7 +396,14 @@ function TripDayView({
           testID="tripday.map"
         />
       ) : null}
-      <MapButtons map={map} mapHeight={pageHeight} topCover={topCover} sheetHeight={sheetHeight} />
+      {day.campus !== null && campusAt !== undefined ? (
+        <MapButtons
+          map={map}
+          mapHeight={pageHeight}
+          topCover={topCover}
+          sheetHeight={sheetHeight}
+        />
+      ) : null}
       <View
         style={{
           position: 'absolute',

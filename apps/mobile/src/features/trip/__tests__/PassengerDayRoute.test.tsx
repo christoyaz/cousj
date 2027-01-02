@@ -286,7 +286,7 @@ describe('TripDayRoute for a booked passenger', () => {
       await screen.findByText('Pickup');
       // 48 dp around the route, the floating Back above it and the sheet below it.
       const padding = mockMapProps['padding'] as { top: number; bottom: number };
-      expect(padding.top).toBe(96);
+      expect(padding.top).toBe(104);
       expect(padding.bottom).toBeGreaterThan(48);
     });
 

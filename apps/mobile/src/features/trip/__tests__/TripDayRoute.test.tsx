@@ -313,7 +313,7 @@ describe('TripDayRoute', () => {
     await screen.findByText('Next stop · 07:46');
     // 48 dp around the route, the floating Back above it and the sheet below it.
     const padding = mockMapPadding.mock.lastCall?.[0];
-    expect(padding?.top).toBe(96);
+    expect(padding?.top).toBe(104);
     expect(padding?.bottom).toBeGreaterThan(48);
   });
 
