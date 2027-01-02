@@ -34,26 +34,26 @@ Search uses a route corridor in PostGIS with spatial indexes ([chapter 09](09-ma
 - Staging is deployed automatically after each change on main (`deploy-staging`, on when the repository variable `STAGING_DEPLOY` is `on`), with a preflight, a smoke test and a rollback (`infra/scripts/deploy.sh`, `smoke.sh`). The repository records that staging was deployed (row counts read there on 22 Dec, step B23).
 - Scheduled database jobs (`pg_cron`):
 
-| Job                                                                    | Schedule (cron, database time) |
-| ---------------------------------------------------------------------- | ------------------------------ |
-| `trip-tick`, `outbox-sweep`                                            | every minute                   |
-| `auto-close`, `moderation-expiry`, `ratings-prompt`                    | every 5 minutes                |
-| `push-receipts`                                                        | every 15 minutes               |
-| `route-retry`, `complete-deletions`                                    | every 10 minutes               |
-| `media-sweep`                                                          | every 5 minutes                |
-| `materialise-series`, `export-sweep`, `fuel-price-fetch`               | hourly                         |
-| `privacy-retention`, `core-invariants`, `dst-reanchor`, `impact-steps` | daily                          |
+| Job                                                                                         | Schedule (cron, database time) |
+| ------------------------------------------------------------------------------------------- | ------------------------------ |
+| `trip-tick`, `outbox-sweep`, `release-due`                                                  | every minute                   |
+| `auto-close`, `moderation-expiry`, `ratings-prompt`, `saved-search-match`                   | every 5 minutes                |
+| `push-receipts`                                                                             | every 15 minutes               |
+| `route-retry`, `complete-deletions`                                                         | every 10 minutes               |
+| `media-sweep`                                                                               | every 5 minutes                |
+| `materialise-series`, `export-sweep`, `fuel-price-fetch`                                    | hourly                         |
+| `privacy-retention`, `core-invariants`, `dst-reanchor`, `impact-steps`, `wallet-invariants` | daily                          |
 
 ## Observability
 
 No error-tracking server is run and no error-reporting SDK ships (decision of 15 Dec 2026). A crash on a phone is known only when somebody reports it.
 
-| Signal                                         | What it does                                                                                                                                                                                                           |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data (`health.test.ts`)                                                                           |
-| `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). No record shows that it has been switched on and has alerted |
-| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`, `caddyfile.test.ts`)            |
-| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it (`02-audit-log.test.sql`)                                                                                                                       |
+| Signal                                         | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ops-health` (`supabase/functions/ops-health`) | token-protected; database, routing, push outbox, failed or stale jobs, backup age, disk use. It never returns member data (`health.test.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `uptime-probe`                                 | a GitHub Actions workflow, every two hours, checks the public hosts and certificates; a failed run is the alert ([runbook](../runbooks/uptime-probe.md)). It is scheduled, but GitHub starts it late or skips runs: those of 31 Dec 2026 and 1 Jan 2027 were about 5 to 10 hours apart ([run 53149968031](https://github.com/christoyaz/cousj/actions/runs/53149968031) passed on Fri 1 Jan 2027, and a scheduled run [failed](https://github.com/christoyaz/cousj/actions/runs/52205013454) on Mon 28 Dec 2026); no record shows that the alert e-mail reached anyone |
+| Logs                                           | Docker logs rotate at 10 MB × 5 files per service; Caddy's access log masks addresses, drops query strings and credentials, and is kept 14 days at most (`infra/caddy/Caddyfile.tmpl`, `caddyfile.test.ts`)                                                                                                                                                                                                                                                                                                                                                            |
+| Audit log                                      | a chained, append-only table; `private.verify_audit_chain()` checks it (`02-audit-log.test.sql`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 The logging rules (what a log line may contain) are in design 01 §14.1 and §14.2. Full detail: [deployment guide, chapter 10](../dg/10-monitoring-and-alerting.md).
 

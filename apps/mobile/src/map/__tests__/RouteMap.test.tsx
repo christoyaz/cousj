@@ -153,6 +153,7 @@ describe('RouteMap', () => {
       [
         MARKER_IMAGE.departure,
         MARKER_IMAGE.mine,
+        MARKER_IMAGE.request,
         MARKER_IMAGE.campus,
         MARKER_IMAGE.campusBlock,
         CHIP_IMAGE,
@@ -275,7 +276,7 @@ describe('RouteMap', () => {
     expect(calls).not.toContain('request');
     expect(calls).not.toContain('markAsked');
   });
-  it('adds the dashed preview and the requester dot above the route, below the campus (M29)', async () => {
+  it('adds the dashed preview under the route and the request pin above it (M29)', async () => {
     await renderWithI18n(
       <RouteMap
         urls={URLS}
@@ -299,6 +300,9 @@ describe('RouteMap', () => {
       'cousj-departure-pin',
       'cousj-my-pickup-pin',
     ]);
+    // The kept route is drawn over the preview, so it stays solid and only the detour shows dashed.
+    for (const id of ['cousj-preview-casing', 'cousj-preview'])
+      expect(layer(id).props['beforeId']).toBe('cousj-route-casing');
     expect(data('cousj-preview').features.map((f) => f.geometry.coordinates.length)).toEqual([3]);
     expect(data('cousj-request-pin').features.map((f) => f.geometry.coordinates)).toEqual([
       [ZOUK.lng, ZOUK.lat],

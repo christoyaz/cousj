@@ -33,16 +33,16 @@ The brief asks that the winner supports the transfer to USJ's technical teams fo
 | 4   | 3 to 4 | Identity: registering CoUSJ in USJ's Microsoft directory (STI does it) | DG 05; 01 §8.4.1           | [to be filled in by STI] |
 | 5   | 4 to 6 | Operations, security review and the go-live checklist                  | DG 10 to 15; SD            | [to be filled in by STI] |
 
-A recorded 15-minute architecture walkthrough goes with session 1. It is **not recorded yet** (B113).
+A recorded 15-minute architecture walkthrough goes with session 1. It is **not recorded yet** (B113); its [script](../presentation/video/walkthrough-script.md) is drafted.
 
 ## Not built at this draft's date
 
 STI should plan for these; the list is not complete. The current state is in [DG 12](../dg/12-go-live-checklist.md), [DG 15](../dg/15-operations-and-maintenance.md) and `docs/steps.md`.
 
 - A first run of the runbooks for key rotation, incidents, patching, upgrades and most other routine tasks: they are written, and most have never been run (B100; [runbook index](../runbooks/README.md)).
-- The `release.yml` workflow ([DG 06b](../dg/06b-routine-release.md)). The [release runbook](../runbooks/release.md) is written, never run.
-- The container image scan, and a tool to restore the pre-deploy database dump ([DG 11](../dg/11-upgrades-patching-rotation.md), [06c](../dg/06c-rollback.md)).
-- Account deletion: the server side is built; the app and web pages, the staff tool and the replay after a restore are not (B43); what staff do meanwhile is in the [runbook](../runbooks/deletion-requests.md).
+- A first release. The `release.yml` workflow is in the repository and has **never run**; no tag or release exists ([DG 06b](../dg/06b-routine-release.md), [release runbook](../runbooks/release.md)).
+- A scheduled container image scan (`tools/ci/trivy.ts` is run by hand; no workflow calls it), and a script to restore the pre-deploy database dump: the manual recipe has not been run ([DG 11](../dg/11-upgrades-patching-rotation.md), [06c](../dg/06c-rollback.md)).
+- Account deletion: the in-app screen and the completion job are built (B43). The public web page is written and **not published** (`www-pending/`). There is no console tool for staff: they use a database procedure by hand ([runbook](../runbooks/deletion-requests.md)). After a restore, deletions made since the backup are replayed by hand ([backups](../runbooks/backups.md)).
 - No production host exists, and sign-in against USJ's real directory has never been tried (DG 12).
 
 ## Questions for STI and USJ legal

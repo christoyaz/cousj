@@ -11,9 +11,9 @@
 | Console pages | C03, C07, C10, C14 |
 | Settings | features.instant_booking, features.saved_searches, features.group_chat, features.notification_preferences, features.place_search, features.offline_card, features.admin_stats |
 | Notifications | saved_search.match |
-| Test flows | e7-01, e7-02, e7-03, config.spec, stats.spec |
+| Test flows | e7-01, stats.spec |
 | Brief and addendum rows | F-05, F-11, O-00, ADD-DOC-FEAT |
-| Status | designed |
+| Status | designed, behind a flag, not enabled |
 
 ## Preconditions
 
@@ -34,7 +34,7 @@
 
 **Notification types (B93).** The "Notification types" row of Settings (M64) opens M65, with a switch for Requests and invites, Messages, Trip changes and cancellations, Reminders before a trip and Saved rides. A switched-off type stops the push only; the in-app notification is still stored. Safety and account notices always come through.
 
-**Place search (B94).** The pin screen shows "Search for a place". It finds landmarks, meeting points, highway exits and town names in the app's own list; choosing one moves the map. No outside geocoder is called. On `main` the town and village names are not in the demo data yet (pull request #1378 was open).
+**Place search (B94).** The pin screen shows "Search for a place". It finds landmarks, meeting points, highway exits and town names in the app's own list; choosing one moves the map. No outside geocoder is called. The demo seed loads the town and village names (pull request #1378).
 
 **Statistics page (B95).** The console's Stats page shows counts for a period and a campus: members, trips, seats, requests, reliability events, reports and sanctions, and, only while `features.impact` is on, the Impact USJ block, which the period and campus filters do not change.
 

@@ -119,6 +119,18 @@ describe('DriverTripPage sheets', () => {
     expect(labels()).toEqual(['false|trip', 'false|Léa Azar']);
   });
 
+  it('clips what scrolls to the sheet’s rounded corners', async () => {
+    await renderWithI18n(
+      <DriverTripPage
+        trip={trip}
+        now={new Date('2026-12-16T04:00:00Z')}
+        onChanged={jest.fn()}
+        onClosed={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('trip.driver.page.sheet')).toHaveStyle({ overflow: 'hidden' });
+  });
+
   it('keeps a tall sheet below the floating Back button', async () => {
     await renderWithI18n(
       <DriverTripPage

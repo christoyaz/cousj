@@ -11,6 +11,8 @@ This chapter is not legal advice. It gives USJ's legal service what it needs to 
 
 In the competition build no real personal data is processed, so no controller duty arises. If USJ adopts CoUSJ, USJ is the controller and STI the operator (08 §20.1). The reference law is Lebanon's Law 81/2018, with the GDPR as the benchmark. The design records a re-check of the law on 7 Oct 2026, with its sources (08 §20.2); it is to be repeated at B106.
 
+**Re-check of Fri 1 Jan 2027 (web search and two secondary sources, no official gazette read).** [lebaneselegislation.com](https://lebaneselegislation.com/en/law/278573/) (page updated 25 Sep 2026) records no repeal of Law 81/2018 and shows no amendment; [Privacy Law Hub](https://privacylawhub.com/global-privacy-laws/lebanon-law-81-2018-electronic-transactions-and-personal-data) (reviewed 20 Sep 2026) lists it as in force. The search found no amending law. This does not prove that there is none; USJ's counsel confirms it before any real use.
+
 | Law 81/2018 article (short)         | What main does                                                                                                                                                                                                       |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 85 rights apply to all              | Export is self-service. Deletion: the app screen, the request and the completion are built (B43); the web page is not.                                                                                               |
@@ -38,7 +40,7 @@ The article-by-article design is 08 §20.3. Built today: purpose per column in t
 
 ## Data inventory
 
-The source of truth is [`docs/data-inventory.yaml`](../data-inventory.yaml): one entry per column, for 54 tables in the `public` and `private` schemas, with purpose, sensitivity, source, who sees it, legal basis, retention, the job that enforces it and what happens on deletion. CI fails on a column without an entry. A retention or deletion value in that file states the intent; where the job is named as "to add", nothing runs yet; `svc.delete_account` runs for a requested deletion.
+The source of truth is [`docs/data-inventory.yaml`](../data-inventory.yaml): one entry per column, for 67 tables on Fri 1 Jan 2027 (43 in `public`, 19 in `private`, 4 in `wallet` and one of the sign-in service; [generated inventory](../generated/data-inventory.md)), with purpose, sensitivity, source, who sees it, legal basis, retention, the job that enforces it and what happens on deletion. CI fails on a column without an entry. A retention or deletion value in that file states the intent; where the job is named as "to add", nothing runs yet; `svc.delete_account` runs for a requested deletion.
 
 The inventory as tables, one per database table, is in [docs/generated/data-inventory.md](../generated/data-inventory.md). `tools/docs/inventory.ts` generates it (`pnpm docs:gen`), and `pnpm docs:check` fails when it is stale.
 
@@ -58,6 +60,30 @@ Date of birth, national ID, licence or insurance documents or numbers (attestati
 | Backup storage (Azure, the student's own account) | An encrypted copy of the database and stored files, without the data export files | `infra/scripts/backup.sh`; first passing scheduled staging backup on 24 Dec 2026 at 00:30 UTC, reported by the project owner (decisions log; no output kept) |
 | Staging host (cloud VM)                           | Fictitious data only                                                              | ADR 0017                                                                                                                                                     |
 | E-money partner                                   | None                                                                              | Not built (X6)                                                                                                                                               |
+
+### Processors that need the DPO's approval
+
+USJ's data-protection-by-design policy allows no personal data in a third-party or cloud solution without the DPO's agreement. The design ([08 §20.6](../design/08-security-privacy.md)) lists which recipients need it before production sends them real personal data. **The repository records no approval, requested or given.** The student decided that production would start with these on while the request is pending; that departs from the policy's wording and is a risk for STI to accept or refuse.
+
+| Recipient                                  | Personal data it would get                                                    | Approval  | If refused                                                 |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | --------- | ---------------------------------------------------------- |
+| Expo Push, then FCM or APNs                | push token, generic text, ids                                                 | Not given | push is switched off; the in-app inbox still works         |
+| Any cloud host or cloud backup target      | the whole database, or an encrypted copy of it                                | Not given | host and keep backups on USJ's own servers (proposed here) |
+| USJ's WAF, only if it is a cloud service   | all traffic after TLS: tokens, coordinates and message text                   | Not given | an on-premises WAF instead (proposed here)                 |
+| Traffic provider (only if ever configured) | rounded stop coordinates and a departure time, no member id; not built        | Not given | `traffic.provider` stays `none`                            |
+| E-money partner (X6, not built)            | opaque link references                                                        | Not given | the wallet stays switched off                              |
+| Public map tiles (OpenFreeMap fallback)    | the phone's IP address and the area viewed; only if an admin switches to them | Not given | tiles stay self-hosted (proposed here)                     |
+
+The design sends the DPO the assessment note on live location under the same rule ([chapter 10](10-live-location-and-arrival.md), [Annex E](annex-e-dpia-lite.md)).
+
+## WAF logs
+
+A WAF sees every request after TLS, so its log is a personal-data sink ([08 §19.1, §20.4](../design/08-security-privacy.md)).
+
+| Log                                         | What an entry holds                                                                                                                                                            | Who reads it                                                                                                        | Kept                                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The project's test WAF (`infra/waf/`)       | id, time, method, path shape, blocked flag, rule ids and known argument names; no matched value, header, body, status or client address                                        | the person running it; for a CI run, anyone who can open the public repository's Actions run (fictitious data only) | on a developer machine until the container is removed; the CI report is kept 30 days (the design says 14). Not on any host |
+| USJ's WAF in production (not the project's) | what STI configures. The [integration sheet](annex-i-waf-integration-summary.md) asks for tokens, codes, coordinates and free text to be masked and no WebSocket frames logged | STI security only                                                                                                   | 30 days or less, as asked; STI decides                                                                                     |
 
 ## Retention
 

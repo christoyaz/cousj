@@ -13,7 +13,7 @@
 | Notifications | — |
 | Test flows | home-01, find-01, find-03, pin-01, priv-01, map-01 |
 | Brief and addendum rows | F-05, F-06, S-07, S-12, ADD-DOC-FEAT |
-| Status | designed |
+| Status | shipped |
 
 ## Preconditions
 
