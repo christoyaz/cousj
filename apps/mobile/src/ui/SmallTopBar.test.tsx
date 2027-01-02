@@ -35,6 +35,18 @@ describe('SmallTopBar', () => {
     expect(style().minHeight).toBe(tokens.size.touchMin);
   });
 
+  it("ends a card page's bar 4 dp from the edge, and a find or publish bar at the gutter", async () => {
+    await renderWithI18n(
+      <SmallTopBar testID="bar" title={TITLE} backLabel={BACK} onBack={jest.fn()} />,
+    );
+    expect(style().paddingEnd).toBe(tokens.space['1']);
+    await screen.unmount();
+    await renderWithI18n(
+      <SmallTopBar testID="bar" centredOnIos title={TITLE} backLabel={BACK} onBack={jest.fn()} />,
+    );
+    expect(style().paddingEnd).toBe(tokens.layout.gutter);
+  });
+
   it('goes back by the named control, and names the title a header when asked', async () => {
     const onBack = jest.fn();
     await renderWithI18n(

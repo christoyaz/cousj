@@ -2,7 +2,7 @@
 
 ### Changed
 
-- Pages with a back arrow share one top bar, 64 dp tall on Android as drawn.
+- The find, publish, notifications, legal, privacy, blocked-members, reports and edit-profile pages share one top bar, 64 dp tall on Android as drawn.
 
 ## AI-USAGE
 

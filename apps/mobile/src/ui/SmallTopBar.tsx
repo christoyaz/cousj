@@ -51,10 +51,11 @@ export function SmallTopBar({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: theme.space['1'],
+        gap: centred ? theme.space['2'] : theme.space['1'],
         paddingTop: top,
         paddingStart: centred ? tokens.layout.gutter : theme.space['1'],
-        paddingEnd: tokens.layout.gutter,
+        // The boards that centre the iPhone's title (find, publish) end at the gutter; the card pages at 4 dp.
+        paddingEnd: centredOnIos ? tokens.layout.gutter : theme.space['1'],
         minHeight: top + (ios ? theme.size.touchMin : ANDROID_HEIGHT),
         backgroundColor: theme.colors.surface,
       }}
