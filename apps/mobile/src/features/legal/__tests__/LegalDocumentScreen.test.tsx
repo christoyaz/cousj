@@ -1,5 +1,5 @@
 // M66 "Legal document viewer" (05 §5 M66): a pure screen. A back control named "Back" (07 §5.12) and the
-// title on every state; once loaded, "Version 1.2 · Mon 5 Oct" (the published date in Beirut) and the body
+// title on every state; once loaded, "Version 1.2 · published 5 Oct 2026" (the published date in Beirut) and the body
 // through LegalMarkdown; while loading, S-LOAD's placeholder; on a failed load, S-ERR with Try again.
 // Fixture text only, no real wording.
 import { fireEvent, screen } from '@testing-library/react-native';
@@ -42,11 +42,11 @@ describe('LegalDocumentScreen: M66', () => {
   it('shows the title, the version with its Beirut date, then the body', async () => {
     await renderScreen(READY).rendered;
     expect(screen.getByRole('header', { name: 'Fixture privacy text' })).toBeOnTheScreen();
-    expect(screen.getByText('Version 1.2 · Mon 5 Oct')).toBeOnTheScreen();
+    expect(screen.getByText('Version 1.2 · published 5 Oct 2026')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Fixture section' })).toBeOnTheScreen();
     expect(words()).toEqual([
       'Fixture privacy text',
-      'Version 1.2 · Mon 5 Oct',
+      'Version 1.2 · published 5 Oct 2026',
       'Fixture section',
       'A fixture paragraph.',
     ]);

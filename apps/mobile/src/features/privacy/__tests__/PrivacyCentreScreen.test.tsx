@@ -3,7 +3,8 @@
 // Privacy notice and the data-protection contact; then Delete my account in red, apart, with no chevron's
 // promise of a page of settings. The contact row shows only when the config holds an address. Each row is one
 // button named by its text; the bar holds Back. What a row opens is the caller's.
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n } from '../../../test/render';
 import { PrivacyCentreScreen, type PrivacyDestination } from '../screens/PrivacyCentreScreen';
 
@@ -48,6 +49,20 @@ describe('PrivacyCentreScreen (M58)', () => {
   it('draws a line under each row, as the board does (issue 1418, day-safety-22)', async () => {
     await renderWithI18n(<PrivacyCentreScreen contact onOpen={jest.fn()} onBack={jest.fn()} />);
     expect(screen.getByTestId('privacy-row-delete')).toHaveStyle({ borderBottomWidth: 1 });
+  });
+
+  it.each([
+    ['whatWeKeep', 'privacy.kept'],
+    ['consents', 'consent.list'],
+    ['export', 'export'],
+    ['notice', 'document'],
+    ['contact', 'contact.email'],
+    ['delete', 'delete'],
+  ] as const)('the %s row leads with the board’s icon (M58 board)', async (row, icon) => {
+    const glyph = await glyphOf(icon);
+    await renderWithI18n(<PrivacyCentreScreen contact onOpen={jest.fn()} onBack={jest.fn()} />);
+    const drawn = within(screen.getByTestId(`privacy-row-${row}`));
+    expect(drawn.getByText(glyph, { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('Back goes back', async () => {

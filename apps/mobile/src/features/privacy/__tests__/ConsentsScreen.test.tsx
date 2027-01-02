@@ -7,8 +7,9 @@
 // themselves). Live location not given is asked when the member offers a ride: its row does nothing. Loading
 // and error states as 05 §4.1. The dates are Beirut dates; the people are fictitious.
 import type { Consent } from '@cousj/api-client';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { useState } from 'react';
+import { glyphOf } from '../../../test/glyph';
 import { renderWithI18n } from '../../../test/render';
 import { ConsentsScreen, type ConsentsScreenProps } from '../screens/ConsentsScreen';
 
@@ -58,11 +59,11 @@ describe('ConsentsScreen (M59)', () => {
         .map((b) => b.props.accessibilityLabel as string)
         .filter((name) => name !== 'Back'),
     ).toEqual([
-      'Community charter, Accepted v1 · Mon 12 Oct',
-      'Privacy notice, Read v1 · Mon 12 Oct',
-      'Location for pins, Given · Mon 12 Oct',
-      'Live location sharing, Needed to offer rides · given Mon 12 Oct',
-      'Notifications, Withdrawn · Mon 12 Oct · Open settings',
+      'Community charter, Accepted v1 · 12 Oct 2026',
+      'Privacy notice, Read v1 · 12 Oct 2026',
+      'Location for pins, Given · 12 Oct 2026',
+      'Live location sharing, Needed to offer rides · given 12 Oct 2026',
+      'Notifications, Withdrawn · 12 Oct 2026 · Open settings',
     ]);
   });
 
@@ -86,7 +87,7 @@ describe('ConsentsScreen (M59)', () => {
     );
     expect(
       button(
-        'Live location sharing, Needed to offer rides · v1 given Mon 12 Oct · v2 is asked at Start trip',
+        'Live location sharing, Needed to offer rides · v1 given 12 Oct 2026 · v2 is asked at Start trip',
       ),
     ).toBeOnTheScreen();
   });
@@ -118,16 +119,27 @@ describe('ConsentsScreen (M59)', () => {
       />,
     );
     expect(button('Location for pins, Not given · Open settings')).toBeOnTheScreen();
-    expect(
-      button('Live location sharing, Needed to offer rides · asked when you offer one'),
-    ).toBeDisabled();
+    expect(button('Live location sharing, Asked when you offer a ride')).toBeDisabled();
+  });
+
+  it.each([
+    ['Community charter', 'consent.charter'],
+    ['Privacy notice', 'document'],
+    ['Location for pins', 'spot'],
+    ['Live location sharing', 'live'],
+    ['Notifications', 'inbox'],
+  ] as const)('the "%s" row leads with its icon (M59 board)', async (title, icon) => {
+    const glyph = await glyphOf(icon);
+    await renderWithI18n(<ConsentsScreen {...props()} />);
+    const row = within(screen.getByRole('button', { name: new RegExp(`^${title},`, 'u') }));
+    expect(row.getByText(glyph, { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('the charter and the notice open their text', async () => {
     const p = props();
     await renderWithI18n(<ConsentsScreen {...p} />);
-    await fireEvent.press(button('Community charter, Accepted v1 · Mon 12 Oct'));
-    await fireEvent.press(button('Privacy notice, Read v1 · Mon 12 Oct'));
+    await fireEvent.press(button('Community charter, Accepted v1 · 12 Oct 2026'));
+    await fireEvent.press(button('Privacy notice, Read v1 · 12 Oct 2026'));
     expect(p.onOpen).toHaveBeenNthCalledWith(1, 'charter');
     expect(p.onOpen).toHaveBeenNthCalledWith(2, 'privacy_notice');
   });
@@ -135,14 +147,14 @@ describe('ConsentsScreen (M59)', () => {
   it('notifications open the settings', async () => {
     const p = props();
     await renderWithI18n(<ConsentsScreen {...p} />);
-    await fireEvent.press(button('Notifications, Withdrawn · Mon 12 Oct · Open settings'));
+    await fireEvent.press(button('Notifications, Withdrawn · 12 Oct 2026 · Open settings'));
     expect(p.onOpen).toHaveBeenCalledWith('settings');
   });
 
   it('withdrawing location for pins asks first, and says the phone permission is turned off in Settings', async () => {
     const p = props();
     await renderWithI18n(<ConsentsScreen {...p} />);
-    await fireEvent.press(button('Location for pins, Given · Mon 12 Oct'));
+    await fireEvent.press(button('Location for pins, Given · 12 Oct 2026'));
     expect(screen.getByRole('header', { name: 'Withdraw location for pins?' })).toBeOnTheScreen();
     expect(
       screen.getByText(
@@ -158,7 +170,7 @@ describe('ConsentsScreen (M59)', () => {
     const p = props();
     await renderWithI18n(<ConsentsScreen {...p} />);
     await fireEvent.press(
-      button('Live location sharing, Needed to offer rides · given Mon 12 Oct'),
+      button('Live location sharing, Needed to offer rides · given 12 Oct 2026'),
     );
     expect(
       screen.getByRole('header', { name: 'Stop sharing your live location?' }),
@@ -182,7 +194,7 @@ describe('ConsentsScreen (M59)', () => {
     }
     await renderWithI18n(<Harness />);
     await fireEvent.press(
-      button('Live location sharing, Needed to offer rides · given Mon 12 Oct'),
+      button('Live location sharing, Needed to offer rides · given 12 Oct 2026'),
     );
     await act(() => setBusy('live_location'));
     expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeBusy();

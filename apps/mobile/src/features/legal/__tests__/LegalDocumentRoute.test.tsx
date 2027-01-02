@@ -93,7 +93,7 @@ describe('LegalDocumentRoute: M66', () => {
     answers({ data: ROW, error: null, status: 200 });
     await renderWithI18n(<LegalDocumentRoute />);
     expect(await screen.findByRole('header', { name: 'Fixture privacy text' })).toBeOnTheScreen();
-    expect(screen.getByText('Version 1.2 · Mon 5 Oct')).toBeOnTheScreen();
+    expect(screen.getByText('Version 1.2 · published 5 Oct 2026')).toBeOnTheScreen();
     expect(mockRpc).toHaveBeenCalledTimes(1);
     expect(mockRpc).toHaveBeenCalledWith('get_legal_document', { p_kind: 'privacy_notice' });
     expect(signals[0]).toBeInstanceOf(AbortSignal);

@@ -4,6 +4,7 @@
 import {
   calendarDaysBetween,
   formatDate,
+  formatDayMonthYear,
   formatSpokenDate,
   formatTime,
   formatTimeRange,
@@ -103,6 +104,13 @@ describe('pickupRange (05 §4.3, 07 §5.5, 04 D4-17: the centre ± 2 min)', () =
 const MORNING = at('2026-10-12T04:30:00Z'); // Mon 12 Oct, 07:30 in Beirut
 const JUST_AFTER_MIDNIGHT = at('2026-10-11T21:30:00Z'); // Mon 12 Oct, 00:30 in Beirut
 const LATE_EVENING = at('2026-10-11T20:50:00Z'); // Sun 11 Oct, 23:50 in Beirut
+
+describe('formatDayMonthYear (legal versions and consent records, issue 1418)', () => {
+  it('writes day, month and year in Beirut, without the weekday', () => {
+    expect(formatDayMonthYear(at('2026-12-03T10:00:00Z'))).toBe('3 Dec 2026');
+    expect(formatDayMonthYear(at('2026-12-31T22:00:00Z'))).toBe('1 Jan 2027');
+  });
+});
 
 describe('formatDate (05 §4.3: weekday, day and month, in Beirut)', () => {
   it('writes the Beirut calendar day', () => {
